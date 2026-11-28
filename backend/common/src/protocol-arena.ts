@@ -4,10 +4,14 @@
 import type { ArenaRoundReport } from './arena';
 import type { FormationKind, FormationCatalog } from './army-formation';
 import type { HeroSpecialty } from './hero-specialty';
+import type { UniqueSkillView } from './hero-unique-skill';
 
 /** 阵容里（或榜上对手阵容里）一名武将的展示快照 */
 export interface ArenaFighterView {
   specialty?: HeroSpecialty | null;
+  /** 专属特技（v120，AISLG-272）：只有 16 名唯一名将有值。竞技场 / 将星塔里常驻部分满额生效、
+   *  条件部分不触发（没有「战斗对象」概念）。系统守擂者与旧快照没有这个字段。*/
+  uniqueSkill?: UniqueSkillView | null;
   formation?: FormationKind;
   /** 本账号武将 id（仅「我的阵容」给出；对手阵容为 null） */
   heroId: string | null;

@@ -10,7 +10,10 @@ import { getCopy, useCopy } from '../i18n/bundle';
 import { tName } from '../i18n/names';
 import { heroAtHome } from '../state/heroSession';
 import { ChatShareButton } from './chat/ChatShareButton';
-import { combatText, specialtyName, specialtyEffect, specialtyBonusText } from '../copy-combat';
+import {
+  combatText, specialtyName, specialtyEffect, specialtyBonusText,
+  uniqueSkillDetail, uniqueSkillName, uniqueSkillResidentText, uniqueSkillConditionText,
+} from '../copy-combat';
 
 const HERO_LEVEL_MAX = 40;
 const TRAIN_TIERS: TrainingTier[] = [1, 2, 3];
@@ -145,6 +148,14 @@ export function HeroCard({
       <p role="武将面板-属性" className="truncate font-mono text-[11.5px] text-dim" title={detail}>
         {detail}
       </p>
+
+      {hero.uniqueSkill ? (
+        <p role="武将详情-专属特技" className="text-[11px] leading-snug text-gold" title={uniqueSkillDetail(hero.uniqueSkill)}>
+          <b>{uniqueSkillName(hero.uniqueSkill)}</b>
+          {' · '}{uniqueSkillResidentText(hero.uniqueSkill)}
+          {' · '}{uniqueSkillConditionText(hero.uniqueSkill)}
+        </p>
+      ) : null}
 
       {hero.captive ? (
         <div role="武将面板-被俘" className="flex items-center justify-between gap-2 text-[11.5px]">

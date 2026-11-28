@@ -10,6 +10,7 @@ import { heroBattleBonus, rollHeroName, type HeroAttrs } from './hero';
 import { getTimeScale } from './time-scale';
 import { formationArmy, type FormationKind } from './army-formation';
 import type { HeroSpecialty } from './hero-specialty';
+import type { UniqueSkillView } from './hero-unique-skill';
 
 // ---- 数值（全部占位，上线前按校准结果与经济核对） ----
 
@@ -119,6 +120,8 @@ export function milestoneRewards(prevBest: number, newBest: number): { gold: num
 /** 参赛武将的快照（对战只看属性；名字用于战报展示） */
 export interface ArenaFighter {
   specialty?: HeroSpecialty | null;
+  /** 专属特技（v120，AISLG-272）：竞技场 / 将星塔里常驻部分满额生效，条件部分不触发 */
+  uniqueSkill?: UniqueSkillView | null;
   formation?: FormationKind;
   name: string;
   lead: number;
@@ -192,8 +195,16 @@ export function fightRound(
   // v105（AISLG-246）：走统一结算出口 resolveBattle——竞技场 / 将星塔也在「所有战斗按兵力
   // 占比对称折算战损」的范围内（只影响战报里的损失数，胜负判定不受影响）
   const result = resolveBattle(armyC, armyD, {
-    attackerHero: { atkPercent: bonusC.atkPercent, defPercent: bonusC.defPercent, specialty: challenger.specialty },
-    defenderHero: { atkPercent: bonusD.atkPercent, defPercent: bonusD.defPercent, specialty: defender.specialty },
+    // v120（AISLG-272）：唯一名将的专属特技在竞技场 / 将星塔里按满额算（不摊薄），
+    // 条件部分不触发——这里没有「战斗对象」（势力老巢 / 势力城 / 围城军 / 黄巾）可判
+    attackerHero: {
+      atkPercent: bonusC.atkPercent, defPercent: bonusC.defPercent, specialty: challenger.specialty,
+      uniqueSkill: challenger.uniqueSkill ?? null, uniqueSkillScale: 1, uniqueSkillTriggered: false,
+    },
+    defenderHero: {
+      atkPercent: bonusD.atkPercent, defPercent: bonusD.defPercent, specialty: defender.specialty,
+      uniqueSkill: defender.uniqueSkill ?? null, uniqueSkillScale: 1, uniqueSkillTriggered: false,
+    },
     rng,
   });
   return { challengerWon: result.attackerWon, result };

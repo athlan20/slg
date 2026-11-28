@@ -3,24 +3,21 @@
 // 酒馆候选按 refreshed_at 惰性刷新（读取时过期才重摇，无后台任务）；v104（AISLG-245）名将唯一性：
 // 29 名在野名将只到「同一账号不能有两个」（famous_heroes 主键 (name, owner_account_id) + ON CONFLICT），
 // 名城 / 黄巾 / 势力首领 16 名仍全服唯一（部分唯一索引 + 授予前先查）。培养相关的每日计数在 hero-growth-db.ts。
+// v120（AISLG-272）：行 → 视图的纯组装（heroView / buildFamousClaims 与属性读取）拆到 hero-view.ts。
 
 import pg from 'pg';
-import { scaledMs, scaledRate } from './time-scale';
+import { scaledMs } from './time-scale';
 import {
-  ALL_FAMOUS_HEROES,
-  HERO_LEVEL_MAX,
-  expForNextLevel,
   applyHeroExp,
   heroPointsPerLevel,
   famousSourceKey,
   famousSourceLabel,
   heroBattleBonus,
-  guardProductionPercent,
   normalHeroCap,
   recruitCost,
   rollFamousAttrs,
   rollNormalHero,
-  salaryPerHour,
+  rollUniqueFamousAttrs,
   TAVERN_CANDIDATE_COUNT,
   TAVERN_REFRESH_HOURS,
   FAMOUS_HERO_CAP,
@@ -28,15 +25,17 @@ import {
   type HeroAttrs,
   type HeroBattleBonus,
 } from './hero';
-import { heroDayIndex, GIFT_DAILY_LIMIT, RESET_DAILY_LIMIT, type TrainingTier } from './hero-growth';
-import { initialLoyalty, ransomCost } from './hero-loyalty';
-import { rollHeroSpecialty, SPECIALTY_RULES, type HeroSpecialty } from './hero-specialty';
-import type {
-  FamousClaimView,
-  HeroCandidateView,
-  HeroTrainingView,
-  HeroView,
-} from './protocol-hero';
+import { initialLoyalty } from './hero-loyalty';
+import { rollHeroSpecialty, type HeroSpecialty } from './hero-specialty';
+// v120（AISLG-272）：唯一名将专属特技——常驻部分 / 条件部分与战报的触发快照
+import { uniqueSkillConditionMet, uniqueSkillOf, uniqueSkillViewOf, type UniqueSkillFoe } from './hero-unique-skill';
+// v120（AISLG-272）：行 → 视图的纯组装拆到 hero-view.ts（本文件已接近 500 行上限），
+// 这里原名再导出，现有 import 与单测不用改。
+import { buildFamousClaims, heroAttrs, type FamousClaimRow, type WildTileRow } from './hero-view';
+
+export { buildFamousClaims, heroAttrs, heroBaseAttrs, heroView, usedToday } from './hero-view';
+export type { FamousClaimRow, WildTileRow } from './hero-view';
+import type { FamousClaimView, HeroCandidateView } from './protocol-hero';
 
 type Queryable = pg.Pool | pg.PoolClient;
 type Writer = pg.PoolClient;
@@ -79,64 +78,6 @@ export interface AccountHeroRow {
   captured_by: string | null;
   captured_until: Date | null;
   created_at: Date;
-}
-
-/** 武将的三项属性（规则函数入参形态） */
-export function heroAttrs(row: AccountHeroRow): HeroAttrs {
-  return { lead: row.lead, force: row.force, wit: row.wit };
-}
-
-/** 初始属性（洗点还原用） */
-export function heroBaseAttrs(row: AccountHeroRow): HeroAttrs {
-  return { lead: row.base_lead, force: row.base_force, wit: row.base_wit };
-}
-
-/** 今日已用次数（跨游戏日自动归零；day 为空表示从未使用） */
-export function usedToday(day: string | null, count: number, today: number): number {
-  return day !== null && Number(day) === today ? count : 0;
-}
-
-/** 行 → 视图（guardCityId / marchingMarchId 由调用方从占用关系查出后传入） */
-export function heroView(row: AccountHeroRow, guardCityId: string | null, marchingMarchId: string | null, now = new Date()): HeroView {
-  const attrs = heroAttrs(row);
-  const bonus = heroBattleBonus(attrs);
-  const today = heroDayIndex(now);
-  const training: HeroTrainingView | null =
-    row.train_until && row.train_tier && row.train_exp !== null
-      ? { tier: row.train_tier as TrainingTier, endsAt: row.train_until.toISOString(), exp: row.train_exp }
-      : null;
-  const specialty = row.famous ? null : row.specialty ?? null;
-  const rule = specialty ? SPECIALTY_RULES[specialty] : null;
-  return {
-    id: row.id,
-    name: row.name,
-    famous: row.famous,
-    specialty,
-    specialtyBonus: rule ? { atkPercent: rule.atkPercent, defPercent: rule.defPercent, siegeOnly: rule.siegeOnly ?? false } : null,
-    lead: row.lead,
-    force: row.force,
-    wit: row.wit,
-    level: row.level,
-    exp: row.exp,
-    expNext: row.level >= HERO_LEVEL_MAX ? 0 : expForNextLevel(row.level) - row.exp,
-    freePoints: row.free_points,
-    salaryPerHour: scaledRate(salaryPerHour(row.level, row.famous)),
-    arrears: row.arrears,
-    woundedUntil: row.wounded_until ? row.wounded_until.toISOString() : null,
-    training,
-    guardCityId,
-    marchingMarchId,
-    bonus: { atkPercent: bonus.atkPercent, defPercent: bonus.defPercent, leadCap: bonus.leadCap },
-    guardProductionPercent: guardProductionPercent(row.wit),
-    dailyLeft: {
-      gift: Math.max(0, GIFT_DAILY_LIMIT - usedToday(row.gift_day, row.gift_count, today)),
-      reset: Math.max(0, RESET_DAILY_LIMIT - usedToday(row.reset_day, row.reset_count, today)),
-    },
-    loyalty: row.loyalty,
-    captive: row.captured_by && row.captured_until
-      ? { capturedUntil: row.captured_until.toISOString(), ransomGold: ransomCost(row.level) }
-      : null,
-  };
 }
 
 /** 带忠诚度的武将（在野名将）是否处于被俘囚禁中（captured_by 与截止时刻都在） */
@@ -300,7 +241,9 @@ export async function grantFamousHero(
       return null;
     }
   }
-  const rolled = attrs ?? rollFamousAttrs(Math.random);
+  // v120（AISLG-272）：16 名唯一名将的统率随机 60–75（武力 / 智力仍 45–65）；在野名将三项仍 45–65
+  const rolled = attrs
+    ?? (uniqueSkillOf(def.name) ? rollUniqueFamousAttrs(Math.random) : rollFamousAttrs(Math.random));
   // v94（AISLG-228）：在野名将带忠诚度 100，名城 / 黄巾名将为 null
   const hero = await insertHero(client, accountId, { name: def.name, famous: true, ...rolled, loyalty: initialLoyalty(def.name) });
   // 不带冲突目标：主键 (name, owner_account_id)（本账号已有）与部分唯一索引（非在野名将已有）都覆盖
@@ -314,47 +257,6 @@ export async function grantFamousHero(
     return null;
   }
   return hero;
-}
-
-/** 名将归属的一行（已被获得的同一名将可能有多行：v104 起在野名将每账号一份） */
-export interface FamousClaimRow {
-  name: string;
-  /** 全服拥有该名将的账号数（1 = 唯一持有人；在野名将可多人各有一份） */
-  owner_count: number;
-  granted_at: Date;
-  username: string;
-}
-
-/** world_tiles 上带在野名将的一行（落位野地） */
-export interface WildTileRow {
-  wild_hero: string;
-  x: number;
-  y: number;
-  level: number;
-}
-
-/**
- * 名将归属视图的纯组装（loadFamousClaims 与单测共用）：
- * - 在野名将（v104）：不再显示单一持有人——ownerUsername 恒为 null，ownerCount 为全服拥有人数；
- *   只要已有 ≥ 1 人拥有就给出落位坐标（未被获得时 wildAt 为 null，避免一次接口调用就拿到全部藏身位置）。
- * - 名城 / 黄巾 / 首领 16 名：仍全服唯一，ownerUsername 为持有人（未被获得为 null）；没有落位坐标。
- */
-export function buildFamousClaims(claims: FamousClaimRow[], wildTiles: WildTileRow[]): FamousClaimView[] {
-  const owned = new Map(claims.map((row) => [row.name, row]));
-  const wildAt = new Map(wildTiles.map((row) => [row.wild_hero, row]));
-  return ALL_FAMOUS_HEROES.map((def) => {
-    const wild = def.source.kind === 'wild';
-    const claim = owned.get(def.name);
-    const tile = claim && wild ? wildAt.get(def.name) : undefined;
-    return {
-      name: def.name,
-      sourceLabel: famousSourceLabel(def.source),
-      ownerUsername: wild ? null : claim?.username ?? null,
-      ownerCount: claim?.owner_count ?? 0,
-      grantedAt: claim ? claim.granted_at.toISOString() : null,
-      wildAt: tile ? { x: tile.x, y: tile.y, level: tile.level } : null,
-    };
-  });
 }
 
 /**
@@ -391,13 +293,30 @@ export async function assignCityGuard(client: Writer, cityId: string, heroId: st
   await client.query(`UPDATE cities SET guard_hero_id = $2 WHERE id = $1`, [cityId, heroId]);
 }
 
-/** 战斗加成（Worker 结算用）：武将行 + 部队规模 → 引擎可用的加成；无武将为 null */
-export function battleBonusOf(row: AccountHeroRow | null, troopCount: number): HeroBattleBonus | null {
+/**
+ * 战斗加成（Worker 结算用）：武将行 + 部队规模 → 引擎可用的加成；无武将为 null。
+ * v120（AISLG-272）：唯一名将带专属特技——常驻部分总是生效，条件部分只在战斗对象是势力老巢 /
+ * 势力城 / 这家势力的围城军 / 黄巾（营地或老巢）时触发（foe 由各战斗出口给出；竞技场与将星塔
+ * 不传，不触发）。特技跟着武将走：被俘 / 转手后只看行里的 name，不另存状态。
+ */
+export function battleBonusOf(
+  row: AccountHeroRow | null,
+  troopCount: number,
+  foe?: UniqueSkillFoe | null,
+): HeroBattleBonus | null {
   if (!row) {
     return null;
   }
   const bonus = heroBattleBonus(heroAttrs(row), troopCount);
-  return { ...bonus, specialty: row.famous ? null : row.specialty ?? null, specialtyScale: bonus.scale };
+  const uniqueSkill = row.famous ? uniqueSkillOf(row.name) : null;
+  return {
+    ...bonus,
+    specialty: row.famous ? null : row.specialty ?? null,
+    specialtyScale: bonus.scale,
+    uniqueSkill: uniqueSkill ? uniqueSkillViewOf(row.name) : null,
+    uniqueSkillScale: bonus.scale,
+    uniqueSkillTriggered: uniqueSkillConditionMet(uniqueSkill, foe),
+  };
 }
 
 /** 战后经验与成长（v36，AISLG-116）：升级时三项属性自动成长（普通将 +1 / 名将 +2 每级） */

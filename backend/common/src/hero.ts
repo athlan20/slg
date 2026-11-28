@@ -17,6 +17,14 @@ export const HERO_ATTR_MAX = 40;
 /** 名将三项属性随机范围（比普通将高，但加成仍受 20% 封顶） */
 export const FAMOUS_ATTR_MIN = 45;
 export const FAMOUS_ATTR_MAX = 65;
+/**
+ * 唯一名将（16 名全服唯一）的统率随机范围（v120，AISLG-272）：比在野名将高——
+ * 统率决定多少兵能吃到加成、不受 20% 封顶限制，带大军时差距最实在；武力 / 智力仍是 45–65。
+ */
+export const UNIQUE_FAMOUS_LEAD_MIN = 60;
+export const UNIQUE_FAMOUS_LEAD_MAX = 75;
+/** 存量唯一名将的统率下限（v120 启动迁移抬到 max(当前, 60)，已分配的自由点数不动） */
+export const UNIQUE_FAMOUS_LEAD_FLOOR = 60;
 /** 酒馆候选刷新周期（基准小时，随全局时间缩放） */
 export const TAVERN_REFRESH_HOURS = 4;
 /** 每次刷新的候选数量 */
@@ -90,10 +98,22 @@ export function rollNormalHero(rng: () => number): { name: string } & HeroAttrs 
   };
 }
 
-/** 随机一名名将（三项各 45–65；名字由授予方指定；唯一性见 famous_heroes 主键） */
+/** 随机一名在野名将（三项各 45–65；名字由授予方指定；唯一性见 famous_heroes 主键） */
 export function rollFamousAttrs(rng: () => number): HeroAttrs {
   return {
     lead: rollAttr(rng, FAMOUS_ATTR_MIN, FAMOUS_ATTR_MAX),
+    force: rollAttr(rng, FAMOUS_ATTR_MIN, FAMOUS_ATTR_MAX),
+    wit: rollAttr(rng, FAMOUS_ATTR_MIN, FAMOUS_ATTR_MAX),
+  };
+}
+
+/**
+ * 随机一名唯一名将的属性（v120，AISLG-272）：统率 60–75、武力与智力仍 45–65。
+ * 只用于 16 名全服唯一的唯一名将（名城 8 / 黄巾 3 / 势力首领 5）；29 名在野名将仍走 rollFamousAttrs。
+ */
+export function rollUniqueFamousAttrs(rng: () => number): HeroAttrs {
+  return {
+    lead: rollAttr(rng, UNIQUE_FAMOUS_LEAD_MIN, UNIQUE_FAMOUS_LEAD_MAX),
     force: rollAttr(rng, FAMOUS_ATTR_MIN, FAMOUS_ATTR_MAX),
     wit: rollAttr(rng, FAMOUS_ATTR_MIN, FAMOUS_ATTR_MAX),
   };
@@ -113,6 +133,12 @@ export function salaryPerHour(level: number, famous: boolean): number {
 export interface HeroBattleBonus {
   specialty?: import('./hero-specialty').HeroSpecialty | null;
   specialtyScale?: number;
+  /** 唯一名将的专属特技（v120，AISLG-272）：只有 16 名唯一名将有值，在野名将 / 普通将为 null */
+  uniqueSkill?: import('./hero-unique-skill').UniqueSkillView | null;
+  /** 专属特技的统率摊薄系数（0..1，与 bonus.scale 同口径；竞技场 / 将星塔为 1） */
+  uniqueSkillScale?: number;
+  /** 专属特技的条件部分本场是否触发（按战斗对象判定；竞技场 / 将星塔恒为 false） */
+  uniqueSkillTriggered?: boolean;
   /** 全军攻击加成（百分数，已含统率摊薄与 20% 封顶） */
   atkPercent: number;
   /** 全军受到伤害减免（百分数，已含统率摊薄与 20% 封顶） */
