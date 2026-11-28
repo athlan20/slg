@@ -9,7 +9,7 @@
 //    - camp_power：v101 的单一「每营战力」（全服前 10 名合计 ÷ 15）。AISLG-247 起不再写入、也不再用，
 //      只留给迁移回填两个锚点与旧数据排查（旧行回填 G1 = G20 = camp_power，旧库行为不变）；
 //    - power_at：上次刷新锚点的时刻（24 小时刷新一次）；
-//    - last_battle_at：最后一次被玩家进攻的时刻（48 小时没人进攻恢复 1 营，从没被打过为 null）；
+//    - last_battle_at：最后一次被玩家进攻的时刻（24 小时没人进攻恢复 1 营，从没被打过为 null）；
 //    - destroyed_at / destroyed_by：本季灭亡时刻与最后一击的玩家（换季重建）。
 // 2) faction_contrib：每人打这家老巢累计歼灭的守军战力（贡献榜；灭亡时按名次发奖，换季清零）。
 // 老巢地块仍是 world_tiles 上 kind='wilderness'、level=0、带 faction_lair 标记的格：

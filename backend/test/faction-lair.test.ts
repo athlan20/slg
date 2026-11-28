@@ -1,6 +1,6 @@
 // 攻破老巢的纯规则（v101，AISLG-241；v106，AISLG-247 改为 20 营由弱到强；v121，AISLG-273 整体调弱）：
 // 20 营、两个锚点与营序号的战力公式、编成比例、歼灭奖励 / 声望、灭亡榜单（黄巾之乱同名次的 3 倍）、
-// 48 小时恢复、每天刷新后的残血比例。
+// 24 小时恢复、每天刷新后的残血比例。
 // 事务流程见 faction-lair-flow.test.ts（需 TEST_DATABASE_URL）。
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
@@ -167,30 +167,30 @@ describe('攻破老巢的纯规则（无需数据库）', () => {
     assert.deepEqual(factionLairScoutGarrison(null), {});
   });
 
-  test('48 小时没人进攻恢复 1 营（47 小时不恢复）：从最后一次战斗算起，从没打过不恢复，最多回到 20 营', () => {
+  test('24 小时没人进攻恢复 1 营（23 小时不恢复）：从最后一次战斗算起，从没打过不恢复，最多回到 20 营', () => {
     const now = new Date('2026-11-20T00:00:00Z');
     const hour = 60 * 60 * 1000;
     const idle = (hours: number): Date => new Date(now.getTime() - hours * hour);
     // 从没被打过：不恢复
     assert.equal(factionLairRecoveredCamps({ campsRemaining: 15, campsTotal: 20, lastBattleAt: null, now, recoverMs: FACTION_LAIR_RECOVER_MS }), 0);
-    // 基准时长就是 48 小时（AISLG-273 由 24 小时放慢）
-    assert.equal(FACTION_LAIR_RECOVER_MS, 48 * hour);
-    // 47 小时：还差一点，不恢复
-    assert.equal(factionLairRecoveredCamps({ campsRemaining: 15, campsTotal: 20, lastBattleAt: idle(47), now, recoverMs: FACTION_LAIR_RECOVER_MS }), 0);
-    // 满 48 小时：恢复 1 营
-    assert.equal(factionLairRecoveredCamps({ campsRemaining: 15, campsTotal: 20, lastBattleAt: idle(48), now, recoverMs: FACTION_LAIR_RECOVER_MS }), 1);
-    // 96 小时：恢复 2 营；但不超过总数
-    assert.equal(factionLairRecoveredCamps({ campsRemaining: 3, campsTotal: 20, lastBattleAt: idle(96), now, recoverMs: FACTION_LAIR_RECOVER_MS }), 2);
+    // 基准时长就是 24 小时（AISLG-273 确认保持不变）
+    assert.equal(FACTION_LAIR_RECOVER_MS, 24 * hour);
+    // 23 小时：还差一点，不恢复
+    assert.equal(factionLairRecoveredCamps({ campsRemaining: 15, campsTotal: 20, lastBattleAt: idle(23), now, recoverMs: FACTION_LAIR_RECOVER_MS }), 0);
+    // 满 24 小时：恢复 1 营
+    assert.equal(factionLairRecoveredCamps({ campsRemaining: 15, campsTotal: 20, lastBattleAt: idle(24), now, recoverMs: FACTION_LAIR_RECOVER_MS }), 1);
+    // 48 小时：恢复 2 营；但不超过总数
+    assert.equal(factionLairRecoveredCamps({ campsRemaining: 3, campsTotal: 20, lastBattleAt: idle(48), now, recoverMs: FACTION_LAIR_RECOVER_MS }), 2);
     assert.equal(factionLairRecoveredCamps({ campsRemaining: 19, campsTotal: 20, lastBattleAt: idle(480), now, recoverMs: FACTION_LAIR_RECOVER_MS }), 1);
     // 已满营：不恢复
     assert.equal(factionLairRecoveredCamps({ campsRemaining: 20, campsTotal: 20, lastBattleAt: idle(240), now, recoverMs: FACTION_LAIR_RECOVER_MS }), 0);
-    // 按时间缩放后的口径：倍速 2 时基准 48 小时 = 实时 24 小时（默认 recoverMs 走 factionLairRecoverMs）
+    // 按时间缩放后的口径：倍速 2 时基准 24 小时 = 实时 12 小时（默认 recoverMs 走 factionLairRecoverMs）
     setTimeScaleCache(2);
     try {
       const scaled = factionLairRecoverMs();
-      assert.equal(scaled, 24 * hour);
-      assert.equal(factionLairRecoveredCamps({ campsRemaining: 15, campsTotal: 20, lastBattleAt: idle(23), now }), 0);
-      assert.equal(factionLairRecoveredCamps({ campsRemaining: 15, campsTotal: 20, lastBattleAt: idle(24), now }), 1);
+      assert.equal(scaled, 12 * hour);
+      assert.equal(factionLairRecoveredCamps({ campsRemaining: 15, campsTotal: 20, lastBattleAt: idle(11), now }), 0);
+      assert.equal(factionLairRecoveredCamps({ campsRemaining: 15, campsTotal: 20, lastBattleAt: idle(12), now }), 1);
     } finally {
       setTimeScaleCache(1);
     }

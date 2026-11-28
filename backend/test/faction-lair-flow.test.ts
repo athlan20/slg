@@ -1,6 +1,6 @@
 // 攻破老巢的主流程（v101，AISLG-241，需 TEST_DATABASE_URL）：多名玩家连续进攻，从 20 营打到 0 营。
 // 覆盖需求第一节与第二节：首次进攻打输保留残血、歼灭奖励与 1% 声望照发；营清空进下一营、已清的营不回来；
-// 48 小时没人进攻恢复 1 营；灭亡时全服播报带最后一击玩家名、首领名将给最后一击的玩家、
+// 24 小时没人进攻恢复 1 营；灭亡时全服播报带最后一击玩家名、首领名将给最后一击的玩家、
 // 贡献榜按歼灭战力排名并按需求表发灭亡奖；之后老巢变废墟（视图标废墟、出征被拒、再打不战斗也不发奖）。
 // 灭亡的其余联动（势力城变回、围攻作废、袭击去旗号、范围不改归别家）见 faction-lair-destroy.test.ts。
 import assert from 'node:assert/strict';
@@ -104,19 +104,18 @@ describe('攻破老巢的主流程（需 TEST_DATABASE_URL）', { skip: dbUrl ? 
     assert.equal(afterWin?.camps_remaining, 19);
     assert.equal(afterWin?.remaining, null, '下一营是满营');
 
-    // 3) 连续 48 小时没人进攻 → 恢复 1 营、残血回满，总数不超过 20
-    // AISLG-273 起基准时长从 24 小时放慢到 48 小时，所以恢复到 49 小时才触发
+    // 3) 连续 24 小时没人进攻 → 恢复 1 营、残血回满，总数不超过 20
     assert.equal(
       factionLairRecoveredCamps({
         campsRemaining: afterWin?.camps_remaining ?? 0,
         campsTotal: 20,
         lastBattleAt: afterWin?.last_battle_at ?? null,
-        now: new Date((afterWin?.last_battle_at as Date).getTime() + 47 * HOUR),
+        now: new Date((afterWin?.last_battle_at as Date).getTime() + 23 * HOUR),
       }),
       0,
-      '47 小时还不恢复',
+      '23 小时还不恢复',
     );
-    const recoveredAt = new Date((afterWin?.last_battle_at as Date).getTime() + 49 * HOUR);
+    const recoveredAt = new Date((afterWin?.last_battle_at as Date).getTime() + 25 * HOUR);
     // AISLG-249：恢复函数返回逐家明细（调用方据此比对前后压制档），总恢复营数 = Σ 差值
     const recoveries = await recoverFactionLairs(fx.pool, recoveredAt);
     assert.equal(recoveries.length, 1, '这一轮只有被打过的那家恢复');

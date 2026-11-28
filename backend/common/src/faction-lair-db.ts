@@ -1,5 +1,5 @@
 // 攻破老巢的数据库读写（AISLG-241，v101；AISLG-247 起每营战力按营序号取梯度值；AISLG-273 整体调弱）：本季老巢战况、
-// 贡献榜、每天刷新两个战力锚点、48 小时无人进攻恢复 1 营。纯规则与数值在 faction-lair.ts，
+// 贡献榜、每天刷新两个战力锚点、24 小时无人进攻恢复 1 营。纯规则与数值在 faction-lair.ts，
 // 全服战力第 3 / 第 20 名的查询在 faction-lair-rank-db.ts。
 // 表结构见 faction-lair-schema.ts：faction_lairs / faction_contrib，都随换季清空。
 // 注意：战斗结算的事务在 worker/src/faction-lair-battle.ts，每日刷新与恢复由 Worker 的定时器调用，
@@ -157,7 +157,7 @@ export interface LairRecovery {
 }
 
 /**
- * 单行「48 小时没人进攻恢复 1 营」：返回更新后的行（不恢复则原样返回）。
+ * 单行「24 小时没人进攻恢复 1 营」：返回更新后的行（不恢复则原样返回）。
  * 战斗结算与定时器共用同一口径（faction-lair.ts 的 factionLairRecoveredCamps）。
  */
 export async function recoverLairRow(
@@ -198,7 +198,7 @@ export async function recoverLairRow(
 }
 
 /**
- * 连续 48 小时（随缩放）没人进攻的老巢恢复 1 营，当前营残血同时回满（总数不超过 20）。
+ * 连续 24 小时（随缩放）没人进攻的老巢恢复 1 营，当前营残血同时回满（总数不超过 20）。
  * 从没被打过的老巢不恢复。返回本轮的逐家明细（谁恢复了几营）——
  * 调用方据此比对前后压制档，换档时发全服播报（AISLG-249）；总恢复营数 = Σ (campsAfter − campsBefore)。
  */

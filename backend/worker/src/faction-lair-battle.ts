@@ -1,7 +1,7 @@
 // 打老巢的到达结算（AISLG-241，v101）：一次只打当前一营，走守城战（城墙减伤 50%）。
 // 需求第一节 / 第二节逐条：
 // - 当前营的守军打掉多少算多少，打输也保留残血（写法与 yt_camps 的 remaining / remaining_at 一致）；
-// - 这一营清空才进入下一营，已打掉的营不会回来（faction_lairs.camps_remaining 只减不增，48 小时无人进攻才恢复）；
+// - 这一营清空才进入下一营，已打掉的营不会回来（faction_lairs.camps_remaining 只减不增，24 小时无人进攻才恢复）；
 // - 歼灭奖励：每歼灭 1 点守军战力金币 4、四种资源各 20（AISLG-273 由 2 / 10 翻倍），直接入账到出征城、不占负重（打输也发，幸存为 0 也发）；
 // - 声望与世界地图其余战斗一致，歼灭多少战力得多少声望（AISLG-263，由 saveBattleReport 自动入账）；
 // - 记仇（v116，AISLG-264）：同一场歼灭战力同时累加这家对这名玩家的报复仇恨（faction_hatred，半衰期 3 天），
@@ -84,7 +84,7 @@ export async function resolveFactionLairBattle(
   if (!lair || lair.destroyed_at) {
     return { outcome: 'gone', killedPower: 0, reward: null, campsRemaining: null, reportId: null };
   }
-  // 2) 开打前先补一次「48 小时没人进攻恢复 1 营」（与定时器同口径）
+  // 2) 开打前先补一次「24 小时没人进攻恢复 1 营」（与定时器同口径）
   lair = await recoverLairRow(client, lair, args.now);
   const campsTotal = lair.camps_total || FACTION_LAIR_CAMPS;
   const campNo = factionLairCampNo(campsTotal, lair.camps_remaining);
@@ -153,7 +153,7 @@ export async function resolveFactionLairBattle(
   );
   const heroSettle = await settleMarchHero(client, march, result, notifies);
 
-  // 8) 写回老巢战况：打掉的营不会回来；打输保留残血；last_battle_at 供 48 小时恢复计时
+  // 8) 写回老巢战况：打掉的营不会回来；打输保留残血；last_battle_at 供 24 小时恢复计时
   let destroyed = false;
   let campsRemaining = lair.camps_remaining;
   if (result.attackerWon) {

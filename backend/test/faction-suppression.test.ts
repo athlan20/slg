@@ -350,9 +350,9 @@ describe('压制档在围攻 / 吞城 / 老巢里的实际取值（需 TEST_DATA
   });
 
   test('营恢复导致降档时也播一次，面板的 suppression 跟着降', async () => {
-    // 剩 5 营 = 已打掉 15 营 = 3 档；48 小时（AISLG-273 起，由 24 小时放慢）没人打恢复 1 营 → 6 营 = 2 档
+    // 剩 5 营 = 已打掉 15 营 = 3 档；一天没人打恢复 1 营 → 6 营 = 2 档
     await flow.pool.query(
-      `UPDATE faction_lairs SET camps_remaining = 5, remaining = NULL, last_battle_at = now() - interval '49 hours'
+      `UPDATE faction_lairs SET camps_remaining = 5, remaining = NULL, last_battle_at = now() - interval '25 hours'
        WHERE key = $1`,
       [NANMAN.key],
     );
@@ -360,7 +360,7 @@ describe('压制档在围攻 / 吞城 / 老巢里的实际取值（需 TEST_DATA
     assert.equal(viewBefore.factions.find((faction) => faction.key === NANMAN.key)?.suppression.level, 3);
 
     const tick = await runFactionLairTick(flow.pool, new Date());
-    assert.ok(tick.recovered >= 1, '48 小时没人进攻恢复 1 营');
+    assert.ok(tick.recovered >= 1, '24 小时没人进攻恢复 1 营');
     const row = await loadFactionLairRow(flow.pool, NANMAN.key);
     assert.equal(row?.camps_remaining, 6, '5 → 6 营');
     const viewAfter = await loadFactionView(flow.pool, flow.seasonStart, new Date());
