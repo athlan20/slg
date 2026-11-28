@@ -1,4 +1,4 @@
-// 野地掠夺按账号每日递减 + 战斗所得超出储量上限作废（v118，AISLG-270）。
+// 掠夺按账号每日递减（v118，AISLG-270；v122 AISLG-275 起野地与 NPC 城共用计数）+ 战斗所得超出储量上限作废。
 // 纯规则（倍数分档 / 打折 / 钳上限）不需要数据库；计数读写与 GET_STATE 的 plunderDaily
 // 需要真实 PostgreSQL：设置 TEST_DATABASE_URL（临时集群，测试在其中新建独立库），否则跳过。
 
@@ -19,7 +19,7 @@ import {
   scaleLoot,
 } from '../common/src/plunder';
 import { capLootByStorage, emptyResources, resourcesTotal } from '../common/src/loot-cap';
-import { consumeWildernessPlunder, loadPlunderDaily } from '../common/src/plunder-daily-db';
+import { consumePlunderDaily, loadPlunderDaily } from '../common/src/plunder-daily-db';
 import { insertAccountWithCity } from '../api/src/auth';
 import { ConnectionRegistry, type ConnInfo } from '../api/src/connections';
 import { handleMessage, type HandlerContext } from '../api/src/handlers';
@@ -183,19 +183,19 @@ describe('野地掠夺每日计数（需 TEST_DATABASE_URL）', { skip: dbUrl ? 
   test('每次成功野地掠夺 +1（本次倍数按第 N 次算），GET_STATE 的 plunderDaily 与实际次数一致', async () => {
     const { id } = await newAccount('count');
     const now = new Date();
-    const first = await inTx((client) => consumeWildernessPlunder(client, id, now));
+    const first = await inTx((client) => consumePlunderDaily(client, id, now));
     assert.equal(first.count, 1);
     assert.equal(first.lootPercent, 100);
-    const second = await inTx((client) => consumeWildernessPlunder(client, id, now));
+    const second = await inTx((client) => consumePlunderDaily(client, id, now));
     assert.equal(second.count, 2);
     assert.deepEqual((await loadPlunderDaily(pool, id, now)).count, 2);
     // 直接把计数推到门槛上，验证第 201 / 401 次的倍数（不必跑 200 次结算）
     await pool.query(`UPDATE accounts SET plunder_day_count = $2 WHERE id = $1`, [id, PLUNDER_DAILY_FULL_LIMIT]);
-    const boundary = await inTx((client) => consumeWildernessPlunder(client, id, now));
+    const boundary = await inTx((client) => consumePlunderDaily(client, id, now));
     assert.equal(boundary.count, 201);
     assert.equal(boundary.lootPercent, 50);
     await pool.query(`UPDATE accounts SET plunder_day_count = $2 WHERE id = $1`, [id, PLUNDER_DAILY_HALF_LIMIT]);
-    const tail = await inTx((client) => consumeWildernessPlunder(client, id, now));
+    const tail = await inTx((client) => consumePlunderDaily(client, id, now));
     assert.equal(tail.count, 401);
     assert.equal(tail.lootPercent, 20);
     const view = await loadPlunderDaily(pool, id, now);
@@ -208,7 +208,7 @@ describe('野地掠夺每日计数（需 TEST_DATABASE_URL）', { skip: dbUrl ? 
     // 造一条「昨天已经打了 400 次」的记录
     await pool.query(`UPDATE accounts SET plunder_day = $2, plunder_day_count = 400 WHERE id = $1`, [id, arenaDayIndex(now) - 1]);
     assert.equal((await loadPlunderDaily(pool, id, now)).count, 0, '跨日读出来是 0');
-    const used = await inTx((client) => consumeWildernessPlunder(client, id, now));
+    const used = await inTx((client) => consumePlunderDaily(client, id, now));
     assert.equal(used.count, 1);
     assert.equal(used.lootPercent, 100);
     assert.equal((await loadPlunderDaily(pool, id, now)).count, 1);
@@ -217,7 +217,7 @@ describe('野地掠夺每日计数（需 TEST_DATABASE_URL）', { skip: dbUrl ? 
   test('GET_STATE 带出账号级 plunderDaily（与计数一致）', async () => {
     const { id } = await newAccount('state');
     const now = new Date();
-    await inTx((client) => consumeWildernessPlunder(client, id, now));
+    await inTx((client) => consumePlunderDaily(client, id, now));
     const sent: ResponseFrame[] = [];
     const registry = new ConnectionRegistry();
     const conn: ConnInfo = {

@@ -1052,5 +1052,17 @@
  *   lootPercent / wasted（同上口径，缺省 = 100 / 无作废）。新列 accounts.plunder_day /
  *   accounts.plunder_day_count（只加列、有默认值，存量账号视为今天还没掠夺，不写数据迁移）。
  *   递增收益的提示见 GET_STATE 的 agentNote 与 protocol-doc-ops 的两条规则说明。
+ * v119 / v120 / v121：由并行需求占用（本分支 AISLG-275 只占 v122；合入 develop 时按实际条目替换，
+ *   见 docs/dev-test-workflow.md 的「固定冲突文件」）。
+ * v122（NPC 城掠夺与野地共用每日递减计数，AISLG-275；只改结算与文案，不增删字段、不写数据迁移）：
+ *   一、共用计数：每次**成功的掠夺**（打赢、目标不在 24 小时掠夺冷却内）都计 1 次，野地与 NPC 城
+ *   （普通 NPC 城，含名城的内城 / 城守阶段）记在同一个 accounts.plunder_day_count 里，按游戏日清零
+ *   （口径同 v118）。三档门槛与倍数不变：当天第 1~200 次 100%、第 201~400 次 50%、第 401 次起 20%；
+ *   打输、冷却内（收益为零）不计数。NPC 城库存按打折后的装车量扣减（打折后剩下的库存留在城里，
+ *   后面的人还能抢）。黄巾营地 / 首领、名城外城、五方势力老巢、PvP 掠夺、拦截缴获、占领 NPC 城
+ *   （occupy 拿库存）都不计数、不打折，与 v118 一致。
+ *   二、协议：GET_STATE 的 plunderDaily 字段不变（count / lootPercent / resetAt），含义改为
+ *   「野地 + NPC 城合计」；NPC 城掠夺的战报（kind='npc_city'）与 march_completed 的 plunder_won
+ *   事件现在也会带 lootPercent（低于 100 才写，与野地同一条补写路径）。
  */
-export const PROTOCOL_VERSION = 118;
+export const PROTOCOL_VERSION = 122;

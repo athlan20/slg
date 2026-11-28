@@ -1,4 +1,5 @@
-// 战利品相关的事件文字（v118，AISLG-270）：因仓库满作废的资源与野地掠夺的收益倍数。
+// 战利品相关的事件文字（v118，AISLG-270；v122 起野地与 NPC 城共用同一档递减）：
+// 因仓库满作废的资源与本次掠夺的收益倍数。
 // 独立成文件（mapping-world.ts 已超过单文件行数提醒线），只做拼装；
 // 文案取 PLUNDER_DAILY_COPY（按界面语言），数值全部来自服务端 detail。
 
@@ -27,7 +28,7 @@ export function lootWastedTail(detail: Record<string, unknown>): string {
   return text === '' ? '' : getCopy().PLUNDER_DAILY_COPY.wastedTail(text);
 }
 
-/** 野地掠夺收益打折的后缀（detail.lootPercent < 100 才有；其余战斗为 100 / 缺省） */
+/** 掠夺收益打折的后缀（detail.lootPercent < 100 才有，野地与 NPC 城都会出现；其余战斗为 100 / 缺省） */
 export function lootPercentTail(detail: Record<string, unknown>): string {
   const percent = Number(detail.lootPercent ?? 100);
   return Number.isFinite(percent) && percent < 100 ? getCopy().PLUNDER_DAILY_COPY.percentTail(percent) : '';
