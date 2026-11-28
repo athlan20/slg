@@ -48,7 +48,7 @@ export async function ensureFactions(client: pg.PoolClient): Promise<number> {
   if (!getFactionEnabled()) {
     return 0;
   }
-  // v101（AISLG-241）：本季的老巢战况行（20 营、每营战力下限 10,000）；幂等，已有的不重建
+  // v101（AISLG-241）：本季的老巢战况行（20 营、每营战力下限 3,000，AISLG-273 由 10,000 下调）；幂等，已有的不重建
   await ensureFactionLairs(client);
   let created = 0;
   for (const def of FACTIONS) {
@@ -286,7 +286,7 @@ export function isFactionLairTarget(tile: { faction_lair?: string | null } | nul
 /**
  * 这格老巢本季还能不能打 / 侦察（v101，AISLG-241）：false = 本季已灭亡的废墟（不能占领、不能再作为出征目标）。
  * 开关关闭时调用方本就不会走到这里。战况行不存在（本季中途打开开关、数据还没生成）按「未灭亡」处理，
- * 结算时 lockFactionLairRow 会补一行默认值（20 营、每营 10,000）。
+ * 结算时 lockFactionLairRow 会补一行默认值（20 营、每营 3,000）。
  */
 export async function factionLairAttackable(q: Queryable, key: string): Promise<boolean> {
   if (!getFactionEnabled()) {

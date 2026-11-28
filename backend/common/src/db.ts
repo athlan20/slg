@@ -27,6 +27,7 @@ import { FACILITY_SCHEMA_SQL } from './facility-schema';
 import { FACTION_SCHEMA_SQL } from './faction-schema';
 import { REDEEM_SCHEMA_SQL } from './redeem-schema';
 import { famousTenureMs } from './famous-tenure';
+import { migrateFactionLairAnchors } from './faction-lair-migrate';
 
 /** Worker 完成建造后通知 API 的 PostgreSQL 通道名 */
 export const NOTIFY_CHANNEL = 'slg_build_completed';
@@ -877,6 +878,9 @@ async function migrateDataOnce(client: pg.PoolClient): Promise<void> {
       await client.query(`UPDATE marches SET fog_recorded_at = now() WHERE resolved_at IS NOT NULL AND fog_recorded_at IS NULL`);
       await client.query(`INSERT INTO settings (key, value) VALUES ('fog_backfill_v92', '{"done": true}'::jsonb)`);
     }
+    // v121（AISLG-273）：老巢整体调弱——本季现存老巢的两个战力锚点按新公式重算并直接覆盖（唯一一次允许下调），
+    // 当前营残血按新旧满编比例换算；已灭亡的老巢不动。settings 标记防重复，幂等。
+    await migrateFactionLairAnchors(client);
     // v112（AISLG-260）：公告只留给人工发布——一次性撤回历史上游戏自动发的事件公告（剧本战场报名 / 开战提醒、
     // 赤壁风向预告）。只动 category='event' 且标题以「剧本战场「」或「赤壁战场：」开头的（软删除，记录保留）；
     // 势力启用与赛季预告是历史 system 公告，保持原样。用 settings 标记防重复（跑过一次不再动新发的公告，幂等）。
