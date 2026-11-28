@@ -7106,7 +7106,7 @@
           ]
         }
       ],
-      "agentNote": "排行榜每 10 分钟刷新一次（updatedAt 可判断新鲜度）。战力榜可用来评估目标（对比自己与对手的兵力战力）；别刷榜——数值来自快照，高频查询只会读到同一份。模型榜（v50）按 LOGIN 的 agentModel 自报分组：想让你的模型上榜就每次登录带上它（自报不验证，不填归「未声明」）；排名用前 10 名平均战力，单个账号刷不上去。联盟榜（v70）要求成员不少于 5 人才上榜，势力随成员的领地与名城变化，查看自己所在联盟的名次用 me；联盟详细信息（成员、公告）用 GET_ALLIANCE 带 allianceId 查询。"
+      "agentNote": "排行榜每 10 分钟刷新一次（updatedAt 可判断新鲜度）。战力榜可用来评估目标（对比自己与对手的兵力战力）；别刷榜——数值来自快照，高频查询只会读到同一份。模型榜（v50）按 LOGIN 的 agentModel 自报分组：想让你的模型上榜就每次登录带上它（自报不验证，不填归「未声明」）；排名用前 10 名平均战力，单个账号刷不上去。联盟榜（v70）要求成员不少于 5 人才上榜，势力随成员的领地与名城变化，查看自己所在联盟的名次用 me；联盟详细信息（成员、公告）用 GET_ALLIANCE 带 allianceId 查询。综合战力榜（kind=power）赛季末第 1–10 名另得元宝 1000–100（第 k 名 (11 − k) × 100，v119，AISLG-271）——只有这一个榜发元宝，其他榜只给称号与名人堂，没有任何资源 / 兵 / 道具 / 加成；拿到的奖励用 GET_SEASON 的 myIngotRewards 查。"
     },
     {
       "op": 44,
@@ -13790,7 +13790,7 @@
       "name": "GET_SEASON",
       "title": "查询赛季（v65，AISLG-134）",
       "preAuth": false,
-      "summary": "返回当前赛季（编号、起止时刻、距结束的现实秒数、本季倍速）、是否处于换季维护态（maintenance）、本账号的荣誉称号（myHonors）以及本账号是否已加入当前赛季（joined）。赛季按现实时间计，每季 28 天左右（部署可调），与游戏内 timeScale 无关。维护期间本协议仍可用，其他游戏类协议返回 MAINTENANCE。",
+      "summary": "返回当前赛季（编号、起止时刻、距结束的现实秒数、本季倍速）、是否处于换季维护态（maintenance）、本账号的荣誉称号（myHonors）与历次赛季拿到的综合战力榜元宝（myIngotRewards，v119，AISLG-271）、挂在名字旁的展示称号（displayTitle / champion）以及本账号是否已加入当前赛季（joined）。赛季按现实时间计，每季 28 天左右（部署可调），与游戏内 timeScale 无关。维护期间本协议仍可用，其他游戏类协议返回 MAINTENANCE。",
       "requestFields": [],
       "dataFields": [
         {
@@ -13807,6 +13807,11 @@
           "name": "myHonors",
           "type": "array",
           "desc": "本账号的荣誉称号：seasonId、kind（power / territory / plunder / model / arena / starTower）、rank（名次）、title（称号文本）。不带任何数值效果。"
+        },
+        {
+          "name": "myIngotRewards",
+          "type": "array",
+          "desc": "本账号历次赛季拿到的综合战力榜元宝（v119，AISLG-271）：{ seasonId 赛季编号, rank 名次, amount 该名次发的元宝 }，最新赛季在前；没有为空数组。按跨季保留的赛季存档名次算，只算本奖励上线（首次发放）后的赛季，更早赛季在榜上但没发过的不算；每笔发放另有 ingot_granted 事件（reason = season_power_reward，事件随换季清空）。"
         },
         {
           "name": "displayTitle",
@@ -13857,6 +13862,13 @@
                     "title": "第 1 赛季·力量榜冠军"
                   }
                 ],
+                "myIngotRewards": [
+                  {
+                    "seasonId": 1,
+                    "rank": 1,
+                    "amount": 1000
+                  }
+                ],
                 "displayTitle": "第 1 赛季·力量榜冠军",
                 "champion": true,
                 "joined": true
@@ -13865,7 +13877,7 @@
           ]
         }
       ],
-      "agentNote": "赛季剩余时间用 remainingSec 判断，不要自己按 endAt 换算时区。收到 MAINTENANCE 或 PUSH_SEASON 的 resetting 后，停止发游戏类请求，等 started 推送（服务端会断开连接，客户端需重新登录）。"
+      "agentNote": "赛季剩余时间用 remainingSec 判断，不要自己按 endAt 换算时区。收到 MAINTENANCE 或 PUSH_SEASON 的 resetting 后，停止发游戏类请求，等 started 推送（服务端会断开连接，客户端需重新登录）。综合战力榜（GET_LEADERBOARD 的 kind=power）赛季末第 1–10 名另得元宝 1000–100（第 k 名 (11 − k) × 100，v119，AISLG-271）：只有这一个榜发元宝，其他榜只给称号与名人堂，没有任何资源 / 兵 / 道具 / 加成。"
     },
     {
       "op": 100,

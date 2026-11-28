@@ -9,6 +9,7 @@ import {
   queryHallOfFame,
 } from '../../common/src/season-db';
 import { honorTitleOf, loadHonorTitle, loadHonorTitles } from '../../common/src/honor-title';
+import { loadSeasonPowerIngotRewards } from '../../common/src/season-ingot-reward';
 import { HALL_KINDS, type HallKind } from '../../common/src/protocol-season';
 import type { GetHallOfFameResponseData, GetSeasonResponseData } from '../../common/src/protocol-season';
 import type { ConnInfo } from './connections';
@@ -29,11 +30,13 @@ export async function handleGetSeason(
     respondError(ctx.registry, conn, op, seq, 'INTERNAL');
     return;
   }
-  const [maintenance, honors, honor, account] = await Promise.all([
+  const [maintenance, honors, honor, ingotRewards, account] = await Promise.all([
     getMaintenance(ctx.pool),
     getMyHonors(ctx.pool, accountId),
     // v119（AISLG-271）：本账号挂在名字旁边的展示称号与冠军标记（与聊天 / 排行榜 / 地块详情同一个值）
     loadHonorTitle(ctx.pool, accountId),
+    // v119（AISLG-271）：历次赛季拿到的综合战力榜元宝（从 INGOT_GRANTED 事件读，只列实际发过的赛季）
+    loadSeasonPowerIngotRewards(ctx.pool, accountId),
     ctx.pool.query(`SELECT season_id FROM accounts WHERE id = $1`, [accountId]),
   ]);
   const data: GetSeasonResponseData = {
@@ -48,6 +51,7 @@ export async function handleGetSeason(
     },
     maintenance: maintenance !== null,
     myHonors: honors,
+    myIngotRewards: ingotRewards,
     displayTitle: honor.displayTitle,
     champion: honor.champion,
     joined: account.rowCount ? account.rows[0].season_id !== null && Number(account.rows[0].season_id) === season.id : false,

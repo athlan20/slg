@@ -8,6 +8,7 @@ import {
   Op,
   type GetSeasonResponseData,
   type HonorView,
+  type IngotRewardView,
   type SeasonPushData,
 } from '../api/protocol';
 import { appStorage } from '../storage';
@@ -31,6 +32,8 @@ export interface SeasonSession {
   info: SeasonInfo | null;
   /** 我的荣誉称号（GET_SEASON） */
   honors: HonorView[];
+  /** 我的赛季元宝奖励（v119，AISLG-271；GET_SEASON 的 myIngotRewards）：综合战力榜前 10 名换季拿到的元宝 */
+  ingotRewards: IngotRewardView[];
   /** 我的展示称号与冠军标记（v119，AISLG-271；GET_SEASON）：没有称号时 displayTitle 为 null */
   honor: { displayTitle: string | null; champion: boolean };
   /** 全屏遮罩：换季维护中 / 新赛季开始待重连 / MAINTENANCE 等待重试 */
@@ -83,6 +86,7 @@ function markWarned(seasonId: number, stage: string): void {
 export function useSeasonSession(clientRef: MutableRefObject<ApiClient | null>, connected: boolean): SeasonSession {
   const [info, setInfo] = useState<SeasonInfo | null>(null);
   const [honors, setHonors] = useState<HonorView[]>([]);
+  const [ingotRewards, setIngotRewards] = useState<IngotRewardView[]>([]);
   const [honor, setHonor] = useState<{ displayTitle: string | null; champion: boolean }>({ displayTitle: null, champion: false });
   const [maintenance, setMaintenance] = useState(false);
   const [restarting, setRestarting] = useState(false);
@@ -107,6 +111,7 @@ export function useSeasonSession(clientRef: MutableRefObject<ApiClient | null>, 
       const data = res.data as unknown as GetSeasonResponseData;
       setInfo({ id: data.season.id, endsAt: data.season.endAt, name: data.season.name });
       setHonors(data.myHonors ?? []);
+      setIngotRewards(data.myIngotRewards ?? []);
       setHonor({ displayTitle: data.displayTitle ?? null, champion: data.champion === true });
       setMaintenance(data.maintenance === true);
     } catch {
@@ -164,6 +169,7 @@ export function useSeasonSession(clientRef: MutableRefObject<ApiClient | null>, 
     pendingRestartRef.current = false;
     setInfo(null);
     setHonors([]);
+    setIngotRewards([]);
     setHonor({ displayTitle: null, champion: false });
     setMaintenance(false);
     setRestarting(false);
@@ -198,6 +204,7 @@ export function useSeasonSession(clientRef: MutableRefObject<ApiClient | null>, 
   return {
     info,
     honors,
+    ingotRewards,
     honor,
     masked: maintenance || restarting || retryAt !== null,
     maintenance,

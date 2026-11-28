@@ -218,6 +218,7 @@ export const LEADERBOARD_EN = {
   modelTop: (username: string, value: number) => `Top: ${username} · ${value}`,
   rewardLine: (seasonId: number, board: string) =>
     `Season ${seasonId} #1: ${board} Champion title; #2 and #3: Runner-up / Third Place titles; top 50 enter the Hall of Fame`,
+  rewardLineIngot: '#1–10: 1000–100 ingots',
   rewardLineModel: (seasonId: number) => `Season ${seasonId} #1: Model Champion title; top 50 enter the Hall of Fame`,
   rewardLineAlliance: 'Top 3 enter the Hall of Fame (the alliance board gives no titles)',
   seasonRemainDays: (days: number, hours: number) => `Season ends in ${days}d ${hours}h`,

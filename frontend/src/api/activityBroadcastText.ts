@@ -115,7 +115,7 @@ export function activityBroadcastText(view: { type: string; detail: Record<strin
       const stageKey = String(detail.stage ?? '');
       const stage = SEASON_COPY.broadcastEndingStage[stageKey] ?? '';
       const text = SEASON_COPY.broadcastEnding(Number(detail.seasonId ?? 0), stage, clockOf(detail.endAt));
-      // v119（AISLG-271）：T-3d / T-1d 两档末尾补一句奖励说明（只有称号与名人堂，不带数值奖励）
+      // v119（AISLG-271）：T-3d / T-1d 两档末尾补一句奖励说明（称号 + 综合战力前 10 的元宝 + 名人堂）
       if (stageKey !== 'T-3d' && stageKey !== 'T-1d') {
         return text;
       }

@@ -1,6 +1,8 @@
 // 排行榜奖励说明 + 赛季倒计时（v119，AISLG-271）：每个榜种页签顶部一行，说明本季各榜的称号 / 名人堂奖励；
 // 右侧显示距本季结束的剩余时间（取 GET_SEASON 的结束时刻，按现实时间，不受 timeScale 影响）。
-// 整行固定一行高度、内容溢出即截断：排行榜弹窗的高度不能出现垂直滚动（沿用名人堂分页的约束）。
+// 综合战力页签另追加一句「第 1–10 名：1000–100 元宝」（v119 的第二版：全季唯一的数值奖励）。
+// 整行最多两行高度（line-clamp-2）、右侧倒计时不换行：排行榜弹窗的高度不能出现垂直滚动（沿用名人堂分页的约束）——
+// 加上元宝那句后中文文案在 640px 弹窗里一行放不下，允许换到第二行，但不会把弹窗撑出滚动条。
 // 榜名用**实际发称号的榜名**（力量榜 / 领土榜 / 掠夺榜 / 爵位榜 / 竞技场 / 将星塔 / 探索榜，见
 // backend/worker/src/season-archive.ts 的 writeHonors），不跟页签的榜名混用（页签叫「综合战力」等）。
 
@@ -54,6 +56,10 @@ export function LeaderboardRewardLine({ kind, seasonId, endsAt, lang }: Leaderbo
   } else {
     const board = (lang === 'en' ? HONOR_BOARD_EN : HONOR_BOARD_ZH)[kind] ?? '';
     reward = seasonId === null ? '' : LB.rewardLine(seasonId, board);
+    // 只有综合战力榜送元宝（v119，AISLG-271）：追加在称号 / 名人堂那句之后
+    if (kind === 'power' && reward) {
+      reward = `${reward}${lang === 'en' ? '; ' : '；'}${LB.rewardLineIngot}`;
+    }
   }
 
   let remainText = '';
@@ -74,8 +80,8 @@ export function LeaderboardRewardLine({ kind, seasonId, endsAt, lang }: Leaderbo
   }
 
   return (
-    <div role="排行榜-奖励说明行" className="flex shrink-0 items-baseline gap-2 pl-1 text-[11.5px] leading-4">
-      <span role="排行榜-奖励说明" title={reward} className="min-w-0 flex-1 truncate text-dim">
+    <div role="排行榜-奖励说明行" className="flex shrink-0 items-start gap-2 pl-1 text-[11.5px] leading-4">
+      <span role="排行榜-奖励说明" title={reward} className="line-clamp-2 min-w-0 flex-1 text-dim">
         {reward}
       </span>
       <span role="排行榜-赛季倒计时" className="shrink-0 whitespace-nowrap text-faint">

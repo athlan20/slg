@@ -14,7 +14,7 @@ import { Modal } from './ui/Modal';
 import { PagedList } from './ui/PagedList';
 import { HallOfFameView } from './HallOfFameView';
 import { AllianceBoardDetail, AllianceBoardList } from './AllianceLeaderboard';
-import { LEADERBOARD_KINDS, type HonorView, type LeaderboardKind, type LeaderboardView } from '../api/protocol';
+import { LEADERBOARD_KINDS, type HonorView, type IngotRewardView, type LeaderboardKind, type LeaderboardView } from '../api/protocol';
 import type { HallOfFameSession } from '../state/hallOfFame';
 import type { AllianceSession } from '../state/allianceSession';
 import { formatReportTime } from '../api/mapping';
@@ -37,6 +37,8 @@ interface LeaderboardModalProps {
   /** 名人堂会话（v65）与我的荣誉（GET_SEASON） */
   hall: HallOfFameSession;
   honors: HonorView[];
+  /** 我的赛季元宝奖励（v119，AISLG-271；GET_SEASON 的 myIngotRewards） */
+  ingotRewards: IngotRewardView[];
   /** 联盟切片（联盟榜点开联盟时的公开信息与申请） */
   alliance: AllianceSession;
   /** 当前赛季（v119，AISLG-271：奖励说明里的赛季号与倒计时取它）；未登录 / 还没拿到为 null */
@@ -45,7 +47,7 @@ interface LeaderboardModalProps {
 
 type BoardMode = 'live' | 'hall';
 
-export function LeaderboardModal({ view, loading, onClose, onSelectKind, hall, honors, alliance, season }: LeaderboardModalProps) {
+export function LeaderboardModal({ view, loading, onClose, onSelectKind, hall, honors, ingotRewards, alliance, season }: LeaderboardModalProps) {
   const copy = useCopy();
   const { COPY, HALL_COPY, ALLIANCE_COPY } = copy;
   const [mode, setMode] = useState<BoardMode>('live');
@@ -88,7 +90,7 @@ export function LeaderboardModal({ view, loading, onClose, onSelectKind, hall, h
         ))}
       </div>
       {mode === 'hall' ? (
-        <HallOfFameView hall={hall} honors={honors} />
+        <HallOfFameView hall={hall} honors={honors} ingotRewards={ingotRewards} />
       ) : (
         <>
         <div role="排行榜弹窗-榜切换" className="flex shrink-0 items-center gap-1">

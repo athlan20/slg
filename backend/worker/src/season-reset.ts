@@ -1,7 +1,7 @@
 // 换季重置引擎（AISLG-134，docs/season-system.md §2.5）。由 season-tick.ts 在 end_at 到点时调用。
 // 流程：① 进维护态（独立事务先提交，API 立即拦截游戏请求）→ ② 强制刷新榜单 → ③ 单事务：存档、清表、
-// 重置账号赛季字段、按新种子重建世界与名城 / 野外名将 / 竞技场 NPC、旧赛季收尾、新赛季开局、清维护态 →
-// ④ 提交后推送 season_started 与 maintenance_off。③ 任一步失败整体回滚（旧世界原样保留），finally 里清维护态。
+// 重置账号赛季字段、发综合战力榜元宝、按新种子重建世界与名城 / 野外名将 / 竞技场 NPC、旧赛季收尾、新赛季开局、
+// 清维护态 → ④ 提交后推送 season_started 与 maintenance_off。③ 任一步失败整体回滚（旧世界原样保留），finally 里清维护态。
 import type pg from 'pg';
 import { RESET_TABLES } from '../../common/src/season-tables';
 import { insertSeason } from '../../common/src/season-insert';
@@ -20,6 +20,7 @@ import { ensureArenaNpcs, lockArena } from '../../common/src/arena-db';
 import { refreshTimeScale } from '../../common/src/time-scale';
 import { refreshLeaderboards } from './leaderboard-tick';
 import { archiveSeason } from './season-archive';
+import { grantSeasonPowerIngotRewards } from './season-ingot-reward';
 import { drainWorkerJobs, setSeasonResetting } from './season-busy';
 
 /** 换季事务级咨询锁（docs/season-system.md §2.5 第 1 步） */
@@ -137,6 +138,10 @@ export async function runSeasonReset(pool: pg.Pool, options: SeasonResetOptions 
          SET season_id = NULL, plunder_total = 0, prestige = 0, nobility = 0, newbie_until = NULL,
              self_truce_until = NULL, self_truce_used_at = NULL, last_online_at = NULL, gift = 0`,
       );
+      // 综合战力榜前 10 名换季送元宝（v119，AISLG-271）：同一事务、同一个归档名次快照（season_archives，
+      // 不在清表之列）。必须放在 TRUNCATE 之后——`events` 在 RESET_TABLES 里，发放要写 INGOT_GRANTED 事件，
+      // 写在清表之前会被同一事务的清表抹掉（玩家看不到奖励事件，防重复也查不到凭据）。
+      await grantSeasonPowerIngotRewards(client, old.id);
       await enter('world');
       const seed = nextWorldSeed(old.seed);
       await insertWorldTiles(client, generateWorldTiles(seed));

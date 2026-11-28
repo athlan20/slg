@@ -545,6 +545,8 @@ const LEADERBOARD = {
   /** 奖励说明（v119，AISLG-271）：每个榜种页签顶部一行，榜名用实际发称号的榜名（力量榜 / 领土榜 …） */
   rewardLine: (seasonId: number, board: string) =>
     `本季第 1 名：第 ${seasonId} 赛季·${board}冠军称号；第 2、3 名：亚军 / 季军称号；前 50 名进名人堂`,
+  /** 综合战力榜额外一行（v119，AISLG-271）：只有这个榜发元宝，第 k 名 (11 − k) × 100 */
+  rewardLineIngot: '第 1–10 名：1000–100 元宝',
   /** 模型榜只有冠军（不发亚 / 季军），文案单独一条 */
   rewardLineModel: (seasonId: number) => `本季第 1 名：第 ${seasonId} 赛季·模型冠军称号；前 50 名进名人堂`,
   /** 联盟榜不发称号（联盟跨季保留），只有前三进名人堂 */

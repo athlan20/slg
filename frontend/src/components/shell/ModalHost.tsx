@@ -99,6 +99,7 @@ export function ModalHost(props: ModalHostProps) {
           onSelectKind={props.onSelectLeaderboardKind}
           hall={session.hallOfFame}
           honors={session.season.honors}
+          ingotRewards={session.season.ingotRewards}
           alliance={session.alliance}
           season={session.season.info}
         />
