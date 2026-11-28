@@ -114,6 +114,10 @@ season_honors(              -- 荣誉称号
 ### 3.3 荣誉
 各榜第 1 名 → 称号“第 N 赛季·力量榜冠军”等；2–3 名 → “亚军/季军”；模型榜第 1 的模型，该模型下本季得分最高的玩家获“模型冠军”。称号写入 `season_honors`，在个人信息里展示（`GET_SEASON` 响应的 `myHonors`），不加任何数值效果。
 
+**展示称号（v119，AISLG-271）**：称号不再只有本人看得到，挂到名字旁边对外可见。每个账号只挂 1 个，自动挑选、不提供手动设置 / 隐藏：先比名次（冠军 > 亚军 > 季军 > 模型冠军），名次相同取赛季号大的，再相同按榜种固定顺序（力量、领土、掠夺、竞技场、将星塔、联盟、模型，探索与洛阳等其余榜种排在其后）。实现见 `backend/common/src/honor-title.ts`：`pickHonorTitle` 是纯规则，`loadHonorTitles` 批量查 `season_honors`，地图的地块查询用 `honorTitleJoinSql` 在同一条 SQL 里取（不新增表 / 列，称号跨季保留，`season_honors` 不在 `RESET_TABLES` 里）。
+下发的字段是 `displayTitle`（称号原文，没有称号为 `null`）与 `champion`（有任意一个 `rank = 1` 的称号就是 `true`，亚军 / 季军不算）：聊天（`ChatPlayerView`）、排行榜条目、名人堂条目、地图 / `GET_TILE` 的占领者（另带 `mainCity`）、`GET_SEASON` 都带。迷雾：已探索但不在实时视野内的地块恒为 `null` / `false`（看不到占领者就不给）。
+界面：名字后面跟一个小标签「〔第 N 季·力量榜冠军〕」（窄屏只留「冠军」，悬停看全称）；有冠军称号的账号名字显示为金色（颜色 token `--champion`，四套皮肤各自调过对比度），其**主城**格子加金色描边（分城不描）。全部只是外观，没有任何数值奖励。
+
 ## 4. 预告与通知
 
 阶段（以现实时间距 `end_at`）：`T-3d`、`T-1d`、`T-1h`、`T-10m`。Worker 每 5 秒检查一次（AISLG-208 起节流），到点且 `notified_stages` 里没有则：
@@ -124,6 +128,8 @@ season_honors(              -- 荣誉称号
 - 把阶段写进 `notified_stages`。
 
 换季中推 `phase:'resetting'`（进入维护态时）、`phase:'started'`（新赛季开始时）。离线的 Agent 下次连上用 `GET_SEASON` 查到。
+
+**T-3d / T-1d 两档**的 `season_ending` 文案末尾还要带一句“各榜前 3 名将获得本季称号，前 50 名进名人堂”（v119，AISLG-271，中英文都加；`detail` 结构不变，文案在前端 `frontend/src/api/activityBroadcastText.ts` 拼）。
 
 预告文案里要带一句“礼金将随换季清零”（AISLG-221）：前端换季预告弹窗（`换季预告弹窗`）的正文已带上这句，英文版同步。礼金规则见 `backend/common/src/gift.ts`：每季开始发 1000，换季清零，不能转让。
 道具背包（AISLG-222）：礼金买的 / 任务发放的道具与礼金同口径，换季作废；元宝（AISLG-251，付费货币）买的道具**换季保留**——`user_items.paid_count` 记其中多少张是元宝买的，换季时 `user_items` 只做 `SET count = paid_count`、删掉 `count = 0` 的行（表本身在 `KEEP_TABLES`），`accounts.ingot` 换季不清零。道具配置见 `backend/common/src/items.ts`。

@@ -41,6 +41,14 @@ export interface TileOwnerView {
   /** 占领者爵位（v76，AISLG-197）：序号与名称 */
   nobility: number;
   nobilityName: string;
+  /** 展示称号（v119，AISLG-271）：该账号自动挑选的 1 个称号原文（如「第 1 赛季·力量榜冠军」），
+   *  没有称号为 null；已探索但不在实时视野内的格恒为 null（动态信息） */
+  displayTitle: string | null;
+  /** 该账号是否有任意一个冠军称号（v119；亚军 / 季军不算）。前端据此标金色名字与主城金色描边 */
+  champion: boolean;
+  /** 这座城是否为该账号的主城（v119，AISLG-271）：主城 = 账号最早创建的城；野地 / NPC 城的占领者视图没有此概念。
+   *  冠军的金色描边只画主城，分城不描；已探索但不在实时视野内的格为 false */
+  mainCity: boolean;
   /** 占领者与请求账号同属一个联盟（v67，AISLG-182）：盟友的地块不能攻击 / 侦察，地图单独着色；自己的地块与未入盟时为 false */
   ally: boolean;
   /** 与占领者的关系（v77，AISLG-195）：self 自己 / ally 同盟 / friendly 友盟 / hostile 敌对 / neutral 其他 */

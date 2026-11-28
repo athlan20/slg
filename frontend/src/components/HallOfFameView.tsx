@@ -9,6 +9,7 @@ import { useCopy } from '../i18n/bundle';
 import type { HallOfFameSession } from '../state/hallOfFame';
 import { tName } from '../i18n/names';
 import { PagedList } from './ui/PagedList';
+import { HonorTag, championNameClass } from './ui/HonorTag';
 
 // role 定位值取静态中文（与排行榜弹窗一致：role 不随界面语言变）
 const KIND_ROLE_ZH: Record<HallKind, string> = {
@@ -36,7 +37,8 @@ export function HallOfFameView({ hall, honors }: HallOfFameViewProps) {
   const kindLabel = (kind: HallKind): string => COPY.kinds[kind] ?? kind;
   const valueColumn = isModel ? COPY.modelValueColumn : kindLabel(hall.kind);
   const noSeasons = hall.loaded && !hall.loading && !hall.error && hall.seasons.length === 0;
-  const honorsText = honors.length > 0 ? honors.map((honor) => honor.title).join(' · ') : SEASON_COPY.honorsNone;
+  // 称号原文是中文（「第 1 赛季·力量榜冠军」）：英文界面按 i18n/names.ts 的同一套对照翻译
+  const honorsText = honors.length > 0 ? honors.map((honor) => tName(honor.title)).join(' · ') : SEASON_COPY.honorsNone;
 
   return (
     <div role="排行榜-名人堂" className="flex min-h-0 flex-1 flex-col gap-2">
@@ -148,7 +150,9 @@ export function HallOfFameView({ hall, honors }: HallOfFameViewProps) {
                 <div role="排行榜-名人堂-条目" className={`${ROW_GRID} border-t border-line-soft px-1 py-1 text-[13px] text-dim`}>
                   <span className="font-mono">{entry.rank}</span>
                   <span className="min-w-0 truncate">
-                    <span className="text-fg">{entry.username}</span>
+                    <span className={championNameClass(entry.champion) || 'text-fg'}>{entry.username}</span>
+                    {/* v119（AISLG-271）：称号挂在名字旁 */}
+                    <HonorTag role="排行榜-名人堂-条目称号" title={entry.displayTitle} className="ml-1.5" />
                     <span className="ml-1.5 text-faint">{tName(entry.cityName ?? '')}</span>
                     {entry.agentModel ? (
                       <span className="tag ml-1.5" title={COPY.modelRule}>

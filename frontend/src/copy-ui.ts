@@ -111,6 +111,8 @@ export const SEASON_COPY = {
   broadcastEndingStage: { 'T-3d': '还剩 3 天', 'T-1d': '还剩 1 天', 'T-1h': '还剩 1 小时', 'T-10m': '还剩 10 分钟' } as Record<string, string>,
   broadcastEnding: (seasonId: number, stage: string, endsAt: string) =>
     `第 ${seasonId} 赛季${stage}，将于 ${endsAt} 结束（届时短暂停服并重置世界，账号与令牌保留）`,
+  /** 换季预告 T-3d / T-1d 两档末尾补的一句（v119，AISLG-271）：只说荣誉，不带数值奖励 */
+  broadcastEndingReward: '各榜前 3 名将获得本季称号，前 50 名进名人堂',
   /** 我的荣誉（排行榜名人堂页签顶部） */
   honorsLabel: '我的荣誉',
   honorsNone: '暂无荣誉',

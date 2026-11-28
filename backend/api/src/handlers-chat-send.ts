@@ -22,6 +22,7 @@ import type { ConnInfo, ConnectionRegistry } from './connections';
 import * as db from './chat-db';
 import { CHAT_CARD_UNEXPLORED, buildChatCard } from './chat-cards';
 import { loadNobilityIndexes } from '../../common/src/nobility-db';
+import { loadHonorTitles } from '../../common/src/honor-title';
 import { bannedWordFilter, type BannedWordFilter } from './chat-words';
 import { chatMessageView } from './chat-view';
 import { isUuid, normalizeChatText, readCardRequest, readChannel } from './chat-validate';
@@ -161,7 +162,12 @@ async function sendInTransaction(
       card,
       reportDetail,
     });
-    const nobility = await loadNobilityIndexes(client, [accountId, recipientId].filter((id): id is string => Boolean(id)));
+    const peers = [accountId, recipientId].filter((id): id is string => Boolean(id));
+    const [nobility, honors] = await Promise.all([
+      loadNobilityIndexes(client, peers),
+      // v119（AISLG-271）：发送人 / 收件人的展示称号（与自己刚发出的这条消息一起回给客户端）
+      loadHonorTitles(client, peers),
+    ]);
     await client.query('COMMIT');
     const message = chatMessageView(
       {
@@ -178,6 +184,7 @@ async function sendInTransaction(
       },
       filter,
       nobility,
+      honors,
     );
     return { ok: true, message, recipientId, allianceId };
   } catch (err) {
@@ -259,8 +266,9 @@ export async function pushAllianceMessage(
   if (!row || row.channel !== 'alliance') {
     return;
   }
-  const nobility = await loadNobilityIndexes(pool, [row.sender_id].filter((id): id is string => Boolean(id)));
-  await deliverToAlliance(pool, registry, allianceId, chatMessageView(row, bannedWordFilter(), nobility), row.sender_id);
+  const senders = [row.sender_id].filter((id): id is string => Boolean(id));
+  const [nobility, honors] = await Promise.all([loadNobilityIndexes(pool, senders), loadHonorTitles(pool, senders)]);
+  await deliverToAlliance(pool, registry, allianceId, chatMessageView(row, bannedWordFilter(), nobility, honors), row.sender_id);
 }
 
 function maybePrune(ctx: HandlerContext): void {

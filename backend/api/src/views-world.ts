@@ -32,6 +32,7 @@ import { loadTileArmy, type TileRow } from '../../common/src/world-db';
 import { facilityBuildingView, loadFacility, tileFacilityView } from '../../common/src/facility-db';
 import { factionDefOf } from '../../common/src/faction';
 import { getFactionEnabled } from '../../common/src/faction-config';
+import { honorTitleJoinSql } from '../../common/src/honor-title';
 import {
   TERRAIN_INFO,
   npcStockTierOf,
@@ -50,6 +51,11 @@ interface TileQueryRow extends TileRow {
   owner_can_assist?: boolean | null;
   owner_username: string | null;
   owner_nobility?: number | null;
+  /** 展示称号与冠军标记（v119，AISLG-271）：行军 honorTitleJoinSql 的联表值 */
+  owner_display_title?: string | null;
+  owner_champion?: boolean | null;
+  /** 城池格是否为该账号的主城（v119）：建城时刻 = 账号最早建城时刻 */
+  owner_is_main_city?: boolean | null;
   owner_relation?: string | null;
   owner_city_name: string | null;
   garrison: number | null;
@@ -100,6 +106,8 @@ interface TileQueryRow extends TileRow {
 const TILE_SELECT = `
   SELECT wt.x, wt.y, wt.terrain, wt.kind, wt.level, wt.owner_city_id, wt.npc, wt.plundered_at,
          c.account_id AS owner_account_id, a.username AS owner_username, a.nobility AS owner_nobility, c.name AS owner_city_name,
+         honor_title.owner_display_title, COALESCE(honor_champion.owner_champion, false) AS owner_champion,
+         (c.created_at IS NOT NULL AND c.created_at = om.first_created) AS owner_is_main_city,
          (am_me.alliance_id IS NOT NULL AND am_me.alliance_id = am_o.alliance_id AND c.account_id <> $1) AS owner_is_ally,
          (c.account_id <> $1 AND ((am_me.alliance_id IS NOT NULL AND am_me.alliance_id = am_o.alliance_id) OR r.relation = 'friendly')) AS owner_can_assist,
          CASE
@@ -143,6 +151,7 @@ const TILE_SELECT = `
   LEFT JOIN yt_camps yc ON yc.x = wt.x AND yc.y = wt.y AND yc.status = 'active'
   LEFT JOIN wilderness_facilities wf ON wf.x = wt.x AND wf.y = wt.y
   LEFT JOIN faction_lairs fl ON fl.key = wt.faction_lair
+  ${honorTitleJoinSql('c.account_id')}
 `;
 
 function ownerRelationOf(value: string | null | undefined, ownerAccountId: string, requesterAccountId?: string): TileOwnerView['relation'] {
@@ -269,6 +278,10 @@ export function tileView(row: TileQueryRow, requesterAccountId?: string): TileVi
       cityName: row.owner_city_name,
       nobility: Math.max(0, Number(row.owner_nobility ?? 0)),
       nobilityName: nobilityName(Number(row.owner_nobility ?? 0)),
+      // v119（AISLG-271）：展示称号 / 冠军标记 / 是否主城（冠军主城画金色描边）
+      displayTitle: row.owner_display_title ?? null,
+      champion: row.owner_champion === true,
+      mainCity: row.owner_is_main_city === true,
       ally: row.owner_is_ally === true,
       relation: ownerRelationOf(row.owner_relation, row.owner_account_id, requesterAccountId),
       canAssist: row.owner_can_assist === true,

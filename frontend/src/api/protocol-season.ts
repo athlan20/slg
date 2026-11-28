@@ -32,6 +32,10 @@ export interface GetSeasonResponseData {
   /** 是否处于换季维护态 */
   maintenance: boolean;
   myHonors: HonorView[];
+  /** 本账号的展示称号（v119，AISLG-271）：没有称号为 null */
+  displayTitle: string | null;
+  /** 有任意一个冠军称号（v119；亚军 / 季军不算） */
+  champion: boolean;
   /** 本账号是否已加入当前赛季（否则下次登录时惰性加入，见 docs/season-system.md §2.2） */
   joined: boolean;
 }
@@ -48,6 +52,10 @@ export interface HallEntryView {
   allianceId: string | null;
   allianceName: string | null;
   memberCount: number | null;
+  /** 展示称号（v119，AISLG-271）：没有称号 / 无账号为 null */
+  displayTitle: string | null;
+  /** 有任意一个冠军称号（v119）；亚军 / 季军不算 */
+  champion: boolean;
 }
 
 /** 名人堂模型榜条目（season_archive_models 的一行，口径同 ModelLeaderboardEntryView） */

@@ -31,6 +31,8 @@ export interface SeasonSession {
   info: SeasonInfo | null;
   /** 我的荣誉称号（GET_SEASON） */
   honors: HonorView[];
+  /** 我的展示称号与冠军标记（v119，AISLG-271；GET_SEASON）：没有称号时 displayTitle 为 null */
+  honor: { displayTitle: string | null; champion: boolean };
   /** 全屏遮罩：换季维护中 / 新赛季开始待重连 / MAINTENANCE 等待重试 */
   masked: boolean;
   /** 服务端处于换季维护态（resetting 推送或 GET_SEASON.maintenance） */
@@ -81,6 +83,7 @@ function markWarned(seasonId: number, stage: string): void {
 export function useSeasonSession(clientRef: MutableRefObject<ApiClient | null>, connected: boolean): SeasonSession {
   const [info, setInfo] = useState<SeasonInfo | null>(null);
   const [honors, setHonors] = useState<HonorView[]>([]);
+  const [honor, setHonor] = useState<{ displayTitle: string | null; champion: boolean }>({ displayTitle: null, champion: false });
   const [maintenance, setMaintenance] = useState(false);
   const [restarting, setRestarting] = useState(false);
   const [retryAt, setRetryAt] = useState<number | null>(null);
@@ -104,6 +107,7 @@ export function useSeasonSession(clientRef: MutableRefObject<ApiClient | null>, 
       const data = res.data as unknown as GetSeasonResponseData;
       setInfo({ id: data.season.id, endsAt: data.season.endAt, name: data.season.name });
       setHonors(data.myHonors ?? []);
+      setHonor({ displayTitle: data.displayTitle ?? null, champion: data.champion === true });
       setMaintenance(data.maintenance === true);
     } catch {
       // 断线时静默：下次登录 / 轮询会再拉
@@ -160,6 +164,7 @@ export function useSeasonSession(clientRef: MutableRefObject<ApiClient | null>, 
     pendingRestartRef.current = false;
     setInfo(null);
     setHonors([]);
+    setHonor({ displayTitle: null, champion: false });
     setMaintenance(false);
     setRestarting(false);
     setRetryAt(null);
@@ -193,6 +198,7 @@ export function useSeasonSession(clientRef: MutableRefObject<ApiClient | null>, 
   return {
     info,
     honors,
+    honor,
     masked: maintenance || restarting || retryAt !== null,
     maintenance,
     restarting,

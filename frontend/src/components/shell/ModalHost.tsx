@@ -100,6 +100,7 @@ export function ModalHost(props: ModalHostProps) {
           hall={session.hallOfFame}
           honors={session.season.honors}
           alliance={session.alliance}
+          season={session.season.info}
         />
       ) : null}
       {props.ytOpen ? <YellowTurbanModal state={session.yellowTurban.state} world={world} onClose={props.onCloseYt} /> : null}

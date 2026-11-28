@@ -1052,5 +1052,22 @@
  *   lootPercent / wasted（同上口径，缺省 = 100 / 无作废）。新列 accounts.plunder_day /
  *   accounts.plunder_day_count（只加列、有默认值，存量账号视为今天还没掠夺，不写数据迁移）。
  *   递增收益的提示见 GET_STATE 的 agentNote 与 protocol-doc-ops 的两条规则说明。
+ *
+ * v119（赛季称号对外可见，AISLG-271；只加不改，纯展示、无数值奖励）：
+ *   一、展示称号：新增 displayTitle（string | null）与 champion（boolean），由 season_honors 现算，不新增表 / 列。
+ *   每个账号只挂 1 个称号，自动挑选、不提供手动设置：先比名次（冠军 > 亚军 > 季军 > 模型冠军），名次相同取赛季号大的，
+ *   再相同按榜种固定顺序（力量、领土、掠夺、竞技场、将星塔、联盟、模型，其余榜种排在后面）。
+ *   champion = 有任意一个 rank = 1 的称号（含模型冠军 / 探索榜冠军 / 洛阳之主），亚军 / 季军不算。
+ *   下发位置：ChatPlayerView（聊天发送人 / 收件人 / 系统消息里的玩家）、LeaderboardEntryView（各排行榜条目）、
+ *   HallEntryView（名人堂条目）、TileOwnerView（地图与 GET_TILE 的占领者，另带 mainCity：这座城是不是该账号的主城）、
+ *   GET_SEASON（本账号，即「我的荣誉」处的展示口径）。没有称号时 displayTitle = null、champion = false。
+ *   迷雾：已探索但不在实时视野内的地块恒为 null / false（看不到占领者就不给）。
+ *   二、界面：名字后面跟一个小标签「〔第 N 季·力量榜冠军〕」（窄屏只显示「冠军」，悬停看全称）；有冠军称号的
+ *   账号名字显示为金色（新颜色 token champion，亮 / 暗主题各自调对比度），其**主城**格子加金色描边（分城不描）。
+ *   英文界面按同一套称号名对照翻译。
+ *   三、排行榜弹窗每个榜种页签顶部加一行奖励说明与赛季倒计时（纯前端文案，取 GET_SEASON 的结束时间）。
+ *   四、season_ending 全服播报的 T-3d / T-1d 两档文案末尾加一句「各榜前 3 名将获得本季称号，前 50 名进名人堂」
+ *   （纯前端文案，detail 结构不变）。
+ *   五、不做：元宝 / 资源 / 兵 / 道具等任何数值奖励，手动选称号、隐藏称号、城池换造型、头像框。
  */
-export const PROTOCOL_VERSION = 118;
+export const PROTOCOL_VERSION = 119;

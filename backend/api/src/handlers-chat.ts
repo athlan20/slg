@@ -5,6 +5,7 @@
 
 import { getMembership } from '../../common/src/alliance-db';
 import { loadNobilityIndexes } from '../../common/src/nobility-db';
+import { honorTitleOf, loadHonorTitles } from '../../common/src/honor-title';
 import { Op } from '../../common/src/protocol';
 import type { ChatPlayerView } from '../../common/src/protocol-chat';
 import type { ConnInfo } from './connections';
@@ -102,8 +103,13 @@ async function handleHistory(
   }
   const filter = bannedWordFilter();
   const hasMore = rows.length > limit;
-  const nobility = await loadNobilityIndexes(ctx.pool, rows.flatMap((row) => [row.sender_id, row.recipient_id].filter((id): id is string => Boolean(id))));
-  const messages = rows.slice(0, limit).reverse().map((row) => chatMessageView(row, filter, nobility));
+  const accountIds = rows.flatMap((row) => [row.sender_id, row.recipient_id].filter((id): id is string => Boolean(id)));
+  const [nobility, honors] = await Promise.all([
+    loadNobilityIndexes(ctx.pool, accountIds),
+    // v119（AISLG-271）：消息里每个发送人 / 收件人挂在名字旁的展示称号
+    loadHonorTitles(ctx.pool, accountIds),
+  ]);
+  const messages = rows.slice(0, limit).reverse().map((row) => chatMessageView(row, filter, nobility, honors));
   respondOk(ctx.registry, conn, op, seq, { messages, hasMore });
 }
 
@@ -118,10 +124,11 @@ async function handleConversations(ctx: HandlerContext, conn: ConnInfo, op: numb
   const unreadByPeer = new Map(unreadRows.map((row) => [row.peer_id, row.n]));
   const unreadTotal = unreadRows.reduce((sum, row) => sum + row.n, 0);
 
-  const nobility = await loadNobilityIndexes(
-    ctx.pool,
-    rows.flatMap((row) => [row.sender_id, row.recipient_id].filter((id): id is string => Boolean(id))),
-  );
+  const accountIds = rows.flatMap((row) => [row.sender_id, row.recipient_id].filter((id): id is string => Boolean(id)));
+  const [nobility, honors] = await Promise.all([
+    loadNobilityIndexes(ctx.pool, accountIds),
+    loadHonorTitles(ctx.pool, accountIds),
+  ]);
   const conversations = lastIds.flatMap(({ peer_id, last_id }) => {
     const row = rowById.get(Number(last_id));
     if (!row) {
@@ -130,14 +137,16 @@ async function handleConversations(ctx: HandlerContext, conn: ConnInfo, op: numb
     const peerName = row.sender_id === peer_id ? (row.sender_name ?? '') : (row.recipient_name ?? '');
     return [
       {
-        peer: playerView(peer_id, peerName, filter),
-        last: chatMessageView(row, filter, nobility),
+        peer: playerView(peer_id, peerName, filter, 0, honorTitleOf(honors, peer_id)),
+        last: chatMessageView(row, filter, nobility, honors),
         unread: unreadByPeer.get(peer_id) ?? 0,
       },
     ];
   });
-  const blocked: ChatPlayerView[] = (await db.blockedPlayers(ctx.pool, me)).map((row) =>
-    playerView(row.account_id, row.username, filter),
+  const blockedRows = await db.blockedPlayers(ctx.pool, me);
+  const blockedHonors = await loadHonorTitles(ctx.pool, blockedRows.map((row) => row.account_id));
+  const blocked: ChatPlayerView[] = blockedRows.map((row) =>
+    playerView(row.account_id, row.username, filter, 0, honorTitleOf(blockedHonors, row.account_id)),
   );
   respondOk(ctx.registry, conn, op, seq, { conversations, unreadTotal, blocked });
 }
@@ -185,7 +194,9 @@ async function handleBlock(
     await db.removeBlock(ctx.pool, me, target);
   }
   const filter = bannedWordFilter();
-  const list = (await db.blockedPlayers(ctx.pool, me)).map((row) => playerView(row.account_id, row.username, filter));
+  const blockedRows = await db.blockedPlayers(ctx.pool, me);
+  const honors = await loadHonorTitles(ctx.pool, blockedRows.map((row) => row.account_id));
+  const list = blockedRows.map((row) => playerView(row.account_id, row.username, filter, 0, honorTitleOf(honors, row.account_id)));
   respondOk(ctx.registry, conn, op, seq, { blocked: list });
 }
 

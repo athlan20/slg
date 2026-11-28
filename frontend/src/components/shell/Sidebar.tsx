@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NAV_COPY as NAV_COPY_ZH } from '../../copy-ui';
 import { getCopy, useCopy, useLang } from '../../i18n/bundle';
 import { tName } from '../../i18n/names';
+import { HonorTag } from '../ui/HonorTag';
 import type { ConnectionStatus } from '../../state/useGameSession';
 import type { CityList } from '../../state/useCityList';
 import { PAGE_KEYS, type PageKey } from '../../state/usePage';
@@ -28,6 +29,8 @@ interface SidebarProps {
   switching: boolean;
   onSelectCity: (cityId: string) => void;
   account: string | null;
+  /** 我的展示称号（v119，AISLG-271）：个人信息处名字后面跟小标签（金色名字只在聊天与排行榜里用） */
+  honorTitle: string | null;
   connection: ConnectionStatus;
   cityLoaded: boolean;
   onRename: () => void;
@@ -72,7 +75,7 @@ export function Sidebar(props: SidebarProps) {
   const copy = useCopy();
   const lang = useLang();
   const { COPY, NAV_COPY, EXTRA_AUTH, CHAT_COPY, ANNOUNCEMENT_COPY, ALLIANCE_COPY, ITEM_COPY, MOVE_CITY_COPY } = copy;
-  const { page, onNavigate, badges, cityList, switching, onSelectCity, account, connection, cityLoaded, chatOpen, chatUnread, onToggleChat, announcementUnread, onOpenAnnouncements, allianceBadge, onOpenAlliance } = props;
+  const { page, onNavigate, badges, cityList, switching, onSelectCity, account, honorTitle, connection, cityLoaded, chatOpen, chatUnread, onToggleChat, announcementUnread, onOpenAnnouncements, allianceBadge, onOpenAlliance } = props;
   const [cityOpen, setCityOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const rootRef = useRef<HTMLElement | null>(null);
@@ -310,6 +313,7 @@ export function Sidebar(props: SidebarProps) {
           <span role="侧栏-账号" className="min-w-0 flex-1 truncate max-xl:hidden max-lg:hidden">
             {account ?? NAV_COPY.account}
           </span>
+          <HonorTag role="侧栏-我的荣誉称号" title={honorTitle} className="max-xl:hidden max-lg:hidden" />
           <span className="nav-label hidden max-xl:inline max-lg:inline">{NAV_COPY.accountShort}</span>
           <span className="text-faint max-xl:hidden max-lg:hidden">▾</span>
         </button>

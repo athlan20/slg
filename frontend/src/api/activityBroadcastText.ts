@@ -112,8 +112,14 @@ export function activityBroadcastText(view: { type: string; detail: Record<strin
     }
     case 'season_ending': {
       // 赛季临近结束（detail = { seasonId, seasonName, endAt, stage }）：英文界面按赛季编号，不用中文赛季名
-      const stage = SEASON_COPY.broadcastEndingStage[String(detail.stage ?? '')] ?? '';
-      return SEASON_COPY.broadcastEnding(Number(detail.seasonId ?? 0), stage, clockOf(detail.endAt));
+      const stageKey = String(detail.stage ?? '');
+      const stage = SEASON_COPY.broadcastEndingStage[stageKey] ?? '';
+      const text = SEASON_COPY.broadcastEnding(Number(detail.seasonId ?? 0), stage, clockOf(detail.endAt));
+      // v119（AISLG-271）：T-3d / T-1d 两档末尾补一句奖励说明（只有称号与名人堂，不带数值奖励）
+      if (stageKey !== 'T-3d' && stageKey !== 'T-1d') {
+        return text;
+      }
+      return `${text}${getLang() === 'en' ? '. ' : '。'}${SEASON_COPY.broadcastEndingReward}`;
     }
     default:
       return null;
