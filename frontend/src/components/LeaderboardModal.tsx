@@ -14,10 +14,13 @@ import { Modal } from './ui/Modal';
 import { PagedList } from './ui/PagedList';
 import { HallOfFameView } from './HallOfFameView';
 import { AllianceBoardDetail, AllianceBoardList } from './AllianceLeaderboard';
-import { LEADERBOARD_KINDS, type HonorView, type LeaderboardKind, type LeaderboardView } from '../api/protocol';
+import { LEADERBOARD_KINDS, type HonorView, type IngotRewardView, type LeaderboardKind, type LeaderboardView } from '../api/protocol';
 import type { HallOfFameSession } from '../state/hallOfFame';
 import type { AllianceSession } from '../state/allianceSession';
 import { formatReportTime } from '../api/mapping';
+import { getLang } from '../i18n/lang';
+import { LeaderboardRewardLine } from './LeaderboardRewardLine';
+import { HonorTag, championNameClass } from './ui/HonorTag';
 // role 定位值取静态中文文案源（AISLG-137 约定：role 不随界面语言变）
 import { COPY as COPY_ZH } from '../copy';
 import { ALLIANCE_COPY as ALLIANCE_COPY_ZH } from '../copy-alliance';
@@ -34,13 +37,17 @@ interface LeaderboardModalProps {
   /** 名人堂会话（v65）与我的荣誉（GET_SEASON） */
   hall: HallOfFameSession;
   honors: HonorView[];
+  /** 我的赛季元宝奖励（v119，AISLG-271；GET_SEASON 的 myIngotRewards） */
+  ingotRewards: IngotRewardView[];
   /** 联盟切片（联盟榜点开联盟时的公开信息与申请） */
   alliance: AllianceSession;
+  /** 当前赛季（v119，AISLG-271：奖励说明里的赛季号与倒计时取它）；未登录 / 还没拿到为 null */
+  season: { id: number; endsAt: string } | null;
 }
 
 type BoardMode = 'live' | 'hall';
 
-export function LeaderboardModal({ view, loading, onClose, onSelectKind, hall, honors, alliance }: LeaderboardModalProps) {
+export function LeaderboardModal({ view, loading, onClose, onSelectKind, hall, honors, ingotRewards, alliance, season }: LeaderboardModalProps) {
   const copy = useCopy();
   const { COPY, HALL_COPY, ALLIANCE_COPY } = copy;
   const [mode, setMode] = useState<BoardMode>('live');
@@ -83,7 +90,7 @@ export function LeaderboardModal({ view, loading, onClose, onSelectKind, hall, h
         ))}
       </div>
       {mode === 'hall' ? (
-        <HallOfFameView hall={hall} honors={honors} />
+        <HallOfFameView hall={hall} honors={honors} ingotRewards={ingotRewards} />
       ) : (
         <>
         <div role="排行榜弹窗-榜切换" className="flex shrink-0 items-center gap-1">
@@ -106,6 +113,14 @@ export function LeaderboardModal({ view, loading, onClose, onSelectKind, hall, h
             {view ? COPY.leaderboard.updatedAt(formatReportTime(view.updatedAt)) : ''}
           </span>
         </div>
+
+        {/* v119（AISLG-271）：本季奖励说明 + 赛季倒计时（整行固定高度，不参与滚动） */}
+        <LeaderboardRewardLine
+          kind={tab}
+          seasonId={season?.id ?? null}
+          endsAt={season?.endsAt ?? null}
+          lang={getLang()}
+        />
 
         <div role="排行榜弹窗-榜单" className="flex min-h-0 flex-1 flex-col">
           {isAllianceView && allianceOpen !== null ? (
@@ -156,7 +171,9 @@ export function LeaderboardModal({ view, loading, onClose, onSelectKind, hall, h
                   <div className={`grid grid-cols-[2.5rem_minmax(0,1fr)_auto] gap-2 border-t border-line-soft px-1 py-1 text-[13px] ${mine ? 'text-accent' : 'text-dim'}`}>
                     <span className="font-mono">{entry.rank}</span>
                     <span className="min-w-0 truncate">
-                      <span className="text-fg">{entry.username}</span>
+                      <span className={championNameClass(entry.champion) || 'text-fg'}>{entry.username}</span>
+                      {/* v119（AISLG-271）：称号挂在名字旁 */}
+                      <HonorTag role="排行榜-条目称号" title={entry.displayTitle} className="ml-1.5" />
                       <span className="ml-1.5 text-gold">{entry.nobilityName}</span>
                       <span className="ml-1.5 text-faint">{tName(entry.cityName)}</span>
                       {entry.agentOnline ? <span className="tag actor-system ml-1.5">{COPY.leaderboard.agentBadge}</span> : null}

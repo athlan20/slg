@@ -27,6 +27,8 @@
   --color-accent-soft: var(--accent-soft);
   --color-warn: var(--warn);
   --color-gold: var(--gold);
+  /* 冠军金（AISLG-271）：名字与主城描边的专属色，四套皮肤各自调过对比度 */
+  --color-champion: var(--champion);
   /* 胜 / 正向反馈色：与在线状态绿灯同色，四套皮肤各自配色 */
   --color-ok: var(--st-online);
 

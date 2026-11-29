@@ -73,7 +73,16 @@ const TILE_OWNED = {
   terrain: 'forest',
   kind: 'wilderness',
   level: 3,
-  owner: { accountId: ACCOUNT_ID, username: 'example-player', cityId: CITY_ID, cityName: '主城', ally: false },
+  owner: {
+    accountId: ACCOUNT_ID,
+    username: 'example-player',
+    cityId: CITY_ID,
+    cityName: '主城',
+    ally: false,
+    displayTitle: '第 1 赛季·力量榜冠军',
+    champion: true,
+    mainCity: true,
+  },
   garrison: 9,
 } as const;
 
@@ -116,7 +125,7 @@ export const REQUEST_GET_WORLD_MAP: RequestOpDoc = {
     { name: 'tiles[].heroSite', type: '{ name, hero, claimed } | null', desc: '名将处所（v93，AISLG-227）：8 位一线在野名将的隐居地，实时视野或已探索才有；name 为处所名（如「茅庐」），hero 为名将名，claimed = true 表示名将已被招揽（已出山，图标变灰）。迷雾关闭时恒为 null。' },
     { name: 'tiles[].famous.firstExplorer', type: 'string | null', desc: '名城首探者用户名（v93，AISLG-227）：尚无人首探为 null；迷雾关闭时该字段缺省。' },
     { name: 'tiles[].level', type: 'number', desc: `野地等级（1..${WILDERNESS_LEVEL_MAX}）或 NPC 城池等级（1..3）；玩家城池为 0。` },
-    { name: 'tiles[].owner', type: 'object | null', desc: '占领者（占领野地或城池地块归属的城池）：{ accountId, username, cityId, cityName, ally, relation, canAssist }；relation（v77）= self / ally / friendly / hostile / neutral；无主为 null。canAssist（v95，AISLG-226）= 你现在能否向该占领者协防：同联盟或友盟为 true；自己、解除友好后 24 小时冷却期（relation 仍为 friendly，只为不能互打）、中立、敌对均为 false，与 MARCH task=assist 的校验一致。ally（v67，AISLG-182）= 占领者与你同属一个联盟（盟友，自己的地块为 false）：盟友的城池 / 野地不能掠夺、抢占、占领，也不能侦察（返回 ALLY_NOT_ATTACKABLE）。' },
+    { name: 'tiles[].owner', type: 'object | null', desc: '占领者（占领野地或城池地块归属的城池）：{ accountId, username, cityId, cityName, nobility, nobilityName, displayTitle, champion, mainCity, ally, relation, canAssist }；v119（AISLG-271）新增 displayTitle（该账号自动挑选的 1 个称号原文，没有称号为 null；已探索但不在实时视野内的格恒为 null）、champion（有任意一个冠军称号，亚军 / 季军不算）与 mainCity（这座城是该账号的主城：主城 = 最早创建的城）；relation（v77）= self / ally / friendly / hostile / neutral；无主为 null。canAssist（v95，AISLG-226）= 你现在能否向该占领者协防：同联盟或友盟为 true；自己、解除友好后 24 小时冷却期（relation 仍为 friendly，只为不能互打）、中立、敌对均为 false，与 MARCH task=assist 的校验一致。ally（v67，AISLG-182）= 占领者与你同属一个联盟（盟友，自己的地块为 false）：盟友的城池 / 野地不能掠夺、抢占、占领，也不能侦察（返回 ALLY_NOT_ATTACKABLE）。' },
     { name: 'tiles[].garrison', type: 'number', desc: '地块驻军总数；未占领野地为 0（原住守军不计入驻军总数；其编成见 GET_TILE 的 nativePower 与侦察）；NPC 城池需侦察（v17）：未侦察为 0，已侦察为最近一次侦察快照的总数。' },
     { name: 'tiles[].npcStockTier', type: "'rich' | 'normal' | 'low' | 'empty' | null", desc: "NPC 城池库存档位（v23 新增，AISLG-55）：相对该城初始库存——rich 丰厚（>60%）/ normal 一般（20%–60%）/ low 见底（<20%）/ empty 已空；只给档位不给精确数值（精确库存仍要走 SCOUT 侦察）；非 NPC 城为 null。掠夺后档位随库存变化，全服看到的档位一致。" },
     { name: 'tiles[].camp', type: 'object | null', desc: '黄巾营地 / 张角老巢（v29，AISLG-76）：地块上有进行中的营地时给出 { tier: small|medium|large|boss, label, level 守军强度对应的野地等级口径, garrisonTotal { min, max } 守军总兵力大概范围（当前存量 ±20%）, nextGrowAt 下次升档时刻（大营 / 老巢为 null）, boss? { stage: outer|keeper, recoversAt } }；其余为 null。营地格不显示野地原住守军，出征用 MARCH 掠夺任务（占领被拒）。详见 GET_YELLOW_TURBAN。' },

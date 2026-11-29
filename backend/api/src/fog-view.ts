@@ -176,7 +176,8 @@ function intelGarrisonTotal(intel: IntelRow | undefined): number {
   return intel.garrison ? Object.values(intel.garrison).reduce((sum, count) => sum + Math.max(0, count ?? 0), 0) : 0;
 }
 
-/** 上次看到的占领者视图：等级 / 爵位不在快照里，已探索时给 0（动态字段） */
+/** 上次看到的占领者视图：等级 / 爵位不在快照里，已探索时给 0（动态字段）；
+ *  展示称号 / 冠军标记 / 主城标记（v119，AISLG-271）同样是动态信息，已探索但不在实时视野内时一律不给 */
 function seenOwnerView(seen: SeenRow, rel: OwnerRelation | undefined): TileOwnerView | null {
   if (!seen.ownerCityId || !seen.ownerAccountId || !seen.ownerUsername || !seen.ownerCityName) {
     return null;
@@ -188,6 +189,9 @@ function seenOwnerView(seen: SeenRow, rel: OwnerRelation | undefined): TileOwner
     cityName: seen.ownerCityName,
     nobility: 0,
     nobilityName: nobilityName(0),
+    displayTitle: null,
+    champion: false,
+    mainCity: false,
     ally: rel?.ally ?? false,
     relation: rel?.relation ?? 'neutral',
     canAssist: rel?.canAssist ?? false,

@@ -11,7 +11,7 @@
 | 项 | 取值 |
 |---|---|
 | 赛季长度 | 现实时间 28 天（`SEASON_LENGTH_DAYS`，默认 28）。**按现实时间计，不受 timeScale 影响** |
-| 奖励 | 只给荣誉：名人堂留名 + 称号（`honors`）。不给资源/兵/加成 |
+| 奖励 | 荣誉：名人堂留名 + 称号（`honors`）；**唯一的数值奖励是综合战力榜前 10 名的元宝**（§3.3，v119，AISLG-271：第 k 名 (11 − k) × 100，每季最多 5,500）。不发其他资源/兵/道具/加成 |
 | 换季方式 | 到点短暂停服（维护态）重置，几分钟；不并行 |
 | 倍速 | 每季一个倍速，默认继承上一季；换季时写入 `settings.time_scale`；季内不改 |
 | 第 1 季 | 把当前已运行的世界认作第 1 季。**终点已定：2026-10-25 凌晨 4:00（北京时间，`SEASON_1_END=2026-10-25T04:00:00+08:00`；拍板于 2026-10-22），之后每季 28 天**。起点取首次部署时间，可用环境变量 `SEASON_1_START` / `SEASON_1_END`（ISO 时间）覆盖；也可部署后用 `season.ts set-end` 调整 |
@@ -114,6 +114,18 @@ season_honors(              -- 荣誉称号
 ### 3.3 荣誉
 各榜第 1 名 → 称号“第 N 赛季·力量榜冠军”等；2–3 名 → “亚军/季军”；模型榜第 1 的模型，该模型下本季得分最高的玩家获“模型冠军”。称号写入 `season_honors`，在个人信息里展示（`GET_SEASON` 响应的 `myHonors`），不加任何数值效果。
 
+**展示称号（v119，AISLG-271）**：称号不再只有本人看得到，挂到名字旁边对外可见。每个账号只挂 1 个，自动挑选、不提供手动设置 / 隐藏：先比名次（冠军 > 亚军 > 季军 > 模型冠军），名次相同取赛季号大的，再相同按榜种固定顺序（力量、领土、掠夺、竞技场、将星塔、联盟、模型，探索与洛阳等其余榜种排在其后）。实现见 `backend/common/src/honor-title.ts`：`pickHonorTitle` 是纯规则，`loadHonorTitles` 批量查 `season_honors`，地图的地块查询用 `honorTitleJoinSql` 在同一条 SQL 里取（不新增表 / 列，称号跨季保留，`season_honors` 不在 `RESET_TABLES` 里）。
+下发的字段是 `displayTitle`（称号原文，没有称号为 `null`）与 `champion`（有任意一个 `rank = 1` 的称号就是 `true`，亚军 / 季军不算）：聊天（`ChatPlayerView`）、排行榜条目、名人堂条目、地图 / `GET_TILE` 的占领者（另带 `mainCity`）、`GET_SEASON` 都带。迷雾：已探索但不在实时视野内的地块恒为 `null` / `false`（看不到占领者就不给）。
+界面：名字后面跟一个小标签「〔第 N 季·力量榜冠军〕」（窄屏只留「冠军」，悬停看全称）；有冠军称号的账号名字显示为金色（颜色 token `--champion`，四套皮肤各自调过对比度），其**主城**格子加金色描边（分城不描）。全部只是外观，没有任何数值奖励。
+
+**综合战力榜前 10 名送元宝（v119，AISLG-271，2026-11-28 改定；全季唯一的数值奖励）**：
+- **名次来源**：换季归档时 `season_archives` 里 `kind = power` 的名次（与发称号、进名人堂同一份快照）。`account_id` 为空的行跳过，名次不顺延（第 11 名及以后不发）。
+- **数额**：第 k 名 = (11 − k) × 100，即 1000 / 900 / … / 100，每季合计最多 5,500。纯规则在 `backend/common/src/season-ingot-reward.ts`（`powerIngotForRank`）。
+- **发放**：换季事务内走现有的 `grantIngot`（`backend/common/src/ingot-db.ts`），`reason = season_power_reward`；元宝与充值 / 兑换码同一个账户（`accounts.ingot`），**不随换季清零**。`INGOT_GRANTED` 事件的 detail 另带 `seasonId` 与 `rank`（`grantIngot` 新增可选 `extraDetail`，充值 / 兑换码调用方不传、事件结构不变），玩家在事件里看到「第 N 赛季综合战力第 k 名，获得 X 元宝」。
+- **防重复**：归档本身每季只跑一次；发放前再按 (account_id, seasonId, reason) 查事件，已经发过的账号跳过。调用点在 `backend/worker/src/season-ingot-reward.ts`，由 `season-reset.ts` 在**清表之后**调用——`events` 在 `RESET_TABLES` 里，写在清表之前会被同一事务清掉。
+- **展示**：排行榜「综合战力」页签的奖励说明行追加「第 1–10 名：1000–100 元宝」（其他页签不加）；`GET_SEASON` 新增 `myIngotRewards`（`{ seasonId, rank, amount }[]`，按跨季保留的归档名次算，只算元宝奖励上线后的赛季），「我的荣誉」里显示「第 N 季 综合战力第 k 名 · X 元宝」。
+- 只有综合战力榜发元宝；其他榜、以及其他任何形式（资源、兵、道具、加成）都不发。
+
 ## 4. 预告与通知
 
 阶段（以现实时间距 `end_at`）：`T-3d`、`T-1d`、`T-1h`、`T-10m`。Worker 每 5 秒检查一次（AISLG-208 起节流），到点且 `notified_stages` 里没有则：
@@ -125,6 +137,8 @@ season_honors(              -- 荣誉称号
 
 换季中推 `phase:'resetting'`（进入维护态时）、`phase:'started'`（新赛季开始时）。离线的 Agent 下次连上用 `GET_SEASON` 查到。
 
+**T-3d / T-1d 两档**的 `season_ending` 文案末尾还要带一句“各榜前 3 名将获得本季称号，综合战力前 10 名另得 1000–100 元宝，前 50 名进名人堂”（v119，AISLG-271，中英文都加；`detail` 结构不变，文案在前端 `frontend/src/api/activityBroadcastText.ts` 拼）。
+
 预告文案里要带一句“礼金将随换季清零”（AISLG-221）：前端换季预告弹窗（`换季预告弹窗`）的正文已带上这句，英文版同步。礼金规则见 `backend/common/src/gift.ts`：每季开始发 1000，换季清零，不能转让。
 道具背包（AISLG-222）：礼金买的 / 任务发放的道具与礼金同口径，换季作废；元宝（AISLG-251，付费货币）买的道具**换季保留**——`user_items.paid_count` 记其中多少张是元宝买的，换季时 `user_items` 只做 `SET count = paid_count`、删掉 `count = 0` 的行（表本身在 `KEEP_TABLES`），`accounts.ingot` 换季不清零。道具配置见 `backend/common/src/items.ts`。
 
@@ -132,7 +146,7 @@ season_honors(              -- 荣誉称号
 
 | 项 | 编号 | 说明 |
 |---|---|---|
-| `GET_SEASON` | 99 | 请求 `{}`。响应：`{season:{id,name,startAt,endAt,remainingSec,timeScale,status}, maintenance:bool, myHonors:[{seasonId,kind,rank,title}], joined:bool}` |
+| `GET_SEASON` | 99 | 请求 `{}`。响应：`{season:{id,name,startAt,endAt,remainingSec,timeScale,status}, maintenance:bool, myHonors:[{seasonId,kind,rank,title}], myIngotRewards:[{seasonId,rank,amount}]（v119，AISLG-271：历次赛季拿到的综合战力榜元宝）, displayTitle, champion, joined:bool}` |
 | `GET_HALL_OF_FAME` | 100 | 请求 `{seasonId?:number, kind?:string, page?:number}`；缺省 seasonId=最近一个已结束赛季。响应：`{seasons:[{id,name,endedAt}], seasonId, kind, entries:[…], modelEntries:[…], total}` |
 | `PUSH_SEASON` | 2023 | `{phase:'warning'|'resetting'|'started', seasonId, endsAt, remainingSec, stage?}` |
 | 错误码 `MAINTENANCE` | — | 维护态拒绝游戏类请求，带 `retryAfterSec` |
@@ -171,7 +185,7 @@ B 与 C 可并行。
 1. 临时库里造 3 个账号（各有城、兵、武将、行军），把 `end_at` 设到过去：Worker 下个 tick 完成换季；旧数据清空，新地图（种子与上一季不同）生成，名城/野外名将/竞技场 NPC 重建。
 2. 换季期间游戏类请求返回 `MAINTENANCE`；`GET_SEASON` 仍可用。
 3. 换季后账号用密码/Agent 令牌登录，自动获得全新主城与新手保护；昵称、令牌、第三方绑定不变。
-4. `GET_HALL_OF_FAME` 能查到刚结束赛季的各榜前列和模型榜；前 3 名获得称号。
+4. `GET_HALL_OF_FAME` 能查到刚结束赛季的各榜前列和模型榜；前 3 名获得称号。换季归档后综合战力榜第 1–10 名的元宝余额分别增加 1000 / 900 / … / 100，各有一条 `INGOT_GRANTED` 事件（`reason = season_power_reward`，带 `seasonId`、`rank`），第 11 名及以后不变，同一季重跑不重复发（v119，AISLG-271）。
 5. 预告阶段每个只发一次（重启 Worker 不重发），在线 Agent 收到 `PUSH_SEASON`。
 6. 事务中途故障注入：旧世界完整保留，维护态被清除。
 7. `npm test`、`npm run check:api-doc`、typecheck、前端 build 通过；`layout-fit` 五视口通过。

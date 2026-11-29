@@ -5,6 +5,7 @@ import { useCopy } from '../../i18n/bundle';
 import { useGame } from '../../state/GameContext';
 import { PagedList } from '../ui/PagedList';
 import { messagePreview } from './chatText';
+import { HonorTag, championNameClass } from '../ui/HonorTag';
 
 const ROW_CLASS = 'flex w-full min-w-0 cursor-pointer items-center gap-2 rounded px-2 py-1 text-left text-[12.5px] hover:bg-panel-2';
 
@@ -23,7 +24,9 @@ export function ChatConversations() {
         empty={<p className="py-6 text-center text-[12px] leading-relaxed text-faint">{CHAT_COPY.conversations.empty}</p>}
         renderRow={(item) => (
           <button type="button" role="聊天-私聊会话-项" className={ROW_CLASS} onClick={() => chat.openPrivate(item.peer)}>
-            <span className="max-w-[7rem] shrink-0 truncate font-semibold">{item.peer.username}</span>
+            <span className={`max-w-[7rem] shrink-0 truncate font-semibold ${championNameClass(item.peer.champion)}`}>{item.peer.username}</span>
+            {/* v119（AISLG-271）：称号挂在名字旁 */}
+            <HonorTag role="聊天-私聊会话-称号" title={item.peer.displayTitle} />
             <span className="min-w-0 flex-1 truncate text-dim">{messagePreview(item.last)}</span>
             {item.unread > 0 ? (
               <i
@@ -57,7 +60,8 @@ export function ChatConversations() {
               keyOf={(item) => item.accountId}
               renderRow={(item) => (
                 <div role="聊天-私聊会话-屏蔽项" className="flex min-w-0 items-center gap-2 px-2 py-0.5 text-[12px]">
-                  <span className="min-w-0 flex-1 truncate">{item.username}</span>
+                  <span className={`min-w-0 flex-1 truncate ${championNameClass(item.champion)}`}>{item.username}</span>
+                  <HonorTag role="聊天-屏蔽项称号" title={item.displayTitle} />
                   <button
                     type="button"
                     role="聊天-私聊会话-取消屏蔽"

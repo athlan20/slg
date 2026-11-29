@@ -58,6 +58,10 @@ export interface ChatPlayerView {
   /** 爵位（v76，AISLG-197）：序号与名称，聊天里显示在名字旁边 */
   nobility: number;
   nobilityName: string;
+  /** 展示称号（v119，AISLG-271）：该账号自动挑选的 1 个称号原文，没有称号为 null；名字后面显示小标签 */
+  displayTitle: string | null;
+  /** 有任意一个冠军称号（v119）：聊天里名字显示为金色；亚军 / 季军不算 */
+  champion: boolean;
 }
 
 /**

@@ -106,8 +106,14 @@ export const SEASON_COPY_EN = {
   broadcastEndingStage: { 'T-3d': 'has 3 days left', 'T-1d': 'has 1 day left', 'T-1h': 'has 1 hour left', 'T-10m': 'has 10 minutes left' } as Record<string, string>,
   broadcastEnding: (seasonId: number, stage: string, endsAt: string) =>
     `Season ${seasonId} ${stage}, ends at ${endsAt} (brief downtime and a world reset; accounts and tokens are kept)`,
+  broadcastEndingReward:
+    'The top 3 of each board will receive a season title, the top 10 of the Power board also get 1000–100 ingots, and the top 50 enter the Hall of Fame',
   honorsLabel: 'My honors',
   honorsNone: 'No honors yet',
+  ingotReward: (seasonId: number, rank: number, amount: number) =>
+    `Season ${seasonId} · Power #${rank} · ${amount} ingots`,
+  ingotRewardEvent: (seasonId: number, rank: number, amount: number) =>
+    `Season ${seasonId} Power #${rank}: received ${amount} ingots`,
 } satisfies typeof SEASON_COPY;
 
 export const HALL_COPY_EN = {

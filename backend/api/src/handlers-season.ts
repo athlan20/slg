@@ -8,6 +8,8 @@ import {
   listEndedSeasons,
   queryHallOfFame,
 } from '../../common/src/season-db';
+import { honorTitleOf, loadHonorTitle, loadHonorTitles } from '../../common/src/honor-title';
+import { loadSeasonPowerIngotRewards } from '../../common/src/season-ingot-reward';
 import { HALL_KINDS, type HallKind } from '../../common/src/protocol-season';
 import type { GetHallOfFameResponseData, GetSeasonResponseData } from '../../common/src/protocol-season';
 import type { ConnInfo } from './connections';
@@ -28,9 +30,13 @@ export async function handleGetSeason(
     respondError(ctx.registry, conn, op, seq, 'INTERNAL');
     return;
   }
-  const [maintenance, honors, account] = await Promise.all([
+  const [maintenance, honors, honor, ingotRewards, account] = await Promise.all([
     getMaintenance(ctx.pool),
     getMyHonors(ctx.pool, accountId),
+    // v119（AISLG-271）：本账号挂在名字旁边的展示称号与冠军标记（与聊天 / 排行榜 / 地块详情同一个值）
+    loadHonorTitle(ctx.pool, accountId),
+    // v119（AISLG-271）：历次赛季拿到的综合战力榜元宝（从 INGOT_GRANTED 事件读，只列实际发过的赛季）
+    loadSeasonPowerIngotRewards(ctx.pool, accountId),
     ctx.pool.query(`SELECT season_id FROM accounts WHERE id = $1`, [accountId]),
   ]);
   const data: GetSeasonResponseData = {
@@ -45,6 +51,9 @@ export async function handleGetSeason(
     },
     maintenance: maintenance !== null,
     myHonors: honors,
+    myIngotRewards: ingotRewards,
+    displayTitle: honor.displayTitle,
+    champion: honor.champion,
     joined: account.rowCount ? account.rows[0].season_id !== null && Number(account.rows[0].season_id) === season.id : false,
   };
   respondOk(ctx.registry, conn, op, seq, { ...data });
@@ -90,11 +99,20 @@ export async function handleGetHallOfFame(
     seasonId === null
       ? { entries: [], modelEntries: [], total: 0 }
       : await queryHallOfFame(ctx.pool, seasonId, kind, page);
+  // v119（AISLG-271）：名人堂条目的展示称号与冠军标记（按账号现查，无名账号按「没有称号」处理）
+  const titles = await loadHonorTitles(
+    ctx.pool,
+    result.entries.map((entry) => entry.accountId).filter((id): id is string => Boolean(id)),
+  );
+  const entries = result.entries.map((entry) => {
+    const honor = honorTitleOf(titles, entry.accountId);
+    return { ...entry, displayTitle: honor.displayTitle, champion: honor.champion };
+  });
   const body: GetHallOfFameResponseData = {
     seasons: seasons.map((s) => ({ id: s.id, name: s.name, endedAt: s.endedAt ? s.endedAt.toISOString() : null })),
     seasonId,
     kind,
-    entries: result.entries,
+    entries,
     modelEntries: result.modelEntries,
     total: result.total,
   };

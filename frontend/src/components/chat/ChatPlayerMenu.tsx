@@ -6,6 +6,7 @@ import type { ChatPlayerView } from '../../api/protocol-chat';
 import { useCopy } from '../../i18n/bundle';
 import { useGame } from '../../state/GameContext';
 import { Modal } from '../ui/Modal';
+import { HonorTag, championNameClass } from '../ui/HonorTag';
 
 export function ChatPlayerMenu({ peer, blocked, onClose }: { peer: ChatPlayerView; blocked: boolean; onClose: () => void }) {
   const { CHAT_COPY } = useCopy();
@@ -15,6 +16,11 @@ export function ChatPlayerMenu({ peer, blocked, onClose }: { peer: ChatPlayerVie
   return (
     <Modal role="聊天-玩家菜单" title={peer.username} size="sm" accent="none" onClose={onClose}>
       <div className="flex flex-col gap-2 text-[13px]">
+        {/* v119（AISLG-271）：查看他人信息时也能看到对方的展示称号 */}
+        <div role="聊天-玩家菜单-称号" className={`flex min-w-0 items-baseline gap-1 ${championNameClass(peer.champion)}`}>
+          <span className="min-w-0 truncate text-fg">{peer.username}</span>
+          <HonorTag role="聊天-玩家菜单-称号标签" title={peer.displayTitle} />
+        </div>
         <button
           type="button"
           role="聊天-玩家菜单-私聊"

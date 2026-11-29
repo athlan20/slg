@@ -542,6 +542,19 @@ const LEADERBOARD = {
   modelPlayers: (count: number) => `${count} 个账号`,
   /** 模型榜行内：该模型战力第一的玩家 */
   modelTop: (username: string, value: number) => `第一：${username} · ${value}`,
+  /** 奖励说明（v119，AISLG-271）：每个榜种页签顶部一行，榜名用实际发称号的榜名（力量榜 / 领土榜 …） */
+  rewardLine: (seasonId: number, board: string) =>
+    `本季第 1 名：第 ${seasonId} 赛季·${board}冠军称号；第 2、3 名：亚军 / 季军称号；前 50 名进名人堂`,
+  /** 综合战力榜额外一行（v119，AISLG-271）：只有这个榜发元宝，第 k 名 (11 − k) × 100 */
+  rewardLineIngot: '第 1–10 名：1000–100 元宝',
+  /** 模型榜只有冠军（不发亚 / 季军），文案单独一条 */
+  rewardLineModel: (seasonId: number) => `本季第 1 名：第 ${seasonId} 赛季·模型冠军称号；前 50 名进名人堂`,
+  /** 联盟榜不发称号（联盟跨季保留），只有前三进名人堂 */
+  rewardLineAlliance: '本季前 3 名进名人堂（联盟榜不发称号）',
+  /** 赛季倒计时（取 GET_SEASON 的结束时刻）：不足 1 天时显示「X 小时 X 分」 */
+  seasonRemainDays: (days: number, hours: number) => `距本季结束 ${days} 天 ${hours} 小时`,
+  seasonRemainHours: (hours: number, minutes: number) => `距本季结束 ${hours} 小时 ${minutes} 分`,
+  seasonRemainEnded: '本季已结束',
   /** 模型榜排名口径说明（验收：排名规则与页面说明一致） */
   modelRule: '口径：最近 7 天 Agent 上线过的账号，按该模型实力前 10 名的平均战力排名；不声明归「未声明」，名单外归「其他」。模型为 Agent 登录时自报，未经核实。',
   empty: '榜单还没有数据（服务端每 10 分钟刷新一次）',

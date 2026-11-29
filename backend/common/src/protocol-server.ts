@@ -141,6 +141,10 @@ export interface LeaderboardEntryView {
   /** 爵位序号与名称（v76，AISLG-197；所有个人榜条目都带，便于在各榜展示身份） */
   nobility: number;
   nobilityName: string;
+  /** 展示称号（v119，AISLG-271）：该账号自动挑选的 1 个称号原文，没有称号为 null */
+  displayTitle: string | null;
+  /** 有任意一个冠军称号（v119）：排行榜里名字显示为金色；亚军 / 季军不算 */
+  champion: boolean;
 }
 
 /** 模型榜单行（v50，AISLG-133；GET_LEADERBOARD kind=model 时下发） */

@@ -8,6 +8,7 @@ import { ChatCardBlock } from './ChatCardBlock';
 import { ChatPlayerMenu } from './ChatPlayerMenu';
 import { ChatSystemRow } from './ChatSystemRow';
 import { chatLength, isEmojiOnly } from './chatText';
+import { HonorTag, championNameClass } from '../ui/HonorTag';
 
 export function ChatMessageRow({ message }: { message: ChatMessageView }) {
   const { session } = useGame();
@@ -26,7 +27,9 @@ export function ChatMessageRow({ message }: { message: ChatMessageView }) {
       <div className="flex min-w-0 items-baseline gap-1.5 text-[11.5px]">
         {mine ? (
           <>
-            <span className="min-w-0 truncate font-semibold text-accent">{message.sender.username}</span>
+            <span className={`min-w-0 truncate font-semibold ${message.sender.champion ? 'text-champion' : 'text-accent'}`}>
+              {message.sender.username}
+            </span>
             <span className="shrink-0 text-[10.5px] text-gold">{message.sender.nobilityName}</span>
           </>
         ) : (
@@ -34,11 +37,13 @@ export function ChatMessageRow({ message }: { message: ChatMessageView }) {
             type="button"
             role="聊天-消息-发送人"
             onClick={() => setMenuOpen((open) => !open)}
-            className="min-w-0 cursor-pointer truncate font-semibold text-dim hover:text-accent"
+            className={`min-w-0 cursor-pointer truncate font-semibold hover:text-accent ${championNameClass(message.sender.champion) || 'text-dim'}`}
           >
             {message.sender.username}
           </button>
         )}
+        {/* v119（AISLG-271）：称号挂在名字旁（没有称号不显示任何标签） */}
+        <HonorTag role="聊天-发送人称号" title={message.sender.displayTitle} />
         {!mine ? <span className="shrink-0 text-[10.5px] text-gold">{message.sender.nobilityName}</span> : null}
         {message.recipient ? <span className="min-w-0 truncate text-faint">→ {message.recipient.username}</span> : null}
         <span className="ml-auto shrink-0 font-mono text-faint">{formatReportTime(message.createdAt)}</span>

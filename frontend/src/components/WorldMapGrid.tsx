@@ -363,6 +363,14 @@ export function WorldMapGrid({
               }
               const isOwn = tile.owner !== null && tile.owner.accountId === accountId;
               const isSelected = selected !== null && selected.x === x && selected.y === y;
+              // 冠军外观（v119，AISLG-271）：有冠军称号的账号的**主城**格加金色描边（分城不描；迷雾下没有 owner，自然不画）
+              const championCity = tile.kind === 'city' && tile.owner !== null && tile.owner.champion && tile.owner.mainCity;
+              // 选中优先于冠军描边（两者都是外框效果，只画一个）
+              const cellRing = isSelected
+                ? 'z-[1] shadow-[0_0_0_2px_var(--accent),0_0_14px_var(--accent-dim)]'
+                : championCity
+                  ? 'z-[1] shadow-[0_0_0_2px_var(--champion),0_0_12px_var(--champion)]'
+                  : '';
               const isCity = tile.kind !== 'wilderness';
               const occupied = tile.kind === 'wilderness' && tile.owner !== null;
               // 盟友（AISLG-182 / F2）：同一联盟的地块角旗与城名着色（AISLG-216 起每格描边交给领地图层）
@@ -398,9 +406,7 @@ export function WorldMapGrid({
                   } ${
                     // 已掠空的 NPC 城：整格变暗（v23 AISLG-55）
                     tile.kind === 'npc_city' && tile.npcStockTier === 'empty' ? 'opacity-45 saturate-50' : ''
-                  } ${
-                    isSelected ? 'z-[1] shadow-[0_0_0_2px_var(--accent),0_0_14px_var(--accent-dim)]' : ''
-                  }`}
+                  } ${cellRing}`}
                 >
                   {factionKey ? <FactionTint factionKey={factionKey} /> : null}
                   {territory ? <span role="世界地图视野-领地色块" aria-hidden="true" className={`pointer-events-none absolute inset-0 ${TERRITORY_FILL_CLASS[territory.relation]}`} /> : null}
