@@ -21,17 +21,17 @@ export function SiteFooter() {
         aria-label={LEGAL_COPY.footerLabel}
         className="flex flex-wrap items-baseline gap-x-3 gap-y-1"
       >
-        <a role="site-footer-隐私政策" href="/privacy.html" className={linkClass}>
+        <a role="site-footer-隐私政策" href="/privacy.html" data-umami-event="footer_link" data-umami-event-target="privacy" className={linkClass}>
           {LEGAL_COPY.privacy}
         </a>
-        <a role="site-footer-服务条款" href="/terms.html" className={linkClass}>
+        <a role="site-footer-服务条款" href="/terms.html" data-umami-event="footer_link" data-umami-event-target="terms" className={linkClass}>
           {LEGAL_COPY.terms}
         </a>
-        <a role="site-footer-定价" href="/pricing.html" className={linkClass}>
+        <a role="site-footer-定价" href="/pricing.html" data-umami-event="footer_link" data-umami-event-target="pricing" className={linkClass}>
           {LEGAL_COPY.pricing}
         </a>
         {SUPPORT_EMAIL ? (
-          <a role="site-footer-客服邮箱" href={`mailto:${SUPPORT_EMAIL}`} className={linkClass}>
+          <a role="site-footer-客服邮箱" href={`mailto:${SUPPORT_EMAIL}`} data-umami-event="footer_link" data-umami-event-target="support" className={linkClass}>
             {LEGAL_COPY.support}
           </a>
         ) : null}

@@ -5,10 +5,11 @@
 // 说明性小字在窗口很矮时隐藏。
 
 import { useCopy } from '../../i18n/bundle';
-import { TOPUP_INGOT } from '../../api/topupProduct';
+import { TOPUP_INGOT, TOPUP_PRODUCT_ID } from '../../api/topupProduct';
 import { isSafeCheckoutUrl, type TopupSession } from '../../state/topupSession';
 import type { RedeemSession } from '../../state/redeemSession';
 import { RedeemCodeSection } from './RedeemCodeSection';
+import { track } from '../../analytics';
 
 interface TopupPanelProps {
   topup: TopupSession;
@@ -58,7 +59,11 @@ export function TopupPanel({ topup, redeem }: TopupPanelProps) {
             type="button"
             role="topup-buy-button"
             disabled={buyDisabled}
-            onClick={() => void topup.buy()}
+            onClick={() => {
+              // AISLG-278：点购买（pack = 商品档位 id）
+              track('topup_click', { pack: TOPUP_PRODUCT_ID });
+              void topup.buy();
+            }}
             className="shrink-0 cursor-pointer self-start rounded border border-accent-dim bg-panel px-3 py-1 text-[12.5px] text-accent disabled:cursor-not-allowed disabled:opacity-40"
           >
             {topup.busy ? TOPUP_COPY.buying : TOPUP_COPY.buy}
@@ -100,11 +105,11 @@ export function TopupPanel({ topup, redeem }: TopupPanelProps) {
       {!(typeof __MAPP__ !== 'undefined' && __MAPP__) ? (
         <p role="topup-note" className="shrink-0 text-[11.5px] leading-relaxed text-faint">
           {TOPUP_COPY.note} {TOPUP_COPY.noteLinks.prefix}{' '}
-          <a role="topup-terms-link" href="/terms.html" target="_blank" rel="noopener noreferrer" className="text-accent underline">
+          <a role="topup-terms-link" href="/terms.html" target="_blank" rel="noopener noreferrer" data-umami-event="footer_link" data-umami-event-target="terms" className="text-accent underline">
             {TOPUP_COPY.noteLinks.terms}
           </a>
           {TOPUP_COPY.noteLinks.joiner}
-          <a role="topup-pricing-link" href="/pricing.html" target="_blank" rel="noopener noreferrer" className="text-accent underline">
+          <a role="topup-pricing-link" href="/pricing.html" target="_blank" rel="noopener noreferrer" data-umami-event="footer_link" data-umami-event-target="pricing" className="text-accent underline">
             {TOPUP_COPY.noteLinks.pricing}
           </a>
           {TOPUP_COPY.noteLinks.end}

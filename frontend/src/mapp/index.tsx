@@ -3,6 +3,7 @@
 
 import { createRoot } from 'react-dom/client';
 import App from '../App';
+import { initAnalytics } from '../analytics';
 import { setStorageProvider } from '../storage';
 import { MappStorageProvider } from './storage';
 import { createMappTransportFactory } from './transport';
@@ -44,6 +45,9 @@ async function bootstrap(): Promise<void> {
   const storage = new MappStorageProvider(sdk);
   await storage.init(KNOWN_STORAGE_KEYS);
   setStorageProvider(storage);
+
+  // 访问统计（AISLG-278）：与网页端同一套规则；微应用页面域名不在 PUBLIC_UMAMI_BY_HOST 里就不加载
+  initAnalytics();
 
   // 2. 传输层接入
   const transportFactory = createMappTransportFactory(sdk, 'game');

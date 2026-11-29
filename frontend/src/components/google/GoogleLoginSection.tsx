@@ -8,6 +8,7 @@ import { Op } from '../../api/protocol';
 import { useCopy } from '../../i18n/bundle';
 import { googleErrorText } from '../../api/errorText';
 import { renderGoogleButton } from '../../state/googleGsi';
+import { track } from '../../analytics';
 
 interface GoogleLoginSectionProps {
   clientId: string;
@@ -40,6 +41,8 @@ export function GoogleLoginSection({ clientId, connect, onToken }: GoogleLoginSe
       if (!alive || busyRef.current) {
         return;
       }
+      // AISLG-278：登录击进（Google）；login_ok 在换到会话令牌后由 useGameSession 记
+      track('login_click', { method: 'google' });
       busyRef.current = true;
       setBusy(true);
       setError(null);
@@ -86,6 +89,8 @@ export function GoogleLoginSection({ clientId, connect, onToken }: GoogleLoginSe
         ref={containerRef}
         role="账号面板-Google登录-按钮容器"
         aria-busy={busy}
+        data-umami-event="landing_cta"
+        data-umami-event-target="google-login"
         className={busy ? 'pointer-events-none opacity-60' : undefined}
       />
       {error ? (

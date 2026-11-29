@@ -7,6 +7,7 @@ import { useGame } from '../../state/GameContext';
 import type { AgentTokenData } from '../../api/protocol-wechat';
 import { useCopy } from '../../i18n/bundle';
 import { writeClipboard } from '../AgentPanel';
+import { track } from '../../analytics';
 
 function formatTime(iso: string): string {
   return new Date(iso).toLocaleString('zh-CN', { hour12: false, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -47,6 +48,8 @@ export function AgentTokenBlock() {
     }
     try {
       await writeClipboard(info.token);
+      // AISLG-278：账号设置里复制 Agent 令牌（只记次数，不带上令牌内容）
+      track('agent_token_copy');
       setCopy('copied');
     } catch {
       setCopy('failed');

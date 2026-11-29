@@ -107,7 +107,7 @@ export default function App() {
                       <h1 role="未登录-游戏介绍-标题" className="text-lg font-semibold">{landing.title}</h1>
                       <p role="未登录-游戏介绍-正文" className="mt-1 text-[13px] text-faint">{landing.intro}</p>
                       <p role="未登录-游戏介绍-链接" className="mt-1 text-[13px]">
-                        <a href="/agent-api.md" className="underline">{landing.agentDocs}</a>
+                        <a href="/agent-api.md" data-umami-event="footer_link" data-umami-event-target="agent-api" className="underline">{landing.agentDocs}</a>
                       </p>
                     </section>
                     <LoginPanel

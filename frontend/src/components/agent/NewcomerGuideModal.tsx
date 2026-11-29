@@ -13,24 +13,32 @@ import { useGame } from '../../state/GameContext';
 import { appendNewcomerPromptTail } from '../../state/newcomerGuide';
 import { writeClipboard } from '../AgentPanel';
 import { Modal } from '../ui/Modal';
+import { track } from '../../analytics';
 
 type CopyState = 'idle' | 'copied' | 'failed';
 
 interface NewcomerGuideModalProps {
   agent: AgentInfoView | null;
+  /** 是自动弹（true）还是 Agent 面板「接入指引」手动打开（false）；只用于统计 newbie_popup_show */
+  auto: boolean;
   /** 稍后再说 / 右上角关闭 / 点遮罩：本次登录不再弹 */
   onClose: () => void;
   /** 不再提示：本机永久不再自动弹 */
   onDismissForever: () => void;
 }
 
-export function NewcomerGuideModal({ agent, onClose, onDismissForever }: NewcomerGuideModalProps) {
+export function NewcomerGuideModal({ agent, auto, onClose, onDismissForever }: NewcomerGuideModalProps) {
   const copy = useCopy();
   const { COPY } = copy;
   const G = COPY.newcomerGuide;
   const { session } = useGame();
   const [copyState, setCopyState] = useState<CopyState>('idle');
   const revertTimerRef = useRef<number | null>(null);
+
+  // AISLG-278：弹窗打开（自动弹 / 手动打开）
+  useEffect(() => {
+    track('newbie_popup_show', { auto });
+  }, [auto]);
 
   useEffect(
     () => () => {
@@ -53,6 +61,8 @@ export function NewcomerGuideModal({ agent, onClose, onDismissForever }: Newcome
       }
       const prompt = appendNewcomerPromptTail(COPY.agentPanel.docPrompt(AGENT_API_DOC_URL, WS_URL, tokenInfo.token), G.promptTail);
       await writeClipboard(prompt);
+      // AISLG-278：弹窗里点复制
+      track('newbie_copy');
       setCopyState('copied');
     } catch {
       setCopyState('failed');

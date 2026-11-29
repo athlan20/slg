@@ -283,6 +283,8 @@ export function Sidebar(props: SidebarProps) {
         <a
           className="mb-1 hidden px-2.5 text-[11px] text-faint underline-offset-2 hover:text-accent hover:underline xl:block"
           role="侧栏-GitHub仓库"
+          data-umami-event="footer_link"
+          data-umami-event-target="github"
           href="https://github.com/athlan20/slg"
           target="_blank"
           rel="noreferrer"

@@ -142,6 +142,7 @@ export function ModalHost(props: ModalHostProps) {
       {guide.open ? (
         <NewcomerGuideModal
           agent={session.agent}
+          auto={!props.guideOpen}
           onClose={closeGuide}
           onDismissForever={() => {
             props.onCloseGuide();

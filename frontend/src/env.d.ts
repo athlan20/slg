@@ -21,3 +21,20 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+/** umami 自定义事件的数据键（字符串 / 数字 / 布尔） */
+interface UmamiTrackProps {
+  [key: string]: string | number | boolean | undefined;
+}
+
+/** umami 统计脚本挂到 window 上的接口（未配置 / 没加载完 / 被拦截时不存在） */
+interface UmamiTracker {
+  /** 事件名 + 数据（AISLG-278：track(name, data)） */
+  track(eventName: string, data?: Record<string, string | number | boolean>): void;
+  /** 函数式：在原事件属性上覆盖字段（AISLG-278：切页时覆盖 url） */
+  track(resolver: (props: UmamiTrackProps) => UmamiTrackProps): void;
+}
+
+interface Window {
+  umami?: UmamiTracker;
+}
