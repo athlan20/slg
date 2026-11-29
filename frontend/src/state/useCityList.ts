@@ -44,7 +44,7 @@ export interface CityList {
   ingot: number | null;
   /** 城池迁移视图（v91，AISLG-220；GET_STATE 的 moveCity，未拉到为 null） */
   moveCity: MoveCityView | null;
-  /** 今日野地掠夺次数与下一次的收益倍数（v118，AISLG-270；GET_STATE 的 plunderDaily，未拉到为 null） */
+  /** 今日掠夺次数（野地与 NPC 城合计）与下一次的收益倍数（v118，AISLG-270；v122 AISLG-275 起共用计数；GET_STATE 的 plunderDaily，未拉到为 null） */
   plunderDaily: PlunderDailyView | null;
   /** 当前正在操作的城池 id（null = 尚未获取） */
   activeCityId: string | null;

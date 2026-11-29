@@ -1,6 +1,6 @@
-// 掠夺战利品的完整结算（v118，AISLG-270）：从本文件统一走
-// 装填（loadByCarry）→ 野地每日递减（账号当日第 N 次 → 100 / 50 / 20%）→ 钳城池储量上限入账
-// （creditBattleLoot：装不下的作废）→ 补写战报字段 → 累计掠夺台账。
+// 掠夺战利品的完整结算（v118，AISLG-270；v122 AISLG-275 起野地与 NPC 城共用每日递减）：
+// 装填（loadByCarry）→ 每日本账号第 N 次递减（100 / 50 / 20%，野地与 NPC 城同一个计数）
+// → 钳城池储量上限入账（creditBattleLoot：装不下的作废）→ 补写战报字段 → 累计掠夺台账。
 // 从 plunder-tick.ts 拆出，避免该文件继续膨胀；调用方（plunder-tick）只负责池子 / 储量 /
 // 冷却与库存扣减、事件与返程。
 
@@ -14,7 +14,7 @@ import {
   type PlunderableKey,
   type PlunderLoot,
 } from '../../common/src/plunder';
-import { consumeWildernessPlunder } from '../../common/src/plunder-daily-db';
+import { consumePlunderDaily } from '../../common/src/plunder-daily-db';
 import { creditBattleLoot, patchBattleReportLoot } from './battle-loot';
 
 const EMPTY_LOOT: PlunderLoot = { gold: 0, food: 0, wood: 0, stone: 0, iron: 0 };
@@ -33,8 +33,6 @@ export interface SettlePlunderLootArgs {
   pool: Partial<Record<PlunderableKey, number>>;
   /** 目标是否在掠夺冷却内：冷却内收益为零、不计次数 */
   inCooldown: boolean;
-  /** 是否 NPC 城掠夺：不计数、不打折（库存另按装车量扣减，见 carried） */
-  npc: boolean;
   /** 出征城行是否取到（取不到时不入账，但仍返回装车量供库存扣减） */
   hasCity: boolean;
   /** 本场战斗的战报 id（补写 lootPercent / wasted） */
@@ -62,10 +60,9 @@ export async function settlePlunderLoot(
   now: Date,
 ): Promise<PlunderLootOutcome> {
   const loaded = args.inCooldown ? EMPTY_LOOT : loadByCarry(args.carry, args.pool);
-  // v118：野地掠夺按账号每日递减——先记账再打折；NPC 城掠夺 / 冷却内不计数
-  const daily = !args.npc && !args.inCooldown
-    ? await consumeWildernessPlunder(client, args.accountId, now)
-    : null;
+  // v118 / v122：掠夺按账号每日递减——先记账再打折；野地与 NPC 城记同一个计数、同一档倍数，
+  // 冷却内不计数（打输根本走不到这里，调用方只在攻方获胜后结算）
+  const daily = args.inCooldown ? null : await consumePlunderDaily(client, args.accountId, now);
   const lootPercent = daily ? daily.lootPercent : 100;
   const carried = scaleLoot(loaded, lootPercent);
   const carriedView = toResources(carried);

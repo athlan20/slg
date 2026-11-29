@@ -184,7 +184,7 @@ export function BattleReportModal({ report, onClose, onShare, onLocate }: Battle
   const showReturnNote = report.endReason === 'round_limit' && mineIsAttacker && totalOf(mySide.survivors) > 0;
   const roundPages = Math.max(1, Math.ceil(report.roundLog.length / ROUNDS_PER_PAGE));
   const page = Math.min(roundPage, roundPages - 1);
-  // v118（AISLG-270）：野地掠夺收益打折与「仓库已满作废」的资源（缺省 = 全额 / 没作废）
+  // v118（AISLG-270；v122 起野地与 NPC 城共用）：掠夺收益打折与「仓库已满作废」的资源（缺省 = 全额 / 没作废）
   const lootPercent = report.lootPercent ?? 100;
   const wastedText = cargoText(report.wasted);
   const result =

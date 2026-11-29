@@ -206,7 +206,8 @@ export async function resolvePlunderArrival(
     const terrainKey = TERRAIN_INFO[target.terrain].resource;
     pool[terrainKey] = Math.min(pool[terrainKey] ?? 0, reserve);
   }
-  // v118（AISLG-270）：装车 → 野地掠夺每日递减 → 战斗所得钳储量上限（装不下的作废）
+  // v118 / v122（AISLG-270 / AISLG-275）：装车 → 掠夺每日递减（野地与 NPC 城共用同一计数）
+  // → 战斗所得钳储量上限（装不下的作废）
   const outcome = await settlePlunderLoot(
     client,
     {
@@ -215,7 +216,6 @@ export async function resolvePlunderArrival(
       carry,
       pool,
       inCooldown: inPlunderCooldown(target.plundered_at, now),
-      npc: npc !== null,
       hasCity: settled.row !== null,
       reportId,
     },
@@ -225,7 +225,7 @@ export async function resolvePlunderArrival(
   const carried = outcome.carried;
   if (npc) {
     // 持久化扣减库存（防负值：装填量 ≤ 库存；v21 起金币随库存一并可掠）
-    // v118：NPC 城库存按实际装上车的量扣减（作废的部分也算被抢走，即用未钳上限的 carried）
+    // v118：NPC 城库存按实际装上车的量扣减（已乘每日倍数；作废的部分也算被抢走，即用未钳上限的 carried）
     const stock: Resources = { ...npc.stock };
     for (const key of PLUNDERABLE_KEYS) {
       stock[key] = Math.max(0, Math.floor((npc.stock[key] ?? 0) - carried[key]));

@@ -1130,5 +1130,16 @@
  *   已灭亡的老巢不动。标记存 settings（faction_lair_anchor_v121），重跑是空操作。
  *   五、协议结构不变：GET_FACTIONS 的 campPower / 剩余营数、PUSH_FACTION_LAIR 的形状都不变，只是数值变小；
  *   文档里的歼灭奖励数值已同步。上线后需发公告说明老巢整体下调、奖励单价翻倍。
+ *
+ * v122（NPC 城掠夺与野地共用每日递减计数，AISLG-275；只改结算与文案，不增删字段、不写数据迁移）：
+ *   一、共用计数：每次**成功的掠夺**（打赢、目标不在 24 小时掠夺冷却内）都计 1 次，野地与 NPC 城
+ *   （普通 NPC 城，含名城的内城 / 城守阶段）记在同一个 accounts.plunder_day_count 里，按游戏日清零
+ *   （口径同 v118）。三档门槛与倍数不变：当天第 1~200 次 100%、第 201~400 次 50%、第 401 次起 20%；
+ *   打输、冷却内（收益为零）不计数。NPC 城库存按打折后的装车量扣减（打折后剩下的库存留在城里，
+ *   后面的人还能抢）。黄巾营地 / 首领、名城外城、五方势力老巢、PvP 掠夺、拦截缴获、占领 NPC 城
+ *   （occupy 拿库存）都不计数、不打折，与 v118 一致。
+ *   二、协议：GET_STATE 的 plunderDaily 字段不变（count / lootPercent / resetAt），含义改为
+ *   「野地 + NPC 城合计」；NPC 城掠夺的战报（kind='npc_city'）与 march_completed 的 plunder_won
+ *   事件现在也会带 lootPercent（低于 100 才写，与野地同一条补写路径）。
  */
-export const PROTOCOL_VERSION = 121;
+export const PROTOCOL_VERSION = 122;
