@@ -207,8 +207,17 @@ describe('换季重置端到端（需 TEST_DATABASE_URL）', { skip: dbUrl ? fal
       fog_relics: 200,
     };
     for (const table of RESET_TABLES) {
+      if (table === 'events') {
+        continue;
+      }
       assert.equal(counts[table], expected[table] ?? 0, `${table} 行数`);
     }
+    // events 也清空了，但换季事务在清表之后写综合战力前 10 名的元宝奖励事件（v119，AISLG-271）：
+    // 清完表的 events 里应当只剩这些奖励事件（测试账号的单人战力排得上名次）
+    const rewardEvents = await pool.query(
+      `SELECT count(*)::int AS n FROM events WHERE type = 'ingot_granted' AND detail->>'reason' = 'season_power_reward'`,
+    );
+    assert.equal(counts.events, rewardEvents.rows[0].n as number, 'events 里只剩换季元宝奖励事件');
     const npcs = await pool.query(`SELECT count(*)::int AS n FROM arena_entries WHERE account_id IS NULL`);
     assert.equal(npcs.rows[0].n, ARENA_NPC_COUNT, '守擂 NPC 重建');
     const famous = await pool.query(`SELECT count(*)::int AS n FROM world_tiles WHERE wild_hero IS NOT NULL`);

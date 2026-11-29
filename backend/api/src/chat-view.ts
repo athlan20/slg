@@ -5,15 +5,36 @@ import type { ChatChannel, ChatMessageView, ChatPlayerView, ChatSystemView } fro
 import type { ChatMessageRow } from './chat-db';
 import type { BannedWordFilter } from './chat-words';
 import { nobilityName } from '../../common/src/nobility';
+import { honorTitleOf, NO_HONOR_TITLE, type HonorTitleView } from '../../common/src/honor-title';
 
-export function playerView(accountId: string, username: string, filter: BannedWordFilter, nobility = 0): ChatPlayerView {
-  return { accountId, username: filter.mask(username), nobility, nobilityName: nobilityName(nobility) };
+export function playerView(
+  accountId: string,
+  username: string,
+  filter: BannedWordFilter,
+  nobility = 0,
+  honor: HonorTitleView = NO_HONOR_TITLE,
+): ChatPlayerView {
+  return {
+    accountId,
+    username: filter.mask(username),
+    nobility,
+    nobilityName: nobilityName(nobility),
+    // v119（AISLG-271）：展示称号与冠军标记（名字后面的小标签 / 金色名字）
+    displayTitle: honor.displayTitle,
+    champion: honor.champion,
+  };
 }
 
 /** 系统消息的快照：每个玩家名过屏蔽词，种类与参数原样保留 */
-function systemView(system: ChatSystemView, filter: BannedWordFilter, nobility?: Map<string, number>): ChatSystemView {
+function systemView(system: ChatSystemView, filter: BannedWordFilter, nobility?: Map<string, number>, honors?: Map<string, HonorTitleView>): ChatSystemView {
   const mask = (player: ChatPlayerView): ChatPlayerView =>
-    playerView(player.accountId, player.username, filter, nobility?.get(player.accountId) ?? player.nobility ?? 0);
+    playerView(
+      player.accountId,
+      player.username,
+      filter,
+      nobility?.get(player.accountId) ?? player.nobility ?? 0,
+      honors?.get(player.accountId) ?? { displayTitle: player.displayTitle ?? null, champion: player.champion === true },
+    );
   switch (system.kind) {
     case 'alliance_joined':
       return { kind: system.kind, player: mask(system.player), founder: system.founder };
@@ -38,17 +59,18 @@ export function chatMessageView(
   row: ChatMessageRow,
   filter: BannedWordFilter,
   nobility?: Map<string, number>,
+  honors?: Map<string, HonorTitleView>,
 ): ChatMessageView {
   const type = row.system_event ? 'system' : row.card ? 'card' : 'text';
   return {
     id: Number(row.id),
     channel: row.channel as ChatChannel,
-    sender: row.sender_id ? playerView(row.sender_id, row.sender_name ?? '', filter, nobility?.get(row.sender_id) ?? 0) : null,
-    recipient: row.recipient_id ? playerView(row.recipient_id, row.recipient_name ?? '', filter, nobility?.get(row.recipient_id) ?? 0) : null,
+    sender: row.sender_id ? playerView(row.sender_id, row.sender_name ?? '', filter, nobility?.get(row.sender_id) ?? 0, honorTitleOf(honors, row.sender_id)) : null,
+    recipient: row.recipient_id ? playerView(row.recipient_id, row.recipient_name ?? '', filter, nobility?.get(row.recipient_id) ?? 0, honorTitleOf(honors, row.recipient_id)) : null,
     type,
     text: row.text,
     card: row.card,
-    system: row.system_event ? systemView(row.system_event, filter, nobility) : null,
+    system: row.system_event ? systemView(row.system_event, filter, nobility, honors) : null,
     createdAt: row.created_at.toISOString(),
   };
 }

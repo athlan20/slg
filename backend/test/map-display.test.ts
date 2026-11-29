@@ -71,7 +71,21 @@ function owned(x: number, y: number, accountId: string, relation: NonNullable<Ti
   return tileBase({
     x,
     y,
-    owner: { accountId, username: accountId, cityId: `city-${accountId}`, cityName: `城-${accountId}`, nobility: 0, nobilityName: '平民', ally: relation === 'ally', relation, canAssist: relation === 'ally' || relation === 'friendly' },
+    owner: {
+      accountId,
+      username: accountId,
+      cityId: `city-${accountId}`,
+      cityName: `城-${accountId}`,
+      nobility: 0,
+      nobilityName: '平民',
+      // v119（AISLG-271）：展示称号 / 冠军标记 / 是否主城（这里只测领地连片，不带称号）
+      displayTitle: null,
+      champion: false,
+      mainCity: true,
+      ally: relation === 'ally',
+      relation,
+      canAssist: relation === 'ally' || relation === 'friendly',
+    },
   });
 }
 

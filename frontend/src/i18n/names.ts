@@ -209,11 +209,56 @@ export function tName(text: string): string {
     QUEST_NAME_EN[text] ??
     serverComposedNameEn(text) ??
     ytRewardLabelEn(text) ??
+    honorTitleEn(text) ??
     // 两字普通将名：姓 + 名各查拼音池（与后端 rollHeroName 的构词一致）
     (text.length === 2 && SURNAME_EN[text[0]] && GIVEN_EN[text[1]]
       ? `${SURNAME_EN[text[0]]} ${GIVEN_EN[text[1]]}`
       : text)
   );
+}
+
+/**
+ * 荣誉称号（AISLG-271，v119）：后端下发的是中文原文「第 N 赛季·力量榜冠军」「第 N 赛季·模型冠军」「洛阳之主」，
+ * 英文界面按同一套榜名 / 名次对照翻（名人堂的「我的荣誉」与名字旁的小标签共用；未命中原样返回）。
+ */
+const HONOR_BOARD_EN: Record<string, string> = {
+  力量榜: 'Power',
+  领土榜: 'Territory',
+  掠夺榜: 'Plunder',
+  爵位榜: 'Nobility',
+  竞技场: 'Arena',
+  将星塔: 'Star Tower',
+  探索榜: 'Exploration',
+};
+
+const HONOR_RANK_EN: Record<string, string> = {
+  冠军: 'Champion',
+  亚军: 'Runner-up',
+  季军: 'Third Place',
+};
+
+function honorTitleEn(title: string): string | null {
+  if (title === '洛阳之主') {
+    return 'Lord of Luoyang';
+  }
+  const matched = title.match(/^第 (\d+) 赛季·(.+)$/);
+  if (!matched) {
+    return null;
+  }
+  const [, season, rest] = matched;
+  // 模型榜不发亚 / 季军，只有「模型冠军」
+  if (rest === '模型冠军') {
+    return `Season ${season} · Model Champion`;
+  }
+  const rank = Object.keys(HONOR_RANK_EN).find((key) => rest.endsWith(key));
+  if (!rank) {
+    return null;
+  }
+  const board = HONOR_BOARD_EN[rest.slice(0, -rank.length)];
+  if (!board) {
+    return null;
+  }
+  return `Season ${season} · ${board} ${HONOR_RANK_EN[rank]}`;
 }
 
 /** 名将来源标签的翻译（播报 / 事件 / 名将面板共用） */

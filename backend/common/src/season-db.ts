@@ -165,6 +165,9 @@ export async function queryHallOfFame(
     allianceId: row.alliance_id === null ? null : String(row.alliance_id),
     allianceName: row.alliance_name === null ? null : String(row.alliance_name),
     memberCount: row.member_count === null ? null : Number(row.member_count),
+    // v119（AISLG-271）：展示称号由 handler 按账号现查后填（存档里不存称号快照，称号本身在 season_honors）
+    displayTitle: null,
+    champion: false,
   }));
   return { entries, modelEntries: [], total: Number(count.rows[0].n) };
 }

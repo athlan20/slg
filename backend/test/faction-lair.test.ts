@@ -1,14 +1,16 @@
-// 攻破老巢的纯规则（v101，AISLG-241；v106，AISLG-247 改为 20 营由弱到强）：20 营、两个锚点与营序号的
-// 战力公式、编成比例、歼灭奖励 / 声望、灭亡榜单（黄巾之乱同名次的 3 倍）、24 小时恢复、每天刷新后的残血比例。
+// 攻破老巢的纯规则（v101，AISLG-241；v106，AISLG-247 改为 20 营由弱到强；v121，AISLG-273 整体调弱）：
+// 20 营、两个锚点与营序号的战力公式、编成比例、歼灭奖励 / 声望、灭亡榜单（黄巾之乱同名次的 3 倍）、
+// 24 小时恢复、每天刷新后的残血比例。
 // 事务流程见 faction-lair-flow.test.ts（需 TEST_DATABASE_URL）。
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
-  FACTION_LAIR_ANCHOR_PERCENT,
+  FACTION_LAIR_G1_PERCENT,
+  FACTION_LAIR_G20_PERCENT,
   FACTION_LAIR_CAMPS,
   FACTION_LAIR_DESTROY_TIERS,
   FACTION_LAIR_MIN_CAMP_POWER,
-  FACTION_LAIR_R10_RANK,
+  FACTION_LAIR_R20_RANK,
   FACTION_LAIR_R3_RANK,
   FACTION_LAIR_RECOVER_MS,
   FACTION_LAIR_WALL_PERCENT,
@@ -19,6 +21,7 @@ import {
   factionLairDestroyReward,
   factionLairGarrison,
   factionLairRecoveredCamps,
+  factionLairRecoverMs,
   factionLairRemainingPercent,
   factionLairScoutGarrison,
   factionLairKillReward,
@@ -27,41 +30,44 @@ import {
 import { factionSiegeArmy } from '../common/src/faction-siege';
 import { YT_REWARD_TIERS } from '../common/src/yellow-turban';
 import { armyPower } from '../common/src/battle';
+import { setTimeScaleCache } from '../common/src/time-scale';
 
 describe('攻破老巢的纯规则（无需数据库）', () => {
-  test('老巢共 20 营，城墙减伤 50%，每营战力下限 10,000，锚点排名第 10 / 第 3 名，系数 0.35', () => {
+  test('老巢共 20 营，城墙减伤 50%，每营战力下限 3,000，锚点排名第 20 / 第 3 名，系数 0.30 / 0.25', () => {
     assert.equal(FACTION_LAIR_CAMPS, 20);
-    assert.equal(FACTION_LAIR_WALL_PERCENT, 50);
-    assert.equal(FACTION_LAIR_MIN_CAMP_POWER, 10_000);
-    assert.equal(FACTION_LAIR_R10_RANK, 10);
+    assert.equal(FACTION_LAIR_WALL_PERCENT, 50, '城墙减伤保持不变（模拟显示卡人的是锚点，不是城墙）');
+    assert.equal(FACTION_LAIR_MIN_CAMP_POWER, 3_000);
+    assert.equal(FACTION_LAIR_R20_RANK, 20);
     assert.equal(FACTION_LAIR_R3_RANK, 3);
-    assert.equal(FACTION_LAIR_ANCHOR_PERCENT, 35);
+    assert.equal(FACTION_LAIR_G1_PERCENT, 30);
+    assert.equal(FACTION_LAIR_G20_PERCENT, 25);
   });
 
-  test('两个锚点：G1 = max(10,000, R10 × 0.35)、G20 = max(G1, R3 × 0.35)', () => {
-    // 需求验收：线上快照 R10 = 47,068、R3 = 443,174 → G1 = 16,474、G20 = 155,111
-    const anchors = factionLairAnchorPower(47_068, 443_174);
-    assert.equal(anchors.g1, 16_474);
-    assert.equal(anchors.g20, 155_111);
-    // 系数为 0.35、结果四舍五入到整数：47,068 × 0.35 = 16,473.8 → 16,474；443,174 × 0.35 = 155,110.9 → 155,111
-    assert.deepEqual(factionLairAnchorPower(100_000, 200_000), { g1: 35_000, g20: 70_000 });
-    // 全服无兵：两个锚点都是下限 10,000
-    assert.deepEqual(factionLairAnchorPower(0, 0), { g1: 10_000, g20: 10_000 });
-    assert.deepEqual(factionLairAnchorPower(Number.NaN, Number.NaN), { g1: 10_000, g20: 10_000 });
-    // R3 < R10（榜单异常 / 只有一两个人有兵）：G20 不低于 G1，不会出现后一营比前一营弱
-    assert.deepEqual(factionLairAnchorPower(50_000, 10_000), { g1: 17_500, g20: 17_500 });
-    // 低于下限的小榜单：都是 10,000（除法取整后也不低于下限）
-    assert.deepEqual(factionLairAnchorPower(1_000, 2_000), { g1: 10_000, g20: 10_000 });
+  test('两个锚点：G1 = max(3,000, R20 × 0.30)、G20 = max(G1, R3 × 0.25)', () => {
+    // 需求验收：线上快照 R20 = 15,550、R3 = 451,194 → G1 = 4,665、G20 = 112,799
+    const anchors = factionLairAnchorPower(15_550, 451_194);
+    assert.equal(anchors.g1, 4_665);
+    assert.equal(anchors.g20, 112_799);
+    // 结果四舍五入到整数：15,550 × 0.30 = 4,665；451,194 × 0.25 = 112,798.5 → 112,799（向下取整会差 1）
+    assert.deepEqual(factionLairAnchorPower(100_000, 200_000), { g1: 30_000, g20: 50_000 });
+    // 全服无兵：两个锚点都是下限 3,000
+    assert.deepEqual(factionLairAnchorPower(0, 0), { g1: 3_000, g20: 3_000 });
+    assert.deepEqual(factionLairAnchorPower(Number.NaN, Number.NaN), { g1: 3_000, g20: 3_000 });
+    // R3 < R20（榜单异常 / 只有一两个人有兵）：G20 不低于 G1，不会出现后一营比前一营弱
+    assert.deepEqual(factionLairAnchorPower(50_000, 10_000), { g1: 15_000, g20: 15_000 });
+    // 低于下限的小榜单：都是 3,000（乘法取整后也不低于下限）
+    assert.deepEqual(factionLairAnchorPower(1_000, 2_000), { g1: 3_000, g20: 3_000 });
   });
 
   test('第 k 营战力 Gk = G1 × (G20 ÷ G1)^((k−1) ÷ 19)，向下取整，第 1 营最弱、第 20 营最强', () => {
-    const { g1, g20 } = factionLairAnchorPower(47_068, 443_174);
-    assert.equal(factionLairCampPowerAt(g1, g20, 1), 16_474, '第 1 营 = G1');
-    assert.equal(factionLairCampPowerAt(g1, g20, 20), 155_111, '第 20 营 = G20');
-    // 需求表里的近似值：第 5 营约 26,400、第 10 营约 47,500、第 15 营约 86,000
-    assert.equal(factionLairCampPowerAt(g1, g20, 5), 26_413);
-    assert.equal(factionLairCampPowerAt(g1, g20, 10), 47_653);
-    assert.equal(factionLairCampPowerAt(g1, g20, 15), 85_974);
+    const { g1, g20 } = factionLairAnchorPower(15_550, 451_194);
+    assert.equal(factionLairCampPowerAt(g1, g20, 1), 4_665, '第 1 营 = G1');
+    assert.equal(factionLairCampPowerAt(g1, g20, 20), 112_799, '第 20 营 = G20');
+    // 需求给的新各营战力：3 营 6,523；5 营 9,122；10 营 21,094；15 营 48,779
+    assert.equal(factionLairCampPowerAt(g1, g20, 3), 6_523);
+    assert.equal(factionLairCampPowerAt(g1, g20, 5), 9_122);
+    assert.equal(factionLairCampPowerAt(g1, g20, 10), 21_094);
+    assert.equal(factionLairCampPowerAt(g1, g20, 15), 48_779);
     // 单调递增、20 营各不相同（锚点拉开时）
     const powers = Array.from({ length: FACTION_LAIR_CAMPS }, (_, index) => factionLairCampPowerAt(g1, g20, index + 1));
     for (let index = 1; index < powers.length; index += 1) {
@@ -69,7 +75,7 @@ describe('攻破老巢的纯规则（无需数据库）', () => {
     }
     // 两个锚点相同时（开季 / 旧库回填）：20 营同一强度，等于下限
     for (let campNo = 1; campNo <= FACTION_LAIR_CAMPS; campNo += 1) {
-      assert.equal(factionLairCampPowerAt(10_000, 10_000, campNo), 10_000);
+      assert.equal(factionLairCampPowerAt(3_000, 3_000, campNo), 3_000);
     }
     // 营序号越界按 1 / 20 夹住；G20 < G1 时按 G1 兜底
     assert.equal(factionLairCampPowerAt(g1, g20, 0), g1);
@@ -81,12 +87,12 @@ describe('攻破老巢的纯规则（无需数据库）', () => {
     const row = (campsRemaining: number) => ({
       camps_total: 20,
       camps_remaining: campsRemaining,
-      camp_power_g1: 16_474,
-      camp_power_g20: 155_111,
+      camp_power_g1: 4_665,
+      camp_power_g20: 112_799,
     });
-    assert.equal(factionLairCurrentCampPower(row(20)), 16_474);
-    assert.equal(factionLairCurrentCampPower(row(19)), 18_537);
-    assert.equal(factionLairCurrentCampPower(row(1)), 155_111);
+    assert.equal(factionLairCurrentCampPower(row(20)), 4_665);
+    assert.equal(factionLairCurrentCampPower(row(19)), 5_516);
+    assert.equal(factionLairCurrentCampPower(row(1)), 112_799);
     assert.equal(factionLairCampNo(20, 19), 2);
   });
 
@@ -103,9 +109,11 @@ describe('攻破老巢的纯规则（无需数据库）', () => {
     }
   });
 
-  test('歼灭奖励：每 1 点守军战力金币 2、木粮石铁各 10（打输也按歼灭数发）', () => {
+  test('歼灭奖励：每 1 点守军战力金币 4、木粮石铁各 20（AISLG-273 翻倍；打输也按歼灭数发）', () => {
     const reward = factionLairKillReward(1234);
-    assert.deepEqual(reward, { gold: 2468, wood: 12340, food: 12340, stone: 12340, iron: 12340 });
+    assert.deepEqual(reward, { gold: 4936, wood: 24680, food: 24680, stone: 24680, iron: 24680 });
+    // 1 点战力：金币 4、四种资源各 20
+    assert.deepEqual(factionLairKillReward(1), { gold: 4, wood: 20, food: 20, stone: 20, iron: 20 });
     assert.deepEqual(factionLairKillReward(0), { gold: 0, wood: 0, food: 0, stone: 0, iron: 0 });
   });
 
@@ -146,34 +154,46 @@ describe('攻破老巢的纯规则（无需数据库）', () => {
       camps_total: 20,
       camps_remaining: campsRemaining,
       remaining,
-      camp_power_g1: 16_474,
-      camp_power_g20: 155_111,
+      camp_power_g1: 4_665,
+      camp_power_g20: 112_799,
       destroyed_at: destroyed,
     });
     // 20 营全在 → 第 1 营（最弱）；只剩 1 营 → 第 20 营（最强）
-    assert.deepEqual(factionLairScoutGarrison(lair(20, null)), factionLairGarrison(16_474));
-    assert.deepEqual(factionLairScoutGarrison(lair(1, null)), factionLairGarrison(155_111));
+    assert.deepEqual(factionLairScoutGarrison(lair(20, null)), factionLairGarrison(4_665));
+    assert.deepEqual(factionLairScoutGarrison(lair(1, null)), factionLairGarrison(112_799));
     const half = { militia: 10 };
     assert.deepEqual(factionLairScoutGarrison(lair(20, half)), half);
     assert.deepEqual(factionLairScoutGarrison(lair(20, half, new Date())), {});
     assert.deepEqual(factionLairScoutGarrison(null), {});
   });
 
-  test('24 小时没人进攻恢复 1 营：从最后一次战斗算起，从没打过不恢复，最多回到 20 营', () => {
+  test('24 小时没人进攻恢复 1 营（23 小时不恢复）：从最后一次战斗算起，从没打过不恢复，最多回到 20 营', () => {
     const now = new Date('2026-11-20T00:00:00Z');
     const hour = 60 * 60 * 1000;
     const idle = (hours: number): Date => new Date(now.getTime() - hours * hour);
     // 从没被打过：不恢复
     assert.equal(factionLairRecoveredCamps({ campsRemaining: 15, campsTotal: 20, lastBattleAt: null, now, recoverMs: FACTION_LAIR_RECOVER_MS }), 0);
-    // 不到 24 小时：不恢复
+    // 基准时长就是 24 小时（AISLG-273 确认保持不变）
+    assert.equal(FACTION_LAIR_RECOVER_MS, 24 * hour);
+    // 23 小时：还差一点，不恢复
     assert.equal(factionLairRecoveredCamps({ campsRemaining: 15, campsTotal: 20, lastBattleAt: idle(23), now, recoverMs: FACTION_LAIR_RECOVER_MS }), 0);
     // 满 24 小时：恢复 1 营
     assert.equal(factionLairRecoveredCamps({ campsRemaining: 15, campsTotal: 20, lastBattleAt: idle(24), now, recoverMs: FACTION_LAIR_RECOVER_MS }), 1);
     // 48 小时：恢复 2 营；但不超过总数
     assert.equal(factionLairRecoveredCamps({ campsRemaining: 3, campsTotal: 20, lastBattleAt: idle(48), now, recoverMs: FACTION_LAIR_RECOVER_MS }), 2);
-    assert.equal(factionLairRecoveredCamps({ campsRemaining: 19, campsTotal: 20, lastBattleAt: idle(240), now, recoverMs: FACTION_LAIR_RECOVER_MS }), 1);
+    assert.equal(factionLairRecoveredCamps({ campsRemaining: 19, campsTotal: 20, lastBattleAt: idle(480), now, recoverMs: FACTION_LAIR_RECOVER_MS }), 1);
     // 已满营：不恢复
     assert.equal(factionLairRecoveredCamps({ campsRemaining: 20, campsTotal: 20, lastBattleAt: idle(240), now, recoverMs: FACTION_LAIR_RECOVER_MS }), 0);
+    // 按时间缩放后的口径：倍速 2 时基准 24 小时 = 实时 12 小时（默认 recoverMs 走 factionLairRecoverMs）
+    setTimeScaleCache(2);
+    try {
+      const scaled = factionLairRecoverMs();
+      assert.equal(scaled, 12 * hour);
+      assert.equal(factionLairRecoveredCamps({ campsRemaining: 15, campsTotal: 20, lastBattleAt: idle(11), now }), 0);
+      assert.equal(factionLairRecoveredCamps({ campsRemaining: 15, campsTotal: 20, lastBattleAt: idle(12), now }), 1);
+    } finally {
+      setTimeScaleCache(1);
+    }
   });
 
   test('每天刷新后当前营保留残血比例（按新满编战力缩放），残血极小也至少留 1 人', () => {

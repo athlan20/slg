@@ -30,11 +30,29 @@ export interface HonorView {
   title: string;
 }
 
+/**
+ * 赛季元宝奖励（GET_SEASON 的 myIngotRewards，v119，AISLG-271）：综合战力榜前 10 名换季时拿到的元宝，
+ * 从 INGOT_GRANTED（reason = season_power_reward）事件读出——只列**实际发过**的赛季，旧赛季有名次但没发过的不算。
+ */
+export interface IngotRewardView {
+  seasonId: number;
+  rank: number;
+  /** 该名次的元宝数额（第 k 名 = (11 − k) × 100） */
+  amount: number;
+}
+
 export interface GetSeasonResponseData {
   season: SeasonView;
   /** 是否处于换季维护态 */
   maintenance: boolean;
   myHonors: HonorView[];
+  /** 历次赛季拿到的综合战力榜元宝（v119，AISLG-271；最新赛季在前），没有为空数组 */
+  myIngotRewards: IngotRewardView[];
+  /** 展示称号（v119，AISLG-271）：本账号自动挑选的那 1 个称号原文（中文），没有称号为 null。
+   *  与聊天 / 排行榜 / 名人堂 / 地块详情下发的 displayTitle 是同一个值 */
+  displayTitle: string | null;
+  /** 是否有任意一个冠军称号（v119；亚军 / 季军不算）：前端据此标金色名字与主城金色描边 */
+  champion: boolean;
   /** 本账号是否已加入当前赛季（否则下次登录时惰性加入，见 docs/season-system.md §2.2） */
   joined: boolean;
 }
@@ -54,6 +72,10 @@ export interface HallEntryView {
   allianceId: string | null;
   allianceName: string | null;
   memberCount: number | null;
+  /** 展示称号（v119，AISLG-271）：该账号自动挑选的 1 个称号原文，没有称号 / 无账号（如已被删）为 null */
+  displayTitle: string | null;
+  /** 有任意一个冠军称号（v119）；亚军 / 季军不算 */
+  champion: boolean;
 }
 
 /** 名人堂模型榜条目（season_archive_models 的一行，口径同 ModelLeaderboardEntryView） */

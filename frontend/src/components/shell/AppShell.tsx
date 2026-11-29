@@ -60,6 +60,7 @@ export function AppShell() {
         switching={city === null}
         onSelectCity={onSelectCity}
         account={session.account?.username ?? null}
+        honorTitle={session.season.honor.displayTitle}
         connection={session.connection}
         cityLoaded={city !== null}
         onRename={() => setDialog('rename')}

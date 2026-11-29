@@ -76,6 +76,9 @@ export type EventType =
   | 'stratagem_cast'
   | 'stratagem_received'
   | 'gift_spent'
+  /** 元宝发放（v109，AISLG-253）：兑换码 / 赛季奖励等；detail = { reason, amount, balance }，
+   *  赛季奖励另带 seasonId 与 rank（v119，AISLG-271，reason = season_power_reward） */
+  | 'ingot_granted'
   | 'item_granted'
   | 'item_used'
   | 'item_bought'

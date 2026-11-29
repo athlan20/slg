@@ -3,12 +3,13 @@
  *  没有任何已结束赛季时显示空态「第 1 季结束后，这里会留下各榜前列」。
  */
 
-import { HALL_KINDS, type HallEntryView, type HallKind, type HallModelEntryView, type HonorView } from '../api/protocol';
+import { HALL_KINDS, type HallEntryView, type HallKind, type HallModelEntryView, type HonorView, type IngotRewardView } from '../api/protocol';
 import { formatReportTime } from '../api/format';
 import { useCopy } from '../i18n/bundle';
 import type { HallOfFameSession } from '../state/hallOfFame';
 import { tName } from '../i18n/names';
 import { PagedList } from './ui/PagedList';
+import { HonorTag, championNameClass } from './ui/HonorTag';
 
 // role 定位值取静态中文（与排行榜弹窗一致：role 不随界面语言变）
 const KIND_ROLE_ZH: Record<HallKind, string> = {
@@ -27,16 +28,23 @@ const ROW_GRID = 'grid grid-cols-[2.5rem_minmax(0,1fr)_auto] gap-2';
 interface HallOfFameViewProps {
   hall: HallOfFameSession;
   honors: HonorView[];
+  /** 我的赛季元宝奖励（v119，AISLG-271）：综合战力榜前 10 名换季拿到的元宝 */
+  ingotRewards: IngotRewardView[];
 }
 
-export function HallOfFameView({ hall, honors }: HallOfFameViewProps) {
+export function HallOfFameView({ hall, honors, ingotRewards }: HallOfFameViewProps) {
   const { HALL_COPY: COPY, SEASON_COPY, PAGED_COPY, ALLIANCE_COPY } = useCopy();
   const isModel = hall.kind === 'model';
   const isAlliance = hall.kind === 'alliance';
   const kindLabel = (kind: HallKind): string => COPY.kinds[kind] ?? kind;
   const valueColumn = isModel ? COPY.modelValueColumn : kindLabel(hall.kind);
   const noSeasons = hall.loaded && !hall.loading && !hall.error && hall.seasons.length === 0;
-  const honorsText = honors.length > 0 ? honors.map((honor) => honor.title).join(' · ') : SEASON_COPY.honorsNone;
+  // 称号原文是中文（「第 1 赛季·力量榜冠军」）：英文界面按 i18n/names.ts 的同一套对照翻译
+  const honorsText = honors.length > 0 ? honors.map((honor) => tName(honor.title)).join(' · ') : SEASON_COPY.honorsNone;
+  // 元宝奖励（v119，AISLG-271）：综合战力榜前 10 名换季拿到的元宝，跟荣誉称号一样进「我的荣誉」一行
+  const ingotRewardsText = ingotRewards
+    .map((reward) => SEASON_COPY.ingotReward(reward.seasonId, reward.rank, reward.amount))
+    .join(' · ');
 
   return (
     <div role="排行榜-名人堂" className="flex min-h-0 flex-1 flex-col gap-2">
@@ -76,9 +84,14 @@ export function HallOfFameView({ hall, honors }: HallOfFameViewProps) {
         </div>
       </div>
 
-      <p role="排行榜-名人堂-我的荣誉" title={honorsText} className="shrink-0 truncate text-[12px] text-dim">
+      <p role="排行榜-名人堂-我的荣誉" title={ingotRewardsText ? `${honorsText} · ${ingotRewardsText}` : honorsText} className="shrink-0 truncate text-[12px] text-dim">
         <span className="text-faint">{SEASON_COPY.honorsLabel}：</span>
         {honorsText}
+        {ingotRewardsText ? (
+          <span role="排行榜-名人堂-我的元宝奖励" className="ml-1.5 text-gold">
+            · {ingotRewardsText}
+          </span>
+        ) : null}
       </p>
 
       {noSeasons ? (
@@ -148,7 +161,9 @@ export function HallOfFameView({ hall, honors }: HallOfFameViewProps) {
                 <div role="排行榜-名人堂-条目" className={`${ROW_GRID} border-t border-line-soft px-1 py-1 text-[13px] text-dim`}>
                   <span className="font-mono">{entry.rank}</span>
                   <span className="min-w-0 truncate">
-                    <span className="text-fg">{entry.username}</span>
+                    <span className={championNameClass(entry.champion) || 'text-fg'}>{entry.username}</span>
+                    {/* v119（AISLG-271）：称号挂在名字旁 */}
+                    <HonorTag role="排行榜-名人堂-条目称号" title={entry.displayTitle} className="ml-1.5" />
                     <span className="ml-1.5 text-faint">{tName(entry.cityName ?? '')}</span>
                     {entry.agentModel ? (
                       <span className="tag ml-1.5" title={COPY.modelRule}>

@@ -2,7 +2,7 @@
 // protocol.ts 原名再导出。数值规则（加成 / 上限 / 俸禄）由服务端权威结算，前端只做展示。
 
 import type { InitiatorRole } from './protocol';
-import type { HeroSpecialty } from './protocol-combat';
+import type { HeroSpecialty, UniqueSkillView } from './protocol-combat';
 
 /** 历练档位（v54，AISLG-144）：1 / 2 / 3 = 1 / 4 / 12 小时基准 */
 export type TrainingTier = 1 | 2 | 3;
@@ -18,6 +18,8 @@ export interface HeroTrainingView {
 export interface HeroView {
   specialty: HeroSpecialty | null;
   specialtyBonus?: { atkPercent: number; defPercent: number; siegeOnly: boolean } | null;
+  /** 专属特技（v120，AISLG-272）：只有 16 名唯一名将有值，在野名将与普通将为 null */
+  uniqueSkill?: UniqueSkillView | null;
   id: string;
   name: string;
   /** 名将（从 PvE 获得；普通将 false。29 名在野名将每账号各一份） */
@@ -94,6 +96,8 @@ export interface FamousClaimView {
   grantedAt: string | null;
   /** 在野名将的落位野地（坐标与等级）：还没人获得（ownerCount 为 0）时为 null，有人获得后给出落位；名城 / 黄巾 / 首领恒为 null */
   wildAt: { x: number; y: number; level: number } | null;
+  /** 专属特技（v120，AISLG-272）：16 名唯一名将有值（显示特技名），在野名将永远为 null */
+  uniqueSkill?: UniqueSkillView | null;
 }
 
 /** GET_HEROES（op 49）请求：可选 cityId（缺省主城），指定看哪座城的酒馆候选 */
@@ -236,6 +240,8 @@ export interface CityGuardView {
 export interface BattleHeroView {
   specialty?: HeroSpecialty | null;
   specialtyScale?: number;
+  /** 专属特技的条件部分本场是否触发（v120，AISLG-272；旧战报缺省按 false） */
+  uniqueSkillTriggered?: boolean;
   name: string;
   lead: number;
   force: number;

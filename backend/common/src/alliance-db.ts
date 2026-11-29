@@ -576,6 +576,9 @@ export async function recordAllianceEvent(
       username: info?.username ?? '',
       nobility: info?.nobility ?? 0,
       nobilityName: nobilityName(info?.nobility ?? 0),
+      // v119（AISLG-271）：展示称号按渲染时现查（chat-view 的 systemView 用当次的称号表覆盖这两个字段）
+      displayTitle: null,
+      champion: false,
     };
   };
   let system: ChatSystemView;

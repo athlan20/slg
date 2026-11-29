@@ -16,6 +16,7 @@ import { relativeAgo } from '../ScoutReportModal';
 import { YellowTurbanCampNote } from '../YellowTurbanCampNote';
 import { tileFactionText } from '../worldMapTip';
 import { FactionLairNote } from './FactionLairNote';
+import { HonorTag } from '../ui/HonorTag';
 import { plunderCooldownLeft, protectionLeftText } from '../worldPanelText';
 
 interface TargetHeaderProps {
@@ -179,8 +180,10 @@ export function TargetHeader({ world, city, x, y, detail, origin, branch, now, m
               </p>
             ) : null}
             {detail.kind !== 'npc_city' && !lair ? (
-              <p className="truncate text-dim" title={detail.owner ? `${detail.owner.username} · ${tName(detail.owner.cityName)}` : undefined}>
-                {detail.owner ? COPY.worldMap.ownerRow(`${detail.owner.username} · ${tName(detail.owner.cityName)}`) : COPY.worldMap.ownerNone}
+              <p className="flex min-w-0 items-baseline gap-1 text-dim" title={detail.owner ? `${detail.owner.username} · ${tName(detail.owner.cityName)}` : undefined}>
+                <span className="min-w-0 truncate">{detail.owner ? COPY.worldMap.ownerRow(`${detail.owner.username} · ${tName(detail.owner.cityName)}`) : COPY.worldMap.ownerNone}</span>
+                {/* v119（AISLG-271）：占领者的展示称号（迷雾下看不到占领者时后端不给，这里自然不显示） */}
+                <HonorTag role="选中详情-占领者称号" title={detail.owner?.displayTitle ?? null} />
               </p>
             ) : null}
             {detail.owner?.relation === 'friendly' ? (
