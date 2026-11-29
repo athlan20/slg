@@ -34,12 +34,19 @@ import {
   type DefenseStock,
 } from './city-defense';
 import { specialtyBonus, type HeroSpecialty } from './hero-specialty';
+import { uniqueSkillBonus, type UniqueSkillView } from './hero-unique-skill';
 
 export interface HeroCombatBonus {
   atkPercent: number;
   defPercent: number;
   specialty?: HeroSpecialty | null;
   specialtyScale?: number;
+  /** 唯一名将的专属特技（v120，AISLG-272）：常驻部分按兵种加，条件部分触发时对全军加 */
+  uniqueSkill?: UniqueSkillView | null;
+  /** 专属特技的统率摊薄系数（0..1；竞技场 / 将星塔传 1） */
+  uniqueSkillScale?: number;
+  /** 条件部分本场是否触发（由调用方按战斗对象判定；竞技场 / 将星塔恒为 false） */
+  uniqueSkillTriggered?: boolean;
 }
 
 // ---- 兵种战斗属性（数值评审定稿，调整需重跑校准并更新评审记录） ----
@@ -564,11 +571,19 @@ export function simulateBattle(
         const foeHeroScale = unit.side === 0 ? defHeroScale : 1;
         const specialty = specialtyBonus(hero?.specialty, unit.stack.kind, hero?.specialtyScale ?? 1, siege);
         const resistance = specialtyBonus(foe?.specialty, target.kind, foe?.specialtyScale ?? 1, siege);
+        // v120（AISLG-272）：唯一名将专属特技——常驻部分只加在匹配兵种上（攻城组还要求攻城战），
+        // 条件部分触发时对全军加成；两部分都按统率摊薄，不走 20% 封顶
+        const unique = uniqueSkillBonus(
+          hero?.uniqueSkill, unit.stack.kind, hero?.uniqueSkillScale ?? 1, siege, hero?.uniqueSkillTriggered === true,
+        );
+        const uniqueFoe = uniqueSkillBonus(
+          foe?.uniqueSkill, target.kind, foe?.uniqueSkillScale ?? 1, siege, foe?.uniqueSkillTriggered === true,
+        );
         const techAtk = Math.max(0, (unit.side === 0 ? attTech : defTech)?.atkPercent ?? 0);
         const techDef = Math.max(0, (unit.side === 0 ? defTech : attTech)?.defPercent ?? 0);
         const total = attackTotal(unit.stack, target, wallPercent, rng,
-          ((hero?.atkPercent ?? 0) + specialty.atkPercent) * heroScale,
-          ((foe?.defPercent ?? 0) + resistance.defPercent) * foeHeroScale,
+          ((hero?.atkPercent ?? 0) + specialty.atkPercent + unique.atkPercent) * heroScale,
+          ((foe?.defPercent ?? 0) + resistance.defPercent + uniqueFoe.defPercent) * foeHeroScale,
           techAtk, techDef);
         if (total > 0) {
           attacks.push({ att: unit.stack, target, total, byAttacker: unit.side === 0 });

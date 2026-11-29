@@ -20,6 +20,8 @@ import { armyPower } from '../../common/src/battle';
 import { WOUND_HOURS } from '../../common/src/hero';
 import { scaledMs } from '../../common/src/time-scale';
 import { battleBonusOf, grantHeroExp, loadHero, woundHero, type AccountHeroRow } from '../../common/src/hero-db';
+import type { UniqueSkillFoe } from '../../common/src/hero-unique-skill';
+import type { FactionKey } from '../../common/src/protocol-faction';
 import { insertBattleReport, withSideStats, type BattleReportDetail } from '../../common/src/battle-db';
 import { addPrestige } from '../../common/src/nobility-db';
 import type { BattleCasualtiesSplit } from '../../common/src/battle-casualties';
@@ -48,14 +50,27 @@ export function sideView(
   });
 }
 
-/** 武将行 + 部队规模 → 战报的武将视图（v36；随队 / 城守共用） */
-export function heroBattleView(row: AccountHeroRow, troopCount: number): BattleHeroView {
-  const bonus = battleBonusOf(row, troopCount);
+/**
+ * 武将行 + 部队规模 → 战报的武将视图（v36；随队 / 城守共用）。
+ * v120（AISLG-272）：foe 是本场的「战斗对象」（势力老巢 / 势力城 / 围城军 / 黄巾），
+ * 唯一名将的专属特技条件部分据此判定，战报里记录 uniqueSkillTriggered。
+ */
+export function heroBattleView(row: AccountHeroRow, troopCount: number, foe?: UniqueSkillFoe | null): BattleHeroView {
+  const bonus = battleBonusOf(row, troopCount, foe);
   return {
     name: row.name, lead: row.lead, force: row.force, wit: row.wit,
     atkPercent: bonus?.atkPercent ?? 0, defPercent: bonus?.defPercent ?? 0,
     specialty: bonus?.specialty ?? null, specialtyScale: bonus?.specialtyScale ?? 1,
+    uniqueSkillTriggered: bonus?.uniqueSkillTriggered === true,
   };
+}
+
+/**
+ * 势力城 / 黄巾以外的一般 NPC 城：v120（AISLG-272）唯一名将条件部分只认势力老巢、势力城、
+ * 围城军与黄巾，普通 NPC 城（含名城）不触发。势力城的 npc 快照上带 faction（见 world.ts）。
+ */
+export function npcFoeOf(npc: { faction?: FactionKey | null } | null | undefined): UniqueSkillFoe | null {
+  return npc && npc.faction ? { kind: 'faction_city', faction: npc.faction } : null;
 }
 
 /** 组装并落库一份战报，返回战报 id（并登记 battle_report 通知）；三方结算共用 */
@@ -371,6 +386,8 @@ export async function loadMarchHeroBonus(
   client: pg.PoolClient,
   march: MarchRow,
   troopCount: number,
+  /** v120（AISLG-272）：本场战斗对象——唯一名将专属特技的条件部分据此判定（不传 = 不触发） */
+  foe?: UniqueSkillFoe | null,
 ): Promise<MarchHeroLoad | null> {
   if (!march.hero_id) {
     return null;
@@ -379,8 +396,8 @@ export async function loadMarchHeroBonus(
   if (!row) {
     return null;
   }
-  const report = heroBattleView(row, troopCount);
-  const bonus = battleBonusOf(row, troopCount);
+  const report = heroBattleView(row, troopCount, foe);
+  const bonus = battleBonusOf(row, troopCount, foe);
   return {
     row,
     report,

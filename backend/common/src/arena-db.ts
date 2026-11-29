@@ -16,6 +16,7 @@ import {
 import type { AccountHeroRow } from './hero-db';
 import type { ArenaFighterView, ArenaMatchView } from './protocol-arena';
 import type { FormationKind } from './army-formation';
+import { uniqueSkillViewOf } from './hero-unique-skill';
 
 type Queryable = pg.Pool | pg.PoolClient;
 
@@ -188,7 +189,8 @@ export async function entryLineups(q: Queryable, entries: ArenaEntryRow[]): Prom
         Array.from({ length: ARENA_SLOTS }, (_, i) => {
           const f = stored[i];
           return f ? { heroId: null, name: f.name, lead: f.lead, force: f.force, wit: f.wit, level: f.level,
-            specialty: f.specialty ?? null, formation: f.formation ?? 'balanced' } : null;
+            specialty: f.specialty ?? null, uniqueSkill: f.uniqueSkill ?? null,
+            formation: f.formation ?? 'balanced' } : null;
         }),
       );
       continue;
@@ -200,7 +202,10 @@ export async function entryLineups(q: Queryable, entries: ArenaEntryRow[]): Prom
         // 武将必须仍属于该账号（解雇后 slot 已被 ON DELETE SET NULL 清空，这里再守一道）
         return row && row.account_id === entry.account_id
           ? { heroId: row.id, name: row.name, lead: row.lead, force: row.force, wit: row.wit, level: row.level,
-            specialty: row.famous ? null : row.specialty ?? null, formation: entry.formations?.[index] ?? 'balanced' }
+            specialty: row.famous ? null : row.specialty ?? null,
+            // v120（AISLG-272）：唯一名将的专属特技跟着武将走，竞技场 / 将星塔按满额算
+            uniqueSkill: row.famous ? uniqueSkillViewOf(row.name) : null,
+            formation: entry.formations?.[index] ?? 'balanced' }
           : null;
       }),
     );
