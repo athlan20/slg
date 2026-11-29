@@ -216,6 +216,14 @@ export const LEADERBOARD_EN = {
   agentModelBadge: (model: string) => `${model} · self-reported`,
   modelPlayers: (count: number) => `${count} accounts`,
   modelTop: (username: string, value: number) => `Top: ${username} · ${value}`,
+  rewardLine: (seasonId: number, board: string) =>
+    `Season ${seasonId} #1: ${board} Champion title; #2 and #3: Runner-up / Third Place titles; top 50 enter the Hall of Fame`,
+  rewardLineIngot: '#1–10: 1000–100 ingots',
+  rewardLineModel: (seasonId: number) => `Season ${seasonId} #1: Model Champion title; top 50 enter the Hall of Fame`,
+  rewardLineAlliance: 'Top 3 enter the Hall of Fame (the alliance board gives no titles)',
+  seasonRemainDays: (days: number, hours: number) => `Season ends in ${days}d ${hours}h`,
+  seasonRemainHours: (hours: number, minutes: number) => `Season ends in ${hours}h ${minutes}m`,
+  seasonRemainEnded: 'Season has ended',
   modelRule:
     'Methodology: accounts whose Agent has been online in the last 7 days, ranked by the average Power of ' +
     'the top 10 accounts on that model; undeclared models count as "Undeclared", ' +

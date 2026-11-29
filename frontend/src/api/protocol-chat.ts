@@ -20,6 +20,10 @@ export interface ChatPlayerView {
   /** v76（AISLG-197）：爵位序号与名称 */
   nobility: number;
   nobilityName: string;
+  /** v119（AISLG-271）：展示称号（名字后面跟的小标签），没有称号为 null */
+  displayTitle: string | null;
+  /** v119：有任意一个冠军称号（名字显示为金色；亚军 / 季军不算） */
+  champion: boolean;
 }
 
 export type ChatCardView =

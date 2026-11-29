@@ -74,7 +74,8 @@ export async function resolveCampArrival(
   const stage = campStage(camp, now);
   const defender = campGarrison(camp, now);
   // v36（AISLG-114）：随队武将加成（按部队规模折算）
-  const hero = await loadMarchHeroBonus(client, march, armyTotal(troops));
+  // v120（AISLG-272）：黄巾营地 / 黄巾老巢——只有黄巾三兄弟的条件部分认得它
+  const hero = await loadMarchHeroBonus(client, march, armyTotal(troops), { kind: 'yellow_turban' });
   const result = resolveBattle(troops, defender, {
     wallDefensePercent: 0,
     siege: false,

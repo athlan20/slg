@@ -7,12 +7,16 @@
 // 的结算锚点）、loyalty_warned（已发过 30 线提醒）、loyalty_arrears_at（欠饷每小时 −1 的锚点）、
 // captured_by / captured_until（被俘的胜方账号与囚禁截止）。上线时已有的在野名将忠诚度 100，锚点为迁移时刻。
 // hero_capture_limits = 每账号最近一次被俘时刻（7 天内最多被俘 1 名）。
+// v120（AISLG-272 唯一名将统率调高）：文件末尾把存量唯一名将的统率抬到 max(当前, 60)（见那段注释）。
 // v104（AISLG-245 在野名将各账号独立）：famous_heroes 主键从 (name) 放宽到 (name, owner_account_id)——
 // 29 名在野名将每个账号各能获得一份；名城 / 黄巾 / 势力首领 16 名仍全服唯一（source <> 'wild' 的部分唯一索引）。
 
 import { WILD_FAMOUS_NAMES } from './hero-wild';
+import { UNIQUE_SKILL_HERO_NAMES } from './hero-unique-skill';
+import { UNIQUE_FAMOUS_LEAD_FLOOR } from './hero';
 
 const WILD_NAMES_SQL = WILD_FAMOUS_NAMES.map((name) => `'${name}'`).join(', ');
+const UNIQUE_NAMES_SQL = UNIQUE_SKILL_HERO_NAMES.map((name) => `'${name}'`).join(', ');
 
 export const HERO_SCHEMA_SQL = `
 -- Specialties are assigned only to newly recruited ordinary heroes.
@@ -96,5 +100,13 @@ BEGIN
 END
 $famous_pk$;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_famous_heroes_sole_owner ON famous_heroes (name) WHERE source <> 'wild';
+
+-- v120（AISLG-272 唯一名将统率调高）：存量唯一名将的统率一次性抬到 max(当前统率, 60)。
+-- 16 名全服唯一的名将（名城 8 / 黄巾 3 / 势力首领 5）统率下限 60；29 名在野名将与普通将不改。
+-- base_lead（洗点还原的基准）一起抬，免得洗点把统率掉回 60 以下；已分配的自由点数不动
+-- （lead 只做下限提升，不减点）。幂等：抬过之后 base_lead >= 60，条件不再成立、重跑无变化。
+UPDATE account_heroes
+   SET base_lead = GREATEST(base_lead, ${UNIQUE_FAMOUS_LEAD_FLOOR}), lead = GREATEST(lead, ${UNIQUE_FAMOUS_LEAD_FLOOR})
+ WHERE famous AND base_lead < ${UNIQUE_FAMOUS_LEAD_FLOOR} AND name IN (${UNIQUE_NAMES_SQL});
 
 `;

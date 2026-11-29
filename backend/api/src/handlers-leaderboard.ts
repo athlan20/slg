@@ -9,6 +9,7 @@
 
 import { LEADERBOARD_KINDS, type LeaderboardKind } from '../../common/src/protocol';
 import { getMembership } from '../../common/src/alliance-db';
+import { honorTitleOf, loadHonorTitles } from '../../common/src/honor-title';
 import { nobilityName } from '../../common/src/nobility';
 import { getFogEnabled } from '../../common/src/fog-config';
 import { readString, respondError, respondOk } from './frames';
@@ -63,18 +64,25 @@ export async function handleGetLeaderboard(
      ORDER BY s.rank ASC`,
     [kind, computedAt],
   );
+  // v119（AISLG-271）：展示称号与冠军标记（一次查出榜上全部账号的荣誉后挑选）
+  const titles = await loadHonorTitles(ctx.pool, rows.rows.map((row) => String(row.account_id)));
   const entries = (rows.rows as Array<{ rank: number; account_id: string; username: string; city_name: string; value: string | number; agent_model: string | null; nobility: number | null }>).map(
-    (row) => ({
-      rank: row.rank,
-      accountId: row.account_id,
-      username: row.username,
-      cityName: row.city_name,
-      value: Number(row.value),
-      agentOnline: ctx.registry.agentConnections(row.account_id).length > 0,
-      agentModel: row.agent_model,
-      nobility: Math.max(0, Number(row.nobility ?? 0)),
-      nobilityName: nobilityName(Number(row.nobility ?? 0)),
-    }),
+    (row) => {
+      const honor = honorTitleOf(titles, row.account_id);
+      return {
+        rank: row.rank,
+        accountId: row.account_id,
+        username: row.username,
+        cityName: row.city_name,
+        value: Number(row.value),
+        agentOnline: ctx.registry.agentConnections(row.account_id).length > 0,
+        agentModel: row.agent_model,
+        nobility: Math.max(0, Number(row.nobility ?? 0)),
+        nobilityName: nobilityName(Number(row.nobility ?? 0)),
+        displayTitle: honor.displayTitle,
+        champion: honor.champion,
+      };
+    },
   );
   const accountId = conn.accountId as string;
   const mine = entries.find((entry) => entry.accountId === accountId) ?? null;

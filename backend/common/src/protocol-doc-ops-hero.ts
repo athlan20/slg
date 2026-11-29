@@ -22,6 +22,8 @@ import {
   SALARY_PER_LEVEL_NORMAL,
   TAVERN_CANDIDATE_COUNT,
   TAVERN_REFRESH_HOURS,
+  UNIQUE_FAMOUS_LEAD_MAX,
+  UNIQUE_FAMOUS_LEAD_MIN,
   WOUND_HOURS,
   heroPointsPerLevel,
   expForNextLevel,
@@ -31,6 +33,16 @@ import {
 import { BEFRIEND_ACTIVE_CAP } from './hero-wild';
 import { WILD_FAMOUS_RULES_DESC } from './protocol-doc-ops-hero-growth';
 import { SPECIALTY_RULES } from './hero-specialty';
+import { UNIQUE_SKILLS, uniqueSkillViewOf } from './hero-unique-skill';
+
+const UNIQUE_SKILL_TABLE = Object.entries(UNIQUE_SKILLS)
+  .map(([hero, rule]) =>
+    `${hero}·${rule.name}（${rule.nameEn}）: troops=${rule.troopGroup} ${rule.atkPercent}%/${rule.defPercent}%`
+    + ` + condition=${rule.condition.kind}${rule.condition.target ? `(${rule.condition.target})` : ''}`
+    + ` ${rule.condition.atkPercent}%/${rule.condition.defPercent}%`)
+  .join('; ');
+
+const UNIQUE_SKILL_DOC = `v120 (AISLG-272): The 16 server-wide unique famous heroes (8 famous cities / 3 Yellow Turban / 5 faction leaders) each have one exclusive unique skill; the 29 wild famous heroes and all ordinary heroes have null. Structure: { key, name, nameEn, troopGroup (infantry|ranged|cavalry|siege|combat), troops, atkPercent, defPercent, siegeOnly, condition { kind: faction|any_faction|other_factions|yellow_turban_or_any_faction, target, atkPercent, defPercent } }. The standing part works exactly like an ordinary specialty: only the listed troops, diluted by command in world combat, full strength in arena and tower, siege group only in sieges. The condition part adds to ALL troops (also diluted by command) and only triggers when the battle target is a faction lair, a faction city, that faction's siege army (defending a city against it counts) or - for the three Yellow Turban heroes - a Yellow Turban camp or lair; it never triggers against players, ordinary NPC cities, famous cities, the arena or the star tower. Both parts add on top of the base attack/damage-reduction percentages and are not subject to the 20% cap. The skill follows the hero (capture or transfer keeps it). Table: ${UNIQUE_SKILL_TABLE}.`;
 
 const SPECIALTY_DOC = `v59: New ordinary heroes receive one uniformly random, immutable specialty on successful recruitment. Candidates do not expose it before hiring. Famous and existing heroes have null and retain their original rules. Rules: ${JSON.stringify(SPECIALTY_RULES)}. Bonuses apply only to the listed troops, add to the original attack/damage-reduction percentages, and use the same command dilution in world combat. Arena and tower use full specialty bonuses. Siege-only specialties are inactive in arena and tower. No specialty selection or reroll operation exists.`;
 
@@ -43,6 +55,7 @@ const HERO_VIEW = {
   famous: false,
   specialty: 'infantry',
   specialtyBonus: { atkPercent: SPECIALTY_RULES.infantry.atkPercent, defPercent: SPECIALTY_RULES.infantry.defPercent, siegeOnly: false },
+  uniqueSkill: null,
   lead: 32,
   force: 28,
   wit: 15,
@@ -80,9 +93,11 @@ const FAMOUS_CLAIM_VIEW = {
   ownerCount: 0,
   grantedAt: null,
   wildAt: null,
+  // v120（AISLG-272）：唯一名将显示专属特技名（在野名将为 null）
+  uniqueSkill: uniqueSkillViewOf('吕布'),
 } as const;
 
-const HERO_RULES = `武将规则（数值均为占位）：**普通将**从酒馆招募，三项属性（统率 lead / 武力 force / 智力 wit）各 ${HERO_ATTR_MIN}–${HERO_ATTR_MAX} 随机；招募费 = ${RECRUIT_BASE_GOLD} + 三项合计 × ${RECRUIT_GOLD_PER_ATTR}（金币，从主城扣）。**名将**（三项各 ${FAMOUS_ATTR_MIN}–${FAMOUS_ATTR_MAX}）只从 PvE 获得：29 名在野名将每个账号各能有一份（v104，AISLG-245，同账号同名唯一），名城 8 / 黄巾 3 / 势力首领 5 仍全服唯一（见 famousClaims）。带兵加成：全军攻击 + 武力 × ${ATK_PERCENT_PER_FORCE}%、全军受到伤害 − 智力 × ${DEF_PERCENT_PER_WIT}%，各自封顶 ${HERO_BONUS_CAP_PERCENT}%；能吃到加成的兵数 = 统率 × ${LEAD_TROOPS_PER_POINT}，部队超出时按比例摊薄（统率是带大军的关键）。俸禄每小时从主城扣（普通将 ${SALARY_PER_LEVEL_NORMAL} × 等级、名将 ${SALARY_PER_LEVEL_FAMOUS} × 等级金币，随全局时间缩放），主城金币不够即「欠饷」（arrears=true，不能出征），扣款成功自动恢复。带队战败（攻方失败或全灭）武将重伤 ${WOUND_HOURS} 小时（随缩放），期间不能出征、不会死亡。经验（v36 AISLG-116）：带队参战（含城守守城）获得经验 = 本场歼灭敌军的参考战力，战败减半；升到 L+1 级需 100 × L²，每升一级获得自由点数（普通将 ${heroPointsPerLevel(false)}、名将 ${heroPointsPerLevel(true)}，由玩家分到三项属性，v54 起升级不再自动加属性），上限 ${HERO_LEVEL_MAX} 级——加成仍受 ${HERO_BONUS_CAP_PERCENT}% 封顶，高等级的主要收益是统率提高（带更多兵吃满加成）。${WILD_FAMOUS_RULES_DESC}`;
+const HERO_RULES = `武将规则（数值均为占位）：**普通将**从酒馆招募，三项属性（统率 lead / 武力 force / 智力 wit）各 ${HERO_ATTR_MIN}–${HERO_ATTR_MAX} 随机；招募费 = ${RECRUIT_BASE_GOLD} + 三项合计 × ${RECRUIT_GOLD_PER_ATTR}（金币，从主城扣）。**名将**（三项各 ${FAMOUS_ATTR_MIN}–${FAMOUS_ATTR_MAX}；v120 起 16 名全服唯一的唯一名将统率 ${UNIQUE_FAMOUS_LEAD_MIN}–${UNIQUE_FAMOUS_LEAD_MAX}、武力与智力仍 ${FAMOUS_ATTR_MIN}–${FAMOUS_ATTR_MAX}）只从 PvE 获得：29 名在野名将每个账号各能有一份（v104，AISLG-245，同账号同名唯一），名城 8 / 黄巾 3 / 势力首领 5 仍全服唯一（见 famousClaims）。带兵加成：全军攻击 + 武力 × ${ATK_PERCENT_PER_FORCE}%、全军受到伤害 − 智力 × ${DEF_PERCENT_PER_WIT}%，各自封顶 ${HERO_BONUS_CAP_PERCENT}%；能吃到加成的兵数 = 统率 × ${LEAD_TROOPS_PER_POINT}，部队超出时按比例摊薄（统率是带大军的关键）。俸禄每小时从主城扣（普通将 ${SALARY_PER_LEVEL_NORMAL} × 等级、名将 ${SALARY_PER_LEVEL_FAMOUS} × 等级金币，随全局时间缩放），主城金币不够即「欠饷」（arrears=true，不能出征），扣款成功自动恢复。带队战败（攻方失败或全灭）武将重伤 ${WOUND_HOURS} 小时（随缩放），期间不能出征、不会死亡。经验（v36 AISLG-116）：带队参战（含城守守城）获得经验 = 本场歼灭敌军的参考战力，战败减半；升到 L+1 级需 100 × L²，每升一级获得自由点数（普通将 ${heroPointsPerLevel(false)}、名将 ${heroPointsPerLevel(true)}，由玩家分到三项属性，v54 起升级不再自动加属性），上限 ${HERO_LEVEL_MAX} 级——加成仍受 ${HERO_BONUS_CAP_PERCENT}% 封顶，高等级的主要收益是统率提高（带更多兵吃满加成）。${WILD_FAMOUS_RULES_DESC}`;
 
 export const REQUEST_GET_HEROES: RequestOpDoc = {
   kind: 'request',
@@ -96,12 +111,13 @@ export const REQUEST_GET_HEROES: RequestOpDoc = {
   dataFields: [
     { name: 'heroes[].specialty', type: 'string | null', desc: SPECIALTY_DOC },
     { name: 'heroes[].specialtyBonus', type: 'object | null', desc: 'v59: Full-strength specialty percentages { atkPercent, defPercent, siegeOnly }; null for famous and legacy heroes. Apply only to the matching troops listed in specialty rules.' },
+    { name: 'heroes[].uniqueSkill', type: 'object | null', desc: UNIQUE_SKILL_DOC },
     { name: 'cityId / tavernLevel', type: 'string / number', desc: '主城与其酒馆等级（0 = 未建；v87 起恒为主城）。' },
     { name: 'maxTavernLevel / normalCap / normalCount', type: 'number', desc: `主城的酒馆等级（v87 起只读主城）；普通将上限 = ⌈主城酒馆等级 ÷ 2⌉ + 1；当前普通将数量。` },
     { name: 'famousCap / famousCount', type: 'number', desc: `名将上限（固定 ${FAMOUS_HERO_CAP}，不占普通将上限）与当前数量。` },
     { name: 'heroes', type: 'array', desc: `账号全部武将：{ id, name, famous, lead, force, wit, level, exp, expNext 距下一级, salaryPerHour 已随时间缩放, arrears 欠饷, woundedUntil 重伤恢复时刻或 null, guardCityId 正在城守的城或 null, marchingMarchId 正在随行的行军或 null, bonus { atkPercent, defPercent, leadCap }（满编口径）, guardProductionPercent 城守产量加成, loyalty 忠诚度 0..100（v94，只有 29 位在野名将有，其余为 null；30 及以下应标红提醒）, captive 被俘囚禁 { capturedUntil 截止时刻, ransomGold 赎金 } 或 null（v94；被俘时不能出征 / 任城守 / 历练 / 赏赐 / 解雇 / 加点 / 洗点 / 施计，可用 RANSOM_HERO 赎回） }。` },
     { name: 'candidates', type: 'array', desc: `主城酒馆当前候选（v87 起账号只有一份）：{ id, name, lead, force, wit, cost 招募费, refreshedAt 本批刷新时刻 }；主城酒馆未建为空数组。` },
-    { name: 'famousClaims', type: 'array', desc: '全部名将归属（v104 AISLG-245）：{ name, sourceLabel 来源人读描述, ownerUsername 当前主人用户名（只对名城 8 / 黄巾 3 / 势力首领 5 有意义，29 名在野名将恒为 null）, ownerCount 全服拥有该名将的账号数（在野名将可多人各有一份，0 = 还没人获得；其余 16 名为 0 或 1）, grantedAt 最早一次获得时刻, wildAt 在野名将有人获得后的落位 { x, y, level }（还没人获得时为 null，不泄露藏身位置）}。' },
+    { name: 'famousClaims', type: 'array', desc: '全部名将归属（v104 AISLG-245）：{ name, sourceLabel 来源人读描述, ownerUsername 当前主人用户名（只对名城 8 / 黄巾 3 / 势力首领 5 有意义，29 名在野名将恒为 null）, ownerCount 全服拥有该名将的账号数（在野名将可多人各有一份，0 = 还没人获得；其余 16 名为 0 或 1）, grantedAt 最早一次获得时刻, wildAt 在野名将有人获得后的落位 { x, y, level }（还没人获得时为 null，不泄露藏身位置）, uniqueSkill 专属特技（v120 AISLG-272：16 名唯一名将有值，结构同 heroes[].uniqueSkill；在野名将恒为 null）}。' },
     { name: 'friendships', type: 'array', desc: `结交进度（v54；v104 起作废只看本账号）：{ heroName, favor 好感 0–100, todayLeft 今日还能结交的次数, cost 下次结交花费, lost 本账号已拥有该名将（作废，别的账号招走不会让你作废）}。` },
     { name: 'unlocks', type: 'string[]', desc: '结交资格（v54；v104 起按账号）：打赢过其野地守军、且本账号还没拥有的在野名将名。' },
     { name: 'friendshipCap', type: 'number', desc: `同时结交上限（v54，固定 ${BEFRIEND_ACTIVE_CAP}）。` },
@@ -132,7 +148,7 @@ export const REQUEST_GET_HEROES: RequestOpDoc = {
       ],
     },
   ],
-  agentNote: `培养与结交：加点 / 洗点 / 历练 / 赏赐见 ALLOCATE_HERO_POINTS 等协议；结交与招揽见 BEFRIEND_HERO / RECRUIT_FAMOUS_HERO（先看 unlocks）。配将出征流程：GET_HEROES 挑选 arrears=false 且 woundedUntil 为 null / 已过期、marchingMarchId 与 guardCityId 都为 null 的武将，MARCH / SCOUT 带 heroId 即随队（一支部队至多一名，同一武将同一时间只能在一支部队里，城守不能出征）。经验与等级在 heroes[] 里实时可查（expNext = 距下一级还差多少）。名将归属见 famousClaims——未被获得的名将按 sourceLabel 的条件争取（首占名城 / 老巢首杀 / 贡献前二）。收到 PUSH_HERO_STATE 后重拉本协议对齐。`,
+  agentNote: `培养与结交：加点 / 洗点 / 历练 / 赏赐见 ALLOCATE_HERO_POINTS 等协议；结交与招揽见 BEFRIEND_HERO / RECRUIT_FAMOUS_HERO（先看 unlocks）。配将出征流程：GET_HEROES 挑选 arrears=false 且 woundedUntil 为 null / 已过期、marchingMarchId 与 guardCityId 都为 null 的武将，MARCH / SCOUT 带 heroId 即随队（一支部队至多一名，同一武将同一时间只能在一支部队里，城守不能出征）。经验与等级在 heroes[] 里实时可查（expNext = 距下一级还差多少）。名将归属见 famousClaims——未被获得的名将按 sourceLabel 的条件争取（首占名城 / 老巢首杀 / 贡献前二）。**唯一名将有专属特技**（heroes[].uniqueSkill）：常驻部分总是生效（按匹配兵种 + 统率摊薄），条件部分要满足条件才生效——只有打势力老巢 / 势力城 / 这家势力的围城军 / 黄巾（营地或老巢）时才算，打玩家、普通 NPC 城、竞技场、将星塔都不触发，战报的 hero.uniqueSkillTriggered 给出本场有没有触发。收到 PUSH_HERO_STATE 后重拉本协议对齐。`,
 };
 
 export const REQUEST_RECRUIT_HERO: RequestOpDoc = {

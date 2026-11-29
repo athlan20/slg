@@ -111,9 +111,17 @@ export const SEASON_COPY = {
   broadcastEndingStage: { 'T-3d': '还剩 3 天', 'T-1d': '还剩 1 天', 'T-1h': '还剩 1 小时', 'T-10m': '还剩 10 分钟' } as Record<string, string>,
   broadcastEnding: (seasonId: number, stage: string, endsAt: string) =>
     `第 ${seasonId} 赛季${stage}，将于 ${endsAt} 结束（届时短暂停服并重置世界，账号与令牌保留）`,
+  /** 换季预告 T-3d / T-1d 两档末尾补的一句（v119，AISLG-271）：称号 + 综合战力前 10 的元宝 + 名人堂 */
+  broadcastEndingReward: '各榜前 3 名将获得本季称号，综合战力前 10 名另得 1000–100 元宝，前 50 名进名人堂',
   /** 我的荣誉（排行榜名人堂页签顶部） */
   honorsLabel: '我的荣誉',
   honorsNone: '暂无荣誉',
+  /** 我的荣誉里的元宝奖励（v119，AISLG-271）：综合战力榜前 10 名换季拿到的元宝 */
+  ingotReward: (seasonId: number, rank: number, amount: number) =>
+    `第 ${seasonId} 季 综合战力第 ${rank} 名 · ${amount} 元宝`,
+  /** 历史事件里那条元宝奖励（v119，AISLG-271）：ingot_granted，reason = season_power_reward */
+  ingotRewardEvent: (seasonId: number, rank: number, amount: number) =>
+    `第 ${seasonId} 赛季综合战力第 ${rank} 名，获得 ${amount} 元宝`,
 };
 
 /** 名人堂（v65，AISLG-134）：排行榜弹窗内的第二个视图 */

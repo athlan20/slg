@@ -15,7 +15,7 @@ import { TROOP_LABEL as TROOP_LABEL_ZH } from '../copy';
 import { getCopy, useCopy } from '../i18n/bundle';
 import { tName } from '../i18n/names';
 import { BattleRoundChart } from './BattleRoundChart';
-import { specialtyName } from '../copy-combat';
+import { combatText, specialtyName } from '../copy-combat';
 
 interface BattleReportModalProps {
   report: BattleReportView;
@@ -136,6 +136,7 @@ function SideCard({ side, roleTag, mine, attacker }: { side: BattleSideView; rol
             tName(side.hero.name), side.hero.lead, side.hero.force, side.hero.wit, side.hero.atkPercent, side.hero.defPercent,
           )}
           {side.hero.specialty ? ` · ${specialtyName(side.hero.specialty)} (${Math.round((side.hero.specialtyScale ?? 1) * 100)}%)` : ''}
+          {side.hero.uniqueSkillTriggered ? combatText(' · 专属特技已触发（条件部分生效）', ' · unique skill triggered') : ''}
         </p>
       ) : null}
       {side.units > 0 ? (

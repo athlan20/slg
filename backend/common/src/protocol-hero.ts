@@ -5,6 +5,7 @@ import type { InitiatorRole } from './protocol';
 import type { HeroAttrs } from './hero';
 import type { TrainingTier } from './hero-growth';
 import type { HeroSpecialty } from './hero-specialty';
+import type { UniqueSkillView } from './hero-unique-skill';
 
 /** 历练中的武将（v54）：档位 / 结束时刻（ISO 8601）/ 到点获得的经验；未历练为 null */
 export interface HeroTrainingView {
@@ -24,6 +25,10 @@ export interface HeroView {
   /** Random and immutable on ordinary recruitment; famous and legacy heroes have null. */
   specialty: HeroSpecialty | null;
   specialtyBonus: { atkPercent: number; defPercent: number; siegeOnly: boolean } | null;
+  /** 专属特技（v120，AISLG-272）：只有 16 名唯一名将（名城 8 / 黄巾 3 / 势力首领 5）有值，
+   *  29 名在野名将与普通将都是 null。常驻部分只对 troops 里的兵种生效、按统率摊薄（竞技场 / 将星塔满额），
+   *  condition 部分要满足条件（战斗对象是势力老巢 / 势力城 / 围城军 / 黄巾）才生效、对全军加成 */
+  uniqueSkill: UniqueSkillView | null;
   id: string;
   name: string;
   /** 名将（从 PvE 获得；普通将 false。v104 AISLG-245：29 名在野名将每个账号各能有一份，同期全服可有多份） */
@@ -93,6 +98,9 @@ export interface FamousClaimView {
   name: string;
   /** 来源的人读描述，如「首占名城『洛阳』」 */
   sourceLabel: string;
+  /** 专属特技（v120，AISLG-272）：16 名唯一名将有值（结构同 HeroView.uniqueSkill，界面上显示特技名），
+   *  29 名在野名将永远是 null */
+  uniqueSkill: UniqueSkillView | null;
   /** 当前主人用户名：只对名城 8 / 黄巾 3 / 势力首领 5（全服唯一）有意义；null = 尚未被获得。
    *  v104 起 29 名在野名将恒为 null（不再显示单一持有人），看 ownerCount */
   ownerUsername: string | null;

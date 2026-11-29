@@ -93,7 +93,11 @@ export async function resolveFactionLairBattle(
   const defender = lair.remaining ?? factionLairGarrison(campPower);
 
   // 3) 守城战（城墙减伤 50%，攻方随队武将与科技生效；守方是 NPC，无武将 / 科技 / 城防器械）
-  const hero = await loadMarchHeroBonus(client, march, Object.values(troops).reduce((sum, n) => sum + Math.max(0, n ?? 0), 0));
+  // v120（AISLG-272）：打这家老巢——指定势力 / 任意势力 / 其他势力的条件部分都据此判定
+  const hero = await loadMarchHeroBonus(
+    client, march, Object.values(troops).reduce((sum, n) => sum + Math.max(0, n ?? 0), 0),
+    { kind: 'faction_lair', faction: args.key },
+  );
   const techs = await loadTechLevels(client, march.account_id);
   const result = resolveBattle(troops, defender, {
     siege: true,

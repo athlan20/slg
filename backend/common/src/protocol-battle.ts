@@ -35,6 +35,9 @@ export interface BattleHeroView {
   /** Saved at combat time; absent on historical reports. */
   specialty?: import('./hero-specialty').HeroSpecialty | null;
   specialtyScale?: number;
+  /** 专属特技的条件部分本场是否触发（v120，AISLG-272）：只有 16 名唯一名将有专属特技，
+   *  常驻部分总是生效；旧战报没有这个字段时按 false 处理。*/
+  uniqueSkillTriggered?: boolean;
   name: string;
   lead: number;
   force: number;
