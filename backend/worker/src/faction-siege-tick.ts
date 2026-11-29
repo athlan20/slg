@@ -65,7 +65,7 @@ export interface SiegeStartPlan {
   suppressionLevel: number;
   /** 势力第几天（v116，AISLG-264：决定围城军强度的「目标战力 × k」里的 k） */
   day: number;
-  /** 老巢第 1 营当前战力（v116：基础仇恨的基准；没有老巢行按下限 10,000） */
+  /** 老巢第 1 营当前战力（v116：基础仇恨的基准；没有老巢行按下限 3,000） */
   g1: number;
 }
 

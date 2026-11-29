@@ -23,7 +23,7 @@ export interface FlowFixture {
   close: () => Promise<void>;
 }
 
-/** 临时库 + 赛季开始推到 8 天前 + 五家老巢（20 营、每营 10,000） */
+/** 临时库 + 赛季开始推到 8 天前 + 五家老巢（20 营、每营战力下限 3,000） */
 export async function createFlowFixture(baseUrl: string, label: string): Promise<FlowFixture> {
   setTimeScaleCache(1);
   setFactionEnabledCache(true);

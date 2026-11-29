@@ -1,7 +1,8 @@
-// 老巢的战力锚点每天刷新（v106，AISLG-247，需 TEST_DATABASE_URL）：R10 / R3 = 全服战力第 10 / 第 3 名
-// 账号的单人战力（口径同 v101：城内 + 野地驻军 + 行军中 + 协防），G1 = max(10,000, R10 × 0.35)、
-// G20 = max(G1, R3 × 0.35)；每天一次、两个锚点各自只升不降、最低 10,000；当前营的残血按新旧 Gk 比例缩放；
-// 旧库（v101 的单一 camp_power）迁移后行为不变（G1 = G20 = camp_power），迁移可重复执行。
+// 老巢的战力锚点每天刷新（v106，AISLG-247；v121，AISLG-273 改排名与系数，需 TEST_DATABASE_URL）：
+// R20 / R3 = 全服战力第 20 / 第 3 名账号的单人战力（口径同 v101：城内 + 野地驻军 + 行军中 + 协防），
+// G1 = max(3,000, R20 × 0.30)、G20 = max(G1, R3 × 0.25)；每天一次、两个锚点各自只升不降、最低 3,000；
+// 当前营的残血按新旧 Gk 比例缩放；旧库（v101 的单一 camp_power）迁移后行为不变（G1 = G20 = camp_power），
+// 迁移可重复执行。
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { TROOP_POWER } from '../common/src/battle';
@@ -21,7 +22,7 @@ import { createFlowFixture, HOUR, type FlowFixture } from './faction-lair-fixtur
 
 const dbUrl = process.env.TEST_DATABASE_URL;
 const KEY = FACTIONS[0].key;
-const MIN = 10_000;
+const MIN = 3_000;
 
 describe('老巢的战力锚点每天刷新（需 TEST_DATABASE_URL）', { skip: dbUrl ? false : '未设置 TEST_DATABASE_URL' }, () => {
   let fx: FlowFixture;
@@ -61,9 +62,9 @@ describe('老巢的战力锚点每天刷新（需 TEST_DATABASE_URL）', { skip:
     };
   }
 
-  test('排名战力取第 3 / 第 10 名的单人战力；不足 10 人取最后一名；全服无兵为 0', async () => {
+  test('排名战力取第 3 / 第 20 名的单人战力；不足 20 人取最后一名；全服无兵为 0', async () => {
     // 开季：全服没有部队
-    assert.equal(await serverPowerRank(fx.pool, 10), 0);
+    assert.equal(await serverPowerRank(fx.pool, 20), 0);
     assert.equal((await row()).g1, MIN, '刷新前是开季下限');
     assert.equal((await row()).g20, MIN);
 
@@ -110,16 +111,16 @@ describe('老巢的战力锚点每天刷新（需 TEST_DATABASE_URL）', { skip:
     const powers = players.map((player) => player.power).sort((a, b) => b - a);
     assert.equal(await serverPowerRank(fx.pool, 1), powers[0], '第 1 名');
     assert.equal(await serverPowerRank(fx.pool, 3), powers[2], '第 3 名（锚点 G20 用）');
-    assert.equal(await serverPowerRank(fx.pool, 10), powers[9], '第 10 名（锚点 G1 用）');
+    assert.equal(await serverPowerRank(fx.pool, 20), powers[11], '第 20 名（不足 20 人时取最后一名，锚点 G1 用）');
     assert.equal(await serverPowerRank(fx.pool, 12), powers[11], '正好第 12 名');
     assert.equal(await serverPowerRank(fx.pool, 50), powers[11], '不足 50 人时取最后一名');
     assert.equal(players[1].power, powers[1], '城内 + 野地 + 行军 + 协防都算一个人的战力');
 
-    // 第一次刷新：G1 按第 10 名、G20 按第 3 名
+    // 第一次刷新：G1 按第 20 名、G20 按第 3 名
     const now = new Date();
     const first = await refresh(now);
     assert.equal(first.refreshed, 5, '五家一起刷新');
-    const expected = factionLairAnchorPower(powers[9], powers[2]);
+    const expected = factionLairAnchorPower(powers[11], powers[2]);
     assert.equal(first.g1, expected.g1);
     assert.equal(first.g20, expected.g20);
     assert.ok(expected.g20 > expected.g1, '两个锚点之间是梯度');
@@ -133,7 +134,7 @@ describe('老巢的战力锚点每天刷新（需 TEST_DATABASE_URL）', { skip:
 
     // 榜单上涨 → 次日刷新后两个锚点都变大
     await fx.pool.query(`UPDATE city_army SET count = count * 2 WHERE troop = 'militia'`);
-    const grown = await serverPowerRank(fx.pool, 10);
+    const grown = await serverPowerRank(fx.pool, 20);
     const grownTop = await serverPowerRank(fx.pool, 3);
     const nextDay = new Date(now.getTime() + 25 * HOUR);
     assert.equal((await refresh(nextDay)).refreshed, 5);
@@ -148,7 +149,7 @@ describe('老巢的战力锚点每天刷新（需 TEST_DATABASE_URL）', { skip:
     await fx.pool.query(`DELETE FROM tile_army`);
     await fx.pool.query(`DELETE FROM marches`);
     await fx.pool.query(`DELETE FROM city_assist`);
-    assert.equal(await serverPowerRank(fx.pool, 10), 0);
+    assert.equal(await serverPowerRank(fx.pool, 20), 0);
     assert.deepEqual(factionLairAnchorPower(0, 0), { g1: MIN, g20: MIN });
     await refresh(new Date(nextDay.getTime() + 25 * HOUR));
     const after_empty = await row();
@@ -213,7 +214,7 @@ describe('老巢的战力锚点每天刷新（需 TEST_DATABASE_URL）', { skip:
     assert.equal((await loadFactionLairRow(fx.pool, KEY))?.power_at, null, '回填的旧行等着立刻刷新');
     const now = new Date();
     const anchors = await serverAnchorPowers(fx.pool);
-    const expected = factionLairAnchorPower(anchors.r10, anchors.r3);
+    const expected = factionLairAnchorPower(anchors.r20, anchors.r3);
     assert.ok(expected.g20 < 90_000_000, '测试前提：新锚点低于旧的平坦强度');
     const refreshed = await refresh(now);
     assert.equal(refreshed.refreshed >= 1, true);

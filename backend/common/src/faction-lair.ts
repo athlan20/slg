@@ -4,12 +4,14 @@
 // 数据库读写见 faction-lair-db.ts，战斗结算见 worker/src/faction-lair-battle.ts，
 // 灭亡联动见 worker/src/faction-lair-destroy.ts。
 //
-// 数值来源（需求 AISLG-241「数值是怎么定的」，AISLG-247 改为梯度）：老巢分 20 营，每次进攻只打当前一营、
-// 走守城战、城墙减伤 50%；20 营由弱到强等比递增（第 1 营最弱、第 20 营最强），由两个锚点定：
-// G1 = max(10,000, R10 × 0.35)、G20 = max(G1, R3 × 0.35)、Gk = G1 × (G20 / G1)^((k-1)/19)，
-// R10 / R3 = 全服战力第 10 / 第 3 名账号的单人战力；每天刷新一次、两个锚点各自只升不降、最低 10,000；
+// 数值来源（需求 AISLG-241「数值是怎么定的」，AISLG-247 改为梯度，AISLG-273 整体调弱）：
+// 老巢分 20 营，每次进攻只打当前一营、走守城战、城墙减伤 50%（AISLG-273 模拟显示城墙不是瓶颈，不动）；
+// 20 营由弱到强等比递增（第 1 营最弱、第 20 营最强），由两个锚点定：
+// G1 = max(3,000, R20 × 0.30)、G20 = max(G1, R3 × 0.25)、Gk = G1 × (G20 / G1)^((k-1)/19)，
+// R20 / R3 = 全服战力第 20 / 第 3 名账号的单人战力；每天刷新一次、两个锚点各自只升不降、最低 3,000；
 // 编成按 义兵 100 : 刀盾 30 : 弓箭 40 : 轻骑 12 缩放（与势力围城军同一比例）；
-// 歼灭奖励 = 每点守军战力金币 2、四种资源各 10；声望与世界地图其余战斗一致、1:1（AISLG-263 由固定 1% 改为 1:1）；灭亡榜单是黄巾之乱同名次的 3 倍。
+// 歼灭奖励 = 每点守军战力金币 4、四种资源各 20（AISLG-273 由 2 / 10 翻倍，总量与调弱前基本持平）；
+// 声望与世界地图其余战斗一致、1:1（AISLG-263 由固定 1% 改为 1:1，AISLG-273 不翻倍）；灭亡榜单是黄巾之乱同名次的 3 倍。
 // 注意：营的守军 / 满编战力一律按「当前营序号」取 Gk，没有单一的「每营战力」了。
 
 import { armyPower } from './battle';
@@ -20,15 +22,16 @@ import { scaledMs } from './time-scale';
 /** 老巢的营数（每次只打当前一营，打掉的营不会回来） */
 export const FACTION_LAIR_CAMPS = 20;
 
-/** 锚点用的排名（AISLG-247）：第 10 名定最弱的第 1 营，第 3 名定最强的第 20 营 */
-export const FACTION_LAIR_R10_RANK = 10;
+/** 锚点用的排名（AISLG-273 起）：第 20 名定最弱的第 1 营，第 3 名定最强的第 20 营 */
+export const FACTION_LAIR_R20_RANK = 20;
 export const FACTION_LAIR_R3_RANK = 3;
 
-/** 锚点系数（百分数，需求「0.35」）：G1 = R10 × 35%、G20 = R3 × 35% */
-export const FACTION_LAIR_ANCHOR_PERCENT = 35;
+/** 锚点系数（百分数，AISLG-273 需求「30% / 25%」）：G1 = R20 × 30%、G20 = R3 × 25% */
+export const FACTION_LAIR_G1_PERCENT = 30;
+export const FACTION_LAIR_G20_PERCENT = 25;
 
 /** 战力下限：G1 / G20 都不低于它（开季全服没有部队时两个锚点都是这个值，保证开局就能打） */
-export const FACTION_LAIR_MIN_CAMP_POWER = 10_000;
+export const FACTION_LAIR_MIN_CAMP_POWER = 3_000;
 
 /** 老巢守城战的城墙减伤（百分数；需求「城墙减伤 50%」，与玩家城的城墙等级无关） */
 export const FACTION_LAIR_WALL_PERCENT = 50;
@@ -39,9 +42,9 @@ export const FACTION_LAIR_POWER_REFRESH_MS = 24 * 60 * 60 * 1000;
 /** 连续多久没人进攻恢复 1 营的基准时长：24 小时（随全局时间缩放） */
 export const FACTION_LAIR_RECOVER_MS = 24 * 60 * 60 * 1000;
 
-/** 歼灭奖励：每歼灭 1 点守军战力的金币与每种资源数量 */
-export const FACTION_LAIR_KILL_GOLD_PER_POWER = 2;
-export const FACTION_LAIR_KILL_RESOURCE_PER_POWER = 10;
+/** 歼灭奖励：每歼灭 1 点守军战力的金币与每种资源数量（AISLG-273 由 2 / 10 翻倍；声望不跟着翻） */
+export const FACTION_LAIR_KILL_GOLD_PER_POWER = 4;
+export const FACTION_LAIR_KILL_RESOURCE_PER_POWER = 20;
 
 /** 每营战力的刷新间隔（毫秒，已按 time_scale 缩放；不低于 1 分钟，避免缩放到极小时每 tick 重算） */
 export function factionLairPowerRefreshMs(): number {
@@ -59,24 +62,25 @@ function sanePower(power: number): number {
 }
 
 /**
- * 两个锚点（AISLG-247）：R10 = 全服战力第 10 名、R3 = 第 3 名账号的单人战力。
- * - G1 = max(10,000, R10 × 0.35)，G20 = max(G1, R3 × 0.35)；
- * - 系数是 0.35，乘法结果四舍五入到整数（需求验收给的 47,068 → 16,474、443,174 → 155,111 就是四舍五入；
- *   向下取整会得到 16,473 / 155,110）；
- * - 是不是「历史最大值」由调用方（每日刷新）负责，这里只算这一轮的锚点；
- * - 全服没有部队（R3 = R10 = 0）时两个锚点都是下限 10,000。
+ * 两个锚点（AISLG-247 起是梯度，AISLG-273 换了排名 / 系数 / 下限）：R20 = 全服战力第 20 名、R3 = 第 3 名账号的单人战力。
+ * - G1 = max(3,000, R20 × 0.30)，G20 = max(G1, R3 × 0.25)；
+ * - 乘法结果四舍五入到整数（需求验收给的 15,550 → 4,665、451,194 → 112,799 就是四舍五入；
+ *   向下取整会得到 4,665 / 112,798）；
+ * - 是不是「历史最大值」由调用方（每日刷新 / 上线迁移）负责，这里只算这一轮的锚点；
+ * - 全服没有部队（R20 = R3 = 0）时两个锚点都是下限 3,000。
  */
-export function factionLairAnchorPower(r10: number, r3: number): { g1: number; g20: number } {
-  const anchor = (power: number): number =>
-    Math.round((sanePower(power) * FACTION_LAIR_ANCHOR_PERCENT) / 100);
-  const g1 = Math.max(FACTION_LAIR_MIN_CAMP_POWER, anchor(r10));
-  const g20 = Math.max(g1, anchor(r3));
+export function factionLairAnchorPower(r20: number, r3: number): { g1: number; g20: number } {
+  const anchor = (power: number, percent: number): number =>
+    Math.round((sanePower(power) * percent) / 100);
+  const g1 = Math.max(FACTION_LAIR_MIN_CAMP_POWER, anchor(r20, FACTION_LAIR_G1_PERCENT));
+  const g20 = Math.max(g1, anchor(r3, FACTION_LAIR_G20_PERCENT));
   return { g1, g20 };
 }
 
 /**
  * 第 campNo 营的战力 Gk（AISLG-247）：Gk = G1 × (G20 / G1)^((k − 1) / 19)，向下取整。
  * 营序号从 1 起算、夹在 1..20；G20 < G1 时按 G1 处理（锚点只会由 round 与 max 保证，这里兜底）。
+ * 梯度公式自 AISLG-247 起未变，AISLG-273 只换了两个锚点的排名 / 系数 / 下限。
  */
 export function factionLairCampPowerAt(g1: number, g20: number, campNo: number): number {
   const base = Math.max(FACTION_LAIR_MIN_CAMP_POWER, sanePower(g1));
@@ -212,7 +216,7 @@ export function factionLairCampNo(campsTotal: number, campsRemaining: number): n
   return Math.max(1, Math.min(campsTotal, campsTotal - campsRemaining + 1));
 }
 
-/** 歼灭奖励：每歼灭 1 点守军战力，金币 2、木 / 粮 / 石 / 铁各 10（不占部队负重，直接入账到出征城） */
+/** 歼灭奖励：每歼灭 1 点守军战力，金币 4、木 / 粮 / 石 / 铁各 20（AISLG-273 由 2 / 10 翻倍；不占部队负重，直接入账到出征城） */
 export function factionLairKillReward(killedPower: number): Resources {
   const power = Math.max(0, Math.floor(killedPower));
   const each = power * FACTION_LAIR_KILL_RESOURCE_PER_POWER;
