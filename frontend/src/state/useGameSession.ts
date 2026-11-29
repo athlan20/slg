@@ -380,7 +380,7 @@ export function useGameSession(): GameSession {
   /**
    * Agent 第一次上线（AISLG-278）：agentOnline 由 false 变 true，且此前没有任何 Agent 痕迹
    * （没上报过计划、也没有 Agent 事件）。本机按账号只记一次；账号 id 只进存储键，不上报。
-   * 登录时 Agent 已经在线（此前没有快照，等同「之前没接过」）也算接上了——本机只记一次不会重复计数。
+   * 登录时 Agent 已经在线：没有计划、也没有 Agent 事件才算刚接上；本机按账号只记一次。
    */
   useEffect(() => {
     const prev = prevAgentRef.current;
@@ -389,7 +389,15 @@ export function useGameSession(): GameSession {
     if (!agent || !accountId || !agent.agentOnline) {
       return;
     }
-    if (prev !== null) {
+    if (prev === null) {
+      // 登录时 Agent 已在线：已有计划或事件的是老 Agent，不算首次接上（否则老号每台设备都会多记一次）
+      if (agent.plan !== null && agent.plan !== undefined) {
+        return;
+      }
+      if (agent.recentEvents.length > 0) {
+        return;
+      }
+    } else {
       if (prev.agentOnline) {
         return;
       }

@@ -23,6 +23,22 @@ function umami(): UmamiTracker | null {
   return api && typeof api.track === 'function' ? api : null;
 }
 
+/**
+ * 脚本已注入、还没加载完时的待发队列：OAuth / 充值跳转回来的 login_ok、topup_return 都在页面刚打开时触发，
+ * 那时 defer 脚本多半还没就绪，直接丢掉就统计不到最关键的两步。脚本 onload 后按顺序补发；加载失败（被拦截）则丢弃。
+ * pending 为 null 表示没在等（未配置统计，或已加载 / 已失败），此时直接发或静默。
+ */
+let pending: Array<() => void> | null = null;
+
+/** 统计脚本在等加载时排队，否则立刻执行 */
+function whenReady(job: () => void): void {
+  if (pending) {
+    pending.push(job);
+  } else {
+    job();
+  }
+}
+
 /** 真正发一次事件；返回是否发出（统计未加载 / 脚本抛错时 false，调用方不报错） */
 function send(event: string, data?: TrackData): boolean {
   const api = umami();
@@ -44,7 +60,9 @@ function send(event: string, data?: TrackData): boolean {
 
 /** 上报一个自定义事件；window.umami 不存在时什么都不做，不报错 */
 export function track(name: string, data?: TrackData): void {
-  send(name, data);
+  whenReady(() => {
+    send(name, data);
+  });
 }
 
 /**
@@ -53,6 +71,10 @@ export function track(name: string, data?: TrackData): void {
  * 首次加载的 pageview 由 umami 脚本自己发，这里只处理 hashchange，不重复上报。
  */
 export function trackPageView(page: string): void {
+  whenReady(() => sendPageView(page));
+}
+
+function sendPageView(page: string): void {
   const api = umami();
   if (!api) {
     return;
@@ -79,6 +101,10 @@ export function trackOncePerAccount(accountId: string | null, name: string, even
   if (!accountId) {
     return;
   }
+  whenReady(() => sendOnce(accountId, name, event, data));
+}
+
+function sendOnce(accountId: string, name: string, event: string, data?: TrackData): void {
   const key = analyticsOnceKey(name, accountId);
   try {
     if (appStorage.getItem(key) !== null) {
@@ -128,6 +154,16 @@ export function initAnalytics(): void {
   script.defer = true;
   script.src = src;
   script.setAttribute('data-website-id', websiteId);
+  pending = [];
+  const flush = (ok: boolean) => {
+    const jobs = pending ?? [];
+    pending = null;
+    if (ok) {
+      jobs.forEach((job) => job());
+    }
+  };
+  script.addEventListener('load', () => flush(true));
+  script.addEventListener('error', () => flush(false));
   document.head.appendChild(script);
   // 游戏内切页靠改 hash（state/usePage.ts）：补一条 pageview，让每页成为独立路径。
   // 首次加载的 pageview 已由脚本自己发出，这里只在 hashchange 时上报，不会重复。
