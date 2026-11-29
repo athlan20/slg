@@ -12,10 +12,13 @@ import {
 } from '../common/src/faction-lair-db';
 import { loadFactionView } from '../common/src/faction-db';
 import {
+  FACTION_LAIR_MIN_CAMP_POWER,
   factionLairCampPowerAt,
+  factionLairCurrentCampPower,
   factionLairDestroyReward,
   factionLairGarrison,
   factionLairKillReward,
+  factionLairRecoveredCamps,
   factionLairScoutGarrison,
 } from '../common/src/faction-lair';
 import { armyPower } from '../common/src/battle';
@@ -55,11 +58,11 @@ describe('攻破老巢的主流程（需 TEST_DATABASE_URL）', { skip: dbUrl ? 
       await setCityArmy(fx, player.cityId, big);
     }
 
-    // 开季就是 20 营、每营战力下限 10,000
+    // 开季就是 20 营、每营战力下限 3,000（AISLG-273 由 10,000 下调）
     const startRow = await loadFactionLairRow(fx.pool, NANMAN.key);
     assert.equal(startRow?.camps_total, 20);
     assert.equal(startRow?.camps_remaining, 20);
-    assert.equal(startRow?.camp_power, 10_000);
+    assert.equal(factionLairCurrentCampPower(startRow as NonNullable<typeof startRow>), FACTION_LAIR_MIN_CAMP_POWER);
     assert.equal(startRow?.destroyed_at, null);
 
     // 0) 出征校验：本季未灭亡的老巢可以出征（plunder），占领仍拒绝
@@ -77,7 +80,8 @@ describe('攻破老巢的主流程（需 TEST_DATABASE_URL）', { skip: dbUrl ? 
 
     // 1) 打输也保留残血、照发歼灭奖励与 1:1 声望
     const goldBefore = Number((await fx.pool.query(`SELECT gold FROM cities WHERE id = $1`, [p1.cityId])).rows[0].gold);
-    const lost = await attackLair(fx, { accountId: p1.accountId, cityId: p1.cityId, troops: { militia: 6000 }, now });
+    // 第 1 营满编只有 3,000 战力（城墙减伤 50%），2,000 义兵打不过但能歼灭一部分
+    const lost = await attackLair(fx, { accountId: p1.accountId, cityId: p1.cityId, troops: { militia: 2000 }, now });
     assert.equal(lost.outcome, 'lost');
     assert.ok(lost.killedPower > 0);
     const afterLost = await loadFactionLairRow(fx.pool, NANMAN.key);
@@ -101,6 +105,16 @@ describe('攻破老巢的主流程（需 TEST_DATABASE_URL）', { skip: dbUrl ? 
     assert.equal(afterWin?.remaining, null, '下一营是满营');
 
     // 3) 连续 24 小时没人进攻 → 恢复 1 营、残血回满，总数不超过 20
+    assert.equal(
+      factionLairRecoveredCamps({
+        campsRemaining: afterWin?.camps_remaining ?? 0,
+        campsTotal: 20,
+        lastBattleAt: afterWin?.last_battle_at ?? null,
+        now: new Date((afterWin?.last_battle_at as Date).getTime() + 23 * HOUR),
+      }),
+      0,
+      '23 小时还不恢复',
+    );
     const recoveredAt = new Date((afterWin?.last_battle_at as Date).getTime() + 25 * HOUR);
     // AISLG-249：恢复函数返回逐家明细（调用方据此比对前后压制档），总恢复营数 = Σ 差值
     const recoveries = await recoverFactionLairs(fx.pool, recoveredAt);
@@ -203,34 +217,34 @@ describe('攻破老巢的主流程（需 TEST_DATABASE_URL）', { skip: dbUrl ? 
 
   test('面板与侦察的当前营守军按营序号取 Gk（20 营由弱到强）', async () => {
     // 换一家没被打过的（凉州军），直接写入一次每日刷新后的锚点：
-    // 第 1 营 16,474、第 20 营 155,111（需求验收用的线上快照口径）
+    // 第 1 营 4,665、第 20 营 112,799（AISLG-273 需求验收用的线上快照口径）
     const key = FACTIONS[0].key;
     await fx.pool.query(`UPDATE faction_lairs SET camp_power_g1 = $2, camp_power_g20 = $3 WHERE key = $1`, [
       key,
-      16_474,
-      155_111,
+      4_665,
+      112_799,
     ]);
     const view = async () =>
       (await loadFactionView(fx.pool, fx.seasonStart, new Date())).factions.find((faction) => faction.key === key);
 
     // 20 营全在 → 当前营是第 1 营（最弱）
     assert.equal((await view())?.campsRemaining, 20);
-    assert.equal((await view())?.campPower, 16_474);
+    assert.equal((await view())?.campPower, 4_665);
     assert.equal((await view())?.campRemainingPercent, 100);
 
-    // 打掉 9 营 → 当前营是第 10 营（约 47,500）
+    // 打掉 9 营 → 当前营是第 10 营（21,094）
     await fx.pool.query(`UPDATE faction_lairs SET camps_remaining = 11 WHERE key = $1`, [key]);
-    assert.equal((await view())?.campPower, 47_653);
-    assert.equal((await view())?.campPower, factionLairCampPowerAt(16_474, 155_111, 10));
+    assert.equal((await view())?.campPower, 21_094);
+    assert.equal((await view())?.campPower, factionLairCampPowerAt(4_665, 112_799, 10));
 
     // 侦察：满营 = 当前营的满编守军，战力对上 Gk
     const lairRow = await loadFactionLairRow(fx.pool, key);
     const garrison = factionLairScoutGarrison(lairRow);
-    assert.deepEqual(garrison, factionLairGarrison(47_653));
-    assert.equal(armyPower(garrison), armyPower(factionLairGarrison(47_653)));
+    assert.deepEqual(garrison, factionLairGarrison(21_094));
+    assert.equal(armyPower(garrison), armyPower(factionLairGarrison(21_094)));
 
     // 半血：面板百分比按当前营的满编算
-    const full = factionLairGarrison(47_653);
+    const full = factionLairGarrison(21_094);
     const half = Object.fromEntries(Object.entries(full).map(([kind, count]) => [kind, Math.floor((count as number) / 2)]));
     await fx.pool.query(`UPDATE faction_lairs SET remaining = $2::jsonb WHERE key = $1`, [key, JSON.stringify(half)]);
     const percent = (await view())?.campRemainingPercent as number;
@@ -239,7 +253,7 @@ describe('攻破老巢的主流程（需 TEST_DATABASE_URL）', { skip: dbUrl ? 
 
     // 只剩 1 营 → 当前营是第 20 营（最强）
     await fx.pool.query(`UPDATE faction_lairs SET camps_remaining = 1, remaining = NULL WHERE key = $1`, [key]);
-    assert.equal((await view())?.campPower, 155_111);
-    assert.deepEqual(factionLairScoutGarrison(await loadFactionLairRow(fx.pool, key)), factionLairGarrison(155_111));
+    assert.equal((await view())?.campPower, 112_799);
+    assert.deepEqual(factionLairScoutGarrison(await loadFactionLairRow(fx.pool, key)), factionLairGarrison(112_799));
   });
 });

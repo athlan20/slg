@@ -10,7 +10,8 @@ export interface SpecialtyRule {
   siegeOnly?: boolean;
 }
 
-const COMBAT_TROOPS: readonly TroopKind[] = ['militia', 'scout', 'pikeman', 'swordsman', 'archer', 'cavalry', 'iron_cavalry', 'ballista', 'siege_ram', 'yulin_guard', 'danyang_soldier', 'baimao_soldier', 'huwei_guard', 'zhuge_crossbow', 'xiandeng_warrior', 'hubao_cavalry', 'xiliang_cavalry'];
+/** 全部作战兵（不含民夫与辎重车）：v120（AISLG-272）唯一名将专属特技的「全部作战兵」组也用它 */
+export const COMBAT_TROOPS: readonly TroopKind[] = ['militia', 'scout', 'pikeman', 'swordsman', 'archer', 'cavalry', 'iron_cavalry', 'ballista', 'siege_ram', 'yulin_guard', 'danyang_soldier', 'baimao_soldier', 'huwei_guard', 'zhuge_crossbow', 'xiandeng_warrior', 'hubao_cavalry', 'xiliang_cavalry'];
 
 // Second-pass parameters: one specialty is worth ~59-60% in an equal-army arena match (calibrate:specialties).
 // Cavalry keeps its first-pass values: the cavalry template has few riders, so arena duels cannot calibrate it.

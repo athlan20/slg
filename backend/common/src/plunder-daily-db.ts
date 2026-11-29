@@ -1,6 +1,8 @@
-// 账号每日野地掠夺次数的读写（v118，AISLG-270）。
+// 账号每日掠夺次数的读写（v118，AISLG-270；v122 AISLG-275 扩到 NPC 城）。
 // 存储：accounts.plunder_day / accounts.plunder_day_count（见 db.ts 的 ALTER TABLE），
 // 只加列、有默认值，存量账号视为「今天还没掠夺」，不需要数据迁移。
+// 一次计数 = 一次成功的掠夺：野地与 NPC 城（普通 NPC 城 / 名城城守阶段）共用同一个计数，
+// 黄巾营地、名城外城、五方势力老巢、PvP 掠夺、拦截缴获、占领 NPC 城都不计数。
 // 日界与竞技场 / 武将每日次数同口径（arena.ts 的 arenaDayIndex），时间缩放时按缩放后的日长切分。
 // 读写都在调用方的事务里（Worker 的掠夺结算同一事务；API 的 GET_STATE 只读）。
 
@@ -17,7 +19,7 @@ interface PlunderDailyRow {
 }
 
 /**
- * 读账号当日的成功野地掠夺次数与下一次的收益倍数（GET_STATE 用）。
+ * 读账号当日的成功掠夺次数（野地与 NPC 城合计）与下一次的收益倍数（GET_STATE 用）。
  * 存的是哪一天就取那一天的次数；跨日（含从未掠夺）视为 0 次。
  */
 export async function loadPlunderDaily(q: Queryable, accountId: string, now: Date): Promise<PlunderDailyView> {
@@ -31,7 +33,7 @@ export async function loadPlunderDaily(q: Queryable, accountId: string, now: Dat
   return plunderDailyView(count, now);
 }
 
-/** 一次成功野地掠夺的计数结果：本次是当天第几次（含本次）与本次的收益倍数 */
+/** 一次成功掠夺（野地或 NPC 城）的计数结果：本次是当天第几次（含本次）与本次的收益倍数 */
 export interface PlunderDailyUse {
   count: number;
   lootPercent: number;
@@ -40,11 +42,12 @@ export interface PlunderDailyUse {
 }
 
 /**
- * 记一次「成功的野地掠夺」并返回本次的收益倍数（本次是当天第 N 次，含本次）。
+ * 记一次「成功的掠夺」（野地或 NPC 城，v122 起共用一个计数）并返回本次的收益倍数
+ * （本次是当天第 N 次，含本次）。
  * 单条 UPDATE ... RETURNING 保证并发安全（同一账号的多次结算各自 +1，不会读到旧值）；
  * 跨日（存的 plunder_day 不是今天）先重置为 1 再计本次。必须在结算事务内调用。
  */
-export async function consumeWildernessPlunder(
+export async function consumePlunderDaily(
   client: pg.PoolClient,
   accountId: string,
   now: Date,

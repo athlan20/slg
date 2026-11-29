@@ -53,15 +53,18 @@ export async function spendIngot(
 
 /**
  * 发放元宝（AISLG-253，v109；调用方事务内）：ingot += amount 并写 INGOT_GRANTED 事件
- * （detail = { reason, amount, balance }），返回发放后的余额。福利元宝与充值元宝同账户、同口径：
- * 不随换季清零、不可转让；也不属于任何充值订单，退款 / 拒付不会回收这部分。
+ * （detail = { reason, amount, balance }，另并入调用方给的 extraDetail），返回发放后的余额。
+ * 福利元宝与充值元宝同账户、同口径：不随换季清零、不可转让；也不属于任何充值订单，退款 / 拒付不会回收这部分。
  * amount 必须是正整数，账号不存在抛错（兑换码的批次奖励在创建时已校验，这里是调用方错误）。
+ * extraDetail（v119，AISLG-271）：事件里要另带的字段，如赛季奖励的 { seasonId, rank }——
+ * 充值 / 兑换码的调用方不传，事件结构不变；reason / amount / balance 永远以参数为准，extraDetail 不能覆盖。
  */
 export async function grantIngot(
   client: pg.PoolClient,
   accountId: string,
   amount: number,
   reason: string,
+  extraDetail?: Record<string, unknown>,
 ): Promise<number> {
   if (!Number.isInteger(amount) || amount <= 0) {
     throw new Error(`grantIngot: amount 必须是正整数，收到 ${amount}`);
@@ -77,7 +80,7 @@ export async function grantIngot(
   await insertEvent(client, {
     accountId,
     type: EventType.INGOT_GRANTED,
-    detail: { reason, amount, balance },
+    detail: { ...extraDetail, reason, amount, balance },
   });
   return balance;
 }

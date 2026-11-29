@@ -15,7 +15,7 @@ import { TROOP_LABEL as TROOP_LABEL_ZH } from '../copy';
 import { getCopy, useCopy } from '../i18n/bundle';
 import { tName } from '../i18n/names';
 import { BattleRoundChart } from './BattleRoundChart';
-import { specialtyName } from '../copy-combat';
+import { combatText, specialtyName } from '../copy-combat';
 
 interface BattleReportModalProps {
   report: BattleReportView;
@@ -136,6 +136,7 @@ function SideCard({ side, roleTag, mine, attacker }: { side: BattleSideView; rol
             tName(side.hero.name), side.hero.lead, side.hero.force, side.hero.wit, side.hero.atkPercent, side.hero.defPercent,
           )}
           {side.hero.specialty ? ` · ${specialtyName(side.hero.specialty)} (${Math.round((side.hero.specialtyScale ?? 1) * 100)}%)` : ''}
+          {side.hero.uniqueSkillTriggered ? combatText(' · 专属特技已触发（条件部分生效）', ' · unique skill triggered') : ''}
         </p>
       ) : null}
       {side.units > 0 ? (
@@ -183,7 +184,7 @@ export function BattleReportModal({ report, onClose, onShare, onLocate }: Battle
   const showReturnNote = report.endReason === 'round_limit' && mineIsAttacker && totalOf(mySide.survivors) > 0;
   const roundPages = Math.max(1, Math.ceil(report.roundLog.length / ROUNDS_PER_PAGE));
   const page = Math.min(roundPage, roundPages - 1);
-  // v118（AISLG-270）：野地掠夺收益打折与「仓库已满作废」的资源（缺省 = 全额 / 没作废）
+  // v118（AISLG-270；v122 起野地与 NPC 城共用）：掠夺收益打折与「仓库已满作废」的资源（缺省 = 全额 / 没作废）
   const lootPercent = report.lootPercent ?? 100;
   const wastedText = cargoText(report.wasted);
   const result =

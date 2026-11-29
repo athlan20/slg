@@ -14,7 +14,7 @@ const ARENA_STATE_DATA_FIELDS = [
   { name: 'rank', type: 'number | null', desc: '当前名次；未入榜为 null。' },
   { name: 'bestRank', type: 'number | null', desc: '历史最好名次（进档奖励以它为准：只有它升进新档才发；入榜时不发）；未入榜为 null。' },
   { name: 'totalEntries', type: 'number', desc: '榜上席位总数（含 20 个系统守擂者）。' },
-  { name: 'lineup', type: 'Array<Fighter | null>', desc: '我的阵容，3 个号位（1/2/3 号位），空位为 null。Fighter 含 heroId（本账号武将 id）、name、lead、force、wit、level、specialty、formation。' },
+  { name: 'lineup', type: 'Array<Fighter | null>', desc: '我的阵容，3 个号位（1/2/3 号位），空位为 null。Fighter 含 heroId（本账号武将 id）、name、lead、force、wit、level、specialty、uniqueSkill（v120 AISLG-272：唯一名将的专属特技，常驻部分在竞技场 / 将星塔里满额生效、条件部分不触发；其余武将为 null）、formation。' },
   { name: 'challengesLeft / challengesMax', type: 'number', desc: '本竞技日剩余 / 上限挑战次数（上限 5）。' },
   { name: 'defendedToday / defendedMax', type: 'number', desc: '本竞技日我被挑战的次数 / 上限（上限 10）。' },
   { name: 'nextDayAt', type: 'string (ISO)', desc: '下一个竞技日开始的时刻（次数重置、每日奖励发放）。' },

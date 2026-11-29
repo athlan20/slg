@@ -22,9 +22,10 @@ export function MarchForm({ ctx, act }: { ctx: TargetCtx; act: MarchAct }) {
   const deployBlocked = useDeployBlockedText(DEFENSE_COPY.deploy.full);
   const total = troopTotal(troops);
   const isNpc = detail?.kind === 'npc_city';
-  // v118（AISLG-270）：野地掠夺按账号每日递减——出征前告诉玩家今天打了多少次、下一次还剩多少收益
+  // v118 / v122（AISLG-270 / AISLG-275）：掠夺按账号每日递减，野地与 NPC 城共用同一个计数——
+  // 出征前告诉玩家今天打了多少次、下一次还剩多少收益（两种目标都显示）
   const plunderRow =
-    act === 'plunder' && !isNpc && plunderDaily
+    act === 'plunder' && plunderDaily
       ? plunderDaily.lootPercent <= 20
         ? { text: PLUNDER_DAILY_COPY.row(plunderDaily.count, plunderDaily.lootPercent), hint: PLUNDER_DAILY_COPY.tailHint(PLUNDER_DAILY_HALF_LIMIT) }
         : plunderDaily.lootPercent <= 50
@@ -106,7 +107,7 @@ export function MarchForm({ ctx, act }: { ctx: TargetCtx; act: MarchAct }) {
       </p>
       {plunderRow ? (
         <p
-          role="世界地图详情区-出征表单-今日野地掠夺"
+          role="世界地图详情区-出征表单-今日掠夺"
           className={`shrink-0 rounded border border-line-soft bg-panel-2 px-2 py-1 text-[11.5px] leading-snug ${plunderDaily && plunderDaily.lootPercent < 100 ? 'text-warn' : 'text-faint'}`}
           title={plunderRow.hint}
         >

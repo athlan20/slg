@@ -753,7 +753,7 @@ async function handleGetState(
   const ingot = await loadIngot(ctx.pool, accountId);
   // v91（AISLG-220）：逐城迁城不可迁原因、出限截止时刻与两种令的持有数
   const moveCity = await loadMoveCityView(ctx.pool, accountId, items);
-  // v118（AISLG-270）：今日野地掠夺次数与下一次的收益倍数（超门槛递减）
+  // v118 / v122（AISLG-270 / AISLG-275）：今日掠夺次数（野地与 NPC 城合计）与下一次的收益倍数（超门槛递减）
   const plunderDaily = await loadPlunderDaily(ctx.pool, accountId, new Date());
   respondOk(ctx.registry, conn, op, seq, {
     city,

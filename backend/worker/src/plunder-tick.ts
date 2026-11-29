@@ -45,6 +45,7 @@ import {
   createReturnMarch,
   loadCityNaming,
   loadMarchHeroBonus,
+  npcFoeOf,
   markMarchArrived,
   reinforceTile,
   settleMarchHero,
@@ -129,7 +130,8 @@ export async function resolvePlunderArrival(
   const defender: Partial<Record<TroopKind, number>> = npc ? npc.garrison : await loadNativeGarrison(client, target);
   const wall = npc ? wallDefensePercent((npc.buildings?.wall as number | undefined) ?? 0) : 0;
   // v36（AISLG-114）：随队武将加成（按部队规模折算）
-  const hero = await loadMarchHeroBonus(client, march, armyTotal(troops));
+  // v120（AISLG-272）：势力城（npc.faction 非空）触发唯一名将的条件部分；野地 / 普通 NPC 城不触发
+  const hero = await loadMarchHeroBonus(client, march, armyTotal(troops), npcFoeOf(npc));
   // v105（AISLG-246）：战损折算在 resolveBattle 内统一处理（所有战斗、攻守对称）
   const result = resolveBattle(troops, defender, {
     wallDefensePercent: wall,
@@ -204,7 +206,8 @@ export async function resolvePlunderArrival(
     const terrainKey = TERRAIN_INFO[target.terrain].resource;
     pool[terrainKey] = Math.min(pool[terrainKey] ?? 0, reserve);
   }
-  // v118（AISLG-270）：装车 → 野地掠夺每日递减 → 战斗所得钳储量上限（装不下的作废）
+  // v118 / v122（AISLG-270 / AISLG-275）：装车 → 掠夺每日递减（野地与 NPC 城共用同一计数）
+  // → 战斗所得钳储量上限（装不下的作废）
   const outcome = await settlePlunderLoot(
     client,
     {
@@ -213,7 +216,6 @@ export async function resolvePlunderArrival(
       carry,
       pool,
       inCooldown: inPlunderCooldown(target.plundered_at, now),
-      npc: npc !== null,
       hasCity: settled.row !== null,
       reportId,
     },
@@ -223,7 +225,7 @@ export async function resolvePlunderArrival(
   const carried = outcome.carried;
   if (npc) {
     // 持久化扣减库存（防负值：装填量 ≤ 库存；v21 起金币随库存一并可掠）
-    // v118：NPC 城库存按实际装上车的量扣减（作废的部分也算被抢走，即用未钳上限的 carried）
+    // v118：NPC 城库存按实际装上车的量扣减（已乘每日倍数；作废的部分也算被抢走，即用未钳上限的 carried）
     const stock: Resources = { ...npc.stock };
     for (const key of PLUNDERABLE_KEYS) {
       stock[key] = Math.max(0, Math.floor((npc.stock[key] ?? 0) - carried[key]));

@@ -147,7 +147,9 @@ export async function resolveOneSiege(
   const famousName = await loadFamousName(client, cityId);
   const wall = wallDefensePercent(levels.wall ?? 0, defenseExtraPercent(defenderTechs) + famousWallExtraPercent(famousName));
   const guard = await loadCityGuard(client, cityId);
-  const guardBonus = battleBonusOf(guard, setup.hostUnits);
+  // v120（AISLG-272）：守城抵御这家势力的围城军也算「战斗对象是这家势力」——城守的条件部分据此判定
+  const siegeFoe = { kind: 'faction_siege_army', faction: siege.faction } as const;
+  const guardBonus = battleBonusOf(guard, setup.hostUnits, siegeFoe);
   const defenses = await loadCityDefenses(client, cityId);
   const result = resolveBattle(siege.army, setup.merged, {
     wallDefensePercent: wall,
@@ -166,7 +168,7 @@ export async function resolveOneSiege(
   const defenderName = naming
     ? `${naming.username} 的守军（${naming.cityName}${guard ? ` · 城守 ${guard.name}` : ''}${assistNote}）`
     : `守军${assistNote}`;
-  const guardView = guard ? heroBattleView(guard, setup.hostUnits) : null;
+  const guardView = guard ? heroBattleView(guard, setup.hostUnits, siegeFoe) : null;
   const assistLosses = await applyDefenseBattle(client, cityId, setup, result, notifies);
   const casualties = await recordDefensePoolCasualties(client, cityId, setup, result, assistLosses, true);
   const reportId = await saveBattleReport(

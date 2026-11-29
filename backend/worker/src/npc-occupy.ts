@@ -42,6 +42,7 @@ import {
   type MarchRow,
   type TileNotify,
   loadMarchHeroBonus,
+  npcFoeOf,
   settleMarchHero,
 } from './tick-shared';
 import { saveBattleReport } from './battle-tick';
@@ -119,7 +120,8 @@ export async function resolveNpcOccupyArrival(
   }
   const wall = wallDefensePercent((npc.buildings?.wall as number | undefined) ?? 0);
   // v36（AISLG-114）：随队武将加成（按部队规模折算）
-  const hero = await loadMarchHeroBonus(client, march, armyTotal(troops));
+  // v120（AISLG-272）：占领势力城时触发唯一名将的条件部分（普通 NPC 城 / 名城不触发）
+  const hero = await loadMarchHeroBonus(client, march, armyTotal(troops), npcFoeOf(npc));
   // v105（AISLG-246）：战损折算在 resolveBattle 内统一处理（所有战斗、攻守对称）
   const result = resolveBattle(troops, npc.garrison, {
     wallDefensePercent: wall,

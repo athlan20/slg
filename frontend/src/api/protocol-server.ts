@@ -24,6 +24,10 @@ export interface LeaderboardEntryView {
   /** 爵位（v76，AISLG-197） */
   nobility: number;
   nobilityName: string;
+  /** 展示称号（v119，AISLG-271）：没有称号为 null */
+  displayTitle: string | null;
+  /** 有任意一个冠军称号（v119）：名字显示为金色；亚军 / 季军不算 */
+  champion: boolean;
 }
 
 /** 模型榜单行（v50，AISLG-133） */

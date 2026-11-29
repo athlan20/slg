@@ -37,6 +37,12 @@ export interface TileOwnerView {
   /** 占领者爵位（v76，AISLG-197） */
   nobility: number;
   nobilityName: string;
+  /** 展示称号（v119，AISLG-271）：该账号自动挑选的 1 个称号原文，没有称号为 null；已探索但不在实时视野内的格恒为 null */
+  displayTitle: string | null;
+  /** 有任意一个冠军称号（v119；亚军 / 季军不算） */
+  champion: boolean;
+  /** 这座城是否为该账号的主城（v119）：冠军金色描边只画主城，分城不描 */
+  mainCity: boolean;
   /** 占领者与自己同属一个联盟（v67，AISLG-182）：盟友的地块不能攻击 / 侦察，地图单独着色；自己的地块为 false */
   ally: boolean;
   /** v77（AISLG-195）：与占领者的关系 self / ally / friendly / hostile / neutral */
@@ -313,7 +319,8 @@ export interface BattleReportView {
   defenses?: DefenseUseView[];
   /** 协防方视角的自身伤亡（v74）：只有协防方的战报带本字段 */
   assistLosses?: ArmyCounts;
-  /** 本次掠夺的收益倍数（v118，AISLG-270）：100 / 50 / 20，只有野地掠夺会低于 100；缺省视同 100 */
+  /** 本次掠夺的收益倍数（v118，AISLG-270；v122 起野地与 NPC 城合计同一档）：100 / 50 / 20，
+   *  只有掠夺（野地 / NPC 城）会低于 100；缺省视同 100 */
   lootPercent?: number;
   /** 因城池储量上限作废的资源（v118）：缺省 = 没有作废 */
   wasted?: Resources;

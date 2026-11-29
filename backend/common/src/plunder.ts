@@ -147,15 +147,16 @@ export function lootTotal(loot: Partial<PlunderLoot>): number {
   return PLUNDERABLE_KEYS.reduce((sum, key) => sum + Math.max(0, Math.floor(loot[key] ?? 0)), 0);
 }
 
-// ---- v118（AISLG-270）：野地掠夺按账号每日递减 ----
-// 同一个账号一个游戏日里的成功野地掠夺次数越多，后面每次带回来的资源越少。
+// ---- v118（AISLG-270）：掠夺按账号每日递减；v122（AISLG-275）：野地与 NPC 城共用同一计数 ----
+// 同一个账号一个游戏日里的成功掠夺次数（野地 + NPC 城合计）越多，后面每次带回来的资源越少。
 // 计数的日界与竞技场 / 武将每日次数同口径（arena.ts 的 arenaDayIndex / arenaNextDayAt：
-// 东八区自然日，时间缩放时按缩放后的日长切分）。只有野地掠夺计数：NPC 城掠夺、
-// 截击、黄巾营地 / 老巢、势力老巢、玩家城掠夺都不计数、不打折。
+// 东八区自然日，时间缩放时按缩放后的日长切分）。只有走 plunder-tick 掠夺结算的野地与
+// NPC 城（含名城城守阶段）计数；黄巾营地 / 首领、名城外城、五方势力老巢、PvP 掠夺、
+// 拦截缴获、占领 NPC 城都不计数、不打折。
 
-/** 当天第 1..200 次成功野地掠夺全额 */
+/** 当天第 1..200 次成功掠夺全额 */
 export const PLUNDER_DAILY_FULL_LIMIT = 200;
-/** 当天第 201..400 次减半，第 401 次起只剩两成 */
+/** 当天第 201..400 次减半，第 401 次起只剩两成（野地与 NPC 城共用） */
 export const PLUNDER_DAILY_HALF_LIMIT = 400;
 /** 三档收益倍数（百分数）：1~200 → 100%、201~400 → 50%、401 起 → 20% */
 export const PLUNDER_LOOT_PERCENT_FULL = 100;
@@ -163,7 +164,7 @@ export const PLUNDER_LOOT_PERCENT_HALF = 50;
 export const PLUNDER_LOOT_PERCENT_TAIL = 20;
 
 /**
- * 当天第 dayCount 次（含本次，1 起）成功野地掠夺的收益倍数（百分数）。
+ * 当天第 dayCount 次（含本次，1 起）成功掠夺（野地或 NPC 城）的收益倍数（百分数）。
  * 纯函数：API（GET_STATE 的 plunderDaily.nextPercent）与 Worker（到达结算）共用。
  */
 export function plunderLootPercent(dayCount: number): number {
@@ -187,11 +188,11 @@ export function scaleLoot(loot: PlunderLoot, percent: number): PlunderLoot {
   return scaled;
 }
 
-/** GET_STATE 的账号级 plunderDaily：今日已成功野地掠夺次数、下一次的收益倍数、下次清零时刻 */
+/** GET_STATE 的账号级 plunderDaily：今日已成功掠夺次数（野地与 NPC 城合计）、下一次的收益倍数、下次清零时刻 */
 export interface PlunderDailyView {
-  /** 今日已成功的野地掠夺次数（跨游戏日视为 0） */
+  /** 今日已成功的掠夺次数，野地与 NPC 城合计（跨游戏日视为 0） */
   count: number;
-  /** 下一次野地掠夺的收益倍数（100 / 50 / 20） */
+  /** 下一次掠夺（野地或 NPC 城）的收益倍数（100 / 50 / 20） */
   lootPercent: number;
   /** 次数清零时刻（ISO 8601） */
   resetAt: string;

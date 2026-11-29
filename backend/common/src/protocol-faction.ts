@@ -75,7 +75,7 @@ export type FactionHatredTier = 'none' | 'noticed' | 'target';
 /**
  * 势力的压制档（v107，AISLG-249）：老巢被打掉的营越多，这家越虚——围城军更弱、吞 NPC 城更慢、
  * 3 档时每周吞玩家分城的上限从 2 座降到 1 座。每打掉 5 营升一档、最多 3 档（打掉 20 营就是灭亡，
- * 灭亡的势力不再有压制，四项都给 0 档的值）。完全由剩余营数算出：营恢复（24 小时没人进攻）后自动降档。
+ * 灭亡的势力不再有压制，四项都给 0 档的值）。完全由剩余营数算出：营恢复（48 小时没人进攻）后自动降档。
  */
 export interface FactionSuppressionView {
   /** 压制档 0~3（0 = 没有被压制；已灭亡的势力恒为 0） */
@@ -107,7 +107,7 @@ export interface GetFactionsResponseData {
 /**
  * PUSH_FACTION_LAIR（op 2031）推送原因（v101，AISLG-241）：
  * - attacked：有人打了老巢（守军残血 / 打掉一营都在这里，看 campsRemaining 判定）；
- * - recovered：连续 24 小时没人进攻，恢复 1 营；
+ * - recovered：连续 48 小时没人进攻，恢复 1 营；
  * - destroyed：最后一营被清空，这家本季灭亡。
  * 全服在线连接都收到（老巢是全服目标）；等价的全服播报见 faction_lair_destroyed。
  */

@@ -1,4 +1,4 @@
-// 全服战力排名查询（AISLG-247，v106）：老巢 20 营的战力锚点要看「第 10 名 / 第 3 名账号的单人战力」，
+// 全服战力排名查询（AISLG-247，v106；AISLG-273 改为「第 20 名 / 第 3 名账号的单人战力」）：
 // 口径与 v101 的「前 10 名合计」相同（城内 + 野地驻军 + 协防 + 行军中，用 battle.ts 的参考战力 TROOP_POWER），
 // 只是从求和改成取第 N 名。从 faction-lair-db.ts 分出来，避免那个文件把「战况读写」和「榜单查询」混在一起。
 // v116（AISLG-264）起同一个口径还要给「记仇的基础仇恨」用（前 20 名的账号列表 + 单个账号的战力），
@@ -9,7 +9,7 @@
 import type pg from 'pg';
 import { TROOP_KINDS } from './protocol';
 import { TROOP_POWER } from './battle';
-import { FACTION_LAIR_R10_RANK, FACTION_LAIR_R3_RANK } from './faction-lair';
+import { FACTION_LAIR_R20_RANK, FACTION_LAIR_R3_RANK } from './faction-lair';
 import { FACTION_HATRED_BASE_RANKS } from './faction-hatred';
 
 type Queryable = pg.Pool | pg.PoolClient;
@@ -21,7 +21,7 @@ function troopPowerValuesSql(): string {
 
 /**
  * 全服战力排行的 CTE（城内 + 野地驻军 + 协防 + 行军中，用 battle.ts 的 TROOP_POWER 换算）：
- * 第 3 / 第 10 名（老巢锚点，AISLG-247）与「前 20 名的账号列表」（记仇的基础仇恨，AISLG-264）共用这一份，
+ * 第 3 / 第 20 名（老巢锚点，AISLG-273）与「前 20 名的账号列表」（记仇的基础仇恨，AISLG-264）共用这一份，
  * 口径不得各写一套。不带参数：调用方自己在后面接 SELECT。
  */
 function serverPowerPerAccountCteSql(): string {
@@ -72,11 +72,14 @@ export async function serverPowerRank(q: Queryable, rank: number): Promise<numbe
   return row ? Number(row.power) : 0;
 }
 
-/** 老巢两个锚点用的排名战力（AISLG-247）：第 3 名与第 10 名的单人战力 */
-export async function serverAnchorPowers(q: Queryable): Promise<{ r3: number; r10: number }> {
+/**
+ * 老巢两个锚点用的排名战力：第 3 名（定最强的第 20 营）与第 20 名（定最弱的第 1 营）的单人战力。
+ * AISLG-247 起是这样两档排名，AISLG-273 把最弱一档的锚点从第 10 名换成第 20 名。
+ */
+export async function serverAnchorPowers(q: Queryable): Promise<{ r3: number; r20: number }> {
   const r3 = await serverPowerRank(q, FACTION_LAIR_R3_RANK);
-  const r10 = await serverPowerRank(q, FACTION_LAIR_R10_RANK);
-  return { r3, r10 };
+  const r20 = await serverPowerRank(q, FACTION_LAIR_R20_RANK);
+  return { r3, r20 };
 }
 
 /**

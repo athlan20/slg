@@ -2,7 +2,7 @@
 // 需求第一节 / 第二节逐条：
 // - 当前营的守军打掉多少算多少，打输也保留残血（写法与 yt_camps 的 remaining / remaining_at 一致）；
 // - 这一营清空才进入下一营，已打掉的营不会回来（faction_lairs.camps_remaining 只减不增，24 小时无人进攻才恢复）；
-// - 歼灭奖励：每歼灭 1 点守军战力金币 2、四种资源各 10，直接入账到出征城、不占负重（打输也发，幸存为 0 也发）；
+// - 歼灭奖励：每歼灭 1 点守军战力金币 4、四种资源各 20（AISLG-273 由 2 / 10 翻倍），直接入账到出征城、不占负重（打输也发，幸存为 0 也发）；
 // - 声望与世界地图其余战斗一致，歼灭多少战力得多少声望（AISLG-263，由 saveBattleReport 自动入账）；
 // - 记仇（v116，AISLG-264）：同一场歼灭战力同时累加这家对这名玩家的报复仇恨（faction_hatred，半衰期 3 天），
 //   与贡献榜（faction_contrib，不衰减）并列写入；新赛季或这家已灭亡时不记；
@@ -93,7 +93,11 @@ export async function resolveFactionLairBattle(
   const defender = lair.remaining ?? factionLairGarrison(campPower);
 
   // 3) 守城战（城墙减伤 50%，攻方随队武将与科技生效；守方是 NPC，无武将 / 科技 / 城防器械）
-  const hero = await loadMarchHeroBonus(client, march, Object.values(troops).reduce((sum, n) => sum + Math.max(0, n ?? 0), 0));
+  // v120（AISLG-272）：打这家老巢——指定势力 / 任意势力 / 其他势力的条件部分都据此判定
+  const hero = await loadMarchHeroBonus(
+    client, march, Object.values(troops).reduce((sum, n) => sum + Math.max(0, n ?? 0), 0),
+    { kind: 'faction_lair', faction: args.key },
+  );
   const techs = await loadTechLevels(client, march.account_id);
   const result = resolveBattle(troops, defender, {
     siege: true,

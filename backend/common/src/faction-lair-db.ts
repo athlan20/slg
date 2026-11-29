@@ -1,6 +1,6 @@
-// 攻破老巢的数据库读写（AISLG-241，v101；AISLG-247 起每营战力按营序号取梯度值）：本季老巢战况、
+// 攻破老巢的数据库读写（AISLG-241，v101；AISLG-247 起每营战力按营序号取梯度值；AISLG-273 整体调弱）：本季老巢战况、
 // 贡献榜、每天刷新两个战力锚点、24 小时无人进攻恢复 1 营。纯规则与数值在 faction-lair.ts，
-// 全服战力第 3 / 第 10 名的查询在 faction-lair-rank-db.ts。
+// 全服战力第 3 / 第 20 名的查询在 faction-lair-rank-db.ts。
 // 表结构见 faction-lair-schema.ts：faction_lairs / faction_contrib，都随换季清空。
 // 注意：战斗结算的事务在 worker/src/faction-lair-battle.ts，每日刷新与恢复由 Worker 的定时器调用，
 // 不放进战斗结算的事务里（需求「全服战力前 10 名每天算一次，放 Worker」）。
@@ -25,7 +25,7 @@ export interface FactionLairRow {
   remaining_at: Date | null;
   /** v101 的单一「每营战力」（前 10 名合计 ÷ 15）：AISLG-247 起不再写入，只留给迁移回填与排查 */
   camp_power: number;
-  /** 第 1 营战力锚点 G1（只升不降，下限 10,000） */
+  /** 第 1 营战力锚点 G1（只升不降，下限 3,000） */
   camp_power_g1: number;
   /** 第 20 营战力锚点 G20（只升不降，不小于 G1） */
   camp_power_g20: number;
@@ -42,7 +42,7 @@ const LAIR_COLUMNS = `key, camps_total, camps_remaining, remaining, remaining_at
 
 /**
  * 生成本季五家的老巢战况行（幂等；开关关闭时调用方本就不会走到这里）。
- * 开季全服没有部队，两个锚点都是下限 10,000（每天由 Worker 按第 3 / 第 10 名的战力刷新）。
+ * 开季全服没有部队，两个锚点都是下限 3,000（每天由 Worker 按第 3 / 第 20 名的战力刷新）。
  * keys 缺省为五家；当季启用（AISLG-243）时只给本季真放下的那几家建行，跳过的势力不留任何战况数据。
  */
 export async function ensureFactionLairs(
@@ -79,7 +79,7 @@ export async function loadFactionLairRow(q: Queryable, key: string): Promise<Fac
 
 /**
  * 加行锁读一家老巢（战斗结算用；调用方持有事务）。
- * 本季中途打开开关（老巢已放、战况行还没生成）时补一行默认值（20 营、两个锚点都是 10,000），
+ * 本季中途打开开关（老巢已放、战况行还没生成）时补一行默认值（20 营、两个锚点都是 3,000），
  * 不让「数据没生成」变成「老巢打不了」。
  */
 export async function lockFactionLairRow(client: pg.PoolClient, key: string): Promise<FactionLairRow | null> {
@@ -104,7 +104,7 @@ export async function destroyedFactionKeys(q: Queryable): Promise<Set<string>> {
 }
 
 /**
- * 每天刷新一次 20 营的战力锚点（两个锚点各自只升不降，下限 10,000），当前营保留残血比例。
+ * 每天刷新一次 20 营的战力锚点（两个锚点各自只升不降，下限 3,000），当前营保留残血比例。
  * 只有到了刷新时刻（faction_lairs.power_at + 间隔）的行才更新；返回本轮的锚点（无更新时都为 0）。
  * 残血缩放按“当前营序号”取新旧锚点对应的 Gk：旧行（G1 = G20 = 旧 camp_power）行为与 v101 一致。
  * 调用方持有事务：Worker 的定时器（faction-lair-tick.ts）单独一个事务，不在战斗结算里算。
@@ -123,9 +123,9 @@ export async function refreshFactionLairPower(
     return { refreshed: 0, g1: 0, g20: 0 };
   }
   const anchors = await serverAnchorPowers(client);
-  const next = factionLairAnchorPower(anchors.r10, anchors.r3);
+  const next = factionLairAnchorPower(anchors.r20, anchors.r3);
   for (const row of due) {
-    // 只升不降：两个锚点各自取历史最大；G20 不会低于 G1
+    // 只升不降：两个锚点各自取历史最大；G20 不会低于 G1（AISLG-273 的上线迁移已把本季存量一次性调到新公式）
     // 迁移回填的旧行（G1 = G20 = v101 的单一 camp_power，且高于下限）是 v101 的 23.8 万级平坦强度，
     // 第一次刷新直接换成新锚点（一次性下调，否则「只升不降」会把梯度永远锁在旧值上）；此后各自只升不降
     const legacy = row.camp_power > FACTION_LAIR_MIN_CAMP_POWER

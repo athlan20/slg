@@ -35,6 +35,9 @@ export interface BattleHeroView {
   /** Saved at combat time; absent on historical reports. */
   specialty?: import('./hero-specialty').HeroSpecialty | null;
   specialtyScale?: number;
+  /** 专属特技的条件部分本场是否触发（v120，AISLG-272）：只有 16 名唯一名将有专属特技，
+   *  常驻部分总是生效；旧战报没有这个字段时按 false 处理。*/
+  uniqueSkillTriggered?: boolean;
   name: string;
   lead: number;
   force: number;
@@ -134,8 +137,9 @@ export interface BattleReportView {
   wallBreak?: { from: number; to: number };
   /** 城防器械用量（v73，AISLG-193；守城战实际用掉的器械，一种一项；无器械 / 未触发为缺省） */
   defenses?: DefenseUseView[];
-  /** 本次掠夺的收益倍数（v118，AISLG-270；百分数 100 / 50 / 20）——只有野地掠夺会低于 100，
-   *  其余战斗为 100 或缺省。当天该账号第 201 次起减半、第 401 次起只剩两成，跨游戏日恢复 */
+  /** 本次掠夺的收益倍数（v118，AISLG-270；百分数 100 / 50 / 20）——只有掠夺（野地掠夺与
+   *  NPC 城掠夺，v122 AISLG-275 起两者共用同一计数）会低于 100，其余战斗为 100 或缺省。
+   *  当天该账号合计第 201 次起减半、第 401 次起只剩两成，跨游戏日恢复 */
   lootPercent?: number;
   /** 因城池储量上限作废的资源（v118；五种资源，只列出本次作废量 > 0 时的实际值，
    *  全 0 / 缺省 = 没有作废）。事件 march_completed 的 wasted 同口径 */

@@ -10,7 +10,7 @@ import { useCopy } from '../i18n/bundle';
 import { tHeroSource, tName } from '../i18n/names';
 import { Modal } from './ui/Modal';
 import { PagedList } from './ui/PagedList';
-import { combatText } from '../copy-combat';
+import { combatText, uniqueSkillDetail, uniqueSkillName } from '../copy-combat';
 
 interface HeroTavernProps {
   state: HeroStateView;
@@ -103,6 +103,11 @@ export function HeroTavern({ state, city, isMain, onGoMain, busy, onRecruit }: H
                 <span className="min-w-0 truncate text-dim">
                   {tName(claim.name)}
                   <span className="ml-1 text-faint">{tHeroSource(claim.sourceLabel)}</span>
+                  {claim.uniqueSkill ? (
+                    <span role="名将图鉴-专属特技" className="ml-1 text-gold" title={uniqueSkillDetail(claim.uniqueSkill)}>
+                      {uniqueSkillName(claim.uniqueSkill)}
+                    </span>
+                  ) : null}
                 </span>
                 <span
                   role={`武将面板-名将归属-${claim.name}`}
