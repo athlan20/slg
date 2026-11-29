@@ -13,6 +13,7 @@ import { formatClock } from './format';
 import { heroEventText, heroExpSuffix } from './heroEventText';
 import { stratagemEventText } from './stratagemText';
 import { giftEventText } from './giftText';
+import { ingotEventText } from './ingotText';
 import { itemEventText } from './itemText';
 import { moveCityEventText } from './moveCityText';
 import { fogBroadcastText, fogEventText } from './fogText';
@@ -163,7 +164,7 @@ function scoutCompletedText(detail: Record<string, unknown>): string {
 }
 
 export function eventText(view: EventView): string {
-  return heroEventText(view) ?? stratagemEventText(view) ?? giftEventText(view) ?? itemEventText(view) ?? moveCityEventText(view) ?? fogEventText(view) ?? baseEventText(view) + heroExpSuffix(view);
+  return heroEventText(view) ?? stratagemEventText(view) ?? giftEventText(view) ?? ingotEventText(view) ?? itemEventText(view) ?? moveCityEventText(view) ?? fogEventText(view) ?? baseEventText(view) + heroExpSuffix(view);
 }
 
 function baseEventText(view: EventView): string {

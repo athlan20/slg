@@ -17,6 +17,9 @@
   --warn: #e0653a;
   --gold: #d9a441;
   --gold-dim: rgba(217, 164, 65, 0.4);
+  /* 冠军（AISLG-271）：聊天 / 排行榜里的金色名字与主城金色描边。
+     深色底对 #f2c463 的对比度约 12:1（远超 4.5:1） */
+  --champion: #f2c463;
   --st-online: #34d399;
   --st-offline: #4d5866;
   --st-error: #f87171;
@@ -45,6 +48,8 @@
   --warn: #e0a03a;
   --gold: #d9a441;
   --gold-dim: rgba(217, 164, 65, 0.4);
+  /* 冠军金（AISLG-271）：深色底对比度约 12:1 */
+  --champion: #f2c463;
   --st-online: #3ecf8e;
   --st-offline: #6b534c;
   --st-error: #f0736a;
@@ -73,6 +78,8 @@
   --warn: #d95f3a;
   --gold: #f0c869;
   --gold-dim: rgba(240, 200, 105, 0.4);
+  /* 冠军金（AISLG-271）：深色底对比度约 12:1 */
+  --champion: #f2c463;
   --st-online: #45c88a;
   --st-offline: #6b6248;
   --st-error: #ef6b5f;
@@ -101,6 +108,8 @@
   --warn: #c2410c;
   --gold: #9a7418;
   --gold-dim: rgba(154, 116, 24, 0.4);
+  /* 冠军金（AISLG-271）：亮色皮肤用更深的金，对 #f0ebdf / #faf6ec 的对比度约 5.8:1（达标 4.5:1） */
+  --champion: #7a5200;
   --st-online: #15803d;
   --st-offline: #a89f8c;
   --st-error: #b91c1c;

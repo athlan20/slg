@@ -1052,5 +1052,33 @@
  *   lootPercent / wasted（同上口径，缺省 = 100 / 无作废）。新列 accounts.plunder_day /
  *   accounts.plunder_day_count（只加列、有默认值，存量账号视为今天还没掠夺，不写数据迁移）。
  *   递增收益的提示见 GET_STATE 的 agentNote 与 protocol-doc-ops 的两条规则说明。
+ *
+ * v119（赛季称号对外可见 + 综合战力前 10 名送元宝，AISLG-271；只加不改）：
+ *   一、展示称号：新增 displayTitle（string | null）与 champion（boolean），由 season_honors 现算，不新增表 / 列。
+ *   每个账号只挂 1 个称号，自动挑选、不提供手动设置：先比名次（冠军 > 亚军 > 季军 > 模型冠军），名次相同取赛季号大的，
+ *   再相同按榜种固定顺序（力量、领土、掠夺、竞技场、将星塔、联盟、模型，其余榜种排在后面）。
+ *   champion = 有任意一个 rank = 1 的称号（含模型冠军 / 探索榜冠军 / 洛阳之主），亚军 / 季军不算。
+ *   下发位置：ChatPlayerView（聊天发送人 / 收件人 / 系统消息里的玩家）、LeaderboardEntryView（各排行榜条目）、
+ *   HallEntryView（名人堂条目）、TileOwnerView（地图与 GET_TILE 的占领者，另带 mainCity：这座城是不是该账号的主城）、
+ *   GET_SEASON（本账号，即「我的荣誉」处的展示口径）。没有称号时 displayTitle = null、champion = false。
+ *   迷雾：已探索但不在实时视野内的地块恒为 null / false（看不到占领者就不给）。
+ *   二、界面：名字后面跟一个小标签「〔第 N 季·力量榜冠军〕」（窄屏只显示「冠军」，悬停看全称）；有冠军称号的
+ *   账号名字显示为金色（新颜色 token champion，亮 / 暗主题各自调对比度），其**主城**格子加金色描边（分城不描）。
+ *   英文界面按同一套称号名对照翻译。
+ *   三、排行榜弹窗每个榜种页签顶部加一行奖励说明与赛季倒计时（纯前端文案，取 GET_SEASON 的结束时间）；
+ *   综合战力页签的奖励说明另追加「第 1–10 名：1000–100 元宝」，其他页签不加。
+ *   四、season_ending 全服播报的 T-3d / T-1d 两档文案末尾加一句「各榜前 3 名将获得本季称号，综合战力前 10 名另得
+ *   1000–100 元宝，前 50 名进名人堂」（纯前端文案，detail 结构不变）。
+ *   五、综合战力前 10 名换季送元宝（2026-11-28 新增，全季唯一的数值奖励）：名次取换季归档时 season_archives
+ *   里 kind = power 的名次（与发称号、进名人堂同一份快照），account_id 为空的行跳过、名次不顺延；
+ *   第 k 名得 (11 − k) × 100 元宝（1000 / 900 / … / 100，每季合计最多 5,500）。发放走现有的 grantIngot
+ *   （元宝与充值、兑换码同一个账户，不随换季清零），reason = season_power_reward，INGOT_GRANTED 事件的 detail
+ *   另带 seasonId 与 rank（grantIngot 新增可选 extraDetail，充值 / 兑换码调用方不传、事件结构不变）。
+ *   防重复：归档本身每季只跑一次，发放前再按 (account_id, seasonId, reason) 查事件，发过的账号跳过。
+ *   发放放在换季事务的清表之后（events 在换季清空之列），所以奖励事件在新赛季仍可见。
+ *   GET_SEASON 新增 myIngotRewards = [{ seasonId, rank, amount }]（本账号历次赛季拿到的战力榜元宝，
+ *   按跨季保留的赛季存档名次算，只算元宝上线后的赛季；「我的荣誉」里显示「第 N 季 综合战力第 k 名 · X 元宝」）。
+ *   六、不做：综合战力榜以外任何形式的数值奖励（元宝 / 资源 / 兵 / 道具 / 加成），手动选称号、隐藏称号、
+ *   城池换造型、头像框。
  */
-export const PROTOCOL_VERSION = 118;
+export const PROTOCOL_VERSION = 119;
