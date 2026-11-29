@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useCopy, useLang } from '../i18n/bundle';
 import { THEMES, applyTheme, readStoredTheme, type ThemeId } from '../theme';
+import { track } from '../analytics';
 
 /** 皮肤四选一（账号菜单里的一行）：只写 <html data-theme>，选择存 localStorage。
  *  主题名双语（AISLG-137）：label 中文 / labelEn 英文按界面语言取；role 仍用中文 label。 */
@@ -24,7 +25,13 @@ export function ThemeSwitcher() {
             key={item.id}
             type="button"
             role={`账号菜单-皮肤-${item.label}`}
-            onClick={() => setTheme(item.id)}
+            onClick={() => {
+              // AISLG-278：只记真正的切换（to = 主题 id）
+              if (!active) {
+                track('theme_switch', { to: item.id });
+              }
+              setTheme(item.id);
+            }}
             aria-pressed={active}
             title={`${COPY.theme.label}：${name}`}
             className={`flex cursor-pointer items-center justify-center gap-1 rounded border px-1 py-1 text-[11px] transition-colors ${

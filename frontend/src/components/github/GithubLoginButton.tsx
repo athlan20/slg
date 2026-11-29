@@ -7,6 +7,7 @@ import type { ApiClient } from '../../api/client';
 import { Op } from '../../api/protocol';
 import { useCopy } from '../../i18n/bundle';
 import { githubErrorText } from '../../api/errorText';
+import { track } from '../../analytics';
 
 interface GithubLoginButtonProps {
   /** 建立一条已连接（未登录）的客户端 */
@@ -24,6 +25,8 @@ export function GithubLoginButton({ connect }: GithubLoginButtonProps) {
     if (busy) {
       return;
     }
+    // AISLG-278：登录击进（GitHub）；login_ok 要等授权回跳后才记
+    track('login_click', { method: 'github' });
     setBusy(true);
     setError(null);
     try {
@@ -53,6 +56,8 @@ export function GithubLoginButton({ connect }: GithubLoginButtonProps) {
       <button
         type="button"
         role="账号面板-GitHub登录-按钮"
+        data-umami-event="landing_cta"
+        data-umami-event-target="github-login"
         onClick={() => void start()}
         disabled={busy}
         className="flex h-10 w-[300px] max-w-full cursor-pointer items-center justify-center gap-2 rounded border border-black/20 bg-[#24292f] px-4 text-[14px] font-medium text-white transition-colors hover:bg-[#32383f] disabled:cursor-default disabled:opacity-60"

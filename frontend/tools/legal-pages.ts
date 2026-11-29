@@ -41,7 +41,55 @@ export function fillSupportEmail(html: string): string {
 /** 当前渲染好的法务页（dev 中间件按请求读取，改完源文件刷新即可看到） */
 async function renderPage(name: string): Promise<string> {
   const source = await readFile(join(SOURCE_DIR, name), 'utf8');
-  return fillSupportEmail(source);
+  return injectUmami(fillSupportEmail(source));
+}
+
+/**
+ * 法务页的访问统计（AISLG-278）：与 src/analytics.ts 同一套规则——
+ * PUBLIC_UMAMI_SCRIPT 与 PUBLIC_UMAMI_BY_HOST 都配了才注入内联脚本；
+ * 页面运行时按 location.hostname 查 website-id，查不到（本地开发 / 内网 / 陌生域名）就不加载。
+ * 站点 ID 只在部署环境的 .env* 里，不进仓库。
+ */
+export function injectUmami(html: string): string {
+  const snippet = umamiSnippet();
+  if (snippet === '') {
+    return html;
+  }
+  const headEnd = html.indexOf('</head>');
+  return headEnd === -1 ? html : `${html.slice(0, headEnd)}${snippet}\n  ${html.slice(headEnd)}`;
+}
+
+/** 生成内联注入片段；两项环境变量缺一或映射不是合法 JSON 时返回空串（不注入） */
+function umamiSnippet(): string {
+  const src = (process.env.PUBLIC_UMAMI_SCRIPT ?? '').trim();
+  const raw = (process.env.PUBLIC_UMAMI_BY_HOST ?? '').trim();
+  if (src === '' || raw === '') {
+    return '';
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return '';
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return '';
+  }
+  // 内联进 <script>：把 < 转义掉，避免映射内容提前闭合标签
+  const ids = JSON.stringify(parsed).replace(/</g, '\\u003c');
+  const scriptSrc = JSON.stringify(src).replace(/</g, '\\u003c');
+  return `<script>
+      (function () {
+        var ids = ${ids};
+        var websiteId = ids[location.hostname];
+        if (!websiteId) return;
+        var s = document.createElement('script');
+        s.defer = true;
+        s.src = ${scriptSrc};
+        s.setAttribute('data-website-id', websiteId);
+        document.head.appendChild(s);
+      })();
+    </script>`;
 }
 
 /** 静态页插件：index.html 的邮箱替换 + 构建后把三个页面写到产物根目录。 */

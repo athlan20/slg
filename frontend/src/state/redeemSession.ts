@@ -11,6 +11,7 @@ import { Op, type ErrorCode, type RedeemCodeResponseData, type RedeemErrorDetail
 import { redeemErrorText, redeemRewardText } from '../api/redeemText';
 import { getCopy } from '../i18n/bundle';
 import type { CityList } from './useCityList';
+import { track } from '../analytics';
 
 /** 输入框长度上限：16 位码带横线是 19 字符，留出空格 / 复制粘贴的富余，但不接受整段文本 */
 export const REDEEM_CODE_MAX_LENGTH = 40;
@@ -72,15 +73,21 @@ export function useRedeemSession(clientRef: { current: ApiClient | null }, optio
     try {
       const res = await client.request(Op.REDEEM_CODE, { code });
       if (!res.ok) {
+        // AISLG-278：兑换失败（reason = 服务端错误码；没有码时给 unknown）
+        track('redeem_fail', { reason: res.error?.code ?? 'unknown' });
         setError(redeemErrorText(res.error?.code as ErrorCode | undefined, res.data as RedeemErrorDetail | undefined, res.error?.message));
         return;
       }
       const data = res.data as unknown as RedeemCodeResponseData;
       applyItems({ items: data.items, ingot: data.ingot });
+      // AISLG-278：兑换成功（不带上兑换码与奖励内容）
+      track('redeem_ok');
       setResult(REDEEM_COPY.success(redeemRewardText(data.rewards)));
       // 成功后清空输入框，避免重复提交同一个码
       setCodeState('');
     } catch (err) {
+      // 网络 / 连接异常不是服务端错误码，单独给一个固定值，便于漏斗区分
+      track('redeem_fail', { reason: 'network' });
       setError(err instanceof Error ? err.message : REDEEM_COPY.errors.fallback);
     } finally {
       setBusy(false);

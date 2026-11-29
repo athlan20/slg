@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useCopy } from '../i18n/bundle';
 import type { ApiClient } from '../api/client';
 import { useAuthConfig } from '../state/useAuthConfig';
+import { track } from '../analytics';
 import { WechatLoginTab } from './wechat/WechatLoginTab';
 import { GoogleLoginSection } from './google/GoogleLoginSection';
 import { GithubLoginButton } from './github/GithubLoginButton';
@@ -57,6 +58,8 @@ export function LoginPanel({ booting, loginBusy, loginError, lastUsername, onLog
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!username.trim() || !password || loginBusy) return;
+    // AISLG-278：登录击进（密码方式）
+    track('login_click', { method: 'password' });
     onLogin(username.trim(), password);
     setPassword('');
   }
@@ -141,7 +144,7 @@ export function LoginPanel({ booting, loginBusy, loginError, lastUsername, onLog
                 onChange={(event) => setPassword(event.target.value)}
               />
             </label>
-            <button type="submit" className="btn px-3 py-1.5" role="账号面板-登录按钮" disabled={loginBusy}>
+            <button type="submit" className="btn px-3 py-1.5" role="账号面板-登录按钮" data-umami-event="landing_cta" data-umami-event-target="password-login" disabled={loginBusy}>
               {loginBusy ? COPY.login.busy : COPY.login.submit}
             </button>
           </form>
@@ -171,6 +174,8 @@ export function LoginPanel({ booting, loginBusy, loginError, lastUsername, onLog
       <a
         className="mt-2 text-[12px] text-faint underline-offset-2 hover:text-accent hover:underline"
         role="账号面板-GitHub仓库"
+        data-umami-event="footer_link"
+        data-umami-event-target="github"
         href="https://github.com/athlan20/slg"
         target="_blank"
         rel="noreferrer"

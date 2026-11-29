@@ -3,6 +3,7 @@
 
 import { useCopy, useLang } from '../i18n/bundle';
 import { setLang, type Lang } from '../i18n/lang';
+import { track } from '../analytics';
 
 const OPTIONS: ReadonlyArray<{ id: Lang; textKey: 'languageZh' | 'languageEn' }> = [
   { id: 'zh', textKey: 'languageZh' },
@@ -22,7 +23,13 @@ export function LanguageSwitcher() {
             key={item.id}
             type="button"
             role={`账号菜单-语言-${item.id}`}
-            onClick={() => setLang(item.id)}
+            onClick={() => {
+              // AISLG-278：只记真正的切换（点当前语言不重复计）
+              if (!active) {
+                track('lang_switch', { to: item.id });
+              }
+              setLang(item.id);
+            }}
             aria-pressed={active}
             title={`${NAV_COPY.language}：${NAV_COPY[item.textKey]}`}
             className={`flex cursor-pointer items-center justify-center rounded border px-1 py-1 text-[11px] transition-colors ${
