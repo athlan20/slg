@@ -35,6 +35,11 @@ export function AccountSettingsDialog({ onClose }: { onClose: () => void }) {
           </>
         ) : null}
         <AgentTokenBlock />
+        {typeof __MAPP__ !== 'undefined' && __MAPP__ && typeof __MAPP_BUILD__ !== 'undefined' ? (
+          <p role="账号设置弹窗-微应用构建戳" className="text-center text-[11.5px] text-faint">
+            Build {__MAPP_BUILD__}
+          </p>
+        ) : null}
       </div>
     </Modal>
   );

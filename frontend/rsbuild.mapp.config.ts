@@ -19,12 +19,21 @@ if (!existsSync(sdkDir)) {
   throw new Error(`[MAPP] MAPP_SDK_DIR 目录不存在: ${sdkDir}`);
 }
 
+// 构建戳：默认取今天（本地时区）的 YYYY-MM-DD，每日发布时 app.js 内容随之不同；可用 MAPP_BUILD 覆盖（如补发 2026-11-18.2）。
+function todayStamp(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+const mappBuild = process.env.MAPP_BUILD?.trim() || todayStamp();
+
 export default defineConfig({
   plugins: [pluginReact(), pluginTailwindcss()],
   source: {
     entry: { app: './src/mapp/index.tsx' },
     define: {
       __MAPP__: JSON.stringify(true),
+      __MAPP_BUILD__: JSON.stringify(mappBuild),
       __SLG_API_PORT__: JSON.stringify(8080),
     },
   },
