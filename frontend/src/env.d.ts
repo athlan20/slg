@@ -4,6 +4,9 @@ declare module '*.css';
 /** 构建期常量：是否为微应用版本（普通构建为 false，微应用构建为 true） */
 declare const __MAPP__: boolean;
 
+/** 构建期常量：微应用的网关地址；只在微应用构建注入，须先判断 __MAPP__ 再读 */
+declare const __MAPP_WSS_URL__: string;
+
 /** Rsbuild 在构建时注入的 PUBLIC_ 前缀环境变量（读取 frontend/.env、.env.local 等）。 */
 interface ImportMetaEnv {
   /** 额外的站点 → WebSocket 网关映射（JSON），见 api/client.ts */

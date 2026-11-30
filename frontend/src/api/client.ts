@@ -67,6 +67,9 @@ const LOCAL_API_PORT = typeof __SLG_API_PORT__ === 'number' ? __SLG_API_PORT__ :
 /** API 连接地址：已知生产站点按上表走 wss；其余环境默认 ws://127.0.0.1:<API_PORT，缺省 8080>/ws
  *  （可被 localStorage `slg.wsUrl` 覆盖）。调整入口在此。 */
 export const WS_URL = ((): string => {
+  if (typeof __MAPP__ !== 'undefined' && __MAPP__) {
+    return __MAPP_WSS_URL__;
+  }
   const mapped = typeof window !== 'undefined' ? PRODUCTION_WS_BY_HOST[window.location.hostname] : undefined;
   if (mapped) {
     return mapped;
