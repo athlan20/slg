@@ -3,6 +3,7 @@
 // - 发起指令的直接结果回给发送连接；同账号其他在线连接收到推送；
 // - 城池操作的校验在事务内加行锁后按最新状态重新校验（玩家 / Agent 同时提交按先后生效）。
 
+import { recordRequest } from './request-stats';
 import pg from 'pg';
 import {
   Op,
@@ -166,6 +167,7 @@ export async function handleMessage(ctx: HandlerContext, conn: ConnInfo, raw: st
     return;
   }
   const op = clientFrame.op;
+  recordRequest(op, conn.accountId);
   const data =
     clientFrame.data !== null && typeof clientFrame.data === 'object'
       ? (clientFrame.data as Record<string, unknown>)

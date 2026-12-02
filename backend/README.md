@@ -68,6 +68,7 @@ Agent API 文档：`GET /agent-api.md` 与 `GET /agent-api.json`（运行时从�
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
 | `DATABASE_URL` 或 `PGHOST/PGPORT/PGUSER/PGPASSWORD/PGDATABASE` | 本机 5432 / `postgres` / `slg` | PostgreSQL 连接。 |
+| `DB_POOL_MAX` | `16` | API 运行期连接池上限（AISLG-282）；须为正整数，非法值回落默认。维护池（2）与 Worker（2）不受影响。调大前确认 PG `max_connections` 够 API+Worker+各环境之和。 |
 | `DB_STATEMENT_TIMEOUT_MS` | `30000` | 运行期数据库语句超时（毫秒，AISLG-171）。服务端跑超时即取消语句（连接保持可用）；客户端读超时为它 + 5 秒，兜底链路半死时的挂起，超时后释放池位。仅作用于 API / Worker 的运行期连接池；启动迁移、世界生成与换季走维护池（超时 10 分钟，不随此变量）。须为正整数；运行期语句按查询形态估计在毫秒到秒级（未实测），默认值留出约一个数量级余量。 |
 | `PORT` / `HOST` | `8080` / `127.0.0.1` | API 监听地址。 |
 | `BUILD_SECONDS` | 基准 `60` | 建筑建造时长，四种建筑相同。默认基准受全局时间缩放 ÷ time_scale（见下节）；显式设置优先于缩放（验证时调小用）。 |
@@ -251,6 +252,7 @@ API 与 Worker 的诊断日志（AISLG-173）统一为 `<ISO 时间戳> [前缀]
 | `[db-pool]` | 池状态：空闲时每 30 秒一行；有请求排队时每 5 秒一行，直到恢复（`state=recovered` 一行）；拿连接失败（含拿连接超时）时 `connect-failed` 附一次快照 | 池名 `pool=`（`slg-api` / `slg-api-maint` / `slg-worker` / `slg-worker-maint`）；`total` 连接数、`idle` 空闲数、`waiting` 排队数；`holding_over_10s` 仍被占用超过 10 秒的连接数，`top=[pid held sql]` 列出最久的前 3 条 |
 | `[db-conn]` | 池新建连接（`new`，带后端进程号 `pid`）；池移除连接（`removed`，带存活时长 `lived`）；连接上的错误（`error`，带错误码 `code`） | 用来看连接是否频繁重建、是否被对端断开，以及断开的错误码（如 `ECONNRESET`） |
 | `[db-hold]` | 连接借出超过 5 秒才归还 | `ms` 占用时长，`pid`，`sql` 最后一条语句的前 200 字符（只记文本，不记参数）。谁占着连接不放，看这里 |
+| `[req-stats]` | 每 5 分钟两行（AISLG-282）：`top_ops`（按 op 请求数前 10，`op=次数`）与 `top_accounts`（按 accountId 前 10，未登录记 `anon`），输出后清零；窗口内无请求不输出 | `total` 为窗口内请求总数。用来定位把连接池打满的高频 op / 账号 |
 | `[db-slow]` | 语句超过 2 秒（`slow`）；语句超时（`statement_timeout`，错误码 57014）；客户端读超时（`read_timeout`，即 `Query read timeout`） | `ms` 耗时，`sql` 语句前 200 字符。超时类单独标出，不论耗时多少 |
 | `[db-probe]` | 独立于连接池的探针连接，每 15 秒执行一次 `SELECT 1`（3 秒超时）。正常每 5 分钟一行 `ok … heartbeat`；`slow` 耗时超过 500ms；`failed` 失败；`recovered` 恢复 | `ms` 耗时；`reason` 错误分类（错误码、`pool_timeout`、`read_timeout` 等）；`consecutive` 连续失败次数；`down_s` 恢复时的中断秒数。判断数据库链路本身是否在抖，看这里 |
 | `[loop-lag]` | 进程的事件循环卡顿超过 500ms（API 与 Worker 都有） | `max_ms` 卡顿时长。出现即说明进程自身被阻塞，与数据库无关 |
