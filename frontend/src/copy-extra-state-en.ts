@@ -169,7 +169,7 @@ export const EXTRA_STATE_EN = {
   errorText: {
     heroGoldInsufficient: 'Not enough gold. Recruit cost = 500 + (total of the three attributes) × 20',
     newbieProtected:
-      'That player is under newbie protection (first 3 days after signup or before government level 5) and cannot be scouted / attacked; wait for the protection to end',
+      'That player is under newbie protection (first 3 days after signup or before government level 8) and cannot be scouted / attacked; wait for the protection to end',
     targetInTruce: 'That player is in a truce (after being attacked or voluntary) and cannot be attacked for now',
     selfTruceActive: 'Your voluntary truce is active: you cannot attack players (wilderness / NPC targets are unaffected)',
     tileProtected:

@@ -190,7 +190,7 @@ export const EXTRA_STATE = {
   /** api/errorText.ts：本地兜底的人读提示（错误码映射仍在 errorText.ts） */
   errorText: {
     heroGoldInsufficient: '金币不足，招募费 = 500 + 三项属性合计 × 20',
-    newbieProtected: '对方处于新手保护期（注册 3 天或官府 5 级前），不能被侦察 / 攻击；等保护结束再打',
+    newbieProtected: '对方处于新手保护期（注册 3 天或官府 8 级前），不能被侦察 / 攻击；等保护结束再打',
     targetInTruce: '对方处于免战期（被打后免战或主动免战），期间不能再被攻击',
     selfTruceActive: '你的主动免战生效中，不能出兵攻打玩家（打野地 / NPC 不受影响）',
     tileProtected: '该野地刚换主人，处于保护期（约 1 小时基准随倍速缩短），期间不能再抢',
