@@ -42,6 +42,7 @@ import { registerAgentApiRoutes } from './agent-api-routes';
 import { registerAuthConfigRoute } from './auth-config-routes';
 import { ConnectionRegistry, type ConnInfo } from './connections';
 import { CompletionNotifier } from './notify';
+import { logConnClosed } from './conn-diag';
 
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -296,8 +297,9 @@ async function main(): Promise<void> {
       });
     });
 
-    socket.on('close', () => {
+    socket.on('close', (code: number, reasonBuf: Buffer) => {
       clearTimeout(authTimer);
+      logConnClosed(conn, code, reasonBuf ? reasonBuf.toString('utf8') : '');
       void handleConnectionClosed(ctx, conn);
     });
 
