@@ -5,6 +5,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ApiClient } from '../api/client';
 import { Op, type MapOverviewResponseData } from '../api/protocol';
+import { PERSISTED_TOGGLE_KEYS } from './persistedToggle';
+import { defaultOpenForScreen, usePersistedToggle } from './usePersistedToggle';
 
 /** 展开时的刷新间隔（毫秒）：城池变化（占领 / 被占）不要求秒级 */
 const OVERVIEW_REFETCH_MS = 30_000;
@@ -20,8 +22,8 @@ export interface MapOverviewSession {
 export function useMapOverview(deps: { clientRef: { current: ApiClient | null }; connected: boolean }): MapOverviewSession {
   const { clientRef, connected } = deps;
   const [overview, setOverview] = useState<MapOverviewResponseData | null>(null);
-  // 默认展开仅限宽屏（与图例一致，手机等窄屏默认收起不遮地图）
-  const [open, setOpen] = useState(() => window.innerWidth >= 1024);
+  // 默认展开仅限宽屏（与图例一致，手机等窄屏默认收起不遮地图）；手动开关后以本机记录为准（AISLG-280）
+  const [open, setOpen] = usePersistedToggle(PERSISTED_TOGGLE_KEYS.worldMinimap, defaultOpenForScreen());
 
   const fetchOverview = useCallback(async (): Promise<void> => {
     const client = clientRef.current;
