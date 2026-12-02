@@ -29,7 +29,7 @@ export const KNOWN_STORAGE_KEYS = [
   'slg.chat.collapsed',
   'slg.chat.tab',
   'slg_seen_event_id',
-  'slg.map.zoom',
+  'slg.worldMapZoom',
   'slg.lastUsername',
   'slg.sessionToken',
   ...Object.values(PERSISTED_TOGGLE_KEYS),
