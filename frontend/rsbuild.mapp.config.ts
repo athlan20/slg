@@ -35,6 +35,8 @@ export default defineConfig({
       __MAPP__: JSON.stringify(true),
       __MAPP_BUILD__: JSON.stringify(mappBuild),
       __SLG_API_PORT__: JSON.stringify(8080),
+      // 微应用页面域名是 linux.do，不能按页面域名推导网关（AISLG-279）；与 mapp/package.mjs 写入清单的地址同源
+      __MAPP_WSS_URL__: JSON.stringify(process.env.MAPP_WSS_URL || 'wss://slg.yuntianyou.cc/ws'),
     },
   },
   resolve: {

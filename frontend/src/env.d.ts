@@ -4,6 +4,9 @@ declare module '*.css';
 /** 构建期常量：是否为微应用版本（普通构建为 false，微应用构建为 true） */
 declare const __MAPP__: boolean;
 
+/** 构建期常量：微应用的网关地址；只在微应用构建注入，须先判断 __MAPP__ 再读 */
+declare const __MAPP_WSS_URL__: string;
+
 /** 构建期常量：微应用构建戳（YYYY-MM-DD，可由 MAPP_BUILD 覆盖）；普通构建不注入，使用前需 typeof 判断 */
 declare const __MAPP_BUILD__: string;
 
