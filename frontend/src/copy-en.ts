@@ -147,7 +147,7 @@ export const TOPBAR_EN = {
   // 免战徽标：主城被攻破 / 被抢后的保护期，剩余时间本地时钟推进
   truceLeft: (left: string) => `Truce · ${left} left`,
   truceHint: 'Truce after your city is breached or raided: until it ends, neither players nor NPCs can attack this city again',
-  // 新手保护徽标：注册 3 天或官府 5 级先到为准
+  // 新手保护徽标：注册 3 天或官府 8 级先到为准
   newbieLeft: (left: string) => `Beginner's Protection · ${left} left`,
   newbieHint:
     "While Beginner's Protection is active, no one can scout or attack you; scouting or attacking another player removes it immediately",
