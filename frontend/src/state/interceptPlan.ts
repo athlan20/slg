@@ -31,6 +31,22 @@ export function interceptCandidates(targets: MovingTargetView[], x: number, y: n
     .filter((item): item is InterceptCandidate => item !== null);
 }
 
+export interface CellStayWindow {
+  /** 目标踏进该格的时刻（ms） */
+  arriveAt: number;
+  /** 目标离开该格的时刻（ms）：下一格的 at，最后一格为 endsAt */
+  leaveAt: number;
+}
+
+/** 目标在路线第 index 格的停留窗口（口径同 movingIndexAt：第 i 格占据到 route[i+1].at，最后一格到 endsAt） */
+export function cellStayWindow(target: MovingTargetView, index: number): CellStayWindow {
+  const next = target.route[index + 1];
+  return {
+    arriveAt: Date.parse(target.route[index].at),
+    leaveAt: Date.parse(next ? next.at : target.endsAt),
+  };
+}
+
 export interface InterceptVerdict {
   text: string;
   tone: 'ok' | 'warn';

@@ -10,7 +10,7 @@ import { carryBonusPercent, marchBonusPercent, marchTravelSeconds } from '../../
 import { useCopy } from '../../../i18n/bundle';
 import { tName } from '../../../i18n/names';
 import { useDeployBlockedText } from '../../../state/deployContext';
-import { interceptVerdict, recommendCell, type InterceptCandidate } from '../../../state/interceptPlan';
+import { cellStayWindow, interceptVerdict, recommendCell, type InterceptCandidate } from '../../../state/interceptPlan';
 import { ConfirmButton } from './ConfirmButton';
 import type { TargetCtx } from './targetTypes';
 import { TroopPicker, troopTotal } from './TroopPicker';
@@ -37,6 +37,9 @@ export function InterceptForm({ ctx, candidates, onPickCell }: InterceptFormProp
   const verdict = interceptVerdict(picked.target, x, y, now, arriveMs);
   const recommend = useMemo(() => recommendCell(picked.target, origin, troops, city, now), [picked.target, origin, troops, city, now]);
   const showRecommend = recommend !== null && !(recommend.x === x && recommend.y === y);
+  const pickedStay = cellStayWindow(picked.target, picked.index);
+  const pickedHere = pickedStay.arriveAt <= now;
+  const clockOf = (ms: number) => formatClock(new Date(ms).toISOString());
 
   return (
     <div role="世界地图详情区-截击表单" className="flex min-h-0 flex-1 flex-col gap-1.5">
@@ -44,16 +47,28 @@ export function InterceptForm({ ctx, candidates, onPickCell }: InterceptFormProp
         {MOVING_COPY.intercept.hint(INTERCEPT_REACH)}
       </p>
       <div role="截击表单-目标选择" className="flex flex-col gap-0.5">
-        {candidates.map(({ target, index }) => (
-          <label key={target.id} className="flex cursor-pointer items-center gap-1.5 truncate text-[12px] text-dim">
-            <input role="截击表单-目标单选" type="radio" name="intercept-target" checked={picked.target.id === target.id} onChange={() => setPickedId(target.id)} />
-            <span className="truncate">{MOVING_COPY.intercept.passAt(tName(target.label), target.level, formatClock(target.route[index].at))}</span>
-          </label>
-        ))}
+        {candidates.map(({ target, index }) => {
+          const stay = cellStayWindow(target, index);
+          // 目标已站在该格（停留已开始）：文案改报抵达与离开时刻，不再把过去的经过时刻当预计时间
+          const here = stay.arriveAt <= now;
+          const name = tName(target.label);
+          return (
+            <label key={target.id} className="flex cursor-pointer items-center gap-1.5 truncate text-[12px] text-dim">
+              <input role="截击表单-目标单选" type="radio" name="intercept-target" checked={picked.target.id === target.id} onChange={() => setPickedId(target.id)} />
+              <span className="truncate">
+                {here
+                  ? MOVING_COPY.intercept.stayingAt(name, target.level, clockOf(stay.arriveAt), clockOf(stay.leaveAt))
+                  : MOVING_COPY.intercept.passAt(name, target.level, clockOf(stay.arriveAt))}
+              </span>
+            </label>
+          );
+        })}
       </div>
       {arriveMs !== null ? (
         <p role="截击表单-到达预估" className="truncate font-mono text-[11.5px] text-faint">
-          {MOVING_COPY.intercept.etaLine(formatClock(new Date(arriveMs).toISOString()), formatClock(picked.target.route[picked.index].at))}
+          {pickedHere
+            ? MOVING_COPY.intercept.etaLineStaying(clockOf(arriveMs), clockOf(pickedStay.leaveAt))
+            : MOVING_COPY.intercept.etaLine(clockOf(arriveMs), clockOf(pickedStay.arriveAt))}
         </p>
       ) : null}
       {verdict ? (

@@ -23,6 +23,10 @@ export const MOVING_COPY = {
     passAt: (label: string, level: number, clock: string) => `${label} Lv${level} 预计 ${clock} 经过此格`,
     passed: '该目标已经过了这一格',
     etaLine: (mine: string, theirs: string) => `你的部队预计 ${mine} 到达，目标预计 ${theirs} 经过`,
+    /** 目标已站在该格：第二个时间是离开时刻，不再是经过时刻 */
+    stayingAt: (label: string, level: number, arrived: string, leave: string) =>
+      `${label} Lv${level} 已于 ${arrived} 抵达此格，目前停留中，预计 ${leave} 离开`,
+    etaLineStaying: (mine: string, leave: string) => `你的部队预计 ${mine} 到达，目标已在此格停留，预计 ${leave} 离开`,
     verdictOk: '赶得上：到达时目标就在这一格或相邻格，立即接战',
     verdictAmbush: (wait: string, clock: string) => `将埋伏约 ${wait}，预计 ${clock} 接战（目标走进相邻格时开打）`,
     verdictLate: '赶不上：到达时目标已走远，会扑空返程',
