@@ -9,7 +9,7 @@
 
 import pg from 'pg';
 import type { Resources } from './protocol';
-import { claimAtomically, DAILY_TASKS, QuestError, todayInfo } from './quest';
+import { claimAtomically, DAILY_TASKS, QuestError, shanghaiDayRange, todayInfo } from './quest';
 import { effectiveLevelSql } from './production';
 
 export { QuestError };
@@ -264,9 +264,10 @@ async function loadEventCounts(pool: pg.Pool, accountId: string, sinceIso: strin
 
 /** 今日活跃点 = 今日完成的日常任务数 + 今日是否签到。 */
 async function dailyPoints(pool: pg.Pool, accountId: string, today: string): Promise<number> {
+  const range = shanghaiDayRange(today);
   const ev = await pool.query(
-    `SELECT DISTINCT type FROM events WHERE account_id = $1 AND (created_at AT TIME ZONE 'Asia/Shanghai')::date = $2::date`,
-    [accountId, today],
+    `SELECT DISTINCT type FROM events WHERE account_id = $1 AND created_at >= $2::timestamptz AND created_at < $3::timestamptz`,
+    [accountId, range.start, range.end],
   );
   const types = new Set(ev.rows.map((r: { type: string }) => r.type));
   let done = 0;
