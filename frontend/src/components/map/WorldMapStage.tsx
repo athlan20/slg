@@ -19,6 +19,8 @@ import { formatDurationText } from '../../api/format';
 import { useCopy } from '../../i18n/bundle';
 import { useNav, type MapLayers } from '../../state/NavContext';
 import { viewportDims } from '../../state/mapZoom';
+import { PERSISTED_TOGGLE_KEYS } from '../../state/persistedToggle';
+import { defaultOpenForScreen, usePersistedToggle } from '../../state/usePersistedToggle';
 import { useNow } from '../../state/useNow';
 import type { WorldSession } from '../../state/worldSession';
 import { WorldMapGrid } from '../WorldMapGrid';
@@ -105,8 +107,8 @@ export function WorldMapStage({
   const boxRef = useRef<HTMLDivElement | null>(null);
   /** 地图上行军图标的「详情」目标（复用 AISLG-215 的行军详情弹窗） */
   const [detailId, setDetailId] = useState<string | null>(null);
-  // 图例默认展开，手机等窄屏默认收起（不遮地图）
-  const [legendOpen, setLegendOpen] = useState(() => window.innerWidth >= 1024);
+  // 图例默认展开，手机等窄屏默认收起（不遮地图）；手动开关后以本机记录为准（AISLG-280）
+  const [legendOpen, setLegendOpen] = usePersistedToggle(PERSISTED_TOGGLE_KEYS.worldMapLegend, defaultOpenForScreen());
   const { resizeWindow, viewSize } = world;
   const win = world.window;
 
@@ -317,7 +319,7 @@ export function WorldMapStage({
             role="世界地图视图-图例开关"
             aria-pressed={legendOpen}
             title={COPY.worldMap.keyHint}
-            onClick={() => setLegendOpen((open) => !open)}
+            onClick={() => setLegendOpen(!legendOpen)}
             className="pointer-events-auto cursor-pointer rounded border border-line-soft bg-panel/90 px-1.5 py-0.5 text-[10.5px] text-dim hover:text-fg"
           >
             {MAPUI_COPY.legendToggle}
