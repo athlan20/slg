@@ -1063,8 +1063,8 @@ export const CONNECTION_RULES: string[] = [
   'Agent 一律不能用账号密码登录（任何站都一样，LOGIN 密码登录返回 AGENT_PASSWORD_FORBIDDEN）：**只用玩家的永久 Agent 令牌** LOGIN {token, asAgent: true}——令牌来自玩家在本站网页「复制给 AI」的提示词（v46，sk_ 前缀、永不过期）。账号也无法自行创建（v48 起密码登录不存在的用户名返回 SIGNUP_CLOSED，不再自动注册；新账号只能由玩家经 Google / GitHub / 微信扫码登录创建）。',
   'LOGOUT 吊销本连接登录所用的令牌并关闭连接（close code 1000）；使用同一令牌的其他连接在下次登录时会收到 SESSION_INVALID。',
   '服务端不补发断线期间错过的推送。重连后重新 LOGIN，再用 GET_STATE / GET_EVENTS / GET_AGENT_INFO 按需查询现状与历史。',
-  '服务端主动断开的情形：登录超时（close code 4001）、服务端关闭（1001）、单帧超过 64KB（1009）。',
-  '第一期没有心跳（Ping/Pong）机制，Agent 需自行检测连接静默并断线重连（重连后重新登录）。',
+  '服务端主动断开的情形：登录超时（close code 4001）、服务端关闭（1001）、单帧超过 64KB（1009）、连接无响应（心跳超时，直接断开，客户端看到的一般是 1006）。',
+  '心跳（v123，AISLG-284）：服务端每 30 秒向每条连接发一次 WebSocket 协议层 Ping；收到 Pong 或该连接发来的任意一条消息都算存活，连续约 60 秒既没有 Pong 也没有任何消息的连接会被服务端断开。常见 WebSocket 库（浏览器、Node ws、Python websockets 等）会自动回 Pong，无需额外处理；若你的客户端不会自动回 Pong，请至少每 30 秒发一条请求（如 GET_SEASON）。断开后重连并重新 LOGIN 即可；Agent 仍应自行检测连接静默并断线重连。',
   '生产环境使用 wss://（TLS）连接；ws:// 仅限本地开发。',
 ];
 

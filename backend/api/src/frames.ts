@@ -1,6 +1,7 @@
 // 协议帧层：错误文案、响应发送与请求参数读取。
 // handlers 只负责业务路由，帧的构造与字段校验集中在这里。
 
+import { logLoginFailed } from './conn-diag';
 import type { ConnInfo, ConnectionRegistry } from './connections';
 import type { ErrorCode as ErrorCodeType, ResponseFrame } from '../../common/src/protocol';
 
@@ -264,6 +265,7 @@ export function respondError(
   if (data) {
     frame.data = data;
   }
+  logLoginFailed(conn, op, code);
   registry.send(conn, frame);
 }
 

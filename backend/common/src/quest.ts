@@ -86,6 +86,22 @@ export async function todayInfo(pool: pg.Pool): Promise<{ today: string; yesterd
   return res.rows[0] as { today: string; yesterday: string };
 }
 
+/**
+ * 北京日（'YYYY-MM-DD'）对应的 [当天 0 点, 次日 0 点) 时间范围（ISO，UTC）。
+ * 查 events 时用 `created_at >= start AND created_at < end`，才能走 (account_id, created_at) 索引；
+ * 不要再对 created_at 做 AT TIME ZONE / ::date（AISLG-287）。中国无夏令时，一天恒为 24 小时。
+ */
+export function shanghaiDayRange(day: string): { start: string; end: string } {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+    throw new Error(`invalid day: ${day}`);
+  }
+  const startMs = Date.parse(`${day}T00:00:00+08:00`);
+  if (Number.isNaN(startMs)) {
+    throw new Error(`invalid day: ${day}`);
+  }
+  return { start: new Date(startMs).toISOString(), end: new Date(startMs + 86400000).toISOString() };
+}
+
 /** Pool 与事务内的 PoolClient 都只用到 query */
 type Queryable = Pick<pg.Pool, 'query'>;
 
@@ -144,9 +160,10 @@ export async function claimAtomically(
 /** 读取任务与签到的完整状态（只读）。 */
 export async function loadQuestState(pool: pg.Pool, accountId: string): Promise<QuestStateView> {
   const { today, yesterday } = await todayInfo(pool);
+  const range = shanghaiDayRange(today);
   const typesRes = await pool.query(
-    `SELECT DISTINCT type FROM events WHERE account_id = $1 AND (created_at AT TIME ZONE 'Asia/Shanghai')::date = $2::date`,
-    [accountId, today],
+    `SELECT DISTINCT type FROM events WHERE account_id = $1 AND created_at >= $2::timestamptz AND created_at < $3::timestamptz`,
+    [accountId, range.start, range.end],
   );
   const types = new Set(typesRes.rows.map((r: { type: string }) => r.type));
   const claimsRes = await pool.query(
@@ -197,13 +214,14 @@ export async function claimDaily(pool: pg.Pool, accountId: string, taskId: strin
   if (already.rowCount) {
     throw new QuestError('ALREADY');
   }
+  const range = shanghaiDayRange(today);
   const done =
     def.eventType === ''
       ? true
       : (
           await pool.query(
-            `SELECT 1 FROM events WHERE account_id = $1 AND type = $2 AND (created_at AT TIME ZONE 'Asia/Shanghai')::date = $3::date LIMIT 1`,
-            [accountId, def.eventType, today],
+            `SELECT 1 FROM events WHERE account_id = $1 AND type = $2 AND created_at >= $3::timestamptz AND created_at < $4::timestamptz LIMIT 1`,
+            [accountId, def.eventType, range.start, range.end],
           )
         ).rowCount !== 0;
   if (!done) {

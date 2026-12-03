@@ -95,9 +95,8 @@ import { useMoveCitySession, type MoveCitySession } from './moveCitySession';
 import { clearExplorationReports, pushExplorationReport, type ExplorationReport } from './explorationReport';
 import { track, trackOncePerAccount } from '../analytics';
 import { hasEverConnectedAgent } from './newcomerGuide';
+import { ReconnectBackoff } from './reconnectBackoff';
 
-/** 断线自动重连间隔（毫秒） */
-const RECONNECT_DELAY_MS = 3000;
 /** 推送触发按需查询的防抖间隔（毫秒） */
 const SYNC_DEBOUNCE_MS = 300;
 /** 在线时的定期状态刷新（毫秒）：资源随产量持续增长，服务端不推送产量变化 */
@@ -125,6 +124,10 @@ export interface GameSession {
   account: AccountInfo | null;
   connection: ConnectionStatus;
   loginBusy: boolean;
+  /** 自动重连连续失败达上限后为 true（AISLG-283）：界面提示「连接失败」并给「重试」按钮 */
+  reconnectGaveUp: boolean;
+  /** 用户点「重试」：重新计数并立即重连 */
+  retryReconnect: () => void;
   loginError: string | null;
   loginErrorCode?: string | null;
   loginWithMapp?: () => Promise<void>;
@@ -287,6 +290,7 @@ export function useGameSession(): GameSession {
   const [booting, setBooting] = useState(false);
   const [account, setAccount] = useState<AccountInfo | null>(null);
   const [connection, setConnection] = useState<ConnectionStatus>('idle');
+  const [reconnectGaveUp, setReconnectGaveUp] = useState(false);
   const [loginBusy, setLoginBusy] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loginErrorCode, setLoginErrorCode] = useState<string | null>(null);
@@ -315,6 +319,9 @@ export function useGameSession(): GameSession {
   const olderCursorRef = useRef<number | null>(null);
   const logoutIntentRef = useRef(false);
   const reconnectTimerRef = useRef<number | null>(null);
+  // 断线重连的退避状态（AISLG-283）与「一次重连尝试进行中」标记
+  const backoffRef = useRef(new ReconnectBackoff());
+  const reconnectingNowRef = useRef(false);
   const syncTimerRef = useRef<number | null>(null);
   const aliveRef = useRef(true);
   // GitHub 授权回跳的绑定 / 失败结果（v45）：登录成功后作为本地事件补显（见 tokenLogin）
@@ -803,6 +810,7 @@ export function useGameSession(): GameSession {
       if (!aliveRef.current || logoutIntentRef.current || !accountRef.current) {
         return;
       }
+      backoffRef.current.connectionClosed(Date.now());
       setConnection('reconnecting');
       appendLocalEvent('system', getCopy().COPY.session.disconnected);
       reconnectTriggerRef.current();
@@ -817,6 +825,8 @@ export function useGameSession(): GameSession {
   const resetToLoginForm = useCallback(
     (message: string | null) => {
       clearTimers();
+      backoffRef.current.reset();
+      setReconnectGaveUp(false);
       accountRef.current = null;
       pendingSignupMethodRef.current = null;
       setAccount(null);
@@ -901,17 +911,28 @@ export function useGameSession(): GameSession {
     if (reconnectTimerRef.current !== null || !aliveRef.current) {
       return;
     }
+    const plan = backoffRef.current.plan();
+    if (plan.kind === 'giveUp') {
+      setReconnectGaveUp(true);
+      appendLocalEvent('system', getCopy().COPY.session.reconnectGaveUp);
+      return;
+    }
     reconnectTimerRef.current = window.setTimeout(() => {
       reconnectTimerRef.current = null;
       attemptReconnectRef.current();
-    }, RECONNECT_DELAY_MS);
-  }, []);
+    }, plan.delayMs);
+  }, [appendLocalEvent]);
 
-  /** 用保存的令牌重连：失败（非会话失效）时按间隔重试 */
-  const attemptReconnect = useCallback(async () => {
-    if (!aliveRef.current || logoutIntentRef.current || !accountRef.current) {
-      return;
-    }
+  /** 一次重连尝试失败：计数、丢弃半死的连接（下次用新连接重登，避免 ALREADY_LOGGED_IN 死循环），再按退避排下一次 */
+  const reconnectFailed = useCallback(() => {
+    backoffRef.current.attemptFailed();
+    clientRef.current?.close();
+    setConnection('reconnecting');
+    scheduleReconnect();
+  }, [scheduleReconnect]);
+
+  /** 用保存的令牌重连一次：会话失效回登录页，其它失败交给退避重试 */
+  const runReconnectAttempt = useCallback(async () => {
     const { COPY } = getCopy();
     const token = readStoredToken();
     if (!token) {
@@ -927,12 +948,13 @@ export function useGameSession(): GameSession {
           clearStoredToken();
           resetToLoginForm(COPY.session.sessionExpired);
         } else {
-          scheduleReconnect();
+          reconnectFailed();
         }
         return;
       }
       const data = res.data as unknown as LoginResultData;
       saveStoredToken(data.sessionToken);
+      backoffRef.current.loginSucceeded(Date.now());
       // v65（AISLG-134）：赛季换了（新赛季开始后的重连）时清空上一赛季的缓存，整体重拉
       const seasonChanged = data.season ? applySeasonLogin(data.season) : false;
       setConnection('online');
@@ -946,9 +968,55 @@ export function useGameSession(): GameSession {
       void fetchServerBroadcasts();
       void refreshAnnouncements(true);
     } catch {
-      scheduleReconnect();
+      reconnectFailed();
     }
-  }, [ensureClient, scheduleReconnect, resetToLoginForm, appendLocalEvent, syncAll, applySeasonLogin, clearGameCaches, refreshSeason]);
+  }, [ensureClient, reconnectFailed, resetToLoginForm, appendLocalEvent, syncAll, applySeasonLogin, clearGameCaches, refreshSeason]);
+
+  const attemptReconnect = useCallback(async () => {
+    if (!aliveRef.current || logoutIntentRef.current || !accountRef.current || reconnectingNowRef.current) {
+      return;
+    }
+    reconnectingNowRef.current = true;
+    backoffRef.current.attemptStarted(Date.now());
+    try {
+      await runReconnectAttempt();
+    } finally {
+      reconnectingNowRef.current = false;
+    }
+  }, [runReconnectAttempt]);
+
+  /** 用户点「重试」（连续失败放弃后）：重新计数并立即重连 */
+  const retryReconnect = useCallback(() => {
+    backoffRef.current.reset();
+    setReconnectGaveUp(false);
+    setConnection('reconnecting');
+    if (reconnectTimerRef.current !== null) {
+      window.clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+    }
+    void attemptReconnectRef.current();
+  }, []);
+
+  // 浏览器恢复联网 / 页面重新可见时，若正在等待下一次重连，立即试一次（与上次尝试至少隔 5 秒，仍计入失败次数）
+  useEffect(() => {
+    const nudge = (): void => {
+      if (
+        connection !== 'reconnecting' || reconnectGaveUp || reconnectTimerRef.current === null ||
+        (document.visibilityState === 'hidden') || !backoffRef.current.canNudge(Date.now())
+      ) {
+        return;
+      }
+      window.clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+      void attemptReconnectRef.current();
+    };
+    window.addEventListener('online', nudge);
+    document.addEventListener('visibilitychange', nudge);
+    return () => {
+      window.removeEventListener('online', nudge);
+      document.removeEventListener('visibilitychange', nudge);
+    };
+  }, [connection, reconnectGaveUp]);
 
   useEffect(() => {
     attemptReconnectRef.current = attemptReconnect;
@@ -977,6 +1045,9 @@ export function useGameSession(): GameSession {
     const info: AccountInfo = { accountId: data.accountId, username: data.username };
     accountRef.current = info;
     setAccount(info);
+    backoffRef.current.reset();
+    backoffRef.current.loginSucceeded(Date.now());
+    setReconnectGaveUp(false);
     setConnection('online');
     setLoginError(null);
     clearGameCaches();
@@ -1633,6 +1704,8 @@ export function useGameSession(): GameSession {
     account,
     connection,
     loginBusy,
+    reconnectGaveUp,
+    retryReconnect,
     loginError,
     loginErrorCode,
     loginWithMapp,

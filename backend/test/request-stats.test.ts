@@ -1,0 +1,53 @@
+// 请求计数诊断（AISLG-282）：累加、取前 N、清零、anon、DIAG_LOG=0。
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { RequestStats, flushRequestStats, recordRequest, startRequestStatsReporter } from '../api/src/request-stats';
+import { captureConsole, withEnv } from './diag-capture';
+
+test('RequestStats：按 op 与账号累加，未登录记 anon，取前 N 后清零', () => {
+  const s = new RequestStats();
+  for (let i = 0; i < 5; i += 1) s.record(10, 'a1');
+  for (let i = 0; i < 3; i += 1) s.record(20, 'a2');
+  s.record(1, null);
+  const out = s.drain(2);
+  assert.ok(out);
+  assert.equal(out.total, 9);
+  assert.equal(out.ops, '10=5 20=3');
+  assert.equal(out.accounts, 'a1=5 a2=3');
+  assert.equal(s.drain(), null);
+  s.record(1, null);
+  assert.equal(s.drain()?.accounts, 'anon=1');
+});
+
+test('flushRequestStats：输出两行 [req-stats]，无请求时不输出', async () => {
+  const s = new RequestStats();
+  assert.equal(flushRequestStats(s), false);
+  s.record(7, 'acc');
+  const lines = await captureConsole(() => {
+    assert.equal(flushRequestStats(s), true);
+  });
+  assert.equal(lines.length, 2);
+  assert.match(lines[0], /\[req-stats\] top_ops .*7=1/);
+  assert.match(lines[1], /\[req-stats\] top_accounts .*acc=1/);
+});
+
+test('DIAG_LOG=0：不计数、不起定时器、不输出', async () => {
+  await withEnv({ DIAG_LOG: '0' }, async () => {
+    recordRequest(99, 'x');
+    assert.equal(startRequestStatsReporter(), undefined);
+    const lines = await captureConsole(() => {
+      flushRequestStats();
+    });
+    assert.equal(lines.length, 0);
+  });
+});
+
+test('readApiPoolMax：默认 16，合法值生效，非法值回落', async () => {
+  const { readApiPoolMax } = await import('../api/src/pool-config');
+  assert.equal(readApiPoolMax({}), 16);
+  assert.equal(readApiPoolMax({ DB_POOL_MAX: '24' }), 24);
+  for (const bad of ['0', '-3', 'abc', '1.5', '', '9999']) {
+    assert.equal(readApiPoolMax({ DB_POOL_MAX: bad }), 16, bad);
+  }
+});

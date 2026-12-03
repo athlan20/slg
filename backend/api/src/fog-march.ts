@@ -4,7 +4,7 @@
 import type pg from 'pg';
 import type { MarchTask } from '../../common/src/protocol';
 import { getFogEnabled } from '../../common/src/fog-config';
-import { ensureFogState, marchVisionSources, ownVisionSources } from '../../common/src/fog-db';
+import { ensureFogState, marchVisionSources } from '../../common/src/fog-db';
 import { inAnyVision, isCellExplored } from '../../common/src/fog';
 import { loadTechLevels } from '../../common/src/tech-db';
 import { isFriendlyRelation, relationsOf } from './fog-view';
@@ -25,7 +25,7 @@ export async function cellVisibility(client: pg.PoolClient, accountId: string, x
   const state = await ensureFogState(client, accountId, now);
   const scouting = (await loadTechLevels(client, accountId)).scouting ?? 0;
   const sources = [
-    ...(await ownVisionSources(client, accountId)),
+    ...state.sources,
     ...(await marchVisionSources(client, accountId, now, scouting)),
   ];
   if (inAnyVision(sources, x, y)) {

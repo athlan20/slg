@@ -12,6 +12,8 @@ import { getTimeScale, refreshTimeScale, timeScaleStale } from '../../common/src
 import { fogConfigStale, refreshFogEnabled } from '../../common/src/fog-config';
 import { factionConfigStale, refreshFactionEnabled } from '../../common/src/faction-config';
 import { registerCors } from './cors';
+import { readApiPoolMax } from './pool-config';
+import { startRequestStatsReporter } from './request-stats';
 import { handleMessage, handleConnectionClosed, type HandlerContext } from './handlers';
 import { createWxService, sweepWxTickets } from './handlers-wechat';
 import { createWechatClient, readWechatConfig } from './wechat';
@@ -21,6 +23,7 @@ import { createGithubService, sweepGithubOauth } from './handlers-github';
 import { createGithubClient } from './github';
 import { initBannedWordFilter } from './chat-words';
 import { startActiveHeartbeat } from './active-heartbeat';
+import { startWsHeartbeat } from './ws-heartbeat';
 import {
   githubSiteFor,
   hostFromHeaders,
@@ -42,6 +45,7 @@ import { registerAgentApiRoutes } from './agent-api-routes';
 import { registerAuthConfigRoute } from './auth-config-routes';
 import { ConnectionRegistry, type ConnInfo } from './connections';
 import { CompletionNotifier } from './notify';
+import { logConnClosed } from './conn-diag';
 
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -69,12 +73,13 @@ async function main(): Promise<void> {
   // 避免数据库不可达时（连接超时 10s）终端长时间无输出、误以为服务已就绪。
   const { host, port, database } = readDbConfig();
   console.log(`slg-api connecting to PostgreSQL ${host}:${port}/${database} ...`);
-  const pool = createPool('slg-api', 8);
+  const pool = createPool('slg-api', readApiPoolMax());
   // 启动迁移与世界生成可能跑十几秒的整表语句，走维护池（超时放宽），运行期请求仍走上面的 pool
   const maintenancePool = createPool('slg-api-maint', 2, { maintenance: true });
   await ensureSchema(maintenancePool);
   console.log('slg-api database schema ready');
   // v53（AISLG-145）：竞技场系统守擂者启动时补齐（只读路径不再为补种抢锁；幂等，咨询锁串行化）
+  startRequestStatsReporter();
   await seedArenaNpcs(pool);
   // v99（AISLG-239）：五方势力总开关要在世界生成前预热——ensureWorld 里按它决定放不放老巢
   await refreshFactionEnabled(pool).catch(() => undefined);
@@ -139,6 +144,8 @@ async function main(): Promise<void> {
   }, 5_000);
   // v66（AISLG-181）：在线心跳，刷新 last_active_at（联盟盟主不活跃判断）；AISLG-236 起 Agent 连接同样算在线
   const activeHeartbeat = startActiveHeartbeat(ctx);
+  // WS 存活巡检（AISLG-284）：30 秒一轮，两轮无响应的连接 terminate
+  const wsHeartbeat = startWsHeartbeat();
 
   // Google 一键登录（v44）：没配 GOOGLE_CLIENT_ID 时整体关闭，GOOGLE_LOGIN 返回 GOOGLE_UNAVAILABLE
   const googleConfig = readGoogleConfig();
@@ -267,6 +274,7 @@ async function main(): Promise<void> {
         mappTokenPresent: (rawReq.mappTokenPresent as boolean) ?? false,
       };
     registry.add(conn);
+    wsHeartbeat.track(socket, () => conn.accountId);
 
     // 登录超时：等人扫微信码的连接会把 authDeadlineAt 往后延，到点时按最新截止时刻复查
     let authTimer: NodeJS.Timeout;
@@ -296,8 +304,10 @@ async function main(): Promise<void> {
       });
     });
 
-    socket.on('close', () => {
+    socket.on('close', (code: number, reasonBuf: Buffer) => {
       clearTimeout(authTimer);
+      wsHeartbeat.untrack(socket);
+      logConnClosed(conn, code, reasonBuf ? reasonBuf.toString('utf8') : '');
       void handleConnectionClosed(ctx, conn);
     });
 
@@ -316,6 +326,7 @@ async function main(): Promise<void> {
     app.log.info(`received ${signal}, shutting down`);
     clearInterval(wxSweeper);
     clearInterval(activeHeartbeat);
+    wsHeartbeat.stop();
     stopProbe.stop();
     stopLoopLag();
     mapp?.stop();
