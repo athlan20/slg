@@ -691,8 +691,8 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     action: '改用 LOGIN {token, asAgent: true}（token 为玩家提示词里的 sk_ 令牌）；令牌失效（SESSION_INVALID / close code 4003）时请玩家重新发一次新提示词。',
   },
   AGENT_CONN_LIMIT: {
-    desc: '（v124，AISLG-288）每个账号同时最多 2 条 Agent 连接，超出时新登录会顶替最早的那条（close code 4004）。若同一账号 10 分钟内已顶替满 6 次（多个会自动重连的 Agent 在互相顶替），之后 10 分钟内 Agent 已满时新的 Agent 登录直接返回本错误码，不再顶替。网页（玩家）连接不计数、不受影响。',
-    action: '不要自动重连：检查是不是同一个令牌开了 3 个以上的 Agent / MCP 实例，关掉多余的；确需替换时先停掉旧的，或等 10 分钟冷却结束再登录。',
+    desc: '（v124，AISLG-288）每个账号同时可挂的 Agent 连接有上限（默认 2 条，服务端可调整），超出时新登录会顶替最早的那条（close code 4004）。若同一账号 10 分钟内已顶替满 6 次（多个会自动重连的 Agent 在互相顶替），之后 10 分钟内 Agent 已满时新的 Agent 登录直接返回本错误码，不再顶替。网页（玩家）连接不计数、不受影响。',
+    action: '不要自动重连：检查是不是同一个令牌开了超过上限的 Agent / MCP 实例，关掉多余的；确需替换时先停掉旧的，或等 10 分钟冷却结束再登录。',
   },
   PASSWORD_LOGIN_CLOSED: {
     desc: '（v47）该站点不开放账号密码登录：游戏有两个站（同一套服务与数据库、账号通用），国际站 slg.yuntianyou.cc 只有 Google / GitHub 登录，国内站才有账号密码。',
@@ -1068,7 +1068,7 @@ export const CONNECTION_RULES: string[] = [
   'LOGOUT 吊销本连接登录所用的令牌并关闭连接（close code 1000）；使用同一令牌的其他连接在下次登录时会收到 SESSION_INVALID。',
   '服务端不补发断线期间错过的推送。重连后重新 LOGIN，再用 GET_STATE / GET_EVENTS / GET_AGENT_INFO 按需查询现状与历史。',
   '服务端主动断开的情形：登录超时（close code 4001）、服务端关闭（1001）、单帧超过 64KB（1009）、连接无响应（心跳超时，直接断开，客户端看到的一般是 1006）、玩家重置了 Agent 令牌（4003）、同账号 Agent 超额被顶替（4004）。',
-  'Agent 连接上限（v124，AISLG-288）：每个账号同时最多 2 条 Agent 连接（网页 / 玩家连接不计数）。第 3 条 Agent 登录成功时，服务端关掉登录最早的那条 Agent 连接（close code 4004，reason "agent replaced"）。**收到 4004 不要自动重连**——那说明同一个令牌已有更新的 Agent 接管；自动重连会把别的 Agent 顶下去、互相顶替不停。同一账号 10 分钟内顶替满 6 次后进入 10 分钟冷却：冷却期内 Agent 已满时新的 Agent 登录返回 AGENT_CONN_LIMIT（不顶替），收到它同样不要自动重连。',
+  'Agent 连接上限（v124，AISLG-288）：每个账号同时可挂的 Agent 连接有上限（默认 2 条，服务端可调整；网页 / 玩家连接不计数）。超出上限的那条 Agent 登录成功时，服务端关掉登录最早的那条 Agent 连接（close code 4004，reason "agent replaced"）。**收到 4004 不要自动重连**——那说明同一个令牌已有更新的 Agent 接管；自动重连会把别的 Agent 顶下去、互相顶替不停。同一账号 10 分钟内顶替满 6 次后进入 10 分钟冷却：冷却期内 Agent 已满时新的 Agent 登录返回 AGENT_CONN_LIMIT（不顶替），收到它同样不要自动重连。',
   '心跳（v123，AISLG-284）：服务端每 30 秒向每条连接发一次 WebSocket 协议层 Ping；收到 Pong 或该连接发来的任意一条消息都算存活，连续约 60 秒既没有 Pong 也没有任何消息的连接会被服务端断开。常见 WebSocket 库（浏览器、Node ws、Python websockets 等）会自动回 Pong，无需额外处理；若你的客户端不会自动回 Pong，请至少每 30 秒发一条请求（如 GET_SEASON）。断开后重连并重新 LOGIN 即可；Agent 仍应自行检测连接静默并断线重连。',
   '生产环境使用 wss://（TLS）连接；ws:// 仅限本地开发。',
 ];

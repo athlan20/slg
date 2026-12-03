@@ -14,7 +14,11 @@ import {
   AGENT_KICK_WINDOW_MS,
   AGENT_REPLACED_CLOSE_CODE,
   AgentKickGuard,
+  agentConnLimitFor,
+  baseAgentConnLimit,
+  DEFAULT_AGENT_CONN_MAX,
   pickAgentsToReplace,
+  setAgentConnLimitCache,
 } from '../api/src/agent-conn-limit';
 import { ConnectionRegistry, type ConnInfo } from '../api/src/connections';
 import { handleConnectionClosed, handleMessage, type HandlerContext } from '../api/src/handlers';
@@ -53,11 +57,13 @@ describe('Agent 连接上限：纯逻辑', () => {
     const a = agentAt(1);
     const b = agentAt(2);
     const web = agentAt(0, 'player');
-    assert.deepEqual(pickAgentsToReplace([web, a, b], b), []);
+    assert.deepEqual(pickAgentsToReplace([web, a, b], b, 2), []);
     const c = agentAt(3);
-    assert.deepEqual(pickAgentsToReplace([c, web, b, a], c), [a]);
+    assert.deepEqual(pickAgentsToReplace([c, web, b, a], c, 2), [a]);
     a.replaced = true;
-    assert.deepEqual(pickAgentsToReplace([web, a, b, c], c), [], '已顶替、等待关闭的不再计入');
+    assert.deepEqual(pickAgentsToReplace([web, a, b, c], c, 2), [], '已顶替、等待关闭的不再计入');
+    a.replaced = false;
+    assert.deepEqual(pickAgentsToReplace([web, a, b, c], c, 3), [], '上限调成 3 时 3 条不超额');
   });
 
   test('防互踢：窗口内第 6 次踢人后冷却，冷却结束恢复；窗口外的旧记录不累计', () => {
@@ -103,6 +109,19 @@ describe('Agent 连接上限：真实 LOGIN（需 TEST_DATABASE_URL）', { skip:
     await tmp?.drop();
   });
 
+  async function setLimitSetting(value: unknown): Promise<void> {
+    if (value === null) {
+      await pool.query(`DELETE FROM settings WHERE key = 'agent_conn_limit'`);
+    } else {
+      await pool.query(
+        `INSERT INTO settings (key, value) VALUES ('agent_conn_limit', $1::jsonb)
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+        [JSON.stringify({ max: value })],
+      );
+    }
+    setAgentConnLimitCache(null);
+  }
+
   async function makeAccount(): Promise<{ accountId: string; token: string }> {
     const res = await pool.query(
       `INSERT INTO accounts (username, password_hash, season_id) VALUES ($1, 'x', $2) RETURNING id`,
@@ -135,6 +154,39 @@ describe('Agent 连接上限：真实 LOGIN（需 TEST_DATABASE_URL）', { skip:
       }
     }
   }
+
+  test('基础上限读 settings：无记录 / 不合法用默认 2，合法值生效；额外名额目前为 0', async () => {
+    const { accountId } = await makeAccount();
+    await setLimitSetting(null);
+    assert.equal(await baseAgentConnLimit(pool), DEFAULT_AGENT_CONN_MAX);
+    await setLimitSetting(0);
+    assert.equal(await baseAgentConnLimit(pool), DEFAULT_AGENT_CONN_MAX, '0 不合法，按默认');
+    await setLimitSetting('3');
+    assert.equal(await baseAgentConnLimit(pool), DEFAULT_AGENT_CONN_MAX, '字符串不合法，按默认');
+    await setLimitSetting(3);
+    assert.equal(await baseAgentConnLimit(pool), 3);
+    assert.equal(await agentConnLimitFor(pool, accountId), 3, '实际上限 = 基础 + 额外（额外暂为 0）');
+    await setLimitSetting(null);
+  });
+
+  test('上限调成 3：3 个 Agent 都在线，第 4 个顶掉最早的', async () => {
+    await setLimitSetting(3);
+    const { token } = await makeAccount();
+    const ctx: HandlerContext = { pool, registry: new ConnectionRegistry(), passwordDisabledHosts: new Set() };
+    const conns: FakeConn[] = [];
+    for (let i = 0; i < 4; i += 1) {
+      const next = await login(ctx, { token, asAgent: true });
+      assert.ok(next.frame.ok);
+      conns.push(next.conn);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      if (i < 3) {
+        assert.ok(conns.every((conn) => conn.closed === null), `第 ${i + 1} 个不应顶替任何人`);
+      }
+    }
+    assert.equal(conns[0]?.closed?.code, AGENT_REPLACED_CLOSE_CODE);
+    assert.ok(conns.slice(1).every((conn) => conn.closed === null));
+    await setLimitSetting(null);
+  });
 
   test('第 3 个 Agent 顶掉最早的（4004）；网页连接不计数、不被踢，记 agent_disconnected', async () => {
     const { accountId, token } = await makeAccount();

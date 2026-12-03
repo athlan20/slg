@@ -314,7 +314,7 @@ export class SlgConnection {
     if (code === AGENT_REPLACED_CLOSE_CODE && !this.stopped) {
       this.haltError = {
         code: 'MCP_REPLACED',
-        message: '这个账号已在别处接入了 2 个 Agent，本连接被更新的 Agent 顶替（close code 4004）。MCP 已停止自动重连；需要时请重启本 MCP 服务重新接入',
+        message: '这个账号接入的 Agent 已达上限，本连接被更新的 Agent 顶替（close code 4004）。MCP 已停止自动重连；需要时请重启本 MCP 服务重新接入',
       };
     }
     this.state = this.haltError !== null ? 'replaced' : 'disconnected';
