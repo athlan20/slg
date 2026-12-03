@@ -1152,5 +1152,9 @@
  *   默认 2 条（settings 表 agent_conn_limit 可调，预留道具加名额）；网页（玩家）连接不计数、不受影响。超出上限的那条 Agent 登录成功后，服务端按登录时刻关掉最早的那条 Agent 连接
  *   （close code 4004，reason 'agent replaced'）。被顶替的一方不要自动重连。防互踢兜底：同账号 10 分钟内顶替满
  *   6 次后，接下来 10 分钟内 Agent 已满时新的 Agent 登录返回新错误码 AGENT_CONN_LIMIT（不顶替、不绑定）。
+ *
+ * v125（网页连接只留 1 条，AISLG-289；只加不改）：每个账号同时只保留 1 条网页（玩家，asAgent=false 登录的）连接，
+ *   新的网页登录成功后，服务端关掉同账号其余网页连接（close code 4005，reason 'player replaced'），Agent 连接不受影响。
+ *   登录类型由客户端自报，用 Agent 令牌但声明 asAgent=false 也按网页计——会顶掉玩家自己的网页。被顶替的一方不要自动重连。
  */
-export const PROTOCOL_VERSION = 124;
+export const PROTOCOL_VERSION = 125;

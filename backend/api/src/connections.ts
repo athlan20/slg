@@ -22,7 +22,7 @@ export interface ConnInfo {
   connectedAt: Date;
   /** 登录成功（bind）的时刻，毫秒时间戳；Agent 超额时按它找最早的一条（v124，AISLG-288） */
   loggedInAt?: number;
-  /** 已因 Agent 超额被顶替、正在关闭（v124，AISLG-288）：不再计入 Agent 上限 */
+  /** 已被同账号更新的连接顶替、正在关闭（Agent 超额 v124 AISLG-288；网页只留 1 条 v125 AISLG-289）：不再计数 */
   replaced?: boolean;
   /** 登录超时的截止时刻（毫秒时间戳；index.ts 建连时设置）。等人扫微信码的连接会被延长到 ticket 过期之后 */
   authDeadlineAt?: number;

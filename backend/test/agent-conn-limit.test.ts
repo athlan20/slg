@@ -1,5 +1,6 @@
 // Agent 连接上限（v124，AISLG-288）：每账号最多 2 条 Agent 连接，超额踢登录最早的（4004），网页连接不计数；
 // 同账号 10 分钟内踢满 6 次后冷却 10 分钟，期间 Agent 已满时新的 Agent 登录返回 AGENT_CONN_LIMIT。
+// 网页连接（v125，AISLG-289）：每账号只留 1 条，新的顶掉旧的（4005）；Agent 令牌自报 asAgent=false 同样算网页。
 // 纯逻辑用例总是跑；走真实 LOGIN 的用例需要 TEST_DATABASE_URL（在其所指服务器上另建一次性数据库），否则跳过。
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
@@ -18,6 +19,8 @@ import {
   baseAgentConnLimit,
   DEFAULT_AGENT_CONN_MAX,
   pickAgentsToReplace,
+  pickPlayersToReplace,
+  PLAYER_REPLACED_CLOSE_CODE,
   setAgentConnLimitCache,
 } from '../api/src/agent-conn-limit';
 import { ConnectionRegistry, type ConnInfo } from '../api/src/connections';
@@ -64,6 +67,16 @@ describe('Agent 连接上限：纯逻辑', () => {
     assert.deepEqual(pickAgentsToReplace([web, a, b, c], c, 2), [], '已顶替、等待关闭的不再计入');
     a.replaced = false;
     assert.deepEqual(pickAgentsToReplace([web, a, b, c], c, 3), [], '上限调成 3 时 3 条不超额');
+  });
+
+  test('网页只留 1 条：新网页顶掉其余网页，Agent 与已顶替的不动', () => {
+    const oldWeb = agentAt(1, 'player');
+    const gone = agentAt(2, 'player');
+    gone.replaced = true;
+    const agent = agentAt(3);
+    const fresh = agentAt(4, 'player');
+    assert.deepEqual(pickPlayersToReplace([oldWeb, gone, agent, fresh], fresh), [oldWeb]);
+    assert.deepEqual(pickPlayersToReplace([agent, fresh], fresh), [], '只有自己时不踢');
   });
 
   test('防互踢：窗口内第 6 次踢人后冷却，冷却结束恢复；窗口外的旧记录不累计', () => {
@@ -192,12 +205,8 @@ describe('Agent 连接上限：真实 LOGIN（需 TEST_DATABASE_URL）', { skip:
     const { accountId, token } = await makeAccount();
     const ctx: HandlerContext = { pool, registry: new ConnectionRegistry(), passwordDisabledHosts: new Set() };
     const session = await issueSessionToken(pool, accountId);
-    const webs = [];
-    for (let i = 0; i < 3; i += 1) {
-      const web = await login(ctx, { token: session.token, asAgent: false });
-      assert.ok(web.frame.ok);
-      webs.push(web.conn);
-    }
+    const web = await login(ctx, { token: session.token, asAgent: false });
+    assert.ok(web.frame.ok);
     const a = await login(ctx, { token, asAgent: true });
     await new Promise((resolve) => setTimeout(resolve, 5));
     const b = await login(ctx, { token, asAgent: true });
@@ -210,9 +219,7 @@ describe('Agent 连接上限：真实 LOGIN（需 TEST_DATABASE_URL）', { skip:
     assert.deepEqual(a.conn.closed, { code: AGENT_REPLACED_CLOSE_CODE, reason: 'agent replaced' });
     assert.equal(b.conn.closed, null);
     assert.equal(c.conn.closed, null);
-    for (const web of webs) {
-      assert.equal(web.closed, null, '网页连接不受影响');
-    }
+    assert.equal(web.conn.closed, null, '网页连接不受影响');
 
     const before = await pool.query(`SELECT count(*)::int AS n FROM events WHERE account_id = $1 AND type = $2`, [
       accountId,
@@ -225,7 +232,7 @@ describe('Agent 连接上限：真实 LOGIN（需 TEST_DATABASE_URL）', { skip:
     ]);
     assert.equal(afterRows.rows[0].n, before.rows[0].n + 1, '被顶替按正常断线记 agent_disconnected');
     assert.equal(ctx.registry.agentConnections(accountId).length, 2);
-    assert.equal(ctx.registry.connectionsOf(accountId).length, 5);
+    assert.equal(ctx.registry.connectionsOf(accountId).length, 3);
   });
 
   test('互踢满 6 次后冷却：Agent 已满时新登录返回 AGENT_CONN_LIMIT，不踢人', async () => {
@@ -252,5 +259,41 @@ describe('Agent 连接上限：真实 LOGIN（需 TEST_DATABASE_URL）', { skip:
     const session = await issueSessionToken(pool, accountId);
     const web = await login(ctx, { token: session.token, asAgent: false });
     assert.ok(web.frame.ok);
+  });
+
+  test('网页每账号只留 1 条：第 2 次网页登录顶掉第 1 条（4005），Agent 不受影响', async () => {
+    const { accountId, token } = await makeAccount();
+    const ctx: HandlerContext = { pool, registry: new ConnectionRegistry(), passwordDisabledHosts: new Set() };
+    const agent = await login(ctx, { token, asAgent: true });
+    const session = await issueSessionToken(pool, accountId);
+    const first = await login(ctx, { token: session.token, asAgent: false });
+    const second = await login(ctx, { token: session.token, asAgent: false });
+    assert.ok(agent.frame.ok && first.frame.ok && second.frame.ok);
+    assert.deepEqual(first.conn.closed, { code: PLAYER_REPLACED_CLOSE_CODE, reason: 'player replaced' });
+    assert.equal(second.conn.closed, null);
+    assert.equal(agent.conn.closed, null, '网页登录不影响 Agent');
+    await closeIfKicked(ctx, [first.conn]);
+    assert.equal(ctx.registry.connectionsOf(accountId).length, 2);
+
+    const agent2 = await login(ctx, { token, asAgent: true });
+    assert.ok(agent2.frame.ok);
+    assert.equal(second.conn.closed, null, 'Agent 登录不影响网页');
+  });
+
+  test('Agent 令牌自报 asAgent=false：按网页计，顶掉已有网页，账号最多 1 条网页连接', async () => {
+    const { accountId, token } = await makeAccount();
+    const ctx: HandlerContext = { pool, registry: new ConnectionRegistry(), passwordDisabledHosts: new Set() };
+    const session = await issueSessionToken(pool, accountId);
+    const web = await login(ctx, { token: session.token, asAgent: false });
+    const fakes: FakeConn[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      const fake = await login(ctx, { token, asAgent: false });
+      assert.ok(fake.frame.ok);
+      fakes.push(fake.conn);
+      await closeIfKicked(ctx, [web.conn, ...fakes]);
+    }
+    assert.equal(web.conn.closed?.code, PLAYER_REPLACED_CLOSE_CODE, '玩家自己的网页被顶掉');
+    const players = ctx.registry.connectionsOf(accountId).filter((conn) => conn.role === 'player');
+    assert.equal(players.length, 1, '同一时刻只剩 1 条网页连接');
   });
 });
