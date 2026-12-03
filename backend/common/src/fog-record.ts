@@ -128,7 +128,7 @@ export async function recordMarchExploration(
     await client.query(`SELECT id FROM cities WHERE account_id = $1 ORDER BY created_at, id LIMIT 1 FOR UPDATE`, [trip.accountId]);
   }
   // 先并入城池与领地视野：它们带来的新区块不算“部队走出来的”，不进简报
-  const state = await ensureFogState(client, trip.accountId, now);
+  const state = await ensureFogState(client, trip.accountId, now, { holdLock: true });
   const scoutingLevel = (await loadTechLevels(client, trip.accountId)).scouting ?? 0;
   const radius = (trip.troops.scout ?? 0) > 0 ? scoutVisionRadius(scoutingLevel) : FOG_VISION.march;
   const route = walkedRoute(trip.homeX, trip.homeY, trip.targetX, trip.targetY, fraction);
