@@ -5,7 +5,16 @@
 
 import { EventType, Op, type InitiatorRole } from '../../common/src/protocol';
 import { sanitizeAgentModelInput } from '../../common/src/agent-models';
-import { agentConnLimitFor, AGENT_REPLACED_CLOSE_CODE, AGENT_REPLACED_REASON, countedAgents, pickAgentsToReplace } from './agent-conn-limit';
+import {
+  agentConnLimitFor,
+  AGENT_REPLACED_CLOSE_CODE,
+  AGENT_REPLACED_REASON,
+  countedAgents,
+  pickAgentsToReplace,
+  pickPlayersToReplace,
+  PLAYER_REPLACED_CLOSE_CODE,
+  PLAYER_REPLACED_REASON,
+} from './agent-conn-limit';
 import { findAgentTokenByToken, touchAgentToken } from './agent-token';
 import { issueSessionToken, loginWithPassword, resolveSessionToken, revokeSession } from './auth';
 import type { ConnInfo, ConnectionRegistry } from './connections';
@@ -169,6 +178,8 @@ async function completeLogin(
     if (isAgentOnline !== wasAgentOnline) {
       pushAgentStatus(ctx, success.account.id, isAgentOnline);
     }
+  } else {
+    replaceOlderPlayers(ctx.registry, conn, success.account.id);
   }
   respondOk(ctx.registry, conn, op, seq, {
     accountId: success.account.id,
@@ -188,6 +199,14 @@ function replaceExcessAgents(registry: ConnectionRegistry, fresh: ConnInfo, acco
     victim.replaced = true;
     registry.agentKicks.recordKick(accountId);
     victim.socket.close(AGENT_REPLACED_CLOSE_CODE, AGENT_REPLACED_REASON);
+  }
+}
+
+/** v125（AISLG-289）：网页（玩家）连接每账号只留 1 条，新登录的绑定后关掉其余网页连接（4005） */
+function replaceOlderPlayers(registry: ConnectionRegistry, fresh: ConnInfo, accountId: string): void {
+  for (const victim of pickPlayersToReplace(registry.connectionsOf(accountId), fresh)) {
+    victim.replaced = true;
+    victim.socket.close(PLAYER_REPLACED_CLOSE_CODE, PLAYER_REPLACED_REASON);
   }
 }
 

@@ -131,7 +131,7 @@ export const REQUEST_LOGIN: RequestOpDoc = {
     },
   ],
   agentNote:
-    '接入步骤：① 向用户索取「Agent 令牌」——玩家在本站网页「复制给 AI」的提示词里自带，形如 sk_ 开头的一长串；**不要索取账号密码**：Agent 用账号密码登录在任何站都会被拒（AGENT_PASSWORD_FORBIDDEN）；② 用 LOGIN {token, asAgent: true} 登录玩家的账号，登录的是同一座城（令牌永不过期，响应 expiresAt 为 null）；③ 保存该令牌供后续免密登录，收到 SESSION_INVALID 或 close code 4003（玩家重置了令牌）时不要重试，请玩家重新发一次新提示词；同一账号同时可挂的 Agent 连接有上限（v124，默认 2 条），被更新的 Agent 顶替（close code 4004）或登录返回 AGENT_CONN_LIMIT 时也不要自动重连；④ 不要保存或回显令牌；⑤ 每次 LOGIN 带上 docVersion（本文开头的协议版本号），响应里 docNotice 非空就按提示补读增量变更或重新下载本文（v32）。**无法自行创建账号**（v48 起密码登录不存在的用户名返回 SIGNUP_CLOSED，不再自动注册）：没有真实用户的自动化自测 / 黑盒回归场景，需要运维方预先提供测试账号（用户名 + 密码或 Agent 令牌）。⑥ 可选（v50）：每次 LOGIN 带 agentModel 自报你驱动玩家的模型名（如 claude-opus-5-5），供「模型榜」分组展示（自报口径，不验证；不填归「未声明」，不影响任何功能）。',
+    '接入步骤：① 向用户索取「Agent 令牌」——玩家在本站网页「复制给 AI」的提示词里自带，形如 sk_ 开头的一长串；**不要索取账号密码**：Agent 用账号密码登录在任何站都会被拒（AGENT_PASSWORD_FORBIDDEN）；② 用 LOGIN {token, asAgent: true} 登录玩家的账号，登录的是同一座城（令牌永不过期，响应 expiresAt 为 null）；③ 保存该令牌供后续免密登录，收到 SESSION_INVALID 或 close code 4003（玩家重置了令牌）时不要重试，请玩家重新发一次新提示词；同一账号同时可挂的 Agent 连接有上限（v124，默认 2 条），被更新的 Agent 顶替（close code 4004）或登录返回 AGENT_CONN_LIMIT 时也不要自动重连；**务必用 asAgent=true 登录**：声明 asAgent=false 会按网页计，网页连接每账号只留 1 条（v125），会把玩家自己的网页顶下线（close code 4005）；④ 不要保存或回显令牌；⑤ 每次 LOGIN 带上 docVersion（本文开头的协议版本号），响应里 docNotice 非空就按提示补读增量变更或重新下载本文（v32）。**无法自行创建账号**（v48 起密码登录不存在的用户名返回 SIGNUP_CLOSED，不再自动注册）：没有真实用户的自动化自测 / 黑盒回归场景，需要运维方预先提供测试账号（用户名 + 密码或 Agent 令牌）。⑥ 可选（v50）：每次 LOGIN 带 agentModel 自报你驱动玩家的模型名（如 claude-opus-5-5），供「模型榜」分组展示（自报口径，不验证；不填归「未声明」，不影响任何功能）。',
 };
 
 export const REQUEST_LOGOUT: RequestOpDoc = {

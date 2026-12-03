@@ -7,6 +7,9 @@ import { RESOURCE_KEYS } from './protocol-wire';
 
 export const PROTOCOL_VERSION = 115;
 
+/** v125（AISLG-289）：同账号有新的网页登录，本连接被服务端顶替关闭的 close code；收到后不要自动重连 */
+export const PLAYER_REPLACED_CLOSE_CODE = 4005;
+
 /** 协议号（请求与响应用同一值，推送以 op 区分类型） */
 export const Op = {
   LOGIN: 1,

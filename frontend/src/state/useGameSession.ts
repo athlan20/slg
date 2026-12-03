@@ -41,6 +41,7 @@ import {
   type SeasonPushData,
   type PushAllianceStateData,
   type PushAllianceMarkData,
+  PLAYER_REPLACED_CLOSE_CODE,
 } from '../api/protocol';
 import { buildErrorText, formatClock, loginErrorText, renameErrorText, toSessionEvent } from '../api/mapping';
 import { useAccountSecurity, type AccountSecurity } from './useAccountSecurity';
@@ -126,6 +127,8 @@ export interface GameSession {
   loginBusy: boolean;
   /** 自动重连连续失败达上限后为 true（AISLG-283）：界面提示「连接失败」并给「重试」按钮 */
   reconnectGaveUp: boolean;
+  /** v125（AISLG-289）：本页的连接被同账号新的网页登录顶替（close 4005），已停止自动重连 */
+  replacedElsewhere: boolean;
   /** 用户点「重试」：重新计数并立即重连 */
   retryReconnect: () => void;
   loginError: string | null;
@@ -291,6 +294,7 @@ export function useGameSession(): GameSession {
   const [account, setAccount] = useState<AccountInfo | null>(null);
   const [connection, setConnection] = useState<ConnectionStatus>('idle');
   const [reconnectGaveUp, setReconnectGaveUp] = useState(false);
+  const [replacedElsewhere, setReplacedElsewhere] = useState(false);
   const [loginBusy, setLoginBusy] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loginErrorCode, setLoginErrorCode] = useState<string | null>(null);
@@ -806,8 +810,17 @@ export function useGameSession(): GameSession {
     }
     const client = new ApiClient();
     client.onPush(handlePush);
-    client.onClose = () => {
+    client.onClose = (code) => {
       if (!aliveRef.current || logoutIntentRef.current || !accountRef.current) {
+        return;
+      }
+      // v125（AISLG-289）：同账号在别处打开了网页，本页被顶替；不自动重连，否则两处会互相顶替
+      if (code === PLAYER_REPLACED_CLOSE_CODE) {
+        clearTimers();
+        setReplacedElsewhere(true);
+        setReconnectGaveUp(true);
+        setConnection('reconnecting');
+        appendLocalEvent('system', getCopy().COPY.session.replacedElsewhere);
         return;
       }
       backoffRef.current.connectionClosed(Date.now());
@@ -819,7 +832,7 @@ export function useGameSession(): GameSession {
     client.onMaintenance = (retryAfterSec) => onSeasonMaintenance(retryAfterSec);
     clientRef.current = client;
     return client;
-  }, [handlePush, appendLocalEvent, onSeasonMaintenance]);
+  }, [handlePush, appendLocalEvent, onSeasonMaintenance, clearTimers]);
 
   /** 回到未登录表单；可选地清掉连接并给出提示 */
   const resetToLoginForm = useCallback(
@@ -989,6 +1002,7 @@ export function useGameSession(): GameSession {
   const retryReconnect = useCallback(() => {
     backoffRef.current.reset();
     setReconnectGaveUp(false);
+    setReplacedElsewhere(false);
     setConnection('reconnecting');
     if (reconnectTimerRef.current !== null) {
       window.clearTimeout(reconnectTimerRef.current);
@@ -1705,6 +1719,7 @@ export function useGameSession(): GameSession {
     connection,
     loginBusy,
     reconnectGaveUp,
+    replacedElsewhere,
     retryReconnect,
     loginError,
     loginErrorCode,

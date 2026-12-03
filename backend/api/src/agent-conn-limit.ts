@@ -1,5 +1,5 @@
 // Agent 连接上限（v124，AISLG-288）：每账号同时最多 N 条 Agent 连接（N = 基础上限 + 账号额外名额），
-// 超额时踢掉登录最早的 Agent（close code 4004），网页（玩家）连接不计数、不受影响。
+// 超额时踢掉登录最早的 Agent（close code 4004）；网页（玩家）连接单独计数，见下方 PLAYER_*。
 // 防互踢兜底：被踢的老客户端 / 第三方脚本若无脑重连，会和其他 Agent 互相顶替；同账号
 // AGENT_KICK_WINDOW_MS 内踢满 AGENT_KICK_STORM_COUNT 次后，进入 AGENT_KICK_COOLDOWN_MS 冷却：
 // 冷却期内 Agent 已满时新的 Agent 登录直接返回 AGENT_CONN_LIMIT，不再踢人。
@@ -85,6 +85,17 @@ export function pickAgentsToReplace(conns: readonly ConnInfo[], fresh: ConnInfo,
     .filter((c) => c !== fresh)
     .sort((a, b) => (a.loggedInAt ?? 0) - (b.loggedInAt ?? 0))
     .slice(0, excess);
+}
+
+// 网页（玩家）连接上限（v125，AISLG-289）：每账号同时只留 1 条，新的网页登录顶掉旧的（close code 4005）。
+// 角色是客户端自报的，Agent 冒充网页登录最多多占 1 条，还会把玩家自己的网页踢下线，绕不出好处。
+// 被顶替的网页不自动重连（前端停在「已在别处登录」，由玩家手动重连），所以不设防互踢冷却。
+export const PLAYER_REPLACED_CLOSE_CODE = 4005;
+export const PLAYER_REPLACED_REASON = 'player replaced';
+
+/** 新网页连接 fresh 登录后要顶替掉的同账号网页连接：除 fresh 外、尚未被顶替的全部 */
+export function pickPlayersToReplace(conns: readonly ConnInfo[], fresh: ConnInfo): ConnInfo[] {
+  return conns.filter((c) => c !== fresh && c.role === 'player' && !c.replaced);
 }
 
 /** 按账号记录「超额被踢」次数，判定是否进入冷却 */

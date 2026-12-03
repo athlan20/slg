@@ -127,7 +127,7 @@ export function AppShell() {
       {battlefieldOpen ? <BattlefieldModal onClose={() => setBattlefieldOpen(false)} /> : null}
       {marketOpen ? <MarketModal onClose={() => setMarketOpen(false)} /> : null}
       <SeasonOverlay season={session.season} />
-      {session.reconnectGaveUp ? <ConnectionLostBanner onRetry={session.retryReconnect} /> : null}
+      {session.reconnectGaveUp ? <ConnectionLostBanner onRetry={session.retryReconnect} replaced={session.replacedElsewhere} /> : null}
       {dialog ? (
         <AccountDialogs
           mode={dialog}
