@@ -4,7 +4,9 @@
 // - 工具调用经 request() 走 seq 配对，超时按配置；
 // - 推送帧（op ≥ 2000 / push=true）进有上限的环形缓冲，get_notifications 增量读取；
 // - 断线自动重连（指数退避封顶 30s），重连成功后重新登录并写一条合成通知，
-//   让 AI 能感知「连接曾断过、期间可能有错过」。
+//   让 AI 能感知「连接曾断过、期间可能有错过」；
+// - 协议 v124（AISLG-288）：被同账号更新的 Agent 顶替（close code 4004）或登录返回 AGENT_CONN_LIMIT 时
+//   停止自动重连，否则多个实例会互相顶替不停；之后的工具调用直接返回原因，重启 MCP 才重新接入。
 
 import WebSocket from 'ws';
 import type { SlgMcpConfig } from './config.js';
@@ -36,13 +38,17 @@ export const NOTIFY_BUFFER_LIMIT = 500;
 const LOGIN_OP = 1;
 const RECONNECT_BASE_MS = 1_000;
 const RECONNECT_MAX_MS = 30_000;
+/** 服务端顶替本连接的关闭码（协议 v124）：同账号已有更新的 Agent 接入 */
+export const AGENT_REPLACED_CLOSE_CODE = 4004;
+/** 登录返回此错误码时同样不再重连（协议 v124 防互踢冷却） */
+const NO_RECONNECT_LOGIN_ERRORS = new Set(['AGENT_CONN_LIMIT']);
 
 interface Pending {
   resolve: (response: GameResponse) => void;
   timer: NodeJS.Timeout;
 }
 
-export type ConnectionState = 'connecting' | 'connected' | 'disconnected';
+export type ConnectionState = 'connecting' | 'connected' | 'disconnected' | 'replaced';
 
 export class SlgConnection {
   private readonly config: SlgMcpConfig;
@@ -58,6 +64,8 @@ export class SlgConnection {
   private state: ConnectionState = 'disconnected';
   /** 最近一次登录失败（token 失效等）；成功后清空 */
   loginError: FrameError | null = null;
+  /** 停止自动重连的原因（被顶替 / AGENT_CONN_LIMIT）；非 null 时工具调用直接返回它 */
+  haltError: FrameError | null = null;
   /** LOGIN 响应里的文档更新提示（协议 v32）；工具结果里透传给 AI */
   docNotice: string | null = null;
 
@@ -111,7 +119,7 @@ export class SlgConnection {
   }
 
   /** 压一条合成通知（连接建立 / 断开重连），让 AI 感知连接事件 */
-  private pushSynthetic(state: 'connected' | 'reconnected' | 'disconnected'): void {
+  private pushSynthetic(state: 'connected' | 'reconnected' | 'disconnected' | 'replaced'): void {
     this.buffer({
       eventId: null,
       op: -1,
@@ -162,8 +170,14 @@ export class SlgConnection {
     if (this.isReady()) {
       return null;
     }
+    if (this.haltError !== null) {
+      return this.haltError;
+    }
     const deadline = Date.now() + this.config.readyTimeoutMs;
     while (Date.now() < deadline && !this.stopped) {
+      if (this.haltError !== null) {
+        return this.haltError;
+      }
       if (this.loginError !== null) {
         return { ...this.loginError, message: `登录失败：${this.loginError.message}（请检查 MCP 配置里的 SLG_TOKEN / SLG_SERVER）` };
       }
@@ -179,7 +193,7 @@ export class SlgConnection {
   }
 
   private async connect(): Promise<void> {
-    if (this.stopped) {
+    if (this.stopped || this.haltError !== null) {
       return;
     }
     this.state = 'connecting';
@@ -199,7 +213,7 @@ export class SlgConnection {
         resolve();
       });
       socket.on('message', (raw) => this.handleMessage(raw.toString()));
-      socket.once('close', () => this.handleClose(socket));
+      socket.once('close', (code: number) => this.handleClose(socket, code));
     });
     if (!this.isReady()) {
       this.scheduleReconnect();
@@ -225,6 +239,13 @@ export class SlgConnection {
     } else {
       this.loginError = response.error;
       this.state = 'disconnected';
+      if (NO_RECONNECT_LOGIN_ERRORS.has(response.error.code)) {
+        this.haltError = {
+          code: response.error.code,
+          message: `${response.error.message}。MCP 已停止自动重连：请关掉用同一个令牌接入的多余 Agent / MCP 实例，确认后重启本 MCP 服务`,
+        };
+        this.state = 'replaced';
+      }
       socket.close(4001, 'login failed');
     }
   }
@@ -284,26 +305,33 @@ export class SlgConnection {
     }
   }
 
-  private handleClose(socket: WebSocket): void {
+  private handleClose(socket: WebSocket, code?: number): void {
     if (this.socket !== socket) {
       return;
     }
     const wasReady = this.state === 'connected';
     this.socket = null;
-    this.state = 'disconnected';
+    if (code === AGENT_REPLACED_CLOSE_CODE && !this.stopped) {
+      this.haltError = {
+        code: 'MCP_REPLACED',
+        message: '这个账号接入的 Agent 已达上限，本连接被更新的 Agent 顶替（close code 4004）。MCP 已停止自动重连；需要时请重启本 MCP 服务重新接入',
+      };
+    }
+    this.state = this.haltError !== null ? 'replaced' : 'disconnected';
+    const pendingError: FrameError = this.haltError ?? { code: 'MCP_DISCONNECTED', message: '连接已断开，正在自动重连，请重试' };
     for (const [, pending] of this.pending) {
       clearTimeout(pending.timer);
-      pending.resolve({ ok: false, error: { code: 'MCP_DISCONNECTED', message: '连接已断开，正在自动重连，请重试' } });
+      pending.resolve({ ok: false, error: pendingError });
     }
     this.pending.clear();
     if (wasReady && !this.stopped) {
-      this.pushSynthetic('disconnected');
+      this.pushSynthetic(this.haltError !== null ? 'replaced' : 'disconnected');
     }
     this.scheduleReconnect();
   }
 
   private scheduleReconnect(): void {
-    if (this.stopped || this.reconnectTimer !== null) {
+    if (this.stopped || this.haltError !== null || this.reconnectTimer !== null) {
       return;
     }
     const delay = Math.min(RECONNECT_BASE_MS * 2 ** this.reconnectAttempt, RECONNECT_MAX_MS);

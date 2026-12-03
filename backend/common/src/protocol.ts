@@ -394,6 +394,8 @@ export const ErrorCode = {
   AGENT_PASSWORD_FORBIDDEN: 'AGENT_PASSWORD_FORBIDDEN',
   /** 该站点关闭了账号密码登录（v47，AISLG-130：国际站只有 Google / GitHub；按连接的 Host 判定） */
   PASSWORD_LOGIN_CLOSED: 'PASSWORD_LOGIN_CLOSED',
+  /** 该账号 Agent 连接已满（默认每账号 2 条，可调整）且近期互相顶替过于频繁，本次 Agent 登录被拒（v124，AISLG-288） */
+  AGENT_CONN_LIMIT: 'AGENT_CONN_LIMIT',
   /** 会话令牌登录时令牌无效或已过期（不存在、被吊销或超期） */
   SESSION_INVALID: 'SESSION_INVALID',
   /** 资源不足以支付建造 */

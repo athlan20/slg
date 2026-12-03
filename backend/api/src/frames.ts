@@ -35,6 +35,7 @@ export const ERROR_MESSAGES: Record<ErrorCodeType, string> = {
   // USERNAME_TAKEN 已随 v48 移除（密码首登注册关闭后不再出现）
   // AGENT_ACCOUNT_NOT_FOUND 已随 v47 移除（Agent 禁用密码登录后不再出现）
   AGENT_PASSWORD_FORBIDDEN: 'Agent 不能用账号密码登录，请使用玩家的永久令牌（提示词里带的那种）',
+  AGENT_CONN_LIMIT: '这个账号的 Agent 连接已满，且近 10 分钟内互相顶替太频繁，暂时不接受新的 Agent 登录；请关掉多余的 Agent，不要自动重连',
   PASSWORD_LOGIN_CLOSED: '该站点不开放账号密码登录，请使用 Google / GitHub 登录',
   SESSION_INVALID: '会话令牌无效或已过期',
   INSUFFICIENT_RESOURCES: '资源不足以支付建造',

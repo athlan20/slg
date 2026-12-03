@@ -2,6 +2,7 @@
 // 状态变化的发起者取自发起原始指令的连接（conn.role），而不是 Worker 的身份。
 
 import type { WebSocket } from 'ws';
+import { AgentKickGuard } from './agent-conn-limit';
 import type { InitiatorRole, PushFrame, ResponseFrame } from '../../common/src/protocol';
 
 export interface ConnInfo {
@@ -19,6 +20,10 @@ export interface ConnInfo {
   /** 本次登录使用的会话 id（LOGOUT 吊销用；密码与令牌登录都会设置） */
   sessionId: string | null;
   connectedAt: Date;
+  /** 登录成功（bind）的时刻，毫秒时间戳；Agent 超额时按它找最早的一条（v124，AISLG-288） */
+  loggedInAt?: number;
+  /** 已因 Agent 超额被顶替、正在关闭（v124，AISLG-288）：不再计入 Agent 上限 */
+  replaced?: boolean;
   /** 登录超时的截止时刻（毫秒时间戳；index.ts 建连时设置）。等人扫微信码的连接会被延长到 ticket 过期之后 */
   authDeadlineAt?: number;
   /** Linux.do 微应用握手鉴权通过后的身份信息（AISLG-261） */
@@ -44,6 +49,8 @@ export class ConnectionRegistry {
    *  max(events.id)，保证 API 重启后 id 不回退（客户端「已见最大 id」去重不失效） */
   private eventIdFloor = 0;
   private eventIds = new Map<string, number>();
+  /** Agent 超额踢人的防互踢计数（v124，AISLG-288） */
+  readonly agentKicks = new AgentKickGuard();
 
   /** 启动时设置 eventId 起点下限（调用方传 max(events.id)；不设则从 0 起） */
   setEventIdFloor(floor: number): void {
@@ -66,6 +73,7 @@ export class ConnectionRegistry {
   /** 登录成功后把连接绑定到账号 */
   bind(conn: ConnInfo, accountId: string): void {
     conn.accountId = accountId;
+    conn.loggedInAt = Date.now();
     let set = this.byAccount.get(accountId);
     if (!set) {
       set = new Set();
