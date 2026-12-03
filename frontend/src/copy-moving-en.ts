@@ -32,6 +32,10 @@ export const MOVING_COPY_EN = {
     verdictOk: 'In time: the target is on this tile or an adjacent one when you arrive — combat starts immediately',
     verdictAmbush: (wait: string, clock: string) =>
       `Will ambush for about ${wait}; combat expected ~${clock} (starts when the target enters an adjacent tile)`,
+    stayingAt: (label: string, level: number, arrived: string, leave: string) =>
+      `${label} Lv${level} reached this tile at ${arrived}, currently staying, expected to leave ~${leave}`,
+    etaLineStaying: (mine: string, leave: string) =>
+      `Your troops arrive ~${mine}; the target is already on this tile, expected to leave ~${leave}`,
     verdictLate: 'Too late: the target is long gone by the time you arrive — the march comes up empty and turns back',
     recommend: (x: number, y: number, clock: string) => `Recommended intercept tile (${x},${y}) · engage ~${clock}`,
     submit: 'March to Intercept',
