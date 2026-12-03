@@ -1147,5 +1147,10 @@
  *   约 60 秒都没有的连接被断开（terminate）。常见 WS 库自动回 Pong；不会回的客户端至少每 30 秒发一条请求。
  *   二、保留期：战报（GET_BATTLE_REPORTS）与事件（GET_EVENTS）只保留最近 7 天，Worker 每小时清理更早的；
  *   聊天里已发出的战报卡片是发送时的快照，不受影响。
+ *
+ * v124（Agent 连接上限，AISLG-288；只加不改）：每个账号同时最多 2 条 Agent 连接（asAgent=true 登录的），
+ *   网页（玩家）连接不计数、不受影响。第 3 条 Agent 登录成功后，服务端按登录时刻关掉最早的那条 Agent 连接
+ *   （close code 4004，reason 'agent replaced'）。被顶替的一方不要自动重连。防互踢兜底：同账号 10 分钟内顶替满
+ *   6 次后，接下来 10 分钟内 Agent 已满时新的 Agent 登录返回新错误码 AGENT_CONN_LIMIT（不顶替、不绑定）。
  */
-export const PROTOCOL_VERSION = 123;
+export const PROTOCOL_VERSION = 124;

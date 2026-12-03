@@ -23,7 +23,7 @@ interface MockFrame {
   data?: Record<string, unknown>;
 }
 
-type Scenario = 'ok' | 'ok-with-notice' | 'bad-token';
+type Scenario = 'ok' | 'ok-with-notice' | 'bad-token' | 'conn-limit';
 
 /** 假游戏服务器：LOGIN 按场景应答，其余 op 回显；可主动推推送、可断开模拟掉线 */
 class MockGame {
@@ -63,6 +63,10 @@ class MockGame {
         this.reply(socket, frame, false, { code: 'SESSION_INVALID', message: '会话令牌无效或已过期' });
         return;
       }
+      if (this.scenario === 'conn-limit') {
+        this.reply(socket, frame, false, { code: 'AGENT_CONN_LIMIT', message: '这个账号已有 2 个 Agent 在线' });
+        return;
+      }
       this.reply(socket, frame, true, {
         accountId: 'acc-test',
         username: 'mock-player',
@@ -98,9 +102,9 @@ class MockGame {
   }
 
   /** 断开当前全部连接（模拟掉线；服务端口保持，等 MCP 重连） */
-  dropConnections(): void {
+  dropConnections(code = 4006, reason = 'drop'): void {
     for (const socket of this.sockets.splice(0)) {
-      socket.close(4006, 'drop');
+      socket.close(code, reason);
     }
   }
 
@@ -261,6 +265,33 @@ test('断线自动重连：掉线后重新登录，工具恢复可用', async ()
     });
     const states = notes.notifications.filter((entry) => entry.name === 'connection').map((entry) => entry.data.state);
     assert.ok(states.includes('disconnected') && states.includes('reconnected'), `连接事件缺失：${states.join(',')}`);
+  });
+});
+
+test('被顶替（close code 4004）：不再自动重连，工具返回 MCP_REPLACED', async () => {
+  await withMcp({}, async (game, client) => {
+    await waitFor(() => game.logins.length >= 1);
+    await client.callTool({ name: 'GET_STATE', arguments: {} });
+    game.dropConnections(4004, 'agent replaced');
+    await waitForNotifications(client, (page) =>
+      page.notifications.some((entry) => entry.name === 'connection' && entry.data.state === 'replaced'),
+    );
+    const result = await client.callTool({ name: 'GET_STATE', arguments: {} });
+    assert.equal((result as { isError?: boolean }).isError, true);
+    assert.ok(textOf(result).includes('MCP_REPLACED'), `应提示被顶替：${textOf(result)}`);
+    // 普通掉线 1s 内就会重连；被顶替后等足 3s 也不应再登录
+    await new Promise((resolve) => setTimeout(resolve, 3_000));
+    assert.equal(game.logins.length, 1, '被顶替后不应自动重连');
+  });
+});
+
+test('登录返回 AGENT_CONN_LIMIT：不再自动重连，工具返回该错误码', async () => {
+  await withMcp({ scenario: 'conn-limit' }, async (game, client) => {
+    const result = await client.callTool({ name: 'GET_STATE', arguments: {} });
+    assert.equal((result as { isError?: boolean }).isError, true);
+    assert.ok(textOf(result).includes('AGENT_CONN_LIMIT'), `应提示 AGENT_CONN_LIMIT：${textOf(result)}`);
+    await new Promise((resolve) => setTimeout(resolve, 3_000));
+    assert.equal(game.logins.length, 1, 'AGENT_CONN_LIMIT 后不应自动重连');
   });
 });
 
