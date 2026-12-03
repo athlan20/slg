@@ -294,6 +294,10 @@ CREATE TABLE IF NOT EXISTS events (
 );
 CREATE INDEX IF NOT EXISTS idx_events_account_id ON events (account_id, id DESC);
 CREATE INDEX IF NOT EXISTS idx_events_account_initiator ON events (account_id, initiator, id DESC);
+-- AISLG-287：按时间范围查某账号事件（每日任务当天事件、活动起算计数）；
+-- 含 type 的覆盖索引让 "按 type 聚合" 可只扫索引。普通 CREATE INDEX（ensureSchema 在隐式事务里，不能 CONCURRENTLY）
+CREATE INDEX IF NOT EXISTS idx_events_account_created ON events (account_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_events_account_type_created ON events (account_id, type, created_at);
 
 -- v11：城内驻军（按兵种统计；征兵完成时由 Worker 累加，RESET_ACCOUNT 清空）
 CREATE TABLE IF NOT EXISTS city_army (

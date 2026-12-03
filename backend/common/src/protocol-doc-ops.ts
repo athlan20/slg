@@ -284,7 +284,7 @@ const REQUEST_GET_EVENTS: RequestOpDoc = {
   title: '查询历史事件',
   preAuth: false,
   summary:
-    '按需拉取账号的历史事件（建造与征兵的开始/入队/完成/取消、城池改名、账号重置、行军与占领结算、NPC 袭击、Agent 上下线）。默认返回最新 50 条并按事件 id 倒序；给 sinceId 时改为返回该 id 之后的旧→新事件。',
+    '按需拉取账号的历史事件（建造与征兵的开始/入队/完成/取消、城池改名、账号重置、行军与占领结算、NPC 袭击、Agent 上下线）。默认返回最新 50 条并按事件 id 倒序；给 sinceId 时改为返回该 id 之后的旧→新事件。事件只保留最近 7 天，更早的已清理不可查（需要长期记录请自行存档）。',
   requestFields: [
     {
       name: 'limit',

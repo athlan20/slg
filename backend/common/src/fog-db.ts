@@ -289,22 +289,42 @@ export interface FogState {
   bits: Uint8Array;
   /** 本次维护新变为已探索的区块（初始化时为全部开局区块）；不生成简报 */
   fresh: number[];
+  /** 本次维护算出的自己的视野来源（城池 + 领地），调用方复用，不必再查一遍 */
+  sources: VisionSource[];
 }
 
 /**
  * 惰性维护账号的探索状态（需求第二节「账号每次用到迷雾时」）：
  * 1) 没有 fog_explored 行则做开局 / 存量初始化（主城周围 30 格 + 侦察过的区块）；
  * 2) 把当前城池与占领野地的视野并入位图（只加不减），新区块的地块快照一并刷新；
- * 3) 位图变化才写库。调用方须已在事务内（会 FOR UPDATE 锁行）。
+ * 3) 位图变化才写库。
+ * AISLG-286：先读后锁。先不加锁读位图并在内存合并视野；没有新区块（稳定状态）直接返回，不碰行锁。
+ * 有新区块（或没有行，或 holdLock）才 FOR UPDATE 锁行、重读位图、重新合并（防并发丢区块）再写库。
+ * 调用方须已在事务内（写路径锁行会持有到事务结束；纯读路径请在短事务里调用并先提交）。
  * 没有主城的账号不写状态，返回空位图。
  */
-export async function ensureFogState(client: pg.PoolClient, accountId: string, now: Date): Promise<FogState> {
+export async function ensureFogState(
+  client: pg.PoolClient,
+  accountId: string,
+  now: Date,
+  opts: { holdLock?: boolean } = {},
+): Promise<FogState> {
+  const sources = await ownVisionSources(client, accountId);
+  // holdLock：调用方拿到位图后还要继续改并写回（Worker 行军到达），必须一开始就锁行，不走无锁快路径
+  const peek = opts.holdLock ? null : await client.query(`SELECT bits FROM fog_explored WHERE account_id = $1`, [accountId]);
+  if (peek?.rowCount) {
+    const peeked = fogBitsFrom(peek.rows[0].bits as Uint8Array | undefined);
+    if (!mergeSources(peeked, sources).length) {
+      return { bits: peeked, fresh: [], sources };
+    }
+  }
+  // 有新区块或还没有行：锁行后重读再合并
   let row = await client.query(`SELECT bits FROM fog_explored WHERE account_id = $1 FOR UPDATE`, [accountId]);
   let fresh: number[] = [];
   if (!row.rowCount) {
     const init = await openingBits(client, accountId);
     if (!init) {
-      return { bits: newFogBits(), fresh: [] };
+      return { bits: newFogBits(), fresh: [], sources };
     }
     const ins = await client.query(
       `INSERT INTO fog_explored (account_id, bits) VALUES ($1, $2) ON CONFLICT (account_id) DO NOTHING`,
@@ -317,12 +337,7 @@ export async function ensureFogState(client: pg.PoolClient, accountId: string, n
     }
   }
   const bits = fogBitsFrom(row.rows[0]?.bits as Uint8Array | undefined);
-  const sources = await ownVisionSources(client, accountId);
-  const merged: number[] = [];
-  for (const source of sources) {
-    merged.push(...markSquare(bits, source.x, source.y, source.radius));
-  }
-  const changedChunks = [...fresh, ...merged];
+  const changedChunks = [...fresh, ...mergeSources(bits, sources)];
   if (changedChunks.length > 0) {
     for (const index of new Set(changedChunks)) {
       await syncSeenTiles(client, accountId, chunkCoords(index), now);
@@ -332,7 +347,16 @@ export async function ensureFogState(client: pg.PoolClient, accountId: string, n
       Buffer.from(bits),
     ]);
   }
-  return { bits, fresh: changedChunks };
+  return { bits, fresh: changedChunks, sources };
+}
+
+/** 把视野来源并入位图（原地修改），返回新变为已探索的区块 */
+function mergeSources(bits: Uint8Array, sources: readonly VisionSource[]): number[] {
+  const merged: number[] = [];
+  for (const source of sources) {
+    merged.push(...markSquare(bits, source.x, source.y, source.radius));
+  }
+  return merged;
 }
 
 /** 视野窗口内的上次看到快照（按坐标取，归属关系按请求账号现算由调用方处理） */
