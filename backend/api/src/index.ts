@@ -12,6 +12,8 @@ import { getTimeScale, refreshTimeScale, timeScaleStale } from '../../common/src
 import { fogConfigStale, refreshFogEnabled } from '../../common/src/fog-config';
 import { factionConfigStale, refreshFactionEnabled } from '../../common/src/faction-config';
 import { registerCors } from './cors';
+import { readApiPoolMax } from './pool-config';
+import { startRequestStatsReporter } from './request-stats';
 import { handleMessage, handleConnectionClosed, type HandlerContext } from './handlers';
 import { createWxService, sweepWxTickets } from './handlers-wechat';
 import { createWechatClient, readWechatConfig } from './wechat';
@@ -70,12 +72,13 @@ async function main(): Promise<void> {
   // 避免数据库不可达时（连接超时 10s）终端长时间无输出、误以为服务已就绪。
   const { host, port, database } = readDbConfig();
   console.log(`slg-api connecting to PostgreSQL ${host}:${port}/${database} ...`);
-  const pool = createPool('slg-api', 8);
+  const pool = createPool('slg-api', readApiPoolMax());
   // 启动迁移与世界生成可能跑十几秒的整表语句，走维护池（超时放宽），运行期请求仍走上面的 pool
   const maintenancePool = createPool('slg-api-maint', 2, { maintenance: true });
   await ensureSchema(maintenancePool);
   console.log('slg-api database schema ready');
   // v53（AISLG-145）：竞技场系统守擂者启动时补齐（只读路径不再为补种抢锁；幂等，咨询锁串行化）
+  startRequestStatsReporter();
   await seedArenaNpcs(pool);
   // v99（AISLG-239）：五方势力总开关要在世界生成前预热——ensureWorld 里按它决定放不放老巢
   await refreshFactionEnabled(pool).catch(() => undefined);
