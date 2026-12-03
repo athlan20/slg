@@ -21,6 +21,7 @@ import { ChatWindow } from '../chat/ChatWindow';
 import { Sidebar, type NavBadges } from './Sidebar';
 import { TopBar } from './TopBar';
 import { SeasonOverlay } from '../season/SeasonOverlay';
+import { ConnectionLostBanner } from './ConnectionLostBanner';
 
 export function AppShell() {
   const { session, incoming, openWarning, openLeaderboard } = useGame();
@@ -126,6 +127,7 @@ export function AppShell() {
       {battlefieldOpen ? <BattlefieldModal onClose={() => setBattlefieldOpen(false)} /> : null}
       {marketOpen ? <MarketModal onClose={() => setMarketOpen(false)} /> : null}
       <SeasonOverlay season={session.season} />
+      {session.reconnectGaveUp ? <ConnectionLostBanner onRetry={session.retryReconnect} /> : null}
       {dialog ? (
         <AccountDialogs
           mode={dialog}
