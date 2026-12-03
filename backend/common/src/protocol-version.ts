@@ -1141,5 +1141,11 @@
  *   二、协议：GET_STATE 的 plunderDaily 字段不变（count / lootPercent / resetAt），含义改为
  *   「野地 + NPC 城合计」；NPC 城掠夺的战报（kind='npc_city'）与 march_completed 的 plunder_won
  *   事件现在也会带 lootPercent（低于 100 才写，与野地同一条补写路径）。
+ *
+ * v123（连接心跳与战报 / 事件保留期，AISLG-284 / AISLG-285；只改文档与服务端行为，不增删协议号 / 字段 / 错误码）：
+ *   一、心跳：服务端每 30 秒向每条 WebSocket 连接发协议层 Ping，收到 Pong 或任意入站消息算存活，
+ *   约 60 秒都没有的连接被断开（terminate）。常见 WS 库自动回 Pong；不会回的客户端至少每 30 秒发一条请求。
+ *   二、保留期：战报（GET_BATTLE_REPORTS）与事件（GET_EVENTS）只保留最近 7 天，Worker 每小时清理更早的；
+ *   聊天里已发出的战报卡片是发送时的快照，不受影响。
  */
-export const PROTOCOL_VERSION = 122;
+export const PROTOCOL_VERSION = 123;
