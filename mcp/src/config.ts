@@ -12,6 +12,8 @@ export interface SlgMcpConfig {
   requestTimeoutMs: number;
   /** 等待连接就绪（含登录）的上限（毫秒） */
   readyTimeoutMs: number;
+  /** 存活检测：超过这么久没从服务端收到任何数据（帧 / ping / pong）就判定连接已死并重连（毫秒） */
+  livenessTimeoutMs: number;
 }
 
 export const DEFAULT_SERVER = 'wss://slg.yuntianyou.cc/ws';
@@ -45,6 +47,7 @@ export function readConfig(env: NodeJS.ProcessEnv): { config: SlgMcpConfig } | {
       agentModel,
       requestTimeoutMs: readTimeout(env, 'SLG_REQUEST_TIMEOUT_MS', 30_000),
       readyTimeoutMs: readTimeout(env, 'SLG_READY_TIMEOUT_MS', 20_000),
+      livenessTimeoutMs: readTimeout(env, 'SLG_LIVENESS_TIMEOUT_MS', 75_000),
     },
   };
 }

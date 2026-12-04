@@ -60,6 +60,8 @@ export class SlgConnection {
   private notificationSeq = 0;
   private reconnectAttempt = 0;
   private reconnectTimer: NodeJS.Timeout | null = null;
+  private livenessTimer: NodeJS.Timeout | null = null;
+  private lastReceivedAt = 0;
   private stopped = false;
   private state: ConnectionState = 'disconnected';
   /** 最近一次登录失败（token 失效等）；成功后清空 */
@@ -93,6 +95,7 @@ export class SlgConnection {
       pending.resolve({ ok: false, error: { code: 'MCP_SHUTDOWN', message: 'MCP 服务已停止' } });
     }
     this.pending.clear();
+    this.stopLiveness();
     const socket = this.socket;
     this.socket = null;
     if (socket && socket.readyState === WebSocket.OPEN) {
@@ -159,6 +162,7 @@ export class SlgConnection {
           ok: false,
           error: { code: 'MCP_TIMEOUT', message: `请求超时（> ${this.config.requestTimeoutMs}ms）：连接可能已中断，自动重连后请重试` },
         });
+        this.dropIfCurrent(socket);
       }, this.config.requestTimeoutMs);
       this.pending.set(seq, { resolve, timer });
       socket.send(frame);
@@ -206,13 +210,22 @@ export class SlgConnection {
       }, this.config.readyTimeoutMs);
       socket.once('open', () => {
         clearTimeout(failTimer);
+        this.startLiveness(socket);
         void this.login(socket).finally(() => resolve());
       });
       socket.once('error', () => {
         clearTimeout(failTimer);
         resolve();
       });
-      socket.on('message', (raw) => this.handleMessage(raw.toString()));
+      socket.on('message', (raw) => {
+        this.lastReceivedAt = Date.now();
+        this.handleMessage(raw.toString());
+      });
+      const touch = (): void => {
+        this.lastReceivedAt = Date.now();
+      };
+      socket.on('ping', touch);
+      socket.on('pong', touch);
       socket.once('close', (code: number) => this.handleClose(socket, code));
     });
     if (!this.isReady()) {
@@ -258,6 +271,7 @@ export class SlgConnection {
       const timer = setTimeout(() => {
         this.pending.delete(seq);
         resolve({ ok: false, error: { code: 'MCP_TIMEOUT', message: '登录请求超时' } });
+        this.dropIfCurrent(socket);
       }, this.config.requestTimeoutMs);
       this.pending.set(seq, { resolve, timer });
       socket.send(JSON.stringify({ op, seq, data }));
@@ -311,6 +325,7 @@ export class SlgConnection {
     }
     const wasReady = this.state === 'connected';
     this.socket = null;
+    this.stopLiveness();
     if (code === AGENT_REPLACED_CLOSE_CODE && !this.stopped) {
       this.haltError = {
         code: 'MCP_REPLACED',
@@ -328,6 +343,40 @@ export class SlgConnection {
       this.pushSynthetic(this.haltError !== null ? 'replaced' : 'disconnected');
     }
     this.scheduleReconnect();
+  }
+
+  /** 请求超时后连接多半已死：若仍是当前 socket 就强制断开，走 close → 重连流程 */
+  private dropIfCurrent(socket: WebSocket): void {
+    if (this.socket === socket) {
+      socket.terminate();
+    }
+  }
+
+  /** 存活检测：周期检查最近一次收到数据的时间，超阈值就 terminate（半开连接收不到 close） */
+  private startLiveness(socket: WebSocket): void {
+    this.stopLiveness();
+    this.lastReceivedAt = Date.now();
+    const limit = this.config.livenessTimeoutMs;
+    const period = Math.max(50, Math.min(5_000, Math.floor(limit / 4)));
+    const timer = setInterval(() => {
+      if (this.socket !== socket) {
+        this.stopLiveness();
+        return;
+      }
+      if (Date.now() - this.lastReceivedAt > limit) {
+        this.stopLiveness();
+        socket.terminate();
+      }
+    }, period);
+    timer.unref();
+    this.livenessTimer = timer;
+  }
+
+  private stopLiveness(): void {
+    if (this.livenessTimer !== null) {
+      clearInterval(this.livenessTimer);
+      this.livenessTimer = null;
+    }
   }
 
   private scheduleReconnect(): void {
