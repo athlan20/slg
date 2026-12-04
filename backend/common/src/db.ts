@@ -21,6 +21,7 @@ import { attachPoolDiagnostics, logConnError } from './db-diag';
 import { migrateMainOnlyBuildings } from './main-only-db';
 import { migrateGiftColumn } from './gift-schema';
 import { migrateIngotColumns } from './ingot-schema';
+import { migrateAgentSlotColumn } from './advisor-schema';
 import { TOPUP_SCHEMA_SQL } from './topup-schema';
 import { FOG_SCHEMA_SQL } from './fog-schema';
 import { FACILITY_SCHEMA_SQL } from './facility-schema';
@@ -869,6 +870,8 @@ async function migrateDataOnce(client: pg.PoolClient): Promise<void> {
     await migrateGiftColumn(client);
     // v108（AISLG-251）：元宝列（accounts.ingot）与 user_items.paid_count（含 CHECK）；只加列、不回填，幂等
     await migrateIngotColumns(client);
+    // v126（AISLG-291）：幕僚令生效记录列 accounts.agent_slot_until（可空，只加列）
+    await migrateAgentSlotColumn(client);
     // v111（AISLG-259）：存量名城回填任期（7 天，按全局时间缩放）——只补 famous_expires_at IS NULL 的行，
     // 上线不会立刻掉城；已经占着多座的账号各自保留到各自到期（只靠名额校验拦新的）
     await client.query(

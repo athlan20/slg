@@ -11,10 +11,12 @@ export const ITEM_COPY = {
   names: {
     city_order: '迁城令',
     city_order_adv: '高级迁城令',
+    advisor_order: '幕僚令',
   },
   descs: {
     city_order: '消耗 1 张，随机迁城一次。',
     city_order_adv: '消耗 1 张，指定坐标迁城一次。',
+    advisor_order: '使用后 7 天内，Agent 连接上限 +1（不叠加；生效中再用顺延 7 天，剩余最长 28 天）。',
   },
   owned: (count: number) => `拥有 ${count}`,
   /** 道具数量旁：其中元宝买的张数（换季保留） */
@@ -34,6 +36,11 @@ export const ITEM_COPY = {
   reasonFull: '已达堆叠上限',
   reasonGift: '礼金不足',
   reasonIngot: '元宝不足，可先充值',
+  /** 背包「使用」按钮与幕僚令状态（v126，AISLG-291） */
+  use: '使用',
+  advisorActive: (until: string) => `幕僚令生效至 ${until}`,
+  advisorUsed: (until: string, limit: number, extended: boolean) =>
+    `${extended ? '已顺延' : '已生效'}：幕僚令生效至 ${until}，Agent 连接上限 ${limit} 条`,
   seasonNote: '礼金买的道具随换季清空；元宝买的道具换季保留',
   priceChanged: (price: number, currency: 'gift' | 'ingot') =>
     `价格已变为 ${price} ${currency === 'ingot' ? '元宝' : '礼金'}，请重新确认`,
@@ -48,6 +55,8 @@ export const ITEM_COPY = {
     INSUFFICIENT_ITEM: '道具数量不足',
     ITEM_STACK_FULL: '该道具已达堆叠上限，请减少数量',
     ITEM_PRICE_CHANGED: '道具单价已变化，请刷新后重新确认',
+    ITEM_NOT_USABLE: '这个道具不能直接使用',
+    ADVISOR_ORDER_MAX_DURATION: '幕僚令剩余有效期最多 28 天，现在再用一张会超出，请到期前再用',
     fallback: '操作失败，请稍后再试',
   },
   event: {

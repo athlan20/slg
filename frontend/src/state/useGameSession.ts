@@ -764,7 +764,7 @@ export function useGameSession(): GameSession {
         } else if (data.reason === 'items_changed') {
           // v90（AISLG-222）：道具背包 / 礼金变化（其他连接买了道具、或消耗方扣了道具）：按推送直接更新，不重拉
           const push = frame.data as unknown as ItemsStatePushData;
-          applyCityItems({ items: push.items, paidCounts: push.paidCounts, gift: push.gift, ingot: push.ingot });
+          applyCityItems({ items: push.items, paidCounts: push.paidCounts, gift: push.gift, ingot: push.ingot, agentSlotUntil: push.agentSlotUntil });
         } else if (data.reason === 'ingot_changed' && typeof data.ingot === 'number') {
           // v108（AISLG-251）：充值到账（付款成功后服务端入账推送）：更新元宝余额，比旧的多时提示到账
           onIngotPush((frame.data as unknown as IngotStatePushData).ingot);

@@ -107,6 +107,8 @@ import { loadIngot } from '../../common/src/ingot-db';
 import { loadPlunderDaily } from '../../common/src/plunder-daily-db';
 import type { PaymentService } from '../../common/src/payments';
 import { handleBuyItem, handleGetItems } from './handlers-items';
+import { handleUseItem } from './handlers-use-item';
+import { loadAgentSlotUntil } from '../../common/src/advisor-order-db';
 import { handleRedeemCode } from './handlers-redeem';
 import { handleCreateTopup } from './handlers-topup';
 import { handleMoveCity } from './handlers-move-city';
@@ -521,6 +523,10 @@ async function dispatchOp(
       // v90（AISLG-222）：礼金买道具
       await handleBuyItem(ctx, conn, op, seq, data);
       break;
+    case Op.USE_ITEM:
+      // v126（AISLG-291）：使用道具（目前只有幕僚令）
+      await handleUseItem(ctx, conn, op, seq, data);
+      break;
     case Op.REDEEM_CODE:
       // v109（AISLG-253）：兑换码（玩家与 Agent 通用；失败次数限制在 redeem-db.ts）
       await handleRedeemCode(ctx, conn, op, seq, data);
@@ -753,6 +759,8 @@ async function handleGetState(
   // v108（AISLG-251）：每种道具里元宝买的张数（换季保留）与元宝余额（永久保留、换季不清零）
   const paidCounts = await loadPaidCounts(ctx.pool, accountId);
   const ingot = await loadIngot(ctx.pool, accountId);
+  // v126（AISLG-291）：幕僚令生效到的时刻（Agent 连接上限 +1；未生效为 null）
+  const agentSlotUntil = (await loadAgentSlotUntil(ctx.pool, accountId))?.toISOString() ?? null;
   // v91（AISLG-220）：逐城迁城不可迁原因、出限截止时刻与两种令的持有数
   const moveCity = await loadMoveCityView(ctx.pool, accountId, items);
   // v118 / v122（AISLG-270 / AISLG-275）：今日掠夺次数（野地与 NPC 城合计）与下一次的收益倍数（超门槛递减）
@@ -768,6 +776,7 @@ async function handleGetState(
     items,
     paidCounts,
     ingot,
+    agentSlotUntil,
     moveCity,
   });
 }

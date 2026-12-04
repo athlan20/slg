@@ -136,6 +136,7 @@ export const PROTOCOL_CHANGELOG: readonly ProtocolChange[] = [
   { version: 123, summary: '连接心跳与战报 / 事件保留期（AISLG-284 / AISLG-285，不增删协议号 / 字段 / 错误码）：一、服务端每 30 秒向每条 WebSocket 连接发协议层 Ping，收到 Pong 或该连接的任意一条消息都算存活，约 60 秒都没有的连接会被断开（客户端一般看到 close code 1006）；常见 WS 库会自动回 Pong，不会回的客户端请至少每 30 秒发一条请求；被断开后重连并重新 LOGIN。旧文档里“没有心跳机制”一句作废。二、战报（GET_BATTLE_REPORTS）与事件（GET_EVENTS）只保留最近 7 天，更早的由服务端每小时清理、不可再查；需要长期记录请自行存档。聊天里已发出的战报卡片是发送时的快照，不受影响。' },
   { version: 124, summary: 'Agent 连接上限（AISLG-288，只加不改）：每个账号同时可挂的 Agent 连接（LOGIN asAgent=true）有上限，默认 2 条、服务端可调整；网页（玩家）连接不计数、不受影响。超出上限的那条 Agent 登录成功后，服务端关掉登录最早的那条 Agent 连接（close code 4004，reason "agent replaced"）——被顶替的一方不要自动重连，否则会与其他 Agent 互相顶替。防互踢兜底：同一账号 10 分钟内顶替满 6 次后，接下来 10 分钟内 Agent 已满时新的 Agent 登录返回新错误码 AGENT_CONN_LIMIT（不顶替、不绑定），同样不要自动重连。' },
   { version: 125, summary: '网页连接每账号只留 1 条（AISLG-289，只加不改）：网页（玩家，LOGIN asAgent=false）连接每个账号同时只保留 1 条，新的网页登录成功后，服务端关掉同账号其余网页连接（close code 4005，reason "player replaced"）；Agent 连接照旧按 v124 计数，两边互不影响。登录类型是客户端自报的：用 Agent 令牌却声明 asAgent=false 也按网页计，会把玩家自己的网页顶下线，所以 Agent 请始终用 asAgent=true 登录。收到 4005 不要自动重连。' },
+  { version: 126, summary: '幕僚令（AISLG-291，只加不改）：新增道具 advisor_order（礼金 200 / 元宝 200）与通用使用道具 USE_ITEM（op 159，data.itemId，目前只支持 advisor_order，其他返回 ITEM_NOT_USABLE）。使用后账号的 Agent 连接上限 +1，7 天（真实时间）；不叠加，生效中再用顺延 7 天，顺延后剩余超过 28 天返回 ADVISOR_ORDER_MAX_DURATION。GET_STATE / GET_ITEMS / PUSH_ACCOUNT_STATE（items_changed）新增 agentSlotUntil（未生效为 null）。到期后在线 Agent 超出上限时，1 分钟内关掉登录最早的那条（close code 4004）。' },
 ];
 
 /** 增量变更的 HTTP 路径（与 /agent-api.md 同域名；since 为调用方手上文档的版本号） */

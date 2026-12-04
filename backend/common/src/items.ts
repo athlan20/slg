@@ -3,7 +3,7 @@
 // 首批两种：迁城令（random 模式）与高级迁城令（pointing 模式），由 AISLG-220 的 MOVE_CITY 消耗。
 
 /** 道具 id（新增道具：在 ITEM_IDS 与 ITEM_DEFS 各加一行） */
-export const ITEM_IDS = ['city_order', 'city_order_adv'] as const;
+export const ITEM_IDS = ['city_order', 'city_order_adv', 'advisor_order'] as const;
 export type ItemId = (typeof ITEM_IDS)[number];
 
 /** 道具种类（目前只有令类） */
@@ -54,7 +54,33 @@ export const ITEM_DEFS: ItemDef[] = [
     ingotPrice: 50,
     stackMax: 99,
   },
+  {
+    id: 'advisor_order',
+    name: '幕僚令',
+    nameEn: 'Advisor Order',
+    desc: '使用后 7 天内，Agent 连接上限 +1（不叠加，生效中再用顺延 7 天，最长剩余 28 天）。',
+    descEn: 'For 7 days after use, the Agent connection limit is +1 (does not stack; using another while active extends it by 7 days, up to 28 days remaining).',
+    kind: 'order',
+    shopPrice: 200,
+    ingotPrice: 200,
+    stackMax: 99,
+  },
 ];
+
+/** 幕僚令（AISLG-291，v126）：每张延长的有效期（真实时间，不随 time_scale 缩放：连接名额与游戏内时间无关） */
+export const ADVISOR_ORDER_DURATION_MS = 7 * 24 * 3600_000;
+/** 使用后剩余有效期的上限；超过则拒绝使用（ADVISOR_ORDER_MAX_DURATION） */
+export const ADVISOR_ORDER_MAX_REMAIN_MS = 28 * 24 * 3600_000;
+
+/**
+ * 使用一张幕僚令后的新到期时刻：未生效（null 或已过期）从 now 起算，生效中在原到期时刻上顺延。
+ * 顺延后剩余超过 ADVISOR_ORDER_MAX_REMAIN_MS 返回 null（拒绝使用）。
+ */
+export function advisorOrderNextUntil(current: Date | null, now: Date): Date | null {
+  const base = current && current.getTime() > now.getTime() ? current.getTime() : now.getTime();
+  const next = base + ADVISOR_ORDER_DURATION_MS;
+  return next - now.getTime() > ADVISOR_ORDER_MAX_REMAIN_MS ? null : new Date(next);
+}
 
 /**
  * 购买时选用的货币（v108，AISLG-251）：礼金（免费，换季清零）或元宝（付费，永久保留）。

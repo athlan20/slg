@@ -1,9 +1,12 @@
-// 道具协议的对外文档（GET_ITEMS op 148 / BUY_ITEM op 149，v90，AISLG-222；v108 AISLG-251 加元宝支付）。
+// 道具协议的对外文档（GET_ITEMS op 148 / BUY_ITEM op 149，v90，AISLG-222；v108 AISLG-251 加元宝支付；USE_ITEM op 159，v126，AISLG-291）。
 // 数值与道具定义引用 common/src/items.ts 的真实常量，不在这里手抄。
 
 import { Op } from './protocol';
 import type { FieldDoc, RequestOpDoc } from './protocol-doc';
-import { ITEM_DEFS, BUY_COUNT_MAX } from './items';
+import { ITEM_DEFS, BUY_COUNT_MAX, ADVISOR_ORDER_DURATION_MS, ADVISOR_ORDER_MAX_REMAIN_MS } from './items';
+
+const ADVISOR_DAYS = ADVISOR_ORDER_DURATION_MS / 86_400_000;
+const ADVISOR_MAX_DAYS = ADVISOR_ORDER_MAX_REMAIN_MS / 86_400_000;
 
 const SHOP_LINES = ITEM_DEFS.filter((def) => def.shopPrice !== null)
   .map(
@@ -18,6 +21,11 @@ export const ITEMS_STATE_FIELDS: FieldDoc[] = [
     name: 'items',
     type: 'object',
     desc: '（v90，AISLG-222）账号道具背包：{ [itemId]: count }，每种已定义道具都有键（缺省 0）。与 GET_ITEMS 的 items 同口径，count 是**总数**。v108（AISLG-251）：元宝买的道具换季保留，保留多少见 paidCounts（每种道具里元宝买的张数）。',
+  },
+  {
+    name: 'agentSlotUntil',
+    type: 'string | null',
+    desc: `（v126，AISLG-291）幕僚令生效到的时刻（ISO 时间）：此前账号的 Agent 连接上限 +1；null = 未生效或已过期。与 GET_ITEMS 的 agentSlotUntil 同口径。`,
   },
 ];
 
@@ -34,6 +42,7 @@ export const REQUEST_GET_ITEMS: RequestOpDoc = {
     { name: 'catalog', type: 'object[]', desc: '道具定义：id、name、nameEn、desc、descEn、kind（目前只有 order）、shopPrice（礼金单价，null = 礼金不卖）、ingotPrice（元宝单价，null = 元宝不卖；目前与礼金价 1:1）、stackMax（堆叠上限，按 count 总数算）。' },
     { name: 'gift', type: 'number', desc: '礼金余额（见 GET_STATE 的 gift）。' },
     { name: 'ingot', type: 'number', desc: '元宝余额（v108；见 GET_STATE 的 ingot，永久保留、换季不清零）。' },
+    { name: 'agentSlotUntil', type: 'string | null', desc: '（v126）幕僚令生效到的时刻（ISO 时间）；null = 未生效或已过期。生效期间账号的 Agent 连接上限 +1。' },
   ],
   errors: [],
   examples: [
@@ -46,14 +55,16 @@ export const REQUEST_GET_ITEMS: RequestOpDoc = {
           seq: 61,
           ok: true,
           data: {
-            items: { city_order: 2, city_order_adv: 0 },
-            paidCounts: { city_order: 1, city_order_adv: 0 },
+            items: { city_order: 2, city_order_adv: 0, advisor_order: 1 },
+            paidCounts: { city_order: 1, city_order_adv: 0, advisor_order: 0 },
             catalog: [
               { id: 'city_order', name: '迁城令', nameEn: 'City Move Order', desc: '消耗 1 张，随机迁城一次。', descEn: 'Uses 1 order to relocate the city once to a random spot.', kind: 'order', shopPrice: 30, ingotPrice: 30, stackMax: 99 },
               { id: 'city_order_adv', name: '高级迁城令', nameEn: 'Advanced City Move Order', desc: '消耗 1 张，指定坐标迁城一次。', descEn: 'Uses 1 order to relocate the city once to chosen coordinates.', kind: 'order', shopPrice: 50, ingotPrice: 50, stackMax: 99 },
+              { id: 'advisor_order', name: '幕僚令', nameEn: 'Advisor Order', desc: '使用后 7 天内，Agent 连接上限 +1（不叠加，生效中再用顺延 7 天，最长剩余 28 天）。', descEn: 'For 7 days after use, the Agent connection limit is +1 (does not stack; using another while active extends it by 7 days, up to 28 days remaining).', kind: 'order', shopPrice: 200, ingotPrice: 200, stackMax: 99 },
             ],
             gift: 600,
             ingot: 1000,
+            agentSlotUntil: null,
           },
         },
       ],
@@ -140,4 +151,51 @@ export const REQUEST_BUY_ITEM: RequestOpDoc = {
   ],
   agentNote:
     '只在玩家明确要买时调用。收到 ITEM_PRICE_CHANGED 时先 GET_ITEMS 刷新目录，把新单价告诉玩家，等他确认后再带新单价重发，不要用旧价自动重试。玩家没说用哪种货币时按礼金（不带 currency）；元宝是玩家真金白银充的，不要擅自用元宝付款——要问过玩家。元宝不够时提示玩家自己在道具商店页点「充值」（Agent 无权发起充值）。',
+};
+
+export const REQUEST_USE_ITEM: RequestOpDoc = {
+  kind: 'request',
+  name: 'USE_ITEM',
+  title: '使用道具（目前只有幕僚令；v126，AISLG-291）',
+  preAuth: false,
+  summary: `使用 1 张背包里的道具。目前只支持 advisor_order（幕僚令）：账号的 Agent 连接上限 +1（见 LOGIN 的 Agent 连接上限说明），持续 ${ADVISOR_DAYS} 天（真实时间，不随游戏时间缩放）。名额**不叠加**：生效期间再用一张只把到期时刻顺延 ${ADVISOR_DAYS} 天、名额仍是 +1；顺延后剩余有效期若超过 ${ADVISOR_MAX_DAYS} 天则拒绝（ADVISOR_ORDER_MAX_DURATION，不消耗）。未生效（或已过期）时从现在起算 ${ADVISOR_DAYS} 天。校验顺序：itemId 缺失或不是字符串 → INVALID_PARAMS → itemId 不是 advisor_order（含未知 id）→ ITEM_NOT_USABLE → 背包里没有 → INSUFFICIENT_ITEM → 顺延后剩余超过 ${ADVISOR_MAX_DAYS} 天 → ADVISOR_ORDER_MAX_DURATION。全部在一个事务里，失败都不消耗。到期后若在线 Agent 数超过上限，服务端在 1 分钟内关掉登录最早的那条（close code 4004，同 v124，不要自动重连）。成功后向该账号其他在线连接推送 PUSH_ACCOUNT_STATE（reason = items_changed，带 agentSlotUntil）。玩家与 Agent 都可以使用。`,
+  requestFields: [{ name: 'itemId', type: 'string', desc: '必填。目前只能是 advisor_order。' }],
+  dataFields: [
+    { name: 'itemId', type: 'string', desc: '使用的道具 id。' },
+    { name: 'count', type: 'number', desc: '使用后该道具的总数量。' },
+    { name: 'paidCount', type: 'number', desc: '使用后其中元宝买的张数（换季保留；消耗时优先用免费的那部分）。' },
+    { name: 'agentSlotUntil', type: 'string', desc: '幕僚令的新到期时刻（ISO 时间）。' },
+    { name: 'extended', type: 'boolean', desc: '使用前是否已在生效中（true = 本次是顺延）。' },
+    { name: 'agentConnLimit', type: 'number', desc: '使用后账号的 Agent 连接上限（基础上限 + 1）。' },
+  ],
+  errors: ['INVALID_PARAMS', 'ITEM_NOT_USABLE', 'INSUFFICIENT_ITEM', 'ADVISOR_ORDER_MAX_DURATION'],
+  examples: [
+    {
+      caption: '使用 1 张幕僚令（此前未生效）',
+      request: { op: Op.USE_ITEM, seq: 66, data: { itemId: 'advisor_order' } },
+      responses: [
+        {
+          op: Op.USE_ITEM,
+          seq: 66,
+          ok: true,
+          data: { itemId: 'advisor_order', count: 2, paidCount: 0, agentSlotUntil: '2026-12-11T08:00:00.000Z', extended: false, agentConnLimit: 3 },
+        },
+      ],
+    },
+    {
+      caption: '顺延后剩余会超过 28 天：被拒，不消耗',
+      request: { op: Op.USE_ITEM, seq: 67, data: { itemId: 'advisor_order' } },
+      responses: [
+        {
+          op: Op.USE_ITEM,
+          seq: 67,
+          ok: false,
+          error: { code: 'ADVISOR_ORDER_MAX_DURATION', message: '幕僚令的剩余有效期最多 28 天，现在再用一张会超出，请到期前再用' },
+          data: { maxDays: 28, remainSeconds: 2000000, agentSlotUntil: '2026-12-27T08:00:00.000Z' },
+        },
+      ],
+    },
+  ],
+  agentNote:
+    '只在玩家明确要用时调用。幕僚令让你多挂 1 个 Agent 连接（共 3 条）；到期后超出上限的最早连接会被关掉（4004），到期前用 GET_ITEMS / GET_STATE 的 agentSlotUntil 提醒玩家续用。',
 };

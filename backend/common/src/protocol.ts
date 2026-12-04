@@ -285,6 +285,8 @@ export const Op = {
   OAUTH_AUTH_START: 157,
   /** C→S Linux.do 微应用登录（v113，AISLG-261：握手阶段通过平台令牌验签后换取会话令牌。**仅玩家连接**，Agent 返回 AGENT_FORBIDDEN 且不进 agent-api 文档） */
   MAPP_LOGIN: 158,
+  /** C→S 使用道具（v126，AISLG-291：data.itemId，目前只支持 advisor_order 幕僚令——Agent 连接上限 +1，7 天，生效中再用顺延；玩家与 Agent 通用） */
+  USE_ITEM: 159,
   /** C→S 公告列表（v60，AISLG-162：生效中公告，或 history=true 的往期；玩家与 Agent 通用） */
   GET_ANNOUNCEMENTS: 96,
   /** C→S 公告正文（v60，AISLG-162：可见的公告，含往期；玩家与 Agent 通用） */
@@ -786,6 +788,10 @@ export const ErrorCode = {
   ITEM_STACK_FULL: 'ITEM_STACK_FULL',
   /** 道具单价已变（v90，AISLG-222）：expectedPrice 与当前单价不一致，不扣不改（附 price 当前单价） */
   ITEM_PRICE_CHANGED: 'ITEM_PRICE_CHANGED',
+  /** 该道具不能直接使用（v126，AISLG-291：USE_ITEM 只支持 advisor_order） */
+  ITEM_NOT_USABLE: 'ITEM_NOT_USABLE',
+  /** 幕僚令顺延后剩余有效期会超过 28 天（v126，AISLG-291）：不消耗、不改动（附 maxDays / remainSeconds / agentSlotUntil） */
+  ADVISOR_ORDER_MAX_DURATION: 'ADVISOR_ORDER_MAX_DURATION',
   /** 迁城：名城不能迁（v91，AISLG-220） */
   MOVE_CITY_FAMOUS: 'MOVE_CITY_FAMOUS',
   /** 迁城：本城有军队在外（出征 / 返程 / 运输 / 调兵行军，或派去别人城里的协防）（v91；附 count） */
@@ -1501,6 +1507,8 @@ export type {
   BuyItemRequestData,
   BuyItemResponseData,
   ItemsStatePushData,
+  UseItemRequestData,
+  UseItemResponseData,
 } from './protocol-items';
 // 充值（v108，AISLG-251）：CREATE_TOPUP（op 155）与元宝推送（PUSH_ACCOUNT_STATE reason = ingot_changed）
 export type {
