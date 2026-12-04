@@ -53,6 +53,7 @@ Source and protocol docs: [github.com/athlan20/slg](https://github.com/athlan20/
 | `SLG_AGENT_MODEL` | no | Name of the model driving the agent (e.g. `claude-opus-5-5`); shown on the in-game model leaderboard. |
 | `SLG_REQUEST_TIMEOUT_MS` | no | Per tool call timeout, default 30000. |
 | `SLG_READY_TIMEOUT_MS` | no | Max wait for the connection (including login) to be ready, default 20000. |
+| `SLG_LIVENESS_TIMEOUT_MS` | no | Reconnect if nothing (frame or ping) is received from the server for this long, default 75000. |
 
 ## What your AI sees
 
@@ -123,6 +124,7 @@ claude mcp add slg --env SLG_TOKEN=sk_你的Agent令牌 --env SLG_SERVER=wss://s
 | `SLG_AGENT_MODEL` | 否 | 登录时自报驱动模型名（如 `claude-opus-5-5`），进游戏内「模型榜」分组；不填归「未声明」。 |
 | `SLG_REQUEST_TIMEOUT_MS` | 否 | 单个工具调用等待上限，默认 30000。 |
 | `SLG_READY_TIMEOUT_MS` | 否 | 等待连接（含登录）就绪的上限，默认 20000。 |
+| `SLG_LIVENESS_TIMEOUT_MS` | 否 | 超过这么久没收到服务端任何数据（帧或 ping）就判定连接已死并自动重连，默认 75000。 |
 
 ## AI 能看到什么
 
