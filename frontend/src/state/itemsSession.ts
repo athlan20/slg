@@ -61,7 +61,7 @@ export function useItemsSession(clientRef: { current: ApiClient | null }, option
       if (res.ok) {
         const data = res.data as unknown as GetItemsResponseData;
         setCatalog(data.catalog);
-        applyItems({ items: data.items, paidCounts: data.paidCounts, gift: data.gift, ingot: data.ingot, agentSlotUntil: data.agentSlotUntil });
+        applyItems({ items: data.items, paidCounts: data.paidCounts, gift: data.gift, ingot: data.ingot, agentSlotUntil: data.agentSlotUntil, agentSlotCount: data.agentSlotCount, agentConnLimit: data.agentConnLimit });
         setError(null);
       } else {
         setError(itemErrorText(res.error?.code, res.error?.message));
@@ -151,8 +151,10 @@ export function useItemsSession(clientRef: { current: ApiClient | null }, option
             items: { [itemId]: data.count },
             paidCounts: { [itemId]: data.paidCount },
             agentSlotUntil: data.agentSlotUntil,
+            agentSlotCount: data.agentSlotCount,
+            agentConnLimit: data.agentConnLimit,
           });
-          setNotice(ITEM_COPY.advisorUsed(formatAdvisorUntil(data.agentSlotUntil), data.agentConnLimit, data.extended));
+          setNotice(ITEM_COPY.advisorUsed(formatAdvisorUntil(data.agentSlotUntil), data.agentSlotCount, data.agentConnLimit, data.extended));
           return;
         }
         setError(itemErrorText(res.error?.code, res.error?.message));

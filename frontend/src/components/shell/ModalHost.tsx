@@ -121,6 +121,8 @@ export function ModalHost(props: ModalHostProps) {
           gift={session.cityList.gift}
           ingot={session.cityList.ingot}
           agentSlotUntil={session.cityList.agentSlotUntil}
+          agentSlotCount={session.cityList.agentSlotCount}
+          agentConnLimit={session.cityList.agentConnLimit}
         />
       ) : null}
       {session.season.warning ? <SeasonWarningModal warning={session.season.warning} onConfirm={session.season.dismissWarning} /> : null}

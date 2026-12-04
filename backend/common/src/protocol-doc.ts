@@ -691,7 +691,7 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     action: '改用 LOGIN {token, asAgent: true}（token 为玩家提示词里的 sk_ 令牌）；令牌失效（SESSION_INVALID / close code 4003）时请玩家重新发一次新提示词。',
   },
   AGENT_CONN_LIMIT: {
-    desc: '（v124，AISLG-288）每个账号同时可挂的 Agent 连接有上限（默认 2 条，服务端可调整），超出时新登录会顶替最早的那条（close code 4004）。若同一账号 10 分钟内已顶替满 6 次（多个会自动重连的 Agent 在互相顶替），之后 10 分钟内 Agent 已满时新的 Agent 登录直接返回本错误码，不再顶替。网页（玩家）连接不计入本上限（另有每账号 1 条的限制，见 close code 4005）。',
+    desc: '（v124，AISLG-288）每个账号同时可挂的 Agent 连接有上限（默认 3 条，服务端可调整），超出时新登录会顶替最早的那条（close code 4004）。若同一账号 10 分钟内已顶替满 6 次（多个会自动重连的 Agent 在互相顶替），之后 10 分钟内 Agent 已满时新的 Agent 登录直接返回本错误码，不再顶替。网页（玩家）连接不计入本上限（另有每账号 1 条的限制，见 close code 4005）。',
     action: '不要自动重连：检查是不是同一个令牌开了超过上限的 Agent / MCP 实例，关掉多余的；确需替换时先停掉旧的，或等 10 分钟冷却结束再登录。',
   },
   PASSWORD_LOGIN_CLOSED: {
@@ -959,7 +959,7 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     action: '只对 advisor_order 调用 USE_ITEM；迁城令用 MOVE_CITY。',
   },
   ADVISOR_ORDER_MAX_DURATION: {
-    desc: '（v126，AISLG-291）幕僚令生效中再用一张，顺延后剩余有效期会超过 28 天，使用被拒；响应附 maxDays（28）、remainSeconds（当前剩余秒数）与 agentSlotUntil（当前到期时刻）。不消耗、不改动。',
+    desc: '（v126，AISLG-291；v127 改义）幕僚令额外条数已满（10 − 基础上限）且到期时刻已到使用时刻起 28 天的上限，再用一张不会有任何变化，使用被拒；响应附 maxDays（28）、remainSeconds（当前剩余秒数）、agentSlotUntil（当前到期时刻）与 agentSlotCount。不消耗、不改动。',
     action: '等剩余时间降到 21 天以内（即再用一张后不超过 28 天）再使用；不要反复重试。',
   },
   CODE_INVALID: {
@@ -1076,7 +1076,7 @@ export const CONNECTION_RULES: string[] = [
   'LOGOUT 吊销本连接登录所用的令牌并关闭连接（close code 1000）；使用同一令牌的其他连接在下次登录时会收到 SESSION_INVALID。',
   '服务端不补发断线期间错过的推送。重连后重新 LOGIN，再用 GET_STATE / GET_EVENTS / GET_AGENT_INFO 按需查询现状与历史。',
   '服务端主动断开的情形：登录超时（close code 4001）、服务端关闭（1001）、单帧超过 64KB（1009）、连接无响应（心跳超时，直接断开，客户端看到的一般是 1006）、玩家重置了 Agent 令牌（4003）、同账号 Agent 超额被顶替（4004）、同账号有新的网页登录（4005）。',
-  'Agent 连接上限（v124，AISLG-288）：每个账号同时可挂的 Agent 连接有上限（默认 2 条，服务端可调整；网页 / 玩家连接不计数）。使用道具幕僚令（USE_ITEM，v126）后 7 天内上限 +1（不叠加，到期时刻见 GET_STATE / GET_ITEMS 的 agentSlotUntil）；到期后在线 Agent 超出上限时，服务端 1 分钟内关掉登录最早的那条（同样是 close code 4004）。超出上限的那条 Agent 登录成功时，服务端关掉登录最早的那条 Agent 连接（close code 4004，reason "agent replaced"）。**收到 4004 不要自动重连**——那说明同一个令牌已有更新的 Agent 接管；自动重连会把别的 Agent 顶下去、互相顶替不停。同一账号 10 分钟内顶替满 6 次后进入 10 分钟冷却：冷却期内 Agent 已满时新的 Agent 登录返回 AGENT_CONN_LIMIT（不顶替），收到它同样不要自动重连。网页（玩家）连接（v125，AISLG-289）另算：每个账号同时只保留 1 条，新的网页登录成功时关掉其余网页连接（close code 4005，reason "player replaced"）。登录类型由 LOGIN 的 asAgent 自报，Agent 若声明 asAgent=false 也按网页计、会把玩家的网页顶下线——Agent 请始终用 asAgent=true。',
+  'Agent 连接上限（v124，AISLG-288）：每个账号同时可挂的 Agent 连接有上限（默认 3 条，服务端可调整；网页 / 玩家连接不计数）。使用道具幕僚令（USE_ITEM，v126；v127 改版）每张额外 +1 条并把所有额外连接统一延期 7 天（总数最多 10 条，到期时间最长使用时刻起 28 天；额外条数与统一到期时刻见 GET_STATE / GET_ITEMS 的 agentSlotCount / agentSlotUntil）；到期后在线 Agent 超出上限时，服务端 1 分钟内关掉登录最早的那条（同样是 close code 4004）。超出上限的那条 Agent 登录成功时，服务端关掉登录最早的那条 Agent 连接（close code 4004，reason "agent replaced"）。**收到 4004 不要自动重连**——那说明同一个令牌已有更新的 Agent 接管；自动重连会把别的 Agent 顶下去、互相顶替不停。同一账号 10 分钟内顶替满 6 次后进入 10 分钟冷却：冷却期内 Agent 已满时新的 Agent 登录返回 AGENT_CONN_LIMIT（不顶替），收到它同样不要自动重连。网页（玩家）连接（v125，AISLG-289）另算：每个账号同时只保留 1 条，新的网页登录成功时关掉其余网页连接（close code 4005，reason "player replaced"）。登录类型由 LOGIN 的 asAgent 自报，Agent 若声明 asAgent=false 也按网页计、会把玩家的网页顶下线——Agent 请始终用 asAgent=true。',
   '心跳（v123，AISLG-284）：服务端每 30 秒向每条连接发一次 WebSocket 协议层 Ping；收到 Pong 或该连接发来的任意一条消息都算存活，连续约 60 秒既没有 Pong 也没有任何消息的连接会被服务端断开。常见 WebSocket 库（浏览器、Node ws、Python websockets 等）会自动回 Pong，无需额外处理；若你的客户端不会自动回 Pong，请至少每 30 秒发一条请求（如 GET_SEASON）。断开后重连并重新 LOGIN 即可；Agent 仍应自行检测连接静默并断线重连。',
   '生产环境使用 wss://（TLS）连接；ws:// 仅限本地开发。',
 ];

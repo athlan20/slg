@@ -27,9 +27,12 @@ interface ItemsModalProps {
   ingot: number | null;
   /** 幕僚令生效到的时刻（ISO；null = 未生效） */
   agentSlotUntil: string | null;
+  /** 幕僚令额外条数与账号 Agent 连接上限（v127） */
+  agentSlotCount: number;
+  agentConnLimit: number | null;
 }
 
-export function ItemsModal({ session, topup, redeem, counts, paidCounts, gift, ingot, agentSlotUntil }: ItemsModalProps) {
+export function ItemsModal({ session, topup, redeem, counts, paidCounts, gift, ingot, agentSlotUntil, agentSlotCount, agentConnLimit }: ItemsModalProps) {
   const { ITEM_COPY } = useCopy();
   const catalog = session.catalog ?? [];
   const shop = catalog.filter((def) => def.shopPrice !== null || def.ingotPrice !== null);
@@ -79,7 +82,7 @@ export function ItemsModal({ session, topup, redeem, counts, paidCounts, gift, i
                   </div>
                   {def.id === 'advisor_order' && agentSlotUntil && new Date(agentSlotUntil).getTime() > Date.now() ? (
                     <span role="背包商店-背包行-幕僚令生效" className="shrink-0 text-[11.5px] text-st-online">
-                      {ITEM_COPY.advisorActive(formatAdvisorUntil(agentSlotUntil))}
+                      {ITEM_COPY.advisorActive(agentSlotCount, agentConnLimit, formatAdvisorUntil(agentSlotUntil))}
                     </span>
                   ) : null}
                   {paidOf(def.id) > 0 ? (

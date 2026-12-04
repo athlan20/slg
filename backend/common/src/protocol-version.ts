@@ -1163,5 +1163,12 @@
  *   可空列 agent_slot_until。GET_STATE、GET_ITEMS 与 PUSH_ACCOUNT_STATE（items_changed）新增 agentSlotUntil（ISO 时刻，未生效为 null）。
  *   到期后在线 Agent 超出上限时，API 在 1 分钟内关掉登录最早的那条（close code 4004，同 v124）。新错误码 ITEM_NOT_USABLE /
  *   ADVISOR_ORDER_MAX_DURATION。
+ *
+ * v127（幕僚令改版 + 默认 Agent 上限 3，AISLG-292；只加不改）：一、Agent 连接基础上限默认值由 2 条改为 3 条（库中无 agent_conn_limit 记录时）。
+ *   二、幕僚令（礼金 100 / 元宝 100）改为：每用一张额外 Agent 连接 +1 条，同时把所有额外连接统一延期 7 天（共用一个到期时刻，到期一起失效）；
+ *   Agent 连接总数最多 10 条（额外条数 ≤ 10 − 基础上限），到期时刻最长为使用时刻起 28 天；已过期时从 0 条、现在起算。
+ *   额外条数已满且到期时刻已到上限时返回 ADVISOR_ORDER_MAX_DURATION（不消耗；含义由“剩余超 28 天”改为“已无任何变化”）。accounts 新增
+ *   agent_slot_count（迁移把 v126 时仍生效的账号置 1，到期时刻不变）。USE_ITEM 响应与 GET_STATE / GET_ITEMS / PUSH_ACCOUNT_STATE（items_changed）
+ *   新增 agentSlotCount（生效中的额外条数）与 agentConnLimit（账号当前上限）。
  */
-export const PROTOCOL_VERSION = 126;
+export const PROTOCOL_VERSION = 127;

@@ -1,4 +1,4 @@
-// Agent 连接上限（v124，AISLG-288）：每账号最多 2 条 Agent 连接，超额踢登录最早的（4004），网页连接不计数；
+// Agent 连接上限（v124，AISLG-288）：每账号默认最多 3 条 Agent 连接（AISLG-292 起；原 2 条），超额踢登录最早的（4004），网页连接不计数；
 // 同账号 10 分钟内踢满 6 次后冷却 10 分钟，期间 Agent 已满时新的 Agent 登录返回 AGENT_CONN_LIMIT。
 // 网页连接（v125，AISLG-289）：每账号只留 1 条，新的顶掉旧的（4005）；Agent 令牌自报 asAgent=false 同样算网页。
 // 纯逻辑用例总是跑；走真实 LOGIN 的用例需要 TEST_DATABASE_URL（在其所指服务器上另建一次性数据库），否则跳过。
@@ -168,22 +168,23 @@ describe('Agent 连接上限：真实 LOGIN（需 TEST_DATABASE_URL）', { skip:
     }
   }
 
-  test('基础上限读 settings：无记录 / 不合法用默认 2，合法值生效；额外名额目前为 0', async () => {
+  test('基础上限读 settings：无记录 / 不合法用默认 3，合法值生效；没有幕僚令时额外名额为 0', async () => {
+    assert.equal(DEFAULT_AGENT_CONN_MAX, 3);
     const { accountId } = await makeAccount();
     await setLimitSetting(null);
     assert.equal(await baseAgentConnLimit(pool), DEFAULT_AGENT_CONN_MAX);
     await setLimitSetting(0);
     assert.equal(await baseAgentConnLimit(pool), DEFAULT_AGENT_CONN_MAX, '0 不合法，按默认');
-    await setLimitSetting('3');
+    await setLimitSetting('5');
     assert.equal(await baseAgentConnLimit(pool), DEFAULT_AGENT_CONN_MAX, '字符串不合法，按默认');
-    await setLimitSetting(3);
-    assert.equal(await baseAgentConnLimit(pool), 3);
-    assert.equal(await agentConnLimitFor(pool, accountId), 3, '实际上限 = 基础 + 额外（额外暂为 0）');
+    await setLimitSetting(5);
+    assert.equal(await baseAgentConnLimit(pool), 5);
+    assert.equal(await agentConnLimitFor(pool, accountId), 5, '实际上限 = 基础 + 额外（没有幕僚令，额外为 0）');
     await setLimitSetting(null);
   });
 
-  test('上限调成 3：3 个 Agent 都在线，第 4 个顶掉最早的', async () => {
-    await setLimitSetting(3);
+  test('默认上限 3：3 个 Agent 都在线，第 4 个顶掉最早的', async () => {
+    await setLimitSetting(null);
     const { token } = await makeAccount();
     const ctx: HandlerContext = { pool, registry: new ConnectionRegistry(), passwordDisabledHosts: new Set() };
     const conns: FakeConn[] = [];
@@ -201,7 +202,8 @@ describe('Agent 连接上限：真实 LOGIN（需 TEST_DATABASE_URL）', { skip:
     await setLimitSetting(null);
   });
 
-  test('第 3 个 Agent 顶掉最早的（4004）；网页连接不计数、不被踢，记 agent_disconnected', async () => {
+  test('上限调成 2：第 3 个 Agent 顶掉最早的（4004）；网页连接不计数、不被踢，记 agent_disconnected', async () => {
+    await setLimitSetting(2);
     const { accountId, token } = await makeAccount();
     const ctx: HandlerContext = { pool, registry: new ConnectionRegistry(), passwordDisabledHosts: new Set() };
     const session = await issueSessionToken(pool, accountId);
@@ -233,9 +235,11 @@ describe('Agent 连接上限：真实 LOGIN（需 TEST_DATABASE_URL）', { skip:
     assert.equal(afterRows.rows[0].n, before.rows[0].n + 1, '被顶替按正常断线记 agent_disconnected');
     assert.equal(ctx.registry.agentConnections(accountId).length, 2);
     assert.equal(ctx.registry.connectionsOf(accountId).length, 3);
+    await setLimitSetting(null);
   });
 
   test('互踢满 6 次后冷却：Agent 已满时新登录返回 AGENT_CONN_LIMIT，不踢人', async () => {
+    await setLimitSetting(2);
     const { accountId, token } = await makeAccount();
     const ctx: HandlerContext = { pool, registry: new ConnectionRegistry(), passwordDisabledHosts: new Set() };
     const all: FakeConn[] = [];
@@ -259,6 +263,7 @@ describe('Agent 连接上限：真实 LOGIN（需 TEST_DATABASE_URL）', { skip:
     const session = await issueSessionToken(pool, accountId);
     const web = await login(ctx, { token: session.token, asAgent: false });
     assert.ok(web.frame.ok);
+    await setLimitSetting(null);
   });
 
   test('网页每账号只留 1 条：第 2 次网页登录顶掉第 1 条（4005），Agent 不受影响', async () => {
