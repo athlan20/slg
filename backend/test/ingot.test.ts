@@ -419,7 +419,7 @@ describe('元宝（需 TEST_DATABASE_URL）', { skip: dbUrl ? false : '未设置
       [
         ['city_order', 30, 30],
         ['city_order_adv', 50, 50],
-        ['advisor_order', 200, 200],
+        ['advisor_order', 100, 100],
       ],
     );
   });
@@ -449,7 +449,7 @@ describe('元宝（需 TEST_DATABASE_URL）', { skip: dbUrl ? false : '未设置
       [
         ['city_order', 30, 30],
         ['city_order_adv', 50, 50],
-        ['advisor_order', 200, 200],
+        ['advisor_order', 100, 100],
       ],
     );
 

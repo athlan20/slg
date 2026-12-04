@@ -11,6 +11,7 @@ import {
   BUY_COUNT_MAX,
   BUY_COUNT_MIN,
   ITEM_DEFS,
+  effectiveExtraSlots,
   isItemCurrency,
   isItemId,
   itemDef,
@@ -20,7 +21,8 @@ import {
 import { grantItem, grantPaidItem, loadItems, loadPaidCounts, lockItemStack } from '../../common/src/items-db';
 import { loadGift, spendGift } from '../../common/src/gift-db';
 import { loadIngot, spendIngot } from '../../common/src/ingot-db';
-import { loadAgentSlotUntil } from '../../common/src/advisor-order-db';
+import { loadAgentSlot } from '../../common/src/advisor-order-db';
+import { baseAgentConnLimit } from './agent-conn-limit';
 import { insertEvent } from '../../common/src/events';
 import type { ItemDefView, GetItemsResponseData, BuyItemResponseData, ItemsStatePushData } from '../../common/src/protocol';
 import { respondError, respondOk } from './frames';
@@ -42,6 +44,17 @@ export function itemCatalogView(): ItemDefView[] {
   }));
 }
 
+/** 幕僚令状态（v127，AISLG-292）：到期时刻、生效中的额外条数（按基础上限截断）与账号当前 Agent 连接上限；未生效为 null / 0 / 基础上限 */
+export async function agentSlotView(
+  ctx: HandlerContext,
+  accountId: string,
+): Promise<{ agentSlotUntil: string | null; agentSlotCount: number; agentConnLimit: number }> {
+  const base = await baseAgentConnLimit(ctx.pool);
+  const slot = await loadAgentSlot(ctx.pool, accountId);
+  const extra = effectiveExtraSlots(slot.count, slot.until, new Date(), base);
+  return { agentSlotUntil: extra > 0 ? (slot.until as Date).toISOString() : null, agentSlotCount: extra, agentConnLimit: base + extra };
+}
+
 /** 向账号的其他在线连接推送背包与两种货币余额（快照在调用前已提交；发起连接用 except 排除，它的直接响应里已带） */
 export async function pushItemsState(ctx: HandlerContext, accountId: string, except?: ConnInfo): Promise<void> {
   const data: ItemsStatePushData = {
@@ -50,7 +63,7 @@ export async function pushItemsState(ctx: HandlerContext, accountId: string, exc
     paidCounts: await loadPaidCounts(ctx.pool, accountId),
     gift: await loadGift(ctx.pool, accountId),
     ingot: await loadIngot(ctx.pool, accountId),
-    agentSlotUntil: (await loadAgentSlotUntil(ctx.pool, accountId))?.toISOString() ?? null,
+    ...(await agentSlotView(ctx, accountId)),
   };
   ctx.registry.broadcast(accountId, { op: Op.PUSH_ACCOUNT_STATE, push: true, data: data as unknown as Record<string, unknown> }, except);
 }
@@ -64,7 +77,7 @@ export async function handleGetItems(ctx: HandlerContext, conn: ConnInfo, op: nu
     catalog: itemCatalogView(),
     gift: await loadGift(ctx.pool, accountId),
     ingot: await loadIngot(ctx.pool, accountId),
-    agentSlotUntil: (await loadAgentSlotUntil(ctx.pool, accountId))?.toISOString() ?? null,
+    ...(await agentSlotView(ctx, accountId)),
   };
   respondOk(ctx.registry, conn, op, seq, data as unknown as Record<string, unknown>);
 }

@@ -6,7 +6,7 @@
 // 运行（在 backend/ 下）：
 //   npx tsx --env-file=.env scripts/set-agent-conn-limit.ts          # 查看当前值
 //   npx tsx --env-file=.env scripts/set-agent-conn-limit.ts 3        # 改为每账号 3 条
-//   npx tsx --env-file=.env scripts/set-agent-conn-limit.ts default  # 删除记录，恢复默认 2
+//   npx tsx --env-file=.env scripts/set-agent-conn-limit.ts default  # 删除记录，恢复默认 3
 
 import { createPool } from '../common/src/db';
 import {

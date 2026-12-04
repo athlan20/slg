@@ -31,8 +31,12 @@ export interface GetItemsResponseData {
   gift: number;
   /** 元宝余额（v108） */
   ingot: number;
-  /** 幕僚令生效到的时刻（ISO，v126 AISLG-291）；null = 未生效 */
+  /** 幕僚令生效到的时刻（ISO，v126 AISLG-291；所有额外连接共用）；null = 未生效 */
   agentSlotUntil: string | null;
+  /** 幕僚令生效中的额外 Agent 连接条数（v127 AISLG-292；未生效 0） */
+  agentSlotCount: number;
+  /** 账号当前的 Agent 连接上限（v127） */
+  agentConnLimit: number;
 }
 
 export interface BuyItemRequestData {
@@ -64,8 +68,13 @@ export interface ItemsStatePushData {
   items: ItemCounts;
   paidCounts: ItemCounts;
   gift: number;
-  ingot: number;  /** 幕僚令生效到的时刻（v126，AISLG-291）；null = 未生效 */
+  ingot: number;
+  /** 幕僚令生效到的时刻（v126，AISLG-291）；null = 未生效 */
   agentSlotUntil: string | null;
+  /** 幕僚令生效中的额外 Agent 连接条数（v127） */
+  agentSlotCount: number;
+  /** 账号当前的 Agent 连接上限（v127） */
+  agentConnLimit: number;
 }
 
 /** USE_ITEM（op 159，v126 AISLG-291）响应 */
@@ -74,6 +83,8 @@ export interface UseItemResponseData {
   count: number;
   paidCount: number;
   agentSlotUntil: string;
+  /** 使用后的额外 Agent 连接条数（v127） */
+  agentSlotCount: number;
   /** 使用前已在生效中（true = 顺延） */
   extended: boolean;
   /** 使用后的 Agent 连接上限 */

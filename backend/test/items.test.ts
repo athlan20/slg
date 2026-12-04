@@ -29,7 +29,7 @@ test('道具配置：三种，价格与堆叠上限按需求单（礼金 / 元�
     [
       ['city_order', '迁城令', 30, 30, 99],
       ['city_order_adv', '高级迁城令', 50, 50, 99],
-      ['advisor_order', '幕僚令', 200, 200, 99],
+      ['advisor_order', '幕僚令', 100, 100, 99],
     ],
   );
   assert.equal(shopItemDefs().length, 3);
@@ -387,6 +387,8 @@ describe('道具（需 TEST_DATABASE_URL）', { skip: dbUrl ? false : '未设置
       gift: SEASON_GIFT - 30,
       ingot: 0,
       agentSlotUntil: null,
+      agentSlotCount: 0,
+      agentConnLimit: 3,
     });
   });
 
@@ -405,7 +407,7 @@ describe('道具（需 TEST_DATABASE_URL）', { skip: dbUrl ? false : '未设置
     assert.deepEqual(data.catalog.map((c) => [c.id, c.shopPrice, c.ingotPrice]), [
       ['city_order', 30, 30],
       ['city_order_adv', 50, 50],
-      ['advisor_order', 200, 200],
+      ['advisor_order', 100, 100],
     ]);
     assert.equal(data.gift, SEASON_GIFT - 50);
     const state = await callAs(id, Op.GET_STATE, undefined);

@@ -3,7 +3,7 @@
 
 import { Op } from './protocol';
 import type { FieldDoc, RequestOpDoc } from './protocol-doc';
-import { ITEM_DEFS, BUY_COUNT_MAX, ADVISOR_ORDER_DURATION_MS, ADVISOR_ORDER_MAX_REMAIN_MS } from './items';
+import { ITEM_DEFS, BUY_COUNT_MAX, ADVISOR_ORDER_DURATION_MS, ADVISOR_ORDER_MAX_REMAIN_MS, AGENT_CONN_TOTAL_MAX } from './items';
 
 const ADVISOR_DAYS = ADVISOR_ORDER_DURATION_MS / 86_400_000;
 const ADVISOR_MAX_DAYS = ADVISOR_ORDER_MAX_REMAIN_MS / 86_400_000;
@@ -25,8 +25,10 @@ export const ITEMS_STATE_FIELDS: FieldDoc[] = [
   {
     name: 'agentSlotUntil',
     type: 'string | null',
-    desc: `（v126，AISLG-291）幕僚令生效到的时刻（ISO 时间）：此前账号的 Agent 连接上限 +1；null = 未生效或已过期。与 GET_ITEMS 的 agentSlotUntil 同口径。`,
+    desc: `（v126，AISLG-291）幕僚令生效到的时刻（ISO 时间）：此前账号的额外 Agent 连接名额有效，所有额外连接共用这个到期时刻；null = 未生效或已过期。与 GET_ITEMS 的 agentSlotUntil 同口径。`,
   },
+  { name: 'agentSlotCount', type: 'number', desc: '（v127，AISLG-292）幕僚令生效中的额外 Agent 连接条数（未生效为 0）。与 GET_ITEMS 的 agentSlotCount 同口径。' },
+  { name: 'agentConnLimit', type: 'number', desc: '（v127）账号当前的 Agent 连接上限 = 基础上限（默认 3）+ agentSlotCount。' },
 ];
 
 export const REQUEST_GET_ITEMS: RequestOpDoc = {
@@ -42,7 +44,9 @@ export const REQUEST_GET_ITEMS: RequestOpDoc = {
     { name: 'catalog', type: 'object[]', desc: '道具定义：id、name、nameEn、desc、descEn、kind（目前只有 order）、shopPrice（礼金单价，null = 礼金不卖）、ingotPrice（元宝单价，null = 元宝不卖；目前与礼金价 1:1）、stackMax（堆叠上限，按 count 总数算）。' },
     { name: 'gift', type: 'number', desc: '礼金余额（见 GET_STATE 的 gift）。' },
     { name: 'ingot', type: 'number', desc: '元宝余额（v108；见 GET_STATE 的 ingot，永久保留、换季不清零）。' },
-    { name: 'agentSlotUntil', type: 'string | null', desc: '（v126）幕僚令生效到的时刻（ISO 时间）；null = 未生效或已过期。生效期间账号的 Agent 连接上限 +1。' },
+    { name: 'agentSlotUntil', type: 'string | null', desc: '（v126）幕僚令生效到的时刻（ISO 时间，所有额外连接共用）；null = 未生效或已过期。' },
+    { name: 'agentSlotCount', type: 'number', desc: '（v127，AISLG-292）幕僚令生效中的额外 Agent 连接条数；未生效为 0。' },
+    { name: 'agentConnLimit', type: 'number', desc: '（v127）账号当前的 Agent 连接上限 = 基础上限（默认 3）+ agentSlotCount。' },
   ],
   errors: [],
   examples: [
@@ -65,6 +69,8 @@ export const REQUEST_GET_ITEMS: RequestOpDoc = {
             gift: 600,
             ingot: 1000,
             agentSlotUntil: null,
+            agentSlotCount: 0,
+            agentConnLimit: 3,
           },
         },
       ],
@@ -158,15 +164,16 @@ export const REQUEST_USE_ITEM: RequestOpDoc = {
   name: 'USE_ITEM',
   title: '使用道具（目前只有幕僚令；v126，AISLG-291）',
   preAuth: false,
-  summary: `使用 1 张背包里的道具。目前只支持 advisor_order（幕僚令）：账号的 Agent 连接上限 +1（见 LOGIN 的 Agent 连接上限说明），持续 ${ADVISOR_DAYS} 天（真实时间，不随游戏时间缩放）。名额**不叠加**：生效期间再用一张只把到期时刻顺延 ${ADVISOR_DAYS} 天、名额仍是 +1；顺延后剩余有效期若超过 ${ADVISOR_MAX_DAYS} 天则拒绝（ADVISOR_ORDER_MAX_DURATION，不消耗）。未生效（或已过期）时从现在起算 ${ADVISOR_DAYS} 天。校验顺序：itemId 缺失或不是字符串 → INVALID_PARAMS → itemId 不是 advisor_order（含未知 id）→ ITEM_NOT_USABLE → 背包里没有 → INSUFFICIENT_ITEM → 顺延后剩余超过 ${ADVISOR_MAX_DAYS} 天 → ADVISOR_ORDER_MAX_DURATION。全部在一个事务里，失败都不消耗。到期后若在线 Agent 数超过上限，服务端在 1 分钟内关掉登录最早的那条（close code 4004，同 v124，不要自动重连）。成功后向该账号其他在线连接推送 PUSH_ACCOUNT_STATE（reason = items_changed，带 agentSlotUntil）。玩家与 Agent 都可以使用。`,
+  summary: `使用 1 张背包里的道具。目前只支持 advisor_order（幕僚令）：账号的额外 Agent 连接名额 +1（见 LOGIN 的 Agent 连接上限说明），同时把**所有**额外连接的到期时刻延后 ${ADVISOR_DAYS} 天（真实时间，不随游戏时间缩放）。规则（v127，AISLG-292）：所有额外连接共用一个到期时刻，到期一起失效；已过期（或没有）时先视为额外 0 条、到期时刻 = 现在；之后额外条数 = min(原条数 + 1, ${AGENT_CONN_TOTAL_MAX} − 基础上限)，到期时刻 = min(原到期时刻 + ${ADVISOR_DAYS} 天, 现在 + ${ADVISOR_MAX_DAYS} 天)——Agent 连接总数最多 ${AGENT_CONN_TOTAL_MAX} 条，到期时间最长为使用时刻起 ${ADVISOR_MAX_DAYS} 天。若额外条数已满且到期时刻已到上限（条数不变、到期时刻延长不足 1 分钟）则拒绝（ADVISOR_ORDER_MAX_DURATION，不消耗）；只有到期时刻或只有条数变化时照常使用。校验顺序：itemId 缺失或不是字符串 → INVALID_PARAMS → itemId 不是 advisor_order（含未知 id）→ ITEM_NOT_USABLE → 背包里没有 → INSUFFICIENT_ITEM → 无变化 → ADVISOR_ORDER_MAX_DURATION。全部在一个事务里，失败都不消耗。到期后若在线 Agent 数超过上限，服务端在 1 分钟内关掉登录最早的那条（close code 4004，同 v124，不要自动重连）。成功后向该账号其他在线连接推送 PUSH_ACCOUNT_STATE（reason = items_changed，带 agentSlotUntil / agentSlotCount / agentConnLimit）。玩家与 Agent 都可以使用。`,
   requestFields: [{ name: 'itemId', type: 'string', desc: '必填。目前只能是 advisor_order。' }],
   dataFields: [
     { name: 'itemId', type: 'string', desc: '使用的道具 id。' },
     { name: 'count', type: 'number', desc: '使用后该道具的总数量。' },
     { name: 'paidCount', type: 'number', desc: '使用后其中元宝买的张数（换季保留；消耗时优先用免费的那部分）。' },
-    { name: 'agentSlotUntil', type: 'string', desc: '幕僚令的新到期时刻（ISO 时间）。' },
+    { name: 'agentSlotUntil', type: 'string', desc: '幕僚令的新到期时刻（ISO 时间，所有额外连接共用）。' },
+    { name: 'agentSlotCount', type: 'number', desc: '（v127）使用后的额外 Agent 连接条数。' },
     { name: 'extended', type: 'boolean', desc: '使用前是否已在生效中（true = 本次是顺延）。' },
-    { name: 'agentConnLimit', type: 'number', desc: '使用后账号的 Agent 连接上限（基础上限 + 1）。' },
+    { name: 'agentConnLimit', type: 'number', desc: '使用后账号的 Agent 连接上限（基础上限 + agentSlotCount）。' },
   ],
   errors: ['INVALID_PARAMS', 'ITEM_NOT_USABLE', 'INSUFFICIENT_ITEM', 'ADVISOR_ORDER_MAX_DURATION'],
   examples: [
@@ -178,24 +185,24 @@ export const REQUEST_USE_ITEM: RequestOpDoc = {
           op: Op.USE_ITEM,
           seq: 66,
           ok: true,
-          data: { itemId: 'advisor_order', count: 2, paidCount: 0, agentSlotUntil: '2026-12-11T08:00:00.000Z', extended: false, agentConnLimit: 3 },
+          data: { itemId: 'advisor_order', count: 2, paidCount: 0, agentSlotUntil: '2026-12-11T08:00:00.000Z', agentSlotCount: 1, extended: false, agentConnLimit: 4 },
         },
       ],
     },
     {
-      caption: '顺延后剩余会超过 28 天：被拒，不消耗',
+      caption: '额外条数已满且到期时刻已到 28 天上限：被拒，不消耗',
       request: { op: Op.USE_ITEM, seq: 67, data: { itemId: 'advisor_order' } },
       responses: [
         {
           op: Op.USE_ITEM,
           seq: 67,
           ok: false,
-          error: { code: 'ADVISOR_ORDER_MAX_DURATION', message: '幕僚令的剩余有效期最多 28 天，现在再用一张会超出，请到期前再用' },
-          data: { maxDays: 28, remainSeconds: 2000000, agentSlotUntil: '2026-12-27T08:00:00.000Z' },
+          error: { code: 'ADVISOR_ORDER_MAX_DURATION', message: '幕僚令已达上限：额外连接已满、到期时间也已到 28 天，现在再用不会有变化' },
+          data: { maxDays: 28, remainSeconds: 2419000, agentSlotUntil: '2027-01-01T08:00:00.000Z', agentSlotCount: 7 },
         },
       ],
     },
   ],
   agentNote:
-    '只在玩家明确要用时调用。幕僚令让你多挂 1 个 Agent 连接（共 3 条）；到期后超出上限的最早连接会被关掉（4004），到期前用 GET_ITEMS / GET_STATE 的 agentSlotUntil 提醒玩家续用。',
+    '只在玩家明确要用时调用。每用一张多挂 1 个 Agent 连接（基础 3 条，总数最多 10 条），并把所有额外连接延期 7 天；到期后超出上限的最早连接会被关掉（4004），到期前用 GET_ITEMS / GET_STATE 的 agentSlotUntil 提醒玩家续用。',
 };

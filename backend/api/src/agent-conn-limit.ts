@@ -6,16 +6,17 @@
 // 计数只在 API 进程内存里，重启清零。
 //
 // 基础上限存 settings 表（key='agent_conn_limit'，value {"max": n}），运维用
-// scripts/set-agent-conn-limit.ts 修改，进程缓存 TTL 10s 内生效、无需重启；库中无记录用默认 2。
-// 账号额外名额（extraAgentConnSlots）来自幕僚令（AISLG-291，v126）：accounts.agent_slot_until 未过期时 +1，不叠加；
+// scripts/set-agent-conn-limit.ts 修改，进程缓存 TTL 10s 内生效、无需重启；库中无记录用默认 3。
+// 账号额外名额（extraAgentConnSlots）来自幕僚令（AISLG-291，v126）：accounts.agent_slot_count 条（统一到期 agent_slot_until，未过期才算；总数封顶 10，AISLG-292）；
 // 到期后超额的在线 Agent 由 kickExpiredExtraAgents（API 进程周期任务）关掉最早的（4004）。
 
 import type pg from 'pg';
 import type { ConnInfo, ConnectionRegistry } from './connections';
-import { loadAgentSlotUntil } from '../../common/src/advisor-order-db';
+import { loadAgentSlot } from '../../common/src/advisor-order-db';
+import { effectiveExtraSlots } from '../../common/src/items';
 
 /** 库中无记录 / 读取失败时的基础上限 */
-export const DEFAULT_AGENT_CONN_MAX = 2;
+export const DEFAULT_AGENT_CONN_MAX = 3;
 /** 基础上限允许的范围（脚本与读取两侧同一口径，防手滑写成 0 或很大的数） */
 export const AGENT_CONN_MAX_RANGE = { min: 1, max: 20 } as const;
 export const AGENT_CONN_LIMIT_SETTINGS_KEY = 'agent_conn_limit';
@@ -57,15 +58,17 @@ export function setAgentConnLimitCache(max: number | null): void {
   cachedAt = max === null ? 0 : Date.now();
 }
 
-/** 账号额外的 Agent 连接名额：幕僚令生效中（agent_slot_until > now()）为 1，否则 0（AISLG-291；不叠加） */
-export async function extraAgentConnSlots(pool: pg.Pool, accountId: string): Promise<number> {
-  return (await loadAgentSlotUntil(pool, accountId)) ? 1 : 0;
+/** 账号额外的 Agent 连接名额：未过期时 min(count, 10 − 基础上限)，否则 0（AISLG-292） */
+export async function extraAgentConnSlots(pool: pg.Pool, accountId: string, base?: number): Promise<number> {
+  const baseLimit = base ?? (await baseAgentConnLimit(pool));
+  const slot = await loadAgentSlot(pool, accountId);
+  return effectiveExtraSlots(slot.count, slot.until, new Date(), baseLimit);
 }
 
 /** 账号当前的 Agent 连接上限 = 基础上限 + 额外名额 */
 export async function agentConnLimitFor(pool: pg.Pool, accountId: string): Promise<number> {
-  const [base, extra] = await Promise.all([baseAgentConnLimit(pool), extraAgentConnSlots(pool, accountId)]);
-  return base + Math.max(0, Math.floor(extra));
+  const base = await baseAgentConnLimit(pool);
+  return base + (await extraAgentConnSlots(pool, accountId, base));
 }
 
 /** 仍计入上限的 Agent 连接：已被顶替、等待关闭的不算 */
