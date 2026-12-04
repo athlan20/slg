@@ -218,6 +218,8 @@ export const ERROR_MESSAGES: Record<ErrorCodeType, string> = {
   INSUFFICIENT_ITEM: '道具数量不足',
   ITEM_STACK_FULL: '该道具已达堆叠上限，不能再买这么多',
   ITEM_PRICE_CHANGED: '道具单价已变化，请刷新后重新确认',
+  ITEM_NOT_USABLE: '这个道具不能直接使用',
+  ADVISOR_ORDER_MAX_DURATION: '幕僚令的剩余有效期最多 28 天，现在再用一张会超出，请到期前再用',
   MOVE_CITY_FAMOUS: '名城不能迁移',
   MOVE_CITY_ARMY_OUTSIDE: '本城有部队在外，不能迁移',
   MOVE_CITY_HAS_ALLY_FORCE: '本城有盟友驻军协防，请先请对方召回后再迁移',

@@ -3,6 +3,19 @@
 
 import type { EventView, ErrorCode } from './protocol';
 import { getCopy } from '../i18n/bundle';
+import { getLang } from '../i18n/lang';
+
+/** 幕僚令到期时刻的显示文字（v126，AISLG-291）：与战场时间一致按东八区、精确到分钟 */
+export function formatAdvisorUntil(iso: string): string {
+  return new Date(iso).toLocaleString(getLang() === 'en' ? 'en-US' : 'zh-CN', {
+    timeZone: 'Asia/Shanghai',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
 
 function itemName(itemId: unknown): string {
   const { names } = getCopy().ITEM_COPY;
@@ -42,6 +55,10 @@ export function itemErrorText(code: ErrorCode | undefined, message: string | und
       return errors.ITEM_STACK_FULL;
     case 'ITEM_PRICE_CHANGED':
       return errors.ITEM_PRICE_CHANGED;
+    case 'ITEM_NOT_USABLE':
+      return errors.ITEM_NOT_USABLE;
+    case 'ADVISOR_ORDER_MAX_DURATION':
+      return errors.ADVISOR_ORDER_MAX_DURATION;
     default:
       return message || errors.fallback;
   }

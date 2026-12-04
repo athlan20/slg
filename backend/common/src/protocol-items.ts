@@ -31,6 +31,8 @@ export interface GetItemsResponseData {
   gift: number;
   /** 元宝余额（v108，AISLG-251；永久保留、换季不清零） */
   ingot: number;
+  /** 幕僚令生效到的时刻（ISO；v126，AISLG-291）；null = 未生效或已过期 */
+  agentSlotUntil: string | null;
 }
 
 /** BUY_ITEM（op 149）请求 */
@@ -74,4 +76,27 @@ export interface ItemsStatePushData {
   gift: number;
   /** 元宝余额（v108，AISLG-251） */
   ingot: number;
+  /** 幕僚令生效到的时刻（v126，AISLG-291）；null = 未生效或已过期 */
+  agentSlotUntil: string | null;
+}
+
+/** USE_ITEM（op 159，v126 AISLG-291）请求 */
+export interface UseItemRequestData {
+  /** 目前只支持 advisor_order */
+  itemId: ItemId;
+}
+
+/** USE_ITEM（op 159）响应 */
+export interface UseItemResponseData {
+  itemId: ItemId;
+  /** 使用后该道具的总数量 */
+  count: number;
+  /** 使用后其中元宝买的张数 */
+  paidCount: number;
+  /** 幕僚令的新到期时刻（ISO） */
+  agentSlotUntil: string;
+  /** 使用前是否已在生效中（true = 顺延） */
+  extended: boolean;
+  /** 使用后的 Agent 连接上限（基础上限 + 1） */
+  agentConnLimit: number;
 }

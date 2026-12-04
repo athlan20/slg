@@ -4,8 +4,16 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import type { ApiClient } from '../api/client';
-import { Op, type BuyItemResponseData, type GetItemsResponseData, type ItemCurrency, type ItemDefView, type ItemId } from '../api/protocol';
-import { itemErrorText } from '../api/itemText';
+import {
+  Op,
+  type BuyItemResponseData,
+  type GetItemsResponseData,
+  type ItemCurrency,
+  type ItemDefView,
+  type ItemId,
+  type UseItemResponseData,
+} from '../api/protocol';
+import { formatAdvisorUntil, itemErrorText } from '../api/itemText';
 import { getCopy } from '../i18n/bundle';
 import type { CityList } from './useCityList';
 
@@ -27,6 +35,8 @@ export interface ItemsSession {
   closePanel: () => void;
   refresh: () => Promise<void>;
   buy: (itemId: ItemId, count: number, expectedPrice: number, currency: ItemCurrency) => Promise<void>;
+  /** 使用一张道具（v126，AISLG-291：目前只有幕僚令） */
+  use: (itemId: ItemId) => Promise<void>;
   clear: () => void;
 }
 
@@ -51,7 +61,7 @@ export function useItemsSession(clientRef: { current: ApiClient | null }, option
       if (res.ok) {
         const data = res.data as unknown as GetItemsResponseData;
         setCatalog(data.catalog);
-        applyItems({ items: data.items, paidCounts: data.paidCounts, gift: data.gift, ingot: data.ingot });
+        applyItems({ items: data.items, paidCounts: data.paidCounts, gift: data.gift, ingot: data.ingot, agentSlotUntil: data.agentSlotUntil });
         setError(null);
       } else {
         setError(itemErrorText(res.error?.code, res.error?.message));
@@ -122,6 +132,40 @@ export function useItemsSession(clientRef: { current: ApiClient | null }, option
     [clientRef, applyItems, refresh],
   );
 
+  const use = useCallback(
+    async (itemId: ItemId) => {
+      const { ITEM_COPY } = getCopy();
+      const client = clientRef.current;
+      if (!client?.connected) {
+        setError(ITEM_COPY.errors.fallback);
+        return;
+      }
+      setBusy(true);
+      setError(null);
+      setNotice(null);
+      try {
+        const res = await client.request(Op.USE_ITEM, { itemId });
+        if (res.ok) {
+          const data = res.data as unknown as UseItemResponseData;
+          applyItems({
+            items: { [itemId]: data.count },
+            paidCounts: { [itemId]: data.paidCount },
+            agentSlotUntil: data.agentSlotUntil,
+          });
+          setNotice(ITEM_COPY.advisorUsed(formatAdvisorUntil(data.agentSlotUntil), data.agentConnLimit, data.extended));
+          return;
+        }
+        setError(itemErrorText(res.error?.code, res.error?.message));
+        await refresh();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : ITEM_COPY.errors.fallback);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [clientRef, applyItems, refresh],
+  );
+
   const clear = useCallback(() => {
     setOpen(false);
     setTab('bag');
@@ -131,7 +175,7 @@ export function useItemsSession(clientRef: { current: ApiClient | null }, option
   }, []);
 
   return useMemo(
-    () => ({ open, tab, setTab, catalog, loading, error, notice, busy, openPanel, closePanel, refresh, buy, clear }),
-    [open, tab, catalog, loading, error, notice, busy, openPanel, closePanel, refresh, buy, clear],
+    () => ({ open, tab, setTab, catalog, loading, error, notice, busy, openPanel, closePanel, refresh, buy, use, clear }),
+    [open, tab, catalog, loading, error, notice, busy, openPanel, closePanel, refresh, buy, use, clear],
   );
 }

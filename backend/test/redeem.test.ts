@@ -184,7 +184,7 @@ describe('兑换码（需 TEST_DATABASE_URL）', { skip: dbUrl ? false : '未设
     }
     assert.deepEqual(result.rewards, { ingot: 500, items: [{ itemId: 'city_order', count: 2 }] });
     assert.equal(result.ingot, 500);
-    assert.deepEqual(result.items, { city_order: 2, city_order_adv: 0 });
+    assert.deepEqual(result.items, { city_order: 2, city_order_adv: 0, advisor_order: 0 });
     assert.equal(await loadIngot(pool, id), 500);
     assert.equal((await loadItems(pool, id)).city_order, 2);
     // 福利道具只加 count，不加 paid_count（换季会清空）
@@ -446,7 +446,7 @@ describe('兑换码（需 TEST_DATABASE_URL）', { skip: dbUrl ? false : '未设
     assert.equal(playerFrame.ok, true);
     assert.deepEqual(playerFrame.data?.rewards, { ingot: 7, items: [{ itemId: 'city_order_adv', count: 1 }] });
     assert.equal(playerFrame.data?.ingot, 7);
-    assert.deepEqual(playerFrame.data?.items, { city_order: 0, city_order_adv: 1 });
+    assert.deepEqual(playerFrame.data?.items, { city_order: 0, city_order_adv: 1, advisor_order: 0 });
     // Agent 会话（role = agent）同样可以兑换
     const agentFrame = await callAs(agent, Op.REDEEM_CODE, { code: codes[1] }, 'agent');
     assert.equal(agentFrame.ok, true);

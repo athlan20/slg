@@ -23,6 +23,7 @@ import { createGithubService, sweepGithubOauth } from './handlers-github';
 import { createGithubClient } from './github';
 import { initBannedWordFilter } from './chat-words';
 import { startActiveHeartbeat } from './active-heartbeat';
+import { startExtraSlotSweeper } from './agent-conn-limit';
 import { startWsHeartbeat } from './ws-heartbeat';
 import {
   githubSiteFor,
@@ -146,6 +147,8 @@ async function main(): Promise<void> {
   const activeHeartbeat = startActiveHeartbeat(ctx);
   // WS 存活巡检（AISLG-284）：30 秒一轮，两轮无响应的连接 terminate
   const wsHeartbeat = startWsHeartbeat();
+  // 幕僚令到期踢人（AISLG-291）：20 秒一轮，只在内存里找在线 Agent 超过基础上限的账号才查库
+  const extraSlotSweeper = startExtraSlotSweeper(pool, registry);
 
   // Google 一键登录（v44）：没配 GOOGLE_CLIENT_ID 时整体关闭，GOOGLE_LOGIN 返回 GOOGLE_UNAVAILABLE
   const googleConfig = readGoogleConfig();
@@ -326,6 +329,7 @@ async function main(): Promise<void> {
     app.log.info(`received ${signal}, shutting down`);
     clearInterval(wxSweeper);
     clearInterval(activeHeartbeat);
+    clearInterval(extraSlotSweeper);
     wsHeartbeat.stop();
     stopProbe.stop();
     stopLoopLag();

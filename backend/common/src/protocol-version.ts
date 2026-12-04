@@ -1156,5 +1156,12 @@
  * v125（网页连接只留 1 条，AISLG-289；只加不改）：每个账号同时只保留 1 条网页（玩家，asAgent=false 登录的）连接，
  *   新的网页登录成功后，服务端关掉同账号其余网页连接（close code 4005，reason 'player replaced'），Agent 连接不受影响。
  *   登录类型由客户端自报，用 Agent 令牌但声明 asAgent=false 也按网页计——会顶掉玩家自己的网页。被顶替的一方不要自动重连。
+ *
+ * v126（幕僚令，AISLG-291；只加不改）：新增道具 advisor_order「幕僚令」（礼金 200 / 元宝 200，堆叠上限 99）与通用使用道具协议
+ *   USE_ITEM（op 159，data.itemId，目前只支持 advisor_order，其他 id 返回 ITEM_NOT_USABLE）。使用后账号的 Agent 连接上限 +1，持续 7 天
+ *   （真实时间）；名额不叠加，生效中再用顺延 7 天，顺延后剩余超过 28 天返回 ADVISOR_ORDER_MAX_DURATION（不消耗）。accounts 新增
+ *   可空列 agent_slot_until。GET_STATE、GET_ITEMS 与 PUSH_ACCOUNT_STATE（items_changed）新增 agentSlotUntil（ISO 时刻，未生效为 null）。
+ *   到期后在线 Agent 超出上限时，API 在 1 分钟内关掉登录最早的那条（close code 4004，同 v124）。新错误码 ITEM_NOT_USABLE /
+ *   ADVISOR_ORDER_MAX_DURATION。
  */
-export const PROTOCOL_VERSION = 125;
+export const PROTOCOL_VERSION = 126;

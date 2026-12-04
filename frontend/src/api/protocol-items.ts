@@ -2,7 +2,7 @@
 // 推送复用 PUSH_ACCOUNT_STATE（reason = items_changed）。与后端 backend/common/src/protocol-items.ts 同构；
 // 道具文案取 copy-items.ts，这里只放数据形状。
 
-export type ItemId = 'city_order' | 'city_order_adv';
+export type ItemId = 'city_order' | 'city_order_adv' | 'advisor_order';
 
 /** 付款货币（v108，AISLG-251）：礼金（缺省，换季清零）或元宝（永久，买的道具换季保留） */
 export type ItemCurrency = 'gift' | 'ingot';
@@ -31,6 +31,8 @@ export interface GetItemsResponseData {
   gift: number;
   /** 元宝余额（v108） */
   ingot: number;
+  /** 幕僚令生效到的时刻（ISO，v126 AISLG-291）；null = 未生效 */
+  agentSlotUntil: string | null;
 }
 
 export interface BuyItemRequestData {
@@ -62,5 +64,18 @@ export interface ItemsStatePushData {
   items: ItemCounts;
   paidCounts: ItemCounts;
   gift: number;
-  ingot: number;
+  ingot: number;  /** 幕僚令生效到的时刻（v126，AISLG-291）；null = 未生效 */
+  agentSlotUntil: string | null;
+}
+
+/** USE_ITEM（op 159，v126 AISLG-291）响应 */
+export interface UseItemResponseData {
+  itemId: ItemId;
+  count: number;
+  paidCount: number;
+  agentSlotUntil: string;
+  /** 使用前已在生效中（true = 顺延） */
+  extended: boolean;
+  /** 使用后的 Agent 连接上限 */
+  agentConnLimit: number;
 }

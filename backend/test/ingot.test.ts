@@ -145,7 +145,7 @@ describe('元宝（需 TEST_DATABASE_URL）', { skip: dbUrl ? false : '未设置
     assert.equal(columns.rowCount, 2);
     const id = await newAccount('migrate-default');
     assert.equal(await loadIngot(pool, id), 0);
-    assert.deepEqual(await loadPaidCounts(pool, id), { city_order: 0, city_order_adv: 0 });
+    assert.deepEqual(await loadPaidCounts(pool, id), { city_order: 0, city_order_adv: 0, advisor_order: 0 });
   });
 
   test('user_items.paid_count 的 CHECK：paid_count 不能超过 count、不能为负', async () => {
@@ -346,7 +346,7 @@ describe('元宝（需 TEST_DATABASE_URL）', { skip: dbUrl ? false : '未设置
     await givePaid(id, 'city_order_adv', 2);
     const result = await inTx((client) => consumeItem(client, id, 'city_order_adv', 3, 'move_city'));
     assert.equal(result.ok, false);
-    assert.deepEqual(await loadPaidCounts(pool, id), { city_order: 0, city_order_adv: 2 });
+    assert.deepEqual(await loadPaidCounts(pool, id), { city_order: 0, city_order_adv: 2, advisor_order: 0 });
   });
 
   // ---- 换季与重置 ----
@@ -363,8 +363,8 @@ describe('元宝（需 TEST_DATABASE_URL）', { skip: dbUrl ? false : '未设置
     const outcome = await runSeasonReset(pool);
     assert.equal(outcome.status, 'reset');
     const counts = await loadItems(pool, id);
-    assert.deepEqual(counts, { city_order: 3, city_order_adv: 1 });
-    assert.deepEqual(await loadPaidCounts(pool, id), { city_order: 3, city_order_adv: 1 });
+    assert.deepEqual(counts, { city_order: 3, city_order_adv: 1, advisor_order: 0 });
+    assert.deepEqual(await loadPaidCounts(pool, id), { city_order: 3, city_order_adv: 1, advisor_order: 0 });
     assert.equal(await loadGift(pool, id), 0, '换季后礼金由赛季进入逻辑重新发放（此处账号尚未进入新赛季）');
     assert.equal(await loadIngot(pool, id), 700, '元宝换季不清零');
     const joined = await enterCurrentSeason(pool, id);
@@ -404,8 +404,8 @@ describe('元宝（需 TEST_DATABASE_URL）', { skip: dbUrl ? false : '未设置
     assert.equal(state.ok, true, JSON.stringify(state));
     const data = state.data as { ingot: number; paidCounts: Record<string, number>; items: Record<string, number> };
     assert.equal(data.ingot, 300);
-    assert.deepEqual(data.paidCounts, { city_order: 2, city_order_adv: 0 });
-    assert.deepEqual(data.items, { city_order: 2, city_order_adv: 0 });
+    assert.deepEqual(data.paidCounts, { city_order: 2, city_order_adv: 0, advisor_order: 0 });
+    assert.deepEqual(data.items, { city_order: 2, city_order_adv: 0, advisor_order: 0 });
     const items = await callAs(id, Op.GET_ITEMS);
     const itemsData = items.data as {
       ingot: number;
@@ -419,6 +419,7 @@ describe('元宝（需 TEST_DATABASE_URL）', { skip: dbUrl ? false : '未设置
       [
         ['city_order', 30, 30],
         ['city_order_adv', 50, 50],
+        ['advisor_order', 200, 200],
       ],
     );
   });
@@ -448,6 +449,7 @@ describe('元宝（需 TEST_DATABASE_URL）', { skip: dbUrl ? false : '未设置
       [
         ['city_order', 30, 30],
         ['city_order_adv', 50, 50],
+        ['advisor_order', 200, 200],
       ],
     );
 
@@ -460,7 +462,7 @@ describe('元宝（需 TEST_DATABASE_URL）', { skip: dbUrl ? false : '未设置
     assert.deepEqual(staleIngot.data, { price: 50, currency: 'ingot' }, '返回当前元宝单价');
     assert.equal(await loadGift(pool, id), SEASON_GIFT, '礼金不变');
     assert.equal(await loadIngot(pool, id), 100, '元宝不变');
-    assert.deepEqual(await loadItems(pool, id), { city_order: 0, city_order_adv: 0 }, '不加道具');
+    assert.deepEqual(await loadItems(pool, id), { city_order: 0, city_order_adv: 0, advisor_order: 0 }, '不加道具');
 
     // 三、礼金买一张迁城令扣 30
     const byGift = await buy(id, { itemId: 'city_order', count: 1, expectedPrice: 30 });
@@ -480,6 +482,6 @@ describe('元宝（需 TEST_DATABASE_URL）', { skip: dbUrl ? false : '未设置
     );
     assert.equal(await loadIngot(pool, id), 50);
     assert.equal(await loadGift(pool, id), SEASON_GIFT - 30, '元宝付款不动礼金');
-    assert.deepEqual(await loadItems(pool, id), { city_order: 1, city_order_adv: 1 });
+    assert.deepEqual(await loadItems(pool, id), { city_order: 1, city_order_adv: 1, advisor_order: 0 });
   });
 });

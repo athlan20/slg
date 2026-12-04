@@ -10,10 +10,12 @@ export const ITEM_COPY_EN = {
   names: {
     city_order: 'City Move Order',
     city_order_adv: 'Advanced City Move Order',
+    advisor_order: 'Advisor Order',
   },
   descs: {
     city_order: 'Uses 1 order to relocate the city once to a random spot.',
     city_order_adv: 'Uses 1 order to relocate the city once to chosen coordinates.',
+    advisor_order: 'For 7 days after use, the Agent connection limit is +1 (does not stack; using another while active extends it by 7 days, up to 28 days remaining).',
   },
   owned: (count: number) => `Owned ${count}`,
   paidKept: (count: number) => `${count} kept across seasons`,
@@ -31,6 +33,10 @@ export const ITEM_COPY_EN = {
   reasonFull: 'Stack limit reached',
   reasonGift: 'Not enough gift credits',
   reasonIngot: 'Not enough ingots. You can top up first.',
+  use: 'Use',
+  advisorActive: (until: string) => `Advisor Order active until ${until}`,
+  advisorUsed: (until: string, limit: number, extended: boolean) =>
+    `${extended ? 'Extended' : 'Activated'}: Advisor Order active until ${until}, Agent connection limit ${limit}`,
   seasonNote: 'Items bought with gift credits are cleared at each season change; items bought with ingots are kept',
   priceChanged: (price: number, currency: 'gift' | 'ingot') =>
     `The price is now ${price} ${currency === 'ingot' ? 'ingots' : 'gift credits'}. Please confirm again.`,
@@ -45,6 +51,8 @@ export const ITEM_COPY_EN = {
     INSUFFICIENT_ITEM: 'Not enough of this item',
     ITEM_STACK_FULL: 'This item is at its stack limit. Lower the quantity.',
     ITEM_PRICE_CHANGED: 'The price has changed. Refresh and confirm again.',
+    ITEM_NOT_USABLE: 'This item cannot be used directly.',
+    ADVISOR_ORDER_MAX_DURATION: 'An Advisor Order can have at most 28 days remaining; using another now would exceed that. Use it closer to expiry.',
     fallback: 'Something went wrong. Please try again later.',
   },
   event: {

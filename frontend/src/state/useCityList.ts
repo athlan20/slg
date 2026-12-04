@@ -27,6 +27,8 @@ export interface ItemsUpdate {
   paidCounts?: Partial<ItemCounts>;
   gift?: number;
   ingot?: number;
+  /** 幕僚令到期时刻（ISO；null = 未生效）；缺省不改 */
+  agentSlotUntil?: string | null;
 }
 
 export interface CityList {
@@ -42,6 +44,8 @@ export interface CityList {
   paidCounts: ItemCounts | null;
   /** 元宝余额（v108，AISLG-251；永久保留，未拉到为 null） */
   ingot: number | null;
+  /** 幕僚令生效到的时刻（v126，AISLG-291；ISO，null = 未生效 / 未拉到） */
+  agentSlotUntil: string | null;
   /** 城池迁移视图（v91，AISLG-220；GET_STATE 的 moveCity，未拉到为 null） */
   moveCity: MoveCityView | null;
   /** 今日掠夺次数（野地与 NPC 城合计）与下一次的收益倍数（v118，AISLG-270；v122 AISLG-275 起共用计数；GET_STATE 的 plunderDaily，未拉到为 null） */
@@ -66,6 +70,7 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
   const [items, setItems] = useState<ItemCounts | null>(null);
   const [paidCounts, setPaidCounts] = useState<ItemCounts | null>(null);
   const [ingot, setIngot] = useState<number | null>(null);
+  const [agentSlotUntil, setAgentSlotUntil] = useState<string | null>(null);
   const [moveCity, setMoveCity] = useState<MoveCityView | null>(null);
   const [plunderDaily, setPlunderDaily] = useState<PlunderDailyView | null>(null);
   const [activeCityId, setActive] = useState<string | null>(null);
@@ -101,6 +106,9 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
     if (typeof data?.ingot === 'number') {
       setIngot(data.ingot);
     }
+    if (data && 'agentSlotUntil' in data) {
+      setAgentSlotUntil(typeof data.agentSlotUntil === 'string' ? data.agentSlotUntil : null);
+    }
     const move = data?.moveCity as MoveCityView | undefined;
     if (move && Array.isArray(move.cities)) {
       setMoveCity(move);
@@ -127,6 +135,9 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
     if (typeof update.ingot === 'number') {
       setIngot(update.ingot);
     }
+    if (update.agentSlotUntil !== undefined) {
+      setAgentSlotUntil(update.agentSlotUntil);
+    }
     if (typeof update.gift === 'number') {
       const balance = update.gift;
       // 每季额度来自 GET_STATE（giftSeasonGrant）；还没拉到时不凭空造数
@@ -143,6 +154,7 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
     setItems(null);
     setPaidCounts(null);
     setIngot(null);
+    setAgentSlotUntil(null);
     setMoveCity(null);
     setPlunderDaily(null);
     setActive(null);
@@ -170,6 +182,7 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
     items,
     paidCounts,
     ingot,
+    agentSlotUntil,
     moveCity,
     plunderDaily,
     activeCityId,

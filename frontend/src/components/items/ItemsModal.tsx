@@ -5,6 +5,7 @@
  */
 
 import { useCopy } from '../../i18n/bundle';
+import { formatAdvisorUntil } from '../../api/itemText';
 import type { ItemCounts, ItemDefView, ItemId } from '../../api/protocol';
 import type { ItemsSession, ItemsTab } from '../../state/itemsSession';
 import type { RedeemSession } from '../../state/redeemSession';
@@ -24,9 +25,11 @@ interface ItemsModalProps {
   paidCounts: ItemCounts | null;
   gift: GiftView | null;
   ingot: number | null;
+  /** 幕僚令生效到的时刻（ISO；null = 未生效） */
+  agentSlotUntil: string | null;
 }
 
-export function ItemsModal({ session, topup, redeem, counts, paidCounts, gift, ingot }: ItemsModalProps) {
+export function ItemsModal({ session, topup, redeem, counts, paidCounts, gift, ingot, agentSlotUntil }: ItemsModalProps) {
   const { ITEM_COPY } = useCopy();
   const catalog = session.catalog ?? [];
   const shop = catalog.filter((def) => def.shopPrice !== null || def.ingotPrice !== null);
@@ -74,6 +77,11 @@ export function ItemsModal({ session, topup, redeem, counts, paidCounts, gift, i
                     <b className="block truncate text-[13px]">{ITEM_COPY.names[def.id]}</b>
                     <small className="block truncate text-[11.5px] text-dim">{ITEM_COPY.descs[def.id]}</small>
                   </div>
+                  {def.id === 'advisor_order' && agentSlotUntil && new Date(agentSlotUntil).getTime() > Date.now() ? (
+                    <span role="背包商店-背包行-幕僚令生效" className="shrink-0 text-[11.5px] text-st-online">
+                      {ITEM_COPY.advisorActive(formatAdvisorUntil(agentSlotUntil))}
+                    </span>
+                  ) : null}
                   {paidOf(def.id) > 0 ? (
                     <span role="item-paid-count" className="shrink-0 text-[11.5px] text-accent">
                       {ITEM_COPY.paidKept(paidOf(def.id))}
@@ -82,6 +90,17 @@ export function ItemsModal({ session, topup, redeem, counts, paidCounts, gift, i
                   <span role="背包商店-背包行-数量" className="shrink-0 font-mono text-[13px] tabular-nums">
                     ×{ownedOf(def.id)}
                   </span>
+                  {def.id === 'advisor_order' ? (
+                    <button
+                      type="button"
+                      role="背包商店-背包行-使用"
+                      disabled={session.busy || ownedOf(def.id) <= 0}
+                      onClick={() => void session.use(def.id)}
+                      className="shrink-0 cursor-pointer rounded border border-accent-dim bg-accent-soft px-2.5 py-1 text-[12px] text-accent disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      {ITEM_COPY.use}
+                    </button>
+                  ) : null}
                 </div>
               )}
             />
