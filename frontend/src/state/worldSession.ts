@@ -230,6 +230,7 @@ export function useWorldSession(deps: WorldSessionDeps): WorldSession {
           setWindow(data);
           originRef.current = { x: data.x, y: data.y };
         }
+        // 非 ok（含按账号限速的 RATE_LIMITED，AISLG-295）：静默忽略本次刷新，不弹错误
       } catch {
         // 网络异常：保留当前窗口，下次动作 / 推送重试
       } finally {

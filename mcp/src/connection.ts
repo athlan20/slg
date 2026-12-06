@@ -315,7 +315,16 @@ export class SlgConnection {
         return;
       }
       const error = frame.error as FrameError | undefined;
-      pending.resolve({ ok: false, error: { code: error?.code ?? 'UNKNOWN', message: error?.message ?? '未知错误' } });
+      const code = error?.code ?? 'UNKNOWN';
+      let message = error?.message ?? '未知错误';
+      // AISLG-295：RATE_LIMITED 当普通错误返回（不重连不重试），把 retryAfterMs 带进信息让 Agent 按它等待
+      if (code === 'RATE_LIMITED' && frame.data && typeof frame.data === 'object') {
+        const retryAfterMs = (frame.data as Record<string, unknown>).retryAfterMs;
+        if (typeof retryAfterMs === 'number') {
+          message = `${message}（retryAfterMs=${retryAfterMs}：请等待这么久再发，不要立刻重试）`;
+        }
+      }
+      pending.resolve({ ok: false, error: { code, message } });
     }
   }
 

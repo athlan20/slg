@@ -6,6 +6,7 @@
 import { diagEnabled, diagLog } from '../../common/src/diag-log';
 import { flushLoopStats } from './loop-monitor';
 import { requestTiming } from './request-timing';
+import { rateLimiter } from './rate-limit';
 
 export const REQUEST_STATS_INTERVAL_MS = 5 * 60_000;
 export const REQUEST_STATS_TOP = 10;
@@ -64,6 +65,11 @@ export function flushRequestStats(source: RequestStats = stats): boolean {
   const timing = requestTiming.drain();
   if (timing) {
     diagLog('req-stats', `latency window=${minutes}m ${timing}`);
+  }
+  // AISLG-295：被拒次数前 10（账号:角色:op）
+  const rejected = rateLimiter.drainRejects();
+  if (rejected) {
+    diagLog('req-stats', `ratelimit window=${minutes}m ${rejected}`);
   }
   return true;
 }
