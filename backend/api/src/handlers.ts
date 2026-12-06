@@ -4,6 +4,7 @@
 // - 城池操作的校验在事务内加行锁后按最新状态重新校验（玩家 / Agent 同时提交按先后生效）。
 
 import { recordRequest } from './request-stats';
+import { runTimed } from './request-timing';
 import pg from 'pg';
 import {
   Op,
@@ -199,7 +200,7 @@ export async function handleMessage(ctx: HandlerContext, conn: ConnInfo, raw: st
       }
       cityId = owned;
     }
-    await runWithCity(cityId, () => dispatchOp(ctx, conn, op, seq, data));
+    await runTimed(op, conn.accountId, ctx.pool, () => runWithCity(cityId, () => dispatchOp(ctx, conn, op, seq, data)));
   } catch (err) {
     console.error('handleMessage error op=%d:', op, err);
     respondError(ctx.registry, conn, op, seq, 'INTERNAL');

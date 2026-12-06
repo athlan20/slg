@@ -252,7 +252,8 @@ API 与 Worker 的诊断日志（AISLG-173）统一为 `<ISO 时间戳> [前缀]
 | `[db-pool]` | 池状态：空闲时每 30 秒一行；有请求排队时每 5 秒一行，直到恢复（`state=recovered` 一行）；拿连接失败（含拿连接超时）时 `connect-failed` 附一次快照 | 池名 `pool=`（`slg-api` / `slg-api-maint` / `slg-worker` / `slg-worker-maint`）；`total` 连接数、`idle` 空闲数、`waiting` 排队数；`holding_over_10s` 仍被占用超过 10 秒的连接数，`top=[pid held sql]` 列出最久的前 3 条 |
 | `[db-conn]` | 池新建连接（`new`，带后端进程号 `pid`）；池移除连接（`removed`，带存活时长 `lived`）；连接上的错误（`error`，带错误码 `code`） | 用来看连接是否频繁重建、是否被对端断开，以及断开的错误码（如 `ECONNRESET`） |
 | `[db-hold]` | 连接借出超过 5 秒才归还 | `ms` 占用时长，`pid`，`sql` 最后一条语句的前 200 字符（只记文本，不记参数）。谁占着连接不放，看这里 |
-| `[req-stats]` | 每 5 分钟两行（AISLG-282）：`top_ops`（按 op 请求数前 10，`op=次数`）与 `top_accounts`（按 accountId 前 10，未登录记 `anon`），输出后清零；窗口内无请求不输出 | `total` 为窗口内请求总数。用来定位把连接池打满的高频 op / 账号 |
+| `[req-stats]` | 每 5 分钟两行（AISLG-282）：`top_ops`（按 op 请求数前 10，`op=次数`）与 `top_accounts`（按 accountId 前 10，未登录记 `anon`），输出后清零；窗口内无请求不输出。AISLG-293 起窗口内有请求时追加第三行 `latency`：按总耗时 p95 排前 10 的 op，每项 `op:n=次数,p50,p95,max,wait_p95`（毫秒；`wait_p95` 为等池连接耗时的 p95，每 op 最多 2000 个样本，超出蓄水池抽样） | `total` 为窗口内请求总数。用来定位把连接池打满的高频 op / 账号 |
+| `[slow-req]` | AISLG-293：单个 WS 请求总耗时 >= `SLOW_REQ_MS`（默认 3000，非法值回落默认）时立即一行 warn | 字段 `op` `account` `total_ms` `pool_wait_ms`（累计等池连接）`checkouts`（借连接次数）及当时池的 `pool_total` `pool_idle` `pool_waiting`。`pool_wait_ms` 接近 `total_ms` = 时间花在排队等连接；差很多 = 花在等锁或执行 |
 | `[db-slow]` | 语句超过 2 秒（`slow`）；语句超时（`statement_timeout`，错误码 57014）；客户端读超时（`read_timeout`，即 `Query read timeout`） | `ms` 耗时，`sql` 语句前 200 字符。超时类单独标出，不论耗时多少 |
 | `[db-probe]` | 独立于连接池的探针连接，每 15 秒执行一次 `SELECT 1`（3 秒超时）。正常每 5 分钟一行 `ok … heartbeat`；`slow` 耗时超过 500ms；`failed` 失败；`recovered` 恢复 | `ms` 耗时；`reason` 错误分类（错误码、`pool_timeout`、`read_timeout` 等）；`consecutive` 连续失败次数；`down_s` 恢复时的中断秒数。判断数据库链路本身是否在抖，看这里 |
 | `[loop-lag]` | 进程的事件循环卡顿超过 500ms（API 与 Worker 都有） | `max_ms` 卡顿时长。出现即说明进程自身被阻塞，与数据库无关 |

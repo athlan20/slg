@@ -6,6 +6,7 @@ import fastify from 'fastify';
 import websocketPlugin from '@fastify/websocket';
 import type { WebSocket } from 'ws';
 import { createPool, ensureSchema, readDbConfig } from '../../common/src/db';
+import { diagEnabled } from '../../common/src/diag-log';
 import { ensureWorld } from '../../common/src/world-db';
 import { seedArenaNpcs } from '../../common/src/arena-db';
 import { getTimeScale, refreshTimeScale, timeScaleStale } from '../../common/src/time-scale';
@@ -14,6 +15,7 @@ import { factionConfigStale, refreshFactionEnabled } from '../../common/src/fact
 import { registerCors } from './cors';
 import { readApiPoolMax } from './pool-config';
 import { startRequestStatsReporter } from './request-stats';
+import { instrumentPool } from './request-timing';
 import { handleMessage, handleConnectionClosed, type HandlerContext } from './handlers';
 import { createWxService, sweepWxTickets } from './handlers-wechat';
 import { createWechatClient, readWechatConfig } from './wechat';
@@ -75,6 +77,9 @@ async function main(): Promise<void> {
   const { host, port, database } = readDbConfig();
   console.log(`slg-api connecting to PostgreSQL ${host}:${port}/${database} ...`);
   const pool = createPool('slg-api', readApiPoolMax());
+  if (diagEnabled()) {
+    instrumentPool(pool); // AISLG-293：计量请求等池连接耗时
+  }
   // 启动迁移与世界生成可能跑十几秒的整表语句，走维护池（超时放宽），运行期请求仍走上面的 pool
   const maintenancePool = createPool('slg-api-maint', 2, { maintenance: true });
   await ensureSchema(maintenancePool);
