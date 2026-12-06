@@ -4,6 +4,7 @@
 // 需要对应人时用 accountId 回查账号表即可。未登录连接（LOGIN 等）按 'anon' 记。
 
 import { diagEnabled, diagLog } from '../../common/src/diag-log';
+import { requestTiming } from './request-timing';
 
 export const REQUEST_STATS_INTERVAL_MS = 5 * 60_000;
 export const REQUEST_STATS_TOP = 10;
@@ -58,6 +59,11 @@ export function flushRequestStats(source: RequestStats = stats): boolean {
   const minutes = REQUEST_STATS_INTERVAL_MS / 60_000;
   diagLog('req-stats', `top_ops window=${minutes}m total=${drained.total} ${drained.ops}`);
   diagLog('req-stats', `top_accounts window=${minutes}m total=${drained.total} ${drained.accounts}`);
+  // AISLG-293：按 p95 排前 10 的 op 耗时（毫秒），wait_p95 = 等池连接耗时的 p95
+  const timing = requestTiming.drain();
+  if (timing) {
+    diagLog('req-stats', `latency window=${minutes}m ${timing}`);
+  }
   return true;
 }
 

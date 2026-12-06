@@ -4,6 +4,7 @@
 // - 城池操作的校验在事务内加行锁后按最新状态重新校验（玩家 / Agent 同时提交按先后生效）。
 
 import { recordRequest } from './request-stats';
+import { runTimed } from './request-timing';
 import pg from 'pg';
 import {
   Op,
@@ -184,26 +185,38 @@ export async function handleMessage(ctx: HandlerContext, conn: ConnInfo, raw: st
   }
 
   try {
-    // v65（AISLG-134）：换季维护态下拒绝游戏类协议（维护态缓存约 2 秒，见 maintenance-gate.ts）
-    if (!MAINTENANCE_EXEMPT_OPS.has(op) && (await maintenanceActive(ctx.pool))) {
-      respondMaintenance(ctx, conn, op, seq);
-      return;
-    }
-    // v24（AISLG-58）：城池类协议可选带 cityId（缺省 = 主城）；归属校验失败按参数错误拒绝
-    let cityId: string | undefined;
-    if (CITY_SCOPED_OPS.has(op) && data?.cityId !== undefined && data?.cityId !== null) {
-      const owned = typeof data.cityId === 'string' ? await ownCityId(ctx, conn.accountId as string, data.cityId) : null;
-      if (owned === null) {
-        respondError(ctx.registry, conn, op, seq, 'INVALID_PARAMS');
-        return;
-      }
-      cityId = owned;
-    }
-    await runWithCity(cityId, () => dispatchOp(ctx, conn, op, seq, data));
+    // AISLG-293：计时覆盖维护检查、cityId 校验与分发，前置查询的等池时间也计入
+    await runTimed(op, conn.accountId, ctx.pool, () => routeOp(ctx, conn, op, seq, data));
   } catch (err) {
     console.error('handleMessage error op=%d:', op, err);
     respondError(ctx.registry, conn, op, seq, 'INTERNAL');
   }
+}
+
+/** 维护态拦截 → cityId 归属校验 → 分发 */
+async function routeOp(
+  ctx: HandlerContext,
+  conn: ConnInfo,
+  op: number,
+  seq: number | undefined,
+  data: Record<string, unknown> | undefined,
+): Promise<void> {
+  // v65（AISLG-134）：换季维护态下拒绝游戏类协议（维护态缓存约 2 秒，见 maintenance-gate.ts）
+  if (!MAINTENANCE_EXEMPT_OPS.has(op) && (await maintenanceActive(ctx.pool))) {
+    respondMaintenance(ctx, conn, op, seq);
+    return;
+  }
+  // v24（AISLG-58）：城池类协议可选带 cityId（缺省 = 主城）；归属校验失败按参数错误拒绝
+  let cityId: string | undefined;
+  if (CITY_SCOPED_OPS.has(op) && data?.cityId !== undefined && data?.cityId !== null) {
+    const owned = typeof data.cityId === 'string' ? await ownCityId(ctx, conn.accountId as string, data.cityId) : null;
+    if (owned === null) {
+      respondError(ctx.registry, conn, op, seq, 'INVALID_PARAMS');
+      return;
+    }
+    cityId = owned;
+  }
+  await runWithCity(cityId, () => dispatchOp(ctx, conn, op, seq, data));
 }
 
 /** 校验 cityId 属于该账号（格式非法或非本账号的城返回 null） */
