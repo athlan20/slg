@@ -4,6 +4,7 @@
 // 需要对应人时用 accountId 回查账号表即可。未登录连接（LOGIN 等）按 'anon' 记。
 
 import { diagEnabled, diagLog } from '../../common/src/diag-log';
+import { flushLoopStats } from './loop-monitor';
 import { requestTiming } from './request-timing';
 
 export const REQUEST_STATS_INTERVAL_MS = 5 * 60_000;
@@ -72,7 +73,10 @@ export function startRequestStatsReporter(): NodeJS.Timeout | undefined {
   if (!diagEnabled()) {
     return undefined;
   }
-  const timer = setInterval(() => flushRequestStats(), REQUEST_STATS_INTERVAL_MS);
+  const timer = setInterval(() => {
+    flushRequestStats();
+    flushLoopStats(); // AISLG-294
+  }, REQUEST_STATS_INTERVAL_MS);
   timer.unref();
   return timer;
 }
