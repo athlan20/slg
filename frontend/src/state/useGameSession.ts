@@ -327,6 +327,8 @@ export function useGameSession(): GameSession {
   const backoffRef = useRef(new ReconnectBackoff());
   const reconnectingNowRef = useRef(false);
   const syncTimerRef = useRef<number | null>(null);
+  // v128（AISLG-295）：GET_STATE 被限速时只挂一次延后重拉，避免战斗推送密集时城池面板停在旧状态
+  const stateRetryTimerRef = useRef<number | null>(null);
   const aliveRef = useRef(true);
   // GitHub 授权回跳的绑定 / 失败结果（v45）：登录成功后作为本地事件补显（见 tokenLogin）
   const oauthNoticeRef = useRef<string | null>(null);
@@ -357,6 +359,10 @@ export function useGameSession(): GameSession {
     if (syncTimerRef.current !== null) {
       window.clearTimeout(syncTimerRef.current);
       syncTimerRef.current = null;
+    }
+    if (stateRetryTimerRef.current !== null) {
+      window.clearTimeout(stateRetryTimerRef.current);
+      stateRetryTimerRef.current = null;
     }
   }, []);
 
@@ -466,6 +472,18 @@ export function useGameSession(): GameSession {
         if (res.ok && view) {
           setCity(view);
           applyCityList(res.data);
+        } else if (res.error?.code === 'RATE_LIMITED' && stateRetryTimerRef.current === null) {
+          const wait = field<number>(res.data, 'retryAfterMs') ?? 2000;
+          stateRetryTimerRef.current = window.setTimeout(() => {
+            stateRetryTimerRef.current = null;
+            void client.request(Op.GET_STATE).then((again) => {
+              const fresh = field<CityView>(again.data, 'city');
+              if (again.ok && fresh && aliveRef.current) {
+                setCity(fresh);
+                applyCityList(again.data);
+              }
+            });
+          }, wait);
         }
       })(),
       (async () => {
