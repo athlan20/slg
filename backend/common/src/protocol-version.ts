@@ -1170,5 +1170,9 @@
  *   额外条数已满且到期时刻已到上限时返回 ADVISOR_ORDER_MAX_DURATION（不消耗；含义由“剩余超 28 天”改为“已无任何变化”）。accounts 新增
  *   agent_slot_count（迁移把 v126 时仍生效的账号置 1，到期时刻不变）。USE_ITEM 响应与 GET_STATE / GET_ITEMS / PUSH_ACCOUNT_STATE（items_changed）
  *   新增 agentSlotCount（生效中的额外条数）与 agentConnLimit（账号当前上限）。
+ *
+ * v128（按账号限速，AISLG-295；只加不改）：API 对每个账号的高频查询按 60 秒滑动窗口限次，同账号所有连接合并计数、Agent 与网页分开计：
+ *   Agent 每分钟 GET_STATE 12 / GET_WORLD_MAP 12 / GET_TILE 30、全部协议合计 120；网页 30 / 60 / 60、合计 300。LOGIN / LOGOUT / 登录前协议不计数。
+ *   超限返回 RATE_LIMITED 并附 data.retryAfterMs（窗口内最早一次请求过期的剩余毫秒，向上取整到 100ms），被拒请求不进入业务处理。
  */
-export const PROTOCOL_VERSION = 127;
+export const PROTOCOL_VERSION = 128;
