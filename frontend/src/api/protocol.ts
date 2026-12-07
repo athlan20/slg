@@ -948,7 +948,6 @@ export {
   WAREHOUSE_PROTECTION_SPLIT,
   PLUNDER_COOLDOWN_HOURS,
   PLUNDER_DAILY_FULL_LIMIT,
-  PLUNDER_DAILY_HALF_LIMIT,
   type PlunderDailyView,
 } from './protocol-plunder';
 

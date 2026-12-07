@@ -140,6 +140,7 @@ export const PROTOCOL_CHANGELOG: readonly ProtocolChange[] = [
   { version: 127, summary: '幕僚令改版与默认 Agent 上限 3（AISLG-292，只加不改）：一、Agent 连接基础上限默认由 2 条改为 3 条。二、幕僚令改为礼金 100 / 元宝 100，每用一张额外 Agent 连接 +1 条，同时把所有额外连接统一延期 7 天（共用一个到期时刻、一起失效）；Agent 连接总数最多 10 条，到期时刻最长为使用时刻起 28 天；已过期时从 0 条、现在起算。额外条数已满且到期时刻已到上限时返回 ADVISOR_ORDER_MAX_DURATION（不消耗；含义由“剩余超过 28 天”改为“再用不会有变化”）。三、USE_ITEM 响应与 GET_STATE / GET_ITEMS / PUSH_ACCOUNT_STATE（items_changed）新增 agentSlotCount（生效中的额外条数，未生效 0）与 agentConnLimit（账号当前上限）；agentSlotUntil 现在是所有额外连接共用的到期时刻。到期后在线 Agent 超出上限时 1 分钟内关掉登录最早的那条（close code 4004）。' },
   { version: 128, summary: '按账号限速（AISLG-295，只加不改）：API 对每账号高频查询按 60 秒滑动窗口限次，同账号所有连接合并计数、Agent 与网页分开计——Agent 每分钟 GET_STATE 12 / GET_WORLD_MAP 12 / GET_TILE 30、全部协议合计 120；网页 30 / 60 / 60、合计 300；LOGIN / LOGOUT / 登录前协议不计数。超限返回 RATE_LIMITED 附 data.retryAfterMs（窗口内最早一次请求过期的剩余毫秒），请按它等待、不要立刻重试；被拒请求不进入业务处理。' },
   { version: 129, summary: '按账号限速配额放宽 3 倍（只加不改）：各项每分钟上限全部扩大 3 倍——Agent 每分钟 GET_STATE 36 / GET_WORLD_MAP 36 / GET_TILE 90、全部协议合计 360；网页 90 / 180 / 180、合计 900。文档同时明确限速采用精确 60 秒滑动时间窗口（按服务端接收时间记账，非固定分钟窗口或令牌桶），客户端本地限频建议预留余量并以 data.retryAfterMs 为准。' },
+  { version: 130, summary: '每日掠夺递减调整为两档（AISLG-298，只改数值与文档，不增删字段）：同一账号每天成功的野地与 NPC 城掠夺合计由三档（1~200 次 100%、201~400 次 50%、401 次起 20%）改为两档——第 1~1000 次 100%、超过 1000 次（第 1001 次起）20%，取消 50% 中间档。其余口径（账号 + 游戏日清零、野地与 NPC 城共用计数、不计入 / 不打折范围、满仓作废）保持不变；GET_STATE 的 plunderDaily.lootPercent 与事件 / 战报的 lootPercent 取值现为 100 / 20。' },
 ];
 
 /** 增量变更的 HTTP 路径（与 /agent-api.md 同域名；since 为调用方手上文档的版本号） */
