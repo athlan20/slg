@@ -1,5 +1,5 @@
 // 攻破五方势力老巢（AISLG-241，v101）的规则与数值：20 个营、每营战力与编成、城墙减伤、
-// 歼灭奖励 / 声望、灭亡榜单、24 小时无人进攻的恢复、每天刷新后的残血比例。纯函数，不碰数据库与
+// 歼灭奖励 / 声望、灭亡榜单、72 小时无人进攻的恢复（v130 AISLG-296 由 24 小时放宽）、每天刷新后的残血比例。纯函数，不碰数据库与
 // 协议运行时；API（面板 / 出征校验 / 侦察）与 Worker（战斗结算 / 每日刷新 / 灭亡）共用。
 // 数据库读写见 faction-lair-db.ts，战斗结算见 worker/src/faction-lair-battle.ts，
 // 灭亡联动见 worker/src/faction-lair-destroy.ts。
@@ -39,8 +39,8 @@ export const FACTION_LAIR_WALL_PERCENT = 50;
 /** 每营战力的刷新间隔基准：24 小时（随全局时间缩放，直接按毫秒缩放） */
 export const FACTION_LAIR_POWER_REFRESH_MS = 24 * 60 * 60 * 1000;
 
-/** 连续多久没人进攻恢复 1 营的基准时长：24 小时（随全局时间缩放） */
-export const FACTION_LAIR_RECOVER_MS = 24 * 60 * 60 * 1000;
+/** 连续多久没人进攻恢复 1 营的基准时长：72 小时（v130，AISLG-296 由 24 小时放宽；随全局时间缩放） */
+export const FACTION_LAIR_RECOVER_MS = 72 * 60 * 60 * 1000;
 
 /** 歼灭奖励：每歼灭 1 点守军战力的金币与每种资源数量（AISLG-273 由 2 / 10 翻倍；声望不跟着翻） */
 export const FACTION_LAIR_KILL_GOLD_PER_POWER = 4;
@@ -186,7 +186,7 @@ export function rescaledLairRemaining(
 }
 
 /**
- * 连续 24 小时（随缩放）没人进攻时恢复了几个营：按「距最后一次战斗的时长 ÷ 恢复间隔」向下取整，
+ * 连续 72 小时（v130 AISLG-296 由 24 小时放宽，随缩放）没人进攻时恢复了几个营：按「距最后一次战斗的时长 ÷ 恢复间隔」向下取整，
  * 最多恢复到满营。从没被打过（lastBattleAt 为 null）的老巢不恢复。
  */
 export function factionLairRecoveredCamps(args: {

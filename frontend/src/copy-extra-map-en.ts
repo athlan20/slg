@@ -264,7 +264,7 @@ export const EXTRA_MAP_EN = {
       alert: (name: string, cityName: string) => `${name} siege · ${cityName}`,
       raidAlert: (name: string, target: string) => `${name} attack · ${target}`,
       targetBranch: 'your branch city',
-      advice: 'Each time the garrison is wiped out the city loses 35 defense; at 0 the city is swallowed. If you have time: reinforce the garrison or ask allies to assist. Hold once and this faction leaves the city alone for 24 hours.',
+      advice: 'Each time the garrison is wiped out the city loses 35 defense; at 0 the city is swallowed. If you have time: reinforce the garrison or ask allies to assist. Hold once and all five factions leave your branch cities alone for 24 hours.',
       warning: (name: string, where: string, arriveAt: string, mins: string, armyMin: string, armyMax: string, durability: string) =>
         `Scouts report: a ${name} siege army is marching toward ${where}, arriving ${arriveAt}${mins}, army about ${armyMin}-${armyMax}, city defense ${durability}`,
       durabilityLine: (durability: string) => `city defense ${durability}`,

@@ -354,7 +354,7 @@ export const EXTRA_MAP = {
       /** 预警弹窗的目标行 */
       targetBranch: '你的分城',
       /** 预警弹窗的建议 */
-      advice: '守军被全灭时扣 35 城防，城防归零这座城就被吞。来得及的话：增援驻军、请盟友协防。守住一次，这家 24 小时内不再打这座城。',
+      advice: '守军被全灭时扣 35 城防，城防归零这座城就被吞。来得及的话：增援驻军、请盟友协防。守住一次，五方势力 24 小时内不再围攻你的分城。',
       /** 预警正文：兵力范围 + 预计到达 + 当前城防值 */
       warning: (name: string, where: string, arriveAt: string, mins: string, armyMin: string, armyMax: string, durability: string) =>
         `斥候来报：${name}围城军正向${where}进发，预计 ${arriveAt} 到达${mins}，兵力约 ${armyMin}–${armyMax}，当前城防 ${durability}`,
