@@ -516,6 +516,7 @@ export function toCityView(snap: CitySnapshot): CityView {
     techs: { ...snap.techs },
     // v30（AISLG-80）：在外部队 = 行军中（含返程）+ 驻守野地；上限 = 校场等级（未建按 1）
     // v117（AISLG-269）：上限改成生效值 max(1, min(校场等级, 官府等级))，并给出校场实际等级与被官府压住的标记
+    // v130（AISLG-297）：上限扩大 5 倍 = max(1, min(校场等级, 官府等级)) × 5（未建保底 5）
     starveAt: starvation.starveAtMs === null ? null : new Date(starvation.starveAtMs).toISOString(),
     mutinyNextAt: snap.mutinyNextAt ? snap.mutinyNextAt.toISOString() : null,
     deploy: {

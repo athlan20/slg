@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  PARADE_DEPLOY_MULTIPLIER,
   TOWER_DAMAGE_PER_LEVEL,
   beaconIntelOf,
   beaconLeadMultiplier,
@@ -24,31 +25,35 @@ import { marchTravelSeconds } from '../common/src/world';
 /** 固定序列 rng：全部落在普通命中区间，战斗确定 */
 const steady = () => 0.99;
 
-test('校场：上限 = 校场等级，未建按 1；达到上限不能再派', () => {
-  // v117（AISLG-269）：上限 = max(1, min(校场等级, 官府等级))，这里先按「官府不低于校场」的旧口径校回归
-  assert.equal(deployLimit(0, 20), 1);
-  assert.equal(deployLimit(1, 20), 1);
-  assert.equal(deployLimit(5, 20), 5);
-  assert.equal(canDeployMore(0, 0, 20), true);
-  assert.equal(canDeployMore(1, 0, 20), false, '没建校场只能同时 1 支');
-  assert.equal(canDeployMore(4, 5, 20), true);
-  assert.equal(canDeployMore(5, 5, 20), false);
-  assert.equal(canDeployMore(9, 5, 20), false, '上线前已超限的存量不受影响，但新的一律被拒');
+test('校场：上限 = max(1, min(校场, 官府)) × 5，未建按 5、满级 20 为 100；达到上限不能再派', () => {
+  assert.equal(PARADE_DEPLOY_MULTIPLIER, 5);
+  assert.equal(deployLimit(0, 20), 5);
+  assert.equal(deployLimit(1, 20), 5);
+  assert.equal(deployLimit(5, 20), 25);
+  assert.equal(deployLimit(20, 20), 100);
+  assert.equal(canDeployMore(4, 0, 20), true);
+  assert.equal(canDeployMore(5, 0, 20), false, '没建校场保底同时 5 支');
+  assert.equal(canDeployMore(24, 5, 20), true);
+  assert.equal(canDeployMore(25, 5, 20), false);
+  assert.equal(canDeployMore(99, 20, 20), true);
+  assert.equal(canDeployMore(100, 20, 20), false);
+  assert.equal(canDeployMore(30, 5, 20), false, '上线前已超限的存量不受影响，但新的一律被拒');
 });
 
-test('校场等级不能超过官府等级（v117，AISLG-269）：上限取两者较小值，未建都按保底 1', () => {
-  // 官府 3 / 校场 18：上限为 3，第 4 支起被拒
-  assert.equal(deployLimit(18, 3), 3);
-  assert.equal(canDeployMore(2, 18, 3), true);
-  assert.equal(canDeployMore(3, 18, 3), false);
-  // 未建官府（0 级）与未建校场一样按保底 1
-  assert.equal(deployLimit(18, 0), 1);
-  assert.equal(deployLimit(0, 0), 1);
-  assert.equal(canDeployMore(0, 18, 0), true);
-  assert.equal(canDeployMore(1, 18, 0), false);
-  // 官府不低于校场时就是校场等级（主城 / 分城 / 名城同口径，无额外系数）
-  assert.equal(deployLimit(5, 5), 5);
-  assert.equal(deployLimit(5, 12), 5);
+test('校场等级不能超过官府等级（v117，AISLG-269；v130 AISLG-297 扩大 5 倍）：上限取较小值 × 5，未建都按保底 5', () => {
+  // 官府 3 / 校场 10、18：上限为 15，第 16 支起被拒
+  assert.equal(deployLimit(10, 3), 15);
+  assert.equal(deployLimit(18, 3), 15);
+  assert.equal(canDeployMore(14, 10, 3), true);
+  assert.equal(canDeployMore(15, 10, 3), false);
+  // 未建官府（0 级）与未建校场一样按保底 5
+  assert.equal(deployLimit(18, 0), 5);
+  assert.equal(deployLimit(0, 0), 5);
+  assert.equal(canDeployMore(4, 18, 0), true);
+  assert.equal(canDeployMore(5, 18, 0), false);
+  // 官府不低于校场时就是校场等级 × 5（主城 / 分城 / 名城同口径，无额外系数）
+  assert.equal(deployLimit(5, 5), 25);
+  assert.equal(deployLimit(5, 12), 25);
   // 被官府压住的标记（客户端据此提示「先升级官府」）
   assert.equal(isGovernmentCapped(18, 3), true);
   assert.equal(isGovernmentCapped(3, 3), false);

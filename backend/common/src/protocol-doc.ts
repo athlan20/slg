@@ -384,7 +384,7 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     action: '先用 GET_TECHS 确认 research 字段；已完成的研究无法取消。',
   },
   DEPLOY_LIMIT: {
-    desc: '本城同时在外的部队数已达校场等级上限（v30，AISLG-80）：MARCH / SCOUT 发起时校验，上限 = max(1, min(校场等级, 本城官府等级))（未建校场 / 未建官府按保底 1；v117 AISLG-269 起由「校场等级」改为两者较小值），计入行军中、返程中、驻守野地的部队（每块占领野地算一支），不计城内驻军与交易所商队（不带兵）；已在外的部队不受影响、不强制召回，只拦新的出征，直到在外数量降到上限以下。失败 data 附 city（city.deploy = { count, limit, paradeLevel, governmentCapped }）。分城各算各的。',
+    desc: '本城同时在外的部队数已达校场等级上限（v30，AISLG-80）：MARCH / SCOUT 发起时校验，上限 = max(1, min(校场等级, 本城官府等级)) × 5（未建校场 / 未建官府按保底 5 支，每级 +5 支，满级 20 级为 100 支；v117 AISLG-269 起由「校场等级」改为两者较小值，v130 AISLG-297 起扩大 5 倍），计入行军中、返程中、驻守野地的部队（每块占领野地算一支），不计城内驻军与交易所商队（不带兵）；已在外的部队不受影响、不强制召回，只拦新的出征，直到在外数量降到上限以下。失败 data 附 city（city.deploy = { count, limit, paradeLevel, governmentCapped }）。分城各算各的。',
     action: '等在外部队回城 / 用 RECALL_GARRISON 召回驻军降到上限以下再出征，或升级官府（government）抬高上限（校场已高于官府时升官府直接生效）、必要时再升校场；GET_STATE 的 city.deploy 可提前判断（paradeLevel 为校场实际等级、governmentCapped 表示被官府压住）。',
   },
   PARADE_ABOVE_GOVERNMENT: {

@@ -106,7 +106,7 @@ describe('校场等级受官府限制（需 TEST_DATABASE_URL）', { skip: dbUrl
     assert.equal(await pendingBuilds(cityId), 0, '不入队');
     const city = (res?.data as { city?: { deploy?: { limit: number; paradeLevel: number; governmentCapped: boolean } } } | undefined)?.city;
     assert.ok(city, '失败响应附 city');
-    assert.deepEqual(city?.deploy, { limit: 3, paradeLevel: 3, governmentCapped: false });
+    assert.deepEqual(city?.deploy, { limit: 15, paradeLevel: 3, governmentCapped: false });
   });
 
   test('UPGRADE 校场 toLevel 超过官府同样被拒；官府升级后放行', async () => {
@@ -126,21 +126,21 @@ describe('校场等级受官府限制（需 TEST_DATABASE_URL）', { skip: dbUrl
     await setLevel(cityId, 'parade_ground', 4);
   });
 
-  test('CityView.deploy：官府 5 / 校场 18 时上限取 5 并标记被官府压住；少建官府按保底 1', async () => {
+  test('CityView.deploy：官府 5 / 校场 18 时上限取 25 并标记被官府压住；少建官府按保底 5', async () => {
     await setLevel(cityId, 'parade_ground', 18);
     const snap = await loadCityState(pool, accountId, cityId);
     assert.ok(snap);
-    assert.deepEqual(snap.deploy, { count: 0, limit: 5, paradeLevel: 18, governmentCapped: true });
+    assert.deepEqual(snap.deploy, { count: 0, limit: 25, paradeLevel: 18, governmentCapped: true });
 
     await setLevel(cityId, 'government', 0);
     const noGov = await loadCityState(pool, accountId, cityId);
     assert.ok(noGov);
-    assert.deepEqual(noGov.deploy, { count: 0, limit: 1, paradeLevel: 18, governmentCapped: true }, '未建官府按保底 1');
+    assert.deepEqual(noGov.deploy, { count: 0, limit: 5, paradeLevel: 18, governmentCapped: true }, '未建官府按保底 5');
 
     await setLevel(cityId, 'government', 3);
     const capped = await loadCityState(pool, accountId, cityId);
     assert.ok(capped);
-    assert.deepEqual(capped.deploy, { count: 0, limit: 3, paradeLevel: 18, governmentCapped: true }, '官府 3 / 校场 18 → 上限 3');
+    assert.deepEqual(capped.deploy, { count: 0, limit: 15, paradeLevel: 18, governmentCapped: true }, '官府 3 / 校场 18 → 上限 15');
   });
 
   test('官府升级在队列中不算已建成：目标等级仍按当前官府判定', async () => {

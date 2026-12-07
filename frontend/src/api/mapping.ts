@@ -94,7 +94,7 @@ export function buildingEffectText(kind: BuildingKind, city: CityView | null): s
     const deploy = city?.deploy;
     return DEFENSE_COPY.building.parade(
       deploy?.count ?? 0,
-      deploy?.limit ?? 1,
+      deploy?.limit ?? 5,
       deploy?.paradeLevel ?? 0,
       deploy?.governmentCapped ?? false,
     );
