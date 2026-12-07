@@ -1,4 +1,4 @@
-// 按账号的高频查询限速配额（v128 引入，v129 全部放大 3 倍）。API 内存滑动窗口按这些数值判断，
+// 按账号的高频查询限速配额（v128 引入，v129 全部放大 3 倍，v134 配合 5 倍出征队列调整配额）。API 内存滑动窗口按这些数值判断，
 // 协议文档（通用规则、RATE_LIMITED 错误码）也引用这里，保证文档与实现一致。
 
 export const RATE_LIMIT_WINDOW_MS = 60_000;
@@ -21,12 +21,12 @@ export const RATE_LIMIT_OP_TILE = 31;
 
 export const RATE_LIMIT_QUOTAS: Readonly<Record<RateLimitRole, RateLimitQuota>> = {
   agent: {
-    perOp: { [RATE_LIMIT_OP_STATE]: 36, [RATE_LIMIT_OP_WORLD_MAP]: 36, [RATE_LIMIT_OP_TILE]: 90 },
-    total: 360,
+    perOp: { [RATE_LIMIT_OP_STATE]: 180, [RATE_LIMIT_OP_WORLD_MAP]: 180, [RATE_LIMIT_OP_TILE]: 600 },
+    total: 2000,
   },
   player: {
-    perOp: { [RATE_LIMIT_OP_STATE]: 90, [RATE_LIMIT_OP_WORLD_MAP]: 180, [RATE_LIMIT_OP_TILE]: 180 },
-    total: 900,
+    perOp: { [RATE_LIMIT_OP_STATE]: 120, [RATE_LIMIT_OP_WORLD_MAP]: 240, [RATE_LIMIT_OP_TILE]: 240 },
+    total: 1200,
   },
 };
 
@@ -35,7 +35,7 @@ export function rateLimitDocText(): string {
   const a = RATE_LIMIT_QUOTAS.agent;
   const p = RATE_LIMIT_QUOTAS.player;
   return (
-    `按账号限速（v128 引入，v129 配额放大 3 倍）：同一账号所有连接合并计数，Agent 连接与网页连接分开计，采用精确 ${RATE_LIMIT_WINDOW_MS / 1000} 秒滑动时间窗口（按服务端接收时间记账，非固定分钟窗口或令牌桶）。` +
+    `按账号限速（v128 引入，v134 调整配额、配合 5 倍出征队列放宽 Agent 配额）：同一账号所有连接合并计数，Agent 连接与网页连接分开计，采用精确 ${RATE_LIMIT_WINDOW_MS / 1000} 秒滑动时间窗口（按服务端接收时间记账，非固定分钟窗口或令牌桶）。` +
     `Agent 每分钟：GET_STATE（op 10）${a.perOp[10]} 次、GET_WORLD_MAP（op 30）${a.perOp[30]} 次、GET_TILE（op 31）${a.perOp[31]} 次，全部协议合计 ${a.total} 次；` +
     `网页每分钟：${p.perOp[10]} / ${p.perOp[30]} / ${p.perOp[31]} 次，合计 ${p.total} 次。` +
     'LOGIN / LOGOUT / 登录前协议不计数。超限返回 RATE_LIMITED，error 之外 data.retryAfterMs 为还需等待的毫秒数（窗口里最早一次请求过期的剩余时间，向上取整到 100ms），' +
