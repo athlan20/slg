@@ -1174,5 +1174,9 @@
  * v128（按账号限速，AISLG-295；只加不改）：API 对每个账号的高频查询按 60 秒滑动窗口限次，同账号所有连接合并计数、Agent 与网页分开计：
  *   Agent 每分钟 GET_STATE 12 / GET_WORLD_MAP 12 / GET_TILE 30、全部协议合计 120；网页 30 / 60 / 60、合计 300。LOGIN / LOGOUT / 登录前协议不计数。
  *   超限返回 RATE_LIMITED 并附 data.retryAfterMs（窗口内最早一次请求过期的剩余毫秒，向上取整到 100ms），被拒请求不进入业务处理。
+ *
+ * v129（按账号限速配额放宽 3 倍，只加不改）：各项每分钟配额全部扩大为原来的 3 倍——
+ *   Agent 每分钟 GET_STATE 36 / GET_WORLD_MAP 36 / GET_TILE 90、全部协议合计 360；网页 90 / 180 / 180、合计 900。
+ *   文档同步明确为精确 60 秒滑动时间窗口（按服务端接收时间记账，非固定分钟窗口或令牌桶），建议客户端预留余量并以 data.retryAfterMs 为准。
  */
-export const PROTOCOL_VERSION = 128;
+export const PROTOCOL_VERSION = 129;
