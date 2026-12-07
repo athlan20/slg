@@ -85,7 +85,7 @@ export const ERROR_MESSAGES: Record<ErrorCodeType, string> = {
   RESEARCH_IN_PROGRESS: '已有进行中的研究，同一时间只能研究一项（可等待完成或取消）',
   ACADEMY_TOO_LOW: '发起研究的城书院等级不足：第 N 级科技要求书院 ≥ N 级（未建书院按 0 级）',
   RESEARCH_NOT_CANCELLABLE: '没有可取消的研究（不存在、不属于本账号或已完成）',
-  DEPLOY_LIMIT: '校场等级不足，不能再派出部队（本城同时在外的部队数已达上限：上限 = max(1, min(校场等级, 官府等级))，升级校场或官府可提高）',
+  DEPLOY_LIMIT: '校场等级不足，不能再派出部队（本城同时在外的部队数已达上限：上限 = max(1, min(校场等级, 官府等级)) × 5，升级校场或官府可提高）',
   MOVING_TARGET_GONE: '该移动目标不存在、已被击败或已过时消失',
   TAVERN_NOT_BUILT: '该城尚未建造酒馆，无法招募武将',
   HERO_CANDIDATE_GONE: '该候选武将不存在或已被刷新掉，请重新查看酒馆候选',

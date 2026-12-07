@@ -2,6 +2,7 @@
 // 消费方只调这些函数，不自行乘系数；全部数值为占位，上线后按数据调整。
 // - 校场（parade_ground，AISLG-80）：每城同时在外部队数上限 = 校场等级（未建按 1）；
 //   v117（AISLG-269）：校场等级不得超过本城官府等级，上限改为 max(1, min(校场等级, 官府等级))；
+//   v130（AISLG-297）：上限整体扩大 5 倍，即 max(1, min(校场等级, 官府等级)) × 5（未建保底 5，每级 +5）；
 // - 烽火台（beacon，AISLG-81）：来袭预警提前量每级 +10%，敌情按等级分 3 档详细度；
 // - 驿站（post_station，AISLG-83）：从本城出发、目的地是自己另一座城的调兵 / 运输，行军速度每级 +10%；
 // - 箭塔（arrow_tower，AISLG-82）：守城战里守方城墙位上不会被消灭的远程单位，伤害与射程随等级提升。
@@ -11,16 +12,19 @@ import { TROOP_KINDS } from './protocol';
 
 // ---- 校场 ----
 
-/** 没建校场 / 没建官府时的在外部队上限（保证新号能出征） */
+/** 没建校场 / 没建官府时的基础等级下限（乘以倍率后保证新号能出征 5 支） */
 export const PARADE_BASE_LIMIT = 1;
 
+/** 校场出征队列倍率（v130，AISLG-297）：每级 +5 支，未建保底 5 支，20 级 100 支 */
+export const PARADE_DEPLOY_MULTIPLIER = 5;
+
 /**
- * 在外部队上限 = max(1, min(校场等级, 本城官府等级))（v117，AISLG-269）。
+ * 在外部队上限 = max(1, min(校场等级, 本城官府等级)) × 5（v117 AISLG-269 取较小值，v130 AISLG-297 扩大 5 倍）。
  * 校场等级不再单独决定上限：官府等级更低时按官府算；历史上已升高的校场不降级、不退资源，
  * 只在这里按较小值计算。主城 / 分城 / 名城同一口径。
  */
 export function deployLimit(paradeLevel: number, governmentLevel: number): number {
-  return Math.max(PARADE_BASE_LIMIT, Math.min(Math.floor(paradeLevel), Math.floor(governmentLevel)));
+  return Math.max(PARADE_BASE_LIMIT, Math.min(Math.floor(paradeLevel), Math.floor(governmentLevel))) * PARADE_DEPLOY_MULTIPLIER;
 }
 
 /** 能否再派出一支部队（count = 当前在外部队数；超限只拦新出征，已在外的不受影响） */

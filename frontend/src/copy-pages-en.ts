@@ -100,7 +100,7 @@ export const CITY_PAGE_COPY_EN = {
   statsTitle: 'City Overview',
   statPopulation: 'Population',
   statDeploy: 'Troops Away',
-  statDeploySub: '≤ Parade Ground level',
+  statDeploySub: '≤ min(Parade, Gov) × 5',
   statDefense: 'Defense Bonus',
   statDefenseSub: 'Walls / Research',
   queueTitle: 'Build Queue',
