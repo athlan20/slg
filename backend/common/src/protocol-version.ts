@@ -1178,5 +1178,9 @@
  * v129（按账号限速配额放宽 3 倍，只加不改）：各项每分钟配额全部扩大为原来的 3 倍——
  *   Agent 每分钟 GET_STATE 36 / GET_WORLD_MAP 36 / GET_TILE 90、全部协议合计 360；网页 90 / 180 / 180、合计 900。
  *   文档同步明确为精确 60 秒滑动时间窗口（按服务端接收时间记账，非固定分钟窗口或令牌桶），建议客户端预留余量并以 data.retryAfterMs 为准。
+ *
+ * v130（配合 5 倍出征队列调整按账号限速配额，AISLG-299；只加不改）：进一步放宽账号限速配额——
+ *   Agent 每分钟 GET_STATE 180 / GET_WORLD_MAP 180 / GET_TILE 600、全部协议合计 2000；
+ *   网页每分钟 GET_STATE 120 / GET_WORLD_MAP 240 / GET_TILE 240、全部协议合计 1200。
  */
-export const PROTOCOL_VERSION = 129;
+export const PROTOCOL_VERSION = 130;

@@ -1,4 +1,4 @@
-// 按账号限速（v128 引入，v129 配额放大 3 倍）：滑动窗口、retryAfterMs、角色分开计数、条目回收。
+// 按账号限速（v128 引入，v130 配合 5 倍出征队列调整配额）：滑动窗口、retryAfterMs、角色分开计数、条目回收。
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,13 +15,13 @@ function make(): { rl: RateLimiter; t: { now: number } } {
   return { rl: new RateLimiter(() => t.now), t };
 }
 
-test('Agent 一分钟内第 37 次 GET_STATE 被拒，等到 retryAfterMs 后恢复', () => {
+test('Agent 一分钟内第 181 次 GET_STATE 被拒，等到 retryAfterMs 后恢复', () => {
   const { rl, t } = make();
   const limit = RATE_LIMIT_QUOTAS.agent.perOp[STATE];
-  assert.equal(limit, 36);
+  assert.equal(limit, 180);
   for (let i = 0; i < limit; i += 1) {
     assert.equal(rl.check('a1', 'agent', STATE).allowed, true);
-    t.now += 1000;
+    t.now += 200;
   }
   const denied = rl.check('a1', 'agent', STATE);
   assert.equal(denied.allowed, false);
@@ -34,7 +34,7 @@ test('Agent 一分钟内第 37 次 GET_STATE 被拒，等到 retryAfterMs 后恢
 test('retryAfterMs 向上取整到 100ms', () => {
   const { rl, t } = make();
   const limit = RATE_LIMIT_QUOTAS.agent.perOp[MAP];
-  assert.equal(limit, 36);
+  assert.equal(limit, 180);
   for (let i = 0; i < limit; i += 1) {
     rl.check('a1', 'agent', MAP);
   }
@@ -44,10 +44,10 @@ test('retryAfterMs 向上取整到 100ms', () => {
   assert.equal(rl.check('a1', 'agent', MAP).retryAfterMs, 59_800);
 });
 
-test('合计 360 次对其他 op 生效；被拒请求不计入窗口', () => {
+test('合计 2000 次对其他 op 生效；被拒请求不计入窗口', () => {
   const { rl, t } = make();
   const total = RATE_LIMIT_QUOTAS.agent.total;
-  assert.equal(total, 360);
+  assert.equal(total, 2000);
   for (let i = 0; i < total; i += 1) {
     assert.equal(rl.check('a1', 'agent', OTHER).allowed, true);
   }
@@ -59,11 +59,11 @@ test('合计 360 次对其他 op 生效；被拒请求不计入窗口', () => {
   assert.equal(rl.check('a1', 'agent', OTHER).allowed, true);
 });
 
-test('Agent 与网页分开计，不同账号互不影响；网页额度更宽', () => {
+test('Agent 与网页分开计，不同账号互不影响', () => {
   const { rl } = make();
   const agentState = RATE_LIMIT_QUOTAS.agent.perOp[STATE];
   const playerTile = RATE_LIMIT_QUOTAS.player.perOp[TILE];
-  assert.equal(playerTile, 180);
+  assert.equal(playerTile, 240);
   for (let i = 0; i < agentState; i += 1) {
     rl.check('a1', 'agent', STATE);
   }
@@ -80,7 +80,7 @@ test('Agent 与网页分开计，不同账号互不影响；网页额度更宽',
 test('同账号多连接合并计数（按账号而非连接）', () => {
   const { rl } = make();
   const agentTile = RATE_LIMIT_QUOTAS.agent.perOp[TILE];
-  assert.equal(agentTile, 90);
+  assert.equal(agentTile, 600);
   for (let i = 0; i < agentTile; i += 1) {
     assert.equal(rl.check('a1', 'agent', TILE).allowed, true);
   }
