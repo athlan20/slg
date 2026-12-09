@@ -50,6 +50,7 @@ export const CITY_COPY = {
     legend: '名城（分两阶段攻打，占领独享加成）',
     stageOuter: '外围阶段：先清外围驻军',
     stageKeeper: '城守阶段：外围已清，可攻城守并占领',
+    stageUnknown: '阶段未知：进入视野后可见',
     eliteRow: (troop: string) => `名城专属兵：${troop}（仅占领本城的分城可征）`,
     bonus: (percent: number) => `占领独享：该城产量 +${percent}%`,
     effect: {
@@ -65,6 +66,7 @@ export const CITY_COPY = {
     title: (name: string) => `名城 · ${name}`,
     cityBonusRow: (percent: number) => `名城加成：产量 +${percent}%`,
     hintOuter: '名城分两阶段：先出征清理外围（打赢无战利品），外围清空后限时内再出征攻城守；外围未清时不能直接占领',
+    hintUnknown: '当前不在视野内，看不到外围是否已清；派兵占领前先侦察或进入视野确认阶段',
     hintKeeper: '外围已清空：限时内出征攻城守——掠夺库存或占领变分城（占领独享产量加成）；超时外围恢复满编',
     // v111（AISLG-259 名城任期轮换）：地图 / 城池页的任期展示与抢占前提示
     tenureRow: (clock: string) => `名城任期至 ${clock}，到期重归无主`,
