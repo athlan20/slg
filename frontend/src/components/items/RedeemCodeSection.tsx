@@ -32,12 +32,9 @@ export function RedeemCodeSection({ redeem }: RedeemCodeSectionProps) {
       <b role="redeem-code-section-title" className="text-[13px]">
         {REDEEM_COPY.sectionTitle}
       </b>
-      <form
+      {/* 不用 <form> 提交：微应用沙箱无 allow-forms，浏览器会在 submit 事件前拦掉 */}
+      <div
         role="redeem-code-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          submit();
-        }}
         className="flex flex-wrap items-center gap-2"
       >
         <input
@@ -45,6 +42,11 @@ export function RedeemCodeSection({ redeem }: RedeemCodeSectionProps) {
           type="text"
           value={redeem.code}
           onChange={(event) => redeem.setCode(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              submit();
+            }
+          }}
           maxLength={REDEEM_CODE_MAX_LENGTH}
           autoComplete="off"
           autoCapitalize="characters"
@@ -65,14 +67,15 @@ export function RedeemCodeSection({ redeem }: RedeemCodeSectionProps) {
           </a>
         ) : null}
         <button
-          type="submit"
+          type="button"
           role="redeem-code-submit"
+          onClick={submit}
           disabled={!canSubmit}
           className="shrink-0 cursor-pointer rounded border border-accent-dim bg-panel px-3 py-1 text-[12.5px] text-accent disabled:cursor-not-allowed disabled:opacity-40"
         >
           {redeem.busy ? REDEEM_COPY.submitting : REDEEM_COPY.submit}
         </button>
-      </form>
+      </div>
       {redeem.result ? (
         <p role="redeem-code-result" className="text-[12.5px] text-st-online">
           {redeem.result}

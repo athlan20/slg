@@ -2,7 +2,7 @@
 // 创建联盟、收到的邀请（PagedList）。界面不滚动：长列表全部用 PagedList 按高度分页，行内文本截断并带 title。
 // 门槛（官府等级、金币）取自 protocol-alliance 常量；金币只在当前城就是主城时能预判，否则交给服务端判定。
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import type { AllianceBriefView, AllianceDetailView, CityView, GetAllianceResponseData } from '../../api/protocol';
 import {
   ALLIANCE_CREATE_COST_GOLD,
@@ -273,15 +273,15 @@ function CreateTab({ alliance, cooling, city, cityList }: Pick<AllianceNoPanelPr
   const disabled = !nameOk || blocked !== null || alliance.busy;
   const nameTouched = name.trim().length > 0;
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  // 不用 <form> 提交：微应用沙箱无 allow-forms，浏览器会在 submit 事件前拦掉
+  const submit = () => {
     if (!disabled) {
       void alliance.create(name.trim());
     }
   };
 
   return (
-    <form role="联盟弹窗-创建表单" className="flex min-h-0 flex-1 flex-col gap-2" onSubmit={submit}>
+    <div role="联盟弹窗-创建表单" className="flex min-h-0 flex-1 flex-col gap-2">
       <label className="flex flex-col gap-1">
         <span className="text-[12px] text-dim">{COPY.create.nameLabel}</span>
         <input
@@ -290,6 +290,11 @@ function CreateTab({ alliance, cooling, city, cityList }: Pick<AllianceNoPanelPr
           value={name}
           placeholder={COPY.create.namePlaceholder}
           onChange={(event) => setName(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              submit();
+            }
+          }}
           disabled={alliance.busy}
           autoComplete="off"
         />
@@ -311,13 +316,13 @@ function CreateTab({ alliance, cooling, city, cityList }: Pick<AllianceNoPanelPr
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="submit" role="联盟弹窗-创建-提交" disabled={disabled} className="btn px-3 py-1">
+        <button type="button" role="联盟弹窗-创建-提交" onClick={submit} disabled={disabled} className="btn px-3 py-1">
           {COPY.create.submit}
         </button>
         {blocked !== null ? <span className="min-w-0 truncate text-[11.5px] text-st-error" title={blocked}>{blocked}</span> : null}
         {blocked === null && !nameOk && nameTouched ? <span className="text-[11.5px] text-faint">{COPY.create.blockedName}</span> : null}
       </div>
-    </form>
+    </div>
   );
 }
 

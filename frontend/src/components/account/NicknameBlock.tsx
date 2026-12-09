@@ -2,7 +2,7 @@
 // 昵称即账号 username，全服唯一（NICKNAME_TAKEN）。保存成功后本连接按响应更新账号名，
 // 其他在线连接由服务端推 PUSH_ACCOUNT_STATE 同步；「当前昵称」行随会话实时变化。
 
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { useGame } from '../../state/GameContext';
 import { useCopy } from '../../i18n/bundle';
 
@@ -16,8 +16,8 @@ export function NicknameBlock() {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  // 不用 <form> 提交：微应用跑在无 allow-forms 的沙箱里，浏览器会在 submit 事件触发前就拦掉
+  async function submit() {
     if (busy) {
       return;
     }
@@ -48,7 +48,7 @@ export function NicknameBlock() {
         ) : null}
       </div>
       <p className="text-[12px] text-faint">{WECHAT_COPY.nickname.desc}</p>
-      <form className="flex items-center gap-2" onSubmit={(event) => void submit(event)}>
+      <div role="账号设置-昵称-表单" className="flex items-center gap-2">
         <input
           role="账号设置-昵称-输入框"
           className="min-w-0 flex-1 rounded border border-line-soft bg-panel px-2 py-1.5 text-[13px] outline-none focus:border-accent-dim"
@@ -56,11 +56,16 @@ export function NicknameBlock() {
           maxLength={32}
           placeholder={WECHAT_COPY.nickname.placeholder}
           onChange={(event) => setValue(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              void submit();
+            }
+          }}
         />
-        <button type="submit" role="账号设置-昵称-保存按钮" className="btn shrink-0 px-3 py-1.5" disabled={busy}>
+        <button type="button" role="账号设置-昵称-保存按钮" className="btn shrink-0 px-3 py-1.5" disabled={busy} onClick={() => void submit()}>
           {busy ? WECHAT_COPY.nickname.busy : WECHAT_COPY.nickname.submit}
         </button>
-      </form>
+      </div>
       {saved ? (
         <p role="账号设置-昵称-保存结果" className="text-[12px] text-st-online">
           {saved}
