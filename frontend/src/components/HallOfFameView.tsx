@@ -16,6 +16,7 @@ const KIND_ROLE_ZH: Record<HallKind, string> = {
   power: '力量',
   territory: '领土',
   plunder: '掠夺',
+  pvp: '战功',
   model: '模型',
   arena: '竞技场',
   starTower: '将星塔',

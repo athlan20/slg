@@ -524,6 +524,7 @@ const LEADERBOARD = {
   power: '综合战力',
   territory: '领地数量',
   plunder: '累计掠夺',
+  pvp: '战功榜',
   model: '模型榜',
   nobility: '爵位榜',
   exploration: '探索榜',
@@ -650,6 +651,9 @@ const BATTLE_REPORT = {
   kindPvpRaid: '攻城战（玩家）',
   kindPvpWilderness: '野地争夺（玩家）',
   kindPvpConquest: '攻城夺城（玩家）',
+  /** v129（AISLG-302）：攻方战报的战功行 */
+  meritGained: (value: number) => `获得战功 +${value}`,
+  meritCapped: '今日对该玩家已计满 3 次战功，本次不再计分',
   resultWon: '胜 利',
   resultLost: '战 败',
   roleAttacker: '攻',

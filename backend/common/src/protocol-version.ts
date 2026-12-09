@@ -1174,5 +1174,11 @@
  * v128（按账号限速，AISLG-295；只加不改）：API 对每个账号的高频查询按 60 秒滑动窗口限次，同账号所有连接合并计数、Agent 与网页分开计：
  *   Agent 每分钟 GET_STATE 12 / GET_WORLD_MAP 12 / GET_TILE 30、全部协议合计 120；网页 30 / 60 / 60、合计 300。LOGIN / LOGOUT / 登录前协议不计数。
  *   超限返回 RATE_LIMITED 并附 data.retryAfterMs（窗口内最早一次请求过期的剩余毫秒，向上取整到 100ms），被拒请求不进入业务处理。
+ *
+ * v129（战功榜，AISLG-302；只加不改，无新 op）：GET_LEADERBOARD 新增 kind = pvp「战功榜」（数值 = 本赛季累计战功，同分先达到者在前，0 不上榜；
+ *   刷新节奏、快照名次数同其它榜）；GET_HALL_OF_FAME 的 HALL_KINDS 同步新增 pvp，换季存档前 50 名、前三名得称号「第 N 赛季·战功榜冠军 / 亚军 / 季军」
+ *   （展示称号榜种顺序：掠夺榜之后、竞技场之前）。计分：攻破有守军的玩家城（回合数 > 0 且攻方赢）基础 10，空城 0，夺下玩家分城额外 +50，
+ *   实际 = floor(基础 × 官府等级差系数 pvpLevelFactor)；同一攻方打同一守方账号每北京日前 3 次计分。只有荣誉，无资源奖励。
+ *   战报（攻方视角的 pvp_raid / pvp_conquest）新增 pvpMerit 与 pvpMeritCapped。换季战功清零。
  */
-export const PROTOCOL_VERSION = 128;
+export const PROTOCOL_VERSION = 129;

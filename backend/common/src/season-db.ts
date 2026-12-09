@@ -213,7 +213,7 @@ export async function joinCurrentSeason(
   // v89（AISLG-221）：礼金“置为”本季额度（不是加上），同赛季重复登录不会多发
   await client.query(
     `UPDATE accounts
-     SET plunder_total = 0, newbie_until = $2, self_truce_until = NULL, self_truce_used_at = NULL,
+     SET plunder_total = 0, pvp_merit = 0, pvp_merit_at = NULL, newbie_until = $2, self_truce_until = NULL, self_truce_used_at = NULL,
          last_online_at = NULL, season_id = $3, gift = $4
      WHERE id = $1`,
     [accountId, newbieUntilFrom(new Date()), season.id, SEASON_GIFT],

@@ -57,6 +57,7 @@ import { isLuoyangName, luoyangWindowOpen } from '../../common/src/luoyang';
 import { recordPoolTroops } from '../../common/src/troop-pools-db';
 import { lootFirePercentOf } from '../../common/src/stratagem-db';
 import { captureAfterPvpBattle } from './pvp-capture';
+import { recordPvpMerit } from './pvp-merit-record';
 
 /** 事务内统一时间源 */
 async function dbNow(client: pg.PoolClient): Promise<Date> {
@@ -303,6 +304,12 @@ export async function resolvePvpPlunderArrival(
     wasted = split.wasted;
   }
   await patchBattleReportLoot(client, attackerReportId, { lootPercent: 100, wasted });
+  // v129（AISLG-302）：战功榜——有守军（回合数 > 0）才计分；本条不占领，不含夺城加成
+  await recordPvpMerit(client, {
+    attackerAccountId: march.account_id, defenderAccountId: city.account_id,
+    attackerCityId: march.from_city_id, defenderCityId: city.id,
+    rounds: result.rounds, captured: false, attackerReportId, now,
+  });
   // 累计掠夺台账（排行榜「比掠夺」）：四资源合计（金不计），玩家互掠同样计入
   await client.query(`UPDATE accounts SET plunder_total = plunder_total + $2 WHERE id = $1`, [
     march.account_id,

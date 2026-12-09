@@ -194,6 +194,8 @@ export const REQUEST_GET_BATTLE_REPORTS: RequestOpDoc = {
     { name: 'reports[].id', type: 'number', desc: '战报自增序号（分页游标）。' },
     { name: 'reports[].x / reports[].y', type: 'number', desc: '战斗发生地块坐标。' },
     { name: 'reports[].kind', type: "'wilderness' | 'npc_city' | 'npc_raid' | 'city_raid' | 'intercept' | 'yellow_turban' | 'battlefield'", desc: '战斗类别：野地遭遇战 / NPC 城池攻城战 / NPC 袭击驻军 / NPC 袭击主城（v21，守方为守城战）/ 截击移动目标（v28，AISLG-78，含扑空与目标消失）/ 黄巾营地与老巢（v29，AISLG-76，yellow_turban）/ 剧本战场据点（v75，AISLG-198，battlefield）。' },
+    { name: 'reports[].pvpMerit', type: 'number', desc: '本场获得的战功（v129，AISLG-302）：只出现在攻方视角的 pvp_raid / pvp_conquest 战报，攻破有守军的玩家城（回合数 > 0）基础 10、夺下玩家分城额外 +50，再乘官府等级差系数向下取整；空城 / 输 / 缺省表示无。战功计入战功榜（GET_LEADERBOARD kind=pvp）。' },
+    { name: 'reports[].pvpMeritCapped', type: 'boolean', desc: '本场本应计战功，但同一攻方打同一守方账号当日（北京日）已满 3 次，不再计分（v129）；缺省表示未超限。' },
     { name: 'reports[].prestigeGained', type: 'number', desc: '本场获得的声望（v76，AISLG-197）：按歼灭敌军参考战力 1:1；剧本战场按军功 1:1 另计。竞技场 / 将星塔不计，0 / 缺省表示无。' },
     { name: 'reports[].towerDamage', type: 'number | undefined', desc: '箭塔造成的总伤害（v30，AISLG-82）：仅守城战且守方有箭塔时 > 0（已含在 defender.damage 内）；无箭塔 / 历史战报为 undefined。逐回合见 roundLog[].towerDamage。' },
     { name: 'reports[].contact', type: "'missed' | 'gone' | undefined", desc: '仅 kind=intercept 的未接战结果（v28）：missed 扑空（到达时目标已走远）/ gone 目标消失（已被击败或过时）；此时 endReason=no_contact、rounds=0、双方无损失。接战的截击与其他战报无此字段。' },

@@ -324,6 +324,10 @@ export interface BattleReportView {
   lootPercent?: number;
   /** 因城池储量上限作废的资源（v118）：缺省 = 没有作废 */
   wasted?: Resources;
+  /** 本场获得的战功（v129，AISLG-302）：仅攻方视角的玩家城战报；缺省 = 无 */
+  pvpMerit?: number;
+  /** 本应计战功但同攻守双方当日已满 3 次（v129） */
+  pvpMeritCapped?: boolean;
   roundLog: BattleRoundLogEntryView[];
   /** Agent 点评（v23 AISLG-53）；尚无点评时为 null */
   comment: BattleReportCommentView | null;
