@@ -322,7 +322,7 @@ export const BATTLE_REPORT_EN = {
   kindPvpWilderness: 'Wilderness Contest (Player)',
   kindPvpConquest: 'City Conquest (Player)',
   meritGained: (value: number) => `Merit +${value}`,
-  meritCapped: 'Merit from this player is capped at 3 wins per day; no merit this time',
+  meritCapped: 'Merit already counted for this player today; none for this attack',
   resultWon: 'Victory',
   resultLost: 'Defeat',
   roleAttacker: 'Atk',

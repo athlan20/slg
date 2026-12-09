@@ -653,7 +653,7 @@ const BATTLE_REPORT = {
   kindPvpConquest: '攻城夺城（玩家）',
   /** v129（AISLG-302）：攻方战报的战功行 */
   meritGained: (value: number) => `获得战功 +${value}`,
-  meritCapped: '今日对该玩家已计满 3 次战功，本次不再计分',
+  meritCapped: '今日已对该玩家计过战功，本次不再计分',
   resultWon: '胜 利',
   resultLost: '战 败',
   roleAttacker: '攻',
