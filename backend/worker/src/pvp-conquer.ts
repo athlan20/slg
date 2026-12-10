@@ -64,6 +64,7 @@ import { isLuoyangName, luoyangWindowOpen } from '../../common/src/luoyang';
 import { refreshLuoyangHolder } from '../../common/src/luoyang-db';
 import { recordPoolTroops } from '../../common/src/troop-pools-db';
 import { captureAfterPvpBattle } from './pvp-capture';
+import { recordPvpMerit } from './pvp-merit-record';
 import { abortConquest, grantGuardExp, loadNaming } from './pvp-conquer-helpers';
 
 /** 事务内统一时间源 */
@@ -279,6 +280,12 @@ export async function resolvePvpConquestArrival(
     targetLevel,
     famous: famousTenure,
     now,
+  });
+  // v129（AISLG-302）：战功榜——攻方胜利即结算；城防归零且有名额（会换主）才算夺城（+50）
+  await recordPvpMerit(client, {
+    attackerAccountId: march.account_id, defenderAccountId: city.account_id,
+    attackerCityId: march.from_city_id, defenderCityId: city.id,
+    rounds: result.rounds, captured: after <= 0 && !denial, attackerReportId, now,
   });
 
   if (after > 0) {

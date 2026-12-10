@@ -270,6 +270,15 @@ export function BattleReportModal({ report, onClose, onShare, onLocate }: Battle
         </p>
       ) : null}
 
+      {report.pvpMerit || report.pvpMeritCapped ? (
+        <p
+          role="战报弹窗-战功"
+          className="shrink-0 rounded border border-line-soft bg-panel-2 px-2.5 py-1 text-[12px] text-gold"
+        >
+          {report.pvpMerit ? COPY.battleReport.meritGained(report.pvpMerit) : COPY.battleReport.meritCapped}
+        </p>
+      ) : null}
+
       {report.assistLosses ? (
         <p role="战报弹窗-协防损失" className="shrink-0 rounded border border-line-soft bg-panel-2 px-2.5 py-1 text-[12px] text-dim">
           {DEFENSE_COPY.report.assistLosses(

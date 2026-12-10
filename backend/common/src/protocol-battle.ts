@@ -115,6 +115,10 @@ export interface BattleReportView {
   kind: 'wilderness' | 'npc_city' | 'npc_raid' | 'city_raid' | 'intercept' | 'yellow_turban' | 'pvp_raid' | 'pvp_wilderness' | 'pvp_conquest' | 'battlefield' | 'faction_lair';
   /** v76（AISLG-197）：本场获得的声望（按歼灭敌军参考战力；0 / 缺省 = 无） */
   prestigeGained?: number;
+  /** v129（AISLG-302）：本场获得的战功（仅攻方视角的玩家城战报；0 / 缺省 = 无） */
+  pvpMerit?: number;
+  /** v129：攻破本应计战功，但同一攻方对同一守方账号当日已计过，不再计分（夺城加成不受影响） */
+  pvpMeritCapped?: boolean;
   /** 报告持有方在本场战斗中的角色（攻方 = 出征者；守方 = 被袭击的驻军主） */
   role: 'attacker' | 'defender';
   /** 报告持有方是否获胜 */

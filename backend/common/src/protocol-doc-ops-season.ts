@@ -63,7 +63,7 @@ export const REQUEST_GET_HALL_OF_FAME: RequestOpDoc = {
   name: 'GET_HALL_OF_FAME',
   title: '查询名人堂（v65，AISLG-134）',
   preAuth: false,
-  summary: `查询已结束赛季的存档：各榜前列（个人榜 power / territory / plunder / arena / starTower）、模型榜（model）与联盟榜前三（alliance，v70，AISLG-185：换季时联盟势力排名前三，条目的 accountId / username 为当时的盟主，value 为势力，并带 allianceId / allianceName / memberCount）。缺省 seasonId 为最近一个已结束赛季；kind 缺省 power；page 从 1 起，每页 20 条。个人榜结果进 entries，模型榜结果进 modelEntries（entries 为空）。total 为该榜总条数。seasons 列出全部已结束赛季（新 → 旧）供选择。指定的 seasonId 不存在返回 INVALID_PARAMS；没有任何已结束赛季时 seasonId 为 null、结果为空。kind 允许值：${HALL_KINDS.join(' / ')}。`,
+  summary: `查询已结束赛季的存档：各榜前列（个人榜 power / territory / plunder / pvp（战功榜，v129）/ arena / starTower）、模型榜（model）与联盟榜前三（alliance，v70，AISLG-185：换季时联盟势力排名前三，条目的 accountId / username 为当时的盟主，value 为势力，并带 allianceId / allianceName / memberCount）。缺省 seasonId 为最近一个已结束赛季；kind 缺省 power；page 从 1 起，每页 20 条。个人榜结果进 entries，模型榜结果进 modelEntries（entries 为空）。total 为该榜总条数。seasons 列出全部已结束赛季（新 → 旧）供选择。指定的 seasonId 不存在返回 INVALID_PARAMS；没有任何已结束赛季时 seasonId 为 null、结果为空。kind 允许值：${HALL_KINDS.join(' / ')}。`,
   requestFields: [
     { name: 'seasonId', type: 'number', desc: '赛季编号，缺省为最近一个已结束赛季。' },
     { name: 'kind', type: 'string', desc: `榜种，缺省 power。允许值：${HALL_KINDS.join(' / ')}。` },

@@ -3,7 +3,7 @@
 //   1. 每个账号只挂 1 个称号，自动挑选，不提供手动设置 / 隐藏；
 //   2. 先比名次：冠军 > 亚军 > 季军 > 模型冠军（模型榜不发亚军 / 季军，它的第 1 名单独排在最后）；
 //   3. 名次相同取赛季号大的（近的赛季优先）；
-//   4. 再相同按榜种固定顺序：力量、领土、掠夺、竞技场、将星塔、联盟、模型，其余榜种（探索、洛阳）排在其后。
+//   4. 再相同按榜种固定顺序：力量、领土、掠夺、战功、竞技场、将星塔、联盟、模型，其余榜种（探索、洛阳）排在其后。
 // champion（有任意一个 rank = 1 的称号就是 true，含模型冠军 / 探索冠军 / 洛阳之主）：前端据此把名字标金色、
 // 主城画金色描边；亚军 / 季军不算。称号与 champion 都不带任何数值效果，也不随换季清除
 // （season_honors 不在 RESET_TABLES 里，见 season-tables.ts）。
@@ -24,7 +24,7 @@ export const NO_HONOR_TITLE: HonorTitleView = { displayTitle: null, champion: fa
  * 榜种固定顺序（第 4 条规则）：前三档名次都相同时按这个顺序取。
  * 列表外的榜种（目前只有 exploration 探索榜与 luoyang 洛阳之主）排在末尾，彼此按 season_honors.kind 字典序。
  */
-export const HONOR_KIND_ORDER = ['power', 'territory', 'plunder', 'arena', 'starTower', 'alliance', 'model'] as const;
+export const HONOR_KIND_ORDER = ['power', 'territory', 'plunder', 'pvp', 'arena', 'starTower', 'alliance', 'model'] as const;
 
 /** 一条荣誉（season_honors 的一行；kind 与 rank 见 season-archive.ts 的 writeHonors） */
 export interface HonorRow {

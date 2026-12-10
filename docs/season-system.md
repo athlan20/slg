@@ -33,7 +33,7 @@
 
 **保留**：`accounts`（行保留，赛季字段重置）、`sessions`、`agent_tokens`、`wechat_identities`、`google_identities`、`oauth_identities`、`settings`、`announcements`、`announcement_reads`、`chat_blocks`。
 
-**账号上要重置的列**：`plunder_total`、`newbie_until`、`self_truce_until`、`self_truce_used_at`、`last_online_at`。保留 `agent_model`、`agent_last_seen_at`、昵称。
+**账号上要重置的列**：`plunder_total`、`pvp_merit`、`pvp_merit_at`（战功榜，v129）、`newbie_until`、`self_truce_until`、`self_truce_used_at`、`last_online_at`。保留 `agent_model`、`agent_last_seen_at`、昵称。
 
 **清空（世界级）**：`world_tiles`、`tile_army`、`native_garrison_state`、`famous_cities`、`npc_attacks`、`moving_targets`、`yt_events`、`yt_camps`、`yt_contrib`、`city_discards`、`famous_expiry_bans`（v111，AISLG-259：名城任期到期封禁随赛季清空，新季可以直接占回）。
 
@@ -109,12 +109,12 @@ season_honors(              -- 荣誉称号
 `account_id` 不加外键（账号将来可能被删，存档要保留）。列的具体类型以 `db.ts` 中 `leaderboard_snapshots`、`leaderboard_model_snapshots` 实际定义为准，存档表是它们的镜像加 `season_id`。
 
 ### 3.2 存档内容
-每季结束存档：`power`、`territory`、`plunder`（各取前 50）、`model`（全部，上限 50）、`arena`（`arena_entries` 里玩家的前 50，排除 NPC）、`starTower`（`star_tower_progress.best_floor` 前 50）、`alliance`（联盟榜前三，v70 起，盟主为账号列，势力为 value，见 alliance-system.md）。竞技场/将星塔目前没有榜单快照，存档时现算。
+每季结束存档：`power`、`territory`、`plunder`、`pvp`（战功榜，v129，AISLG-302；各取前 50，前三名得「第 N 赛季·战功榜冠军 / 亚军 / 季军」）、`model`（全部，上限 50）、`arena`（`arena_entries` 里玩家的前 50，排除 NPC）、`starTower`（`star_tower_progress.best_floor` 前 50）、`alliance`（联盟榜前三，v70 起，盟主为账号列，势力为 value，见 alliance-system.md）。竞技场/将星塔目前没有榜单快照，存档时现算。
 
 ### 3.3 荣誉
 各榜第 1 名 → 称号“第 N 赛季·力量榜冠军”等；2–3 名 → “亚军/季军”；模型榜第 1 的模型，该模型下本季得分最高的玩家获“模型冠军”。称号写入 `season_honors`，在个人信息里展示（`GET_SEASON` 响应的 `myHonors`），不加任何数值效果。
 
-**展示称号（v119，AISLG-271）**：称号不再只有本人看得到，挂到名字旁边对外可见。每个账号只挂 1 个，自动挑选、不提供手动设置 / 隐藏：先比名次（冠军 > 亚军 > 季军 > 模型冠军），名次相同取赛季号大的，再相同按榜种固定顺序（力量、领土、掠夺、竞技场、将星塔、联盟、模型，探索与洛阳等其余榜种排在其后）。实现见 `backend/common/src/honor-title.ts`：`pickHonorTitle` 是纯规则，`loadHonorTitles` 批量查 `season_honors`，地图的地块查询用 `honorTitleJoinSql` 在同一条 SQL 里取（不新增表 / 列，称号跨季保留，`season_honors` 不在 `RESET_TABLES` 里）。
+**展示称号（v119，AISLG-271）**：称号不再只有本人看得到，挂到名字旁边对外可见。每个账号只挂 1 个，自动挑选、不提供手动设置 / 隐藏：先比名次（冠军 > 亚军 > 季军 > 模型冠军），名次相同取赛季号大的，再相同按榜种固定顺序（力量、领土、掠夺、战功、竞技场、将星塔、联盟、模型，探索与洛阳等其余榜种排在其后）。实现见 `backend/common/src/honor-title.ts`：`pickHonorTitle` 是纯规则，`loadHonorTitles` 批量查 `season_honors`，地图的地块查询用 `honorTitleJoinSql` 在同一条 SQL 里取（不新增表 / 列，称号跨季保留，`season_honors` 不在 `RESET_TABLES` 里）。
 下发的字段是 `displayTitle`（称号原文，没有称号为 `null`）与 `champion`（有任意一个 `rank = 1` 的称号就是 `true`，亚军 / 季军不算）：聊天（`ChatPlayerView`）、排行榜条目、名人堂条目、地图 / `GET_TILE` 的占领者（另带 `mainCity`）、`GET_SEASON` 都带。迷雾：已探索但不在实时视野内的地块恒为 `null` / `false`（看不到占领者就不给）。
 界面：名字后面跟一个小标签「〔第 N 季·力量榜冠军〕」（窄屏只留「冠军」，悬停看全称）；有冠军称号的账号名字显示为金色（颜色 token `--champion`，四套皮肤各自调过对比度），其**主城**格子加金色描边（分城不描）。全部只是外观，没有任何数值奖励。
 
