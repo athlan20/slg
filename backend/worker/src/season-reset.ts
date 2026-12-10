@@ -135,7 +135,7 @@ export async function runSeasonReset(pool: pg.Pool, options: SeasonResetOptions 
       // 注意（v108，AISLG-251）：这里**不动 accounts.ingot**——元宝是付费货币，永久保留、换季不清零
       await client.query(
         `UPDATE accounts
-         SET season_id = NULL, plunder_total = 0, prestige = 0, nobility = 0, newbie_until = NULL,
+         SET season_id = NULL, plunder_total = 0, pvp_merit = 0, pvp_merit_at = NULL, prestige = 0, nobility = 0, newbie_until = NULL,
              self_truce_until = NULL, self_truce_used_at = NULL, last_online_at = NULL, gift = 0`,
       );
       // 综合战力榜前 10 名换季送元宝（v119，AISLG-271）：同一事务、同一个归档名次快照（season_archives，

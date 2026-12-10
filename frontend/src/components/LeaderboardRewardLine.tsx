@@ -18,6 +18,7 @@ const HONOR_BOARD_ZH: Partial<Record<LeaderboardKind, string>> = {
   power: '力量榜',
   territory: '领土榜',
   plunder: '掠夺榜',
+  pvp: '战功榜',
   nobility: '爵位榜',
   exploration: '探索榜',
 };
@@ -26,6 +27,7 @@ const HONOR_BOARD_EN: Partial<Record<LeaderboardKind, string>> = {
   power: 'Power',
   territory: 'Territory',
   plunder: 'Plunder',
+  pvp: 'Merit',
   nobility: 'Nobility',
   exploration: 'Exploration',
 };

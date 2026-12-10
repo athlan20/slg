@@ -7,7 +7,7 @@ import type { AllianceLeaderboardEntryView } from './protocol-alliance';
 import type { TroopKind } from './protocol';
 
 /** 排行榜类别（v23 AISLG-61；v50 AISLG-133 新增 model 模型榜；v70 AISLG-185 新增 alliance 联盟榜） */
-export const LEADERBOARD_KINDS = ['power', 'territory', 'plunder', 'model', 'alliance', 'nobility', 'exploration'] as const;
+export const LEADERBOARD_KINDS = ['power', 'territory', 'plunder', 'pvp', 'model', 'alliance', 'nobility', 'exploration'] as const;
 
 export type LeaderboardKind = (typeof LEADERBOARD_KINDS)[number];
 

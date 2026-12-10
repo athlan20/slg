@@ -4,6 +4,7 @@
 // - 综合战力：账号全部兵力的战力之和（城内驻军 + 占领野地的驻军 + 行军中的部队），
 //   按兵种战力系数（TROOP_POWER）合计——与文档「兵种与战斗属性」的战力同源；
 // - 领地数量：占领的野地数；
+// - 战功榜（v129，AISLG-302）：accounts.pvp_merit 本赛季累计战功，同分先达到者在前，0 不上榜；
 // - 累计掠夺量：掠夺入账的四资源合计（accounts.plunder_total，记在账号上——
 //   玩家与 Agent 打出的成绩算同一账号）。
 // Agent 在线状态不在快照里（Worker 不知道连接）：API 查询时按当前连接实时标注。
@@ -43,6 +44,17 @@ interface LeaderboardRow {
   value: number;
   /** Agent 自报模型原文（v50；null = 从未声明），随快照回填 */
   agent_model: string | null;
+  /** 同分时的先后（毫秒时间戳，小者在前；v129 战功榜用「达到当前战功的时刻」，其余榜不填） */
+  tie_at?: number;
+}
+
+/** 榜单排序（纯函数）：数值降序；同分先看 tie_at（先达到者在前，缺省排后），最后按用户名保证次序稳定 */
+export function compareLeaderboardRows(a: LeaderboardRow, b: LeaderboardRow): number {
+  return (
+    b.value - a.value ||
+    (a.tie_at ?? Number.MAX_SAFE_INTEGER) - (b.tie_at ?? Number.MAX_SAFE_INTEGER) ||
+    a.username.localeCompare(b.username)
+  );
 }
 
 /** 全部账号的主城名与自报模型（分城成绩并入账号，展示名用主城） */
@@ -174,6 +186,26 @@ async function computePlunderRows(client: pg.PoolClient): Promise<LeaderboardRow
     }));
 }
 
+/** 战功榜（v129，AISLG-302）：accounts.pvp_merit（本赛季累计战功）；同分按 pvp_merit_at（达到当前数值的时刻）先者在前 */
+export async function computePvpRows(client: pg.PoolClient): Promise<LeaderboardRow[]> {
+  const res = await client.query(
+    `SELECT a.id AS account_id, a.username, a.agent_model, a.pvp_merit, a.pvp_merit_at,
+            (SELECT c.name FROM cities c WHERE c.account_id = a.id ORDER BY c.created_at LIMIT 1) AS city_name
+     FROM accounts a
+     WHERE a.pvp_merit > 0`,
+  );
+  return (res.rows as Array<{ account_id: string; username: string; agent_model: string | null; pvp_merit: string | number; pvp_merit_at: Date | null; city_name: string | null }>)
+    .filter((row) => row.city_name !== null && Number(row.pvp_merit) > 0)
+    .map((row) => ({
+      account_id: row.account_id,
+      username: row.username,
+      city_name: row.city_name as string,
+      value: Number(row.pvp_merit),
+      agent_model: row.agent_model,
+      tie_at: row.pvp_merit_at ? row.pvp_merit_at.getTime() : undefined,
+    }));
+}
+
 /** 爵位榜（v76，AISLG-197）：按累计声望排名 */
 async function computeNobilityRows(client: pg.PoolClient): Promise<LeaderboardRow[]> {
   const res = await client.query(
@@ -254,13 +286,14 @@ export async function refreshLeaderboards(pool: pg.Pool): Promise<void> {
       ['power', powerRows],
       ['territory', await computeTerritoryRows(client)],
       ['plunder', await computePlunderRows(client)],
+      ['pvp', await computePvpRows(client)],
       ['nobility', await computeNobilityRows(client)],
     ];
     if (fogOn) {
       kindRows.push(['exploration', await computeExplorationRows(client)]);
     }
     for (const [kind, rows] of kindRows) {
-      const ranked = [...rows].sort((a, b) => b.value - a.value || a.username.localeCompare(b.username)).slice(0, LEADERBOARD_SIZE);
+      const ranked = [...rows].sort(compareLeaderboardRows).slice(0, LEADERBOARD_SIZE);
       await client.query(`DELETE FROM leaderboard_snapshots WHERE kind = $1`, [kind]);
       for (let i = 0; i < ranked.length; i += 1) {
         const row = ranked[i];

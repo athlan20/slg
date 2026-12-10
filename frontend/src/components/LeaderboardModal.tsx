@@ -56,6 +56,7 @@ export function LeaderboardModal({ view, loading, onClose, onSelectKind, hall, h
     power: COPY.leaderboard.power,
     territory: COPY.leaderboard.territory,
     plunder: COPY.leaderboard.plunder,
+    pvp: COPY.leaderboard.pvp,
     model: COPY.leaderboard.model,
     alliance: ALLIANCE_COPY.board.tab,
     nobility: COPY.leaderboard.nobility,
@@ -93,7 +94,7 @@ export function LeaderboardModal({ view, loading, onClose, onSelectKind, hall, h
         <HallOfFameView hall={hall} honors={honors} ingotRewards={ingotRewards} />
       ) : (
         <>
-        <div role="排行榜弹窗-榜切换" className="flex shrink-0 items-center gap-1">
+        <div role="排行榜弹窗-榜切换" className="flex shrink-0 flex-wrap items-center gap-1">
           {LEADERBOARD_KINDS.map((kind) => (
             <button
               key={kind}
