@@ -61,6 +61,7 @@ export const CITY_COPY_EN = {
     legend: 'Famous City (fought in two stages; occupying grants an exclusive bonus)',
     stageOuter: 'Outer ring stage: clear the outer-ring garrison first',
     stageKeeper: 'Keeper stage: outer ring cleared — attack the keeper and occupy',
+    stageUnknown: 'Stage unknown: visible once in sight',
     eliteRow: (troop: string) => `Famous City exclusive troop: ${troop} (recruitable only in a branch city of this Famous City)`,
     bonus: (percent: number) => `Occupier-exclusive: this city's output +${percent}%`,
     effect: {
@@ -79,6 +80,8 @@ export const CITY_COPY_EN = {
       'A Famous City is fought in two stages: first march out and clear the outer ring (victories there yield no ' +
       'loot); once the outer ring is clear, march out again within the time limit to attack the keeper — you cannot ' +
       'occupy while the outer ring is not cleared',
+    hintUnknown:
+      'Out of sight, so whether the outer ring is cleared is unknown; scout or get it in view to confirm the stage before sending troops to occupy',
     hintKeeper:
       'Outer ring cleared: march out within the time limit to attack the keeper — plunder the stockpile or occupy ' +
       'the city as a Branch City (occupying grants an exclusive output bonus); when time runs out, the outer-ring ' +

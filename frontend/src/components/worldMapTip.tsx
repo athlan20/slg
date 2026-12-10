@@ -8,6 +8,7 @@ import { getLang } from '../i18n/lang';
 import type { AllianceMarkView, NpcStockTier, TileView } from '../api/protocol';
 import type { CitySide } from './worldMapMarks';
 import { famousEffectText } from './famousEffectText';
+import { famousStageText } from './famousStageText';
 import { YieldTipLines } from './map/YieldLayer';
 import type { YieldInfo } from './map/yieldTable';
 
@@ -149,7 +150,7 @@ export function WorldMapTooltip({ tip, clusters, yieldMap }: WorldMapTooltipProp
           ) : null}
           {tip.tile.famous ? (
             <div role="世界地图视野-名城提示" className="text-gold">
-              <div>{tip.tile.famous.stage === 'outer' ? CITY_COPY.famous.stageOuter : CITY_COPY.famous.stageKeeper}</div>
+              <div>{famousStageText(tip.tile.famous.stage, CITY_COPY.famous)}</div>
               <div>{CITY_COPY.famous.bonus(tip.tile.famous.bonusPercent)}</div>
               {tip.tile.famous.effect ? (
                 <div>{CITY_COPY.famous.effectRow(famousEffectText(tip.tile.famous.effect, CITY_COPY.famous.effect, RESOURCE_LABEL))}</div>

@@ -67,7 +67,7 @@ export interface FamousTileView {
   firstExplorer?: string | null;
   name: string;
   /** outer=外围阶段（须先清外围）；keeper=外围已清、可攻城守并占领 */
-  stage: 'outer' | 'keeper';
+  stage: 'outer' | 'keeper' | null;
   /** 占领后的独占加成：该城产量 +N% */
   bonusPercent: number;
   /** 城守阶段：外围恢复满编的时刻（ISO 8601）；外围阶段为 null */
