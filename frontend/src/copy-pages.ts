@@ -95,7 +95,7 @@ export const CITY_PAGE_COPY = {
   statsTitle: '城池概况',
   statPopulation: '人口',
   statDeploy: '在外部队',
-  statDeploySub: '≤ 校场等级',
+  statDeploySub: '≤ min(校场, 官府) × 5',
   statDefense: '守城加成',
   statDefenseSub: '城墙 / 科技',
   queueTitle: '建造队列',

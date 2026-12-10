@@ -75,7 +75,7 @@ test('预计时刻：采空 = 储量 ÷（采集 − 恢复）；回满 = 缺口
   assert.equal(projectEmptyHours(1000, 500, 100), 2.5);
   assert.equal(projectEmptyHours(1000, 80, 100), null, '采集不高于恢复不会采空');
   assert.equal(projectEmptyHours(0, 500, 100), null);
-  assert.equal(projectFullHours(0, 5000, 0, 100), 50, '无驻军时 50 小时回满');
+  assert.equal(projectFullHours(0, 5000, 0, 250), 20, '无驻军时 20 小时回满');
   assert.equal(projectFullHours(5000, 5000, 0, 100), null);
   assert.equal(projectFullHours(0, 5000, 150, 100), null, '采集高于恢复不会回满');
 });
@@ -88,14 +88,14 @@ test('档位：>60% 充足，20%–60% 一般，<20% 枯竭', () => {
   assert.equal(reserveTierOf(0, 1000), 'depleted');
 });
 
-test('采集上限：每小时采走的量不超过储量的 10%，满储量下约 12.5 小时采空', () => {
+test('采集上限：每小时采走的量不超过储量的 10%，满储量下约 20 小时采空', () => {
   // Lv5 大量驻军：采集潜力远超上限，实际采集被钳到 10%
   const tile = { x: 3, y: 4, terrain: 'plain' as const, level: 5, garrison: 1000, reserve: null, reserve_at: null };
   const step = advanceTile(tile, T0, T0, true);
   assert.ok(Math.abs(step.drain - step.cap * 0.1) < 1e-9, '采集潜力封顶于上限的 10%');
-  // 净流出 = 10% − 2% = 8%/h，满储量 12.5 小时采空（需求：从满到空至少 10 小时）
+  // 净流出 = 10% − 5% = 5%/h，满储量 20 小时采空（需求：从满到空至少 10 小时）
   const emptyHours = (step.emptyAt!.getTime() - T0.getTime()) / 3_600_000;
-  assert.ok(Math.abs(emptyHours - 12.5) < 1e-6, `满储量采空时长 ${emptyHours} 应为 12.5 小时`);
+  assert.ok(Math.abs(emptyHours - 20) < 1e-6, `满储量采空时长 ${emptyHours} 应为 20 小时`);
 });
 
 test('结算区间：归属变化前的空档只按恢复计算，采集只从归属时刻起算', () => {
@@ -103,7 +103,7 @@ test('结算区间：归属变化前的空档只按恢复计算，采集只从�
   const tile = { x: 1, y: 1, terrain: 'plain' as const, level: 1, garrison: 1, reserve: 4000, reserve_at: T0 };
   const sofar = advanceTile(tile, hoursLater(2), hoursLater(2), true);
   const cap = sofar.cap;
-  assert.ok(Math.abs(sofar.reserve - Math.min(cap, 4000 + cap * 0.02 * 2)) < 1e-6, '空档仅恢复');
+  assert.ok(Math.abs(sofar.reserve - Math.min(cap, 4000 + cap * 0.05 * 2)) < 1e-6, '空档仅恢复');
   assert.equal(sofar.yielded, 0);
 });
 
@@ -119,7 +119,7 @@ test('城池结算：连片加成放大产出但不额外扣储量', () => {
 });
 
 test('城池结算：采空时刻进入事件，并写回推进后的储量与下一次采空时刻', () => {
-  // 驻军把采集推到上限（Lv1 基准 5000 → 上限约 4000–6000，采集 ≈ 10%，净流出 8%）
+  // 驻军把采集推到上限（Lv1 基准 5000 → 上限约 4000–6000，采集 ≈ 10%，净流出 5%）
   const tile: TerritoryRow = { x: 9, y: 9, terrain: 'plain', level: 1, garrison: 10_000, reserve: null, reserve_at: null };
   const settled = settleTerritoryReserves([tile], T0, hoursLater(100));
   assert.equal(settled.depletions.length, 1, '100 小时内必然采空一次');
@@ -132,7 +132,7 @@ test('城池结算：采空时刻进入事件，并写回推进后的储量与�
 
 test('城池结算：储量未空时写回的 emptyAt 为预计采空时刻', () => {
   const tile: TerritoryRow = { x: 9, y: 9, terrain: 'plain', level: 1, garrison: 50, reserve: 5000, reserve_at: T0 };
-  // Lv1 采集 50/h（远低于 10% 上限），净流出 = 50 − 2% × cap；满储量不会采空
+  // Lv1 采集 50/h（远低于 10% 上限），且低于 5% × cap 恢复速率；满储量不会采空
   const settled = settleTerritoryReserves([tile], T0, hoursLater(1));
   assert.equal(settled.depletions.length, 0);
   assert.equal(settled.updates[0].emptyAt, null, '采集低于恢复或尚未采空时无采空时刻');
@@ -147,7 +147,7 @@ test('展示口径：满储量时瞬时采集 = 采集潜力；采空时只按�
   const cap = reserveCapOf(5, 5, 'forest', 3);
   assert.equal(territoryDisplayRates([empty]).wood, 240 + 54);
   // 采集潜力高于恢复时，采空后只剩恢复速度
-  assert.equal(effectiveGatherOf(0, cap, cap * 0.1), cap * 0.02);
+  assert.equal(effectiveGatherOf(0, cap, cap * 0.1), cap * 0.05);
   assert.equal(effectiveGatherOf(1, cap, cap * 0.1), cap * 0.1);
 });
 
@@ -164,9 +164,9 @@ test('时间缩放：采集与恢复速率按倍率放大，采空 / 回满真�
   try {
     const tile = { x: 3, y: 4, terrain: 'plain' as const, level: 5, garrison: 1000, reserve: null, reserve_at: null };
     const step = advanceTile(tile, T0, T0, true);
-    // 基准 12.5 小时 ÷ 50 = 0.25 小时采空
+    // 基准 20 小时 ÷ 50 = 0.4 小时采空
     const emptyHours = (step.emptyAt!.getTime() - T0.getTime()) / 3_600_000;
-    assert.ok(Math.abs(emptyHours - 0.25) < 1e-6, `缩放 50 下采空应为 0.25 小时，实际 ${emptyHours}`);
+    assert.ok(Math.abs(emptyHours - 0.4) < 1e-6, `缩放 50 下采空应为 0.4 小时，实际 ${emptyHours}`);
     // 对外速率仍是基准单位，上限不变
     assert.equal(step.cap, reserveCapOf(3, 4, 'plain', 5));
     assert.ok(Math.abs(step.drain - step.cap * 0.1) < 1e-9);

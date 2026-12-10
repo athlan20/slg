@@ -43,4 +43,5 @@ CREATE TABLE IF NOT EXISTS faction_sieges (
 CREATE INDEX IF NOT EXISTS idx_faction_sieges_due ON faction_sieges (arrive_at) WHERE resolved_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_faction_sieges_faction ON faction_sieges (faction, resolved_at DESC);
 CREATE INDEX IF NOT EXISTS idx_faction_sieges_tile ON faction_sieges (x, y, faction, resolved_at DESC);
+CREATE INDEX IF NOT EXISTS idx_faction_sieges_account ON faction_sieges (account_id, resolved_at DESC);
 `;

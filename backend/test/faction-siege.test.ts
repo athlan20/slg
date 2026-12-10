@@ -156,7 +156,7 @@ describe('势力围攻的纯规则（无需数据库）', () => {
     assert.equal(factionSiegeDenial({ ...base, cityTruceUntil: new Date(now.getTime() - HOUR) }), null, '免战已过');
   });
 
-  test('节奏常数：预警 60 分钟、同城 6 小时、打输 24 小时、每周 2 座（随缩放）', () => {
+  test('节奏常数：预警 60 分钟、同城 6 小时、击退冷却 24 小时（账号级全势力共用）、每周 2 座（随缩放）', () => {
     assert.equal(FACTION_SIEGE_WARNING_MS, HOUR);
     assert.equal(FACTION_SIEGE_LOSS_COOLDOWN_MS, 24 * HOUR);
     assert.equal(FACTION_SIEGE_WEEKLY_CAP, 2);

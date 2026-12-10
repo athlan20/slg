@@ -849,7 +849,7 @@ CREATE TABLE IF NOT EXISTS famous_expiry_bans (
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS plunder_day integer;
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS plunder_day_count integer NOT NULL DEFAULT 0;
 
--- v129（AISLG-302 战功榜）：账号本赛季累计战功 pvp_merit 与达到当前数值的时刻 pvp_merit_at（同分先达到者在前）；
+-- v135（AISLG-302 战功榜）：账号本赛季累计战功 pvp_merit 与达到当前数值的时刻 pvp_merit_at（同分先达到者在前）；
 -- pvp_merit_daily 记「攻方 × 守方账号 × 北京日」已计战功的次数（每日前 3 次计分，day 同 arenaDayIndex），随换季清空。
 -- 只加列、只建表，有默认值，不动存量数据。
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS pvp_merit bigint NOT NULL DEFAULT 0;

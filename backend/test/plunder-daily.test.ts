@@ -13,7 +13,6 @@ import { arenaDayIndex, arenaNextDayAt } from '../common/src/arena';
 import { Op, type Resources, type ResponseFrame } from '../common/src/protocol';
 import {
   PLUNDER_DAILY_FULL_LIMIT,
-  PLUNDER_DAILY_HALF_LIMIT,
   plunderDailyView,
   plunderLootPercent,
   scaleLoot,
@@ -35,22 +34,18 @@ function res(gold: number, food: number, wood: number, stone: number, iron: numb
 
 // ---- 规则一：倍数分档 ----
 
-test('倍数分档：第 1~200 次全额、201~400 次减半、401 次起两成（含本次）', () => {
-  assert.equal(PLUNDER_DAILY_FULL_LIMIT, 200);
-  assert.equal(PLUNDER_DAILY_HALF_LIMIT, 400);
-  for (const n of [1, 2, 100, 199, 200]) {
+test('倍数分档：第 1~1000 次全额、1001 次起两成（含本次）', () => {
+  assert.equal(PLUNDER_DAILY_FULL_LIMIT, 1000);
+  for (const n of [1, 2, 100, 200, 201, 400, 401, 999, 1000]) {
     assert.equal(plunderLootPercent(n), 100, `第 ${n} 次全额`);
   }
-  for (const n of [201, 250, 399, 400]) {
-    assert.equal(plunderLootPercent(n), 50, `第 ${n} 次减半`);
-  }
-  for (const n of [401, 402, 1000, 5000]) {
+  for (const n of [1001, 1002, 5000]) {
     assert.equal(plunderLootPercent(n), 20, `第 ${n} 次两成`);
   }
   // 非法输入按第 1 次处理（纯函数兜底，正常流程不会传入）
   assert.equal(plunderLootPercent(0), 100);
   assert.equal(plunderLootPercent(-5), 100);
-  assert.equal(plunderLootPercent(200.9), 100, '向下取整后仍是第 200 次');
+  assert.equal(plunderLootPercent(1000.9), 100, '向下取整后仍是第 1000 次');
 });
 
 test('scaleLoot：每种资源乘倍数向下取整，倍数 100 原样返回', () => {
@@ -69,9 +64,10 @@ test('plunderDailyView：count 为今日已用次数，lootPercent 为下一次�
   assert.equal(fresh.lootPercent, 100);
   assert.equal(fresh.resetAt, arenaNextDayAt(now).toISOString());
 
-  assert.equal(plunderDailyView(199, now).lootPercent, 100, '第 200 次仍全额');
-  assert.equal(plunderDailyView(200, now).lootPercent, 50, '第 201 次减半');
-  assert.equal(plunderDailyView(400, now).lootPercent, 20, '第 401 次两成');
+  assert.equal(plunderDailyView(200, now).lootPercent, 100, '第 201 次仍全额');
+  assert.equal(plunderDailyView(400, now).lootPercent, 100, '第 401 次仍全额');
+  assert.equal(plunderDailyView(999, now).lootPercent, 100, '第 1000 次仍全额');
+  assert.equal(plunderDailyView(1000, now).lootPercent, 20, '第 1001 次两成');
   assert.equal(plunderDailyView(-3, now).count, 0, '负数按 0');
 });
 
@@ -189,24 +185,23 @@ describe('野地掠夺每日计数（需 TEST_DATABASE_URL）', { skip: dbUrl ? 
     const second = await inTx((client) => consumePlunderDaily(client, id, now));
     assert.equal(second.count, 2);
     assert.deepEqual((await loadPlunderDaily(pool, id, now)).count, 2);
-    // 直接把计数推到门槛上，验证第 201 / 401 次的倍数（不必跑 200 次结算）
-    await pool.query(`UPDATE accounts SET plunder_day_count = $2 WHERE id = $1`, [id, PLUNDER_DAILY_FULL_LIMIT]);
+    // 直接把计数推到门槛附近，验证第 1000 / 1001 次的倍数（不必跑 1000 次结算）
+    await pool.query(`UPDATE accounts SET plunder_day_count = $2 WHERE id = $1`, [id, PLUNDER_DAILY_FULL_LIMIT - 1]);
     const boundary = await inTx((client) => consumePlunderDaily(client, id, now));
-    assert.equal(boundary.count, 201);
-    assert.equal(boundary.lootPercent, 50);
-    await pool.query(`UPDATE accounts SET plunder_day_count = $2 WHERE id = $1`, [id, PLUNDER_DAILY_HALF_LIMIT]);
+    assert.equal(boundary.count, 1000);
+    assert.equal(boundary.lootPercent, 100);
     const tail = await inTx((client) => consumePlunderDaily(client, id, now));
-    assert.equal(tail.count, 401);
+    assert.equal(tail.count, 1001);
     assert.equal(tail.lootPercent, 20);
     const view = await loadPlunderDaily(pool, id, now);
-    assert.deepEqual({ count: view.count, lootPercent: view.lootPercent }, { count: 401, lootPercent: 20 });
+    assert.deepEqual({ count: view.count, lootPercent: view.lootPercent }, { count: 1001, lootPercent: 20 });
   });
 
   test('跨游戏日重置为 1（存的日序号不是今天就清零）', async () => {
     const { id } = await newAccount('reset');
     const now = new Date();
-    // 造一条「昨天已经打了 400 次」的记录
-    await pool.query(`UPDATE accounts SET plunder_day = $2, plunder_day_count = 400 WHERE id = $1`, [id, arenaDayIndex(now) - 1]);
+    // 造一条「昨天已经打了 1000 次」的记录
+    await pool.query(`UPDATE accounts SET plunder_day = $2, plunder_day_count = 1000 WHERE id = $1`, [id, arenaDayIndex(now) - 1]);
     assert.equal((await loadPlunderDaily(pool, id, now)).count, 0, '跨日读出来是 0');
     const used = await inTx((client) => consumePlunderDaily(client, id, now));
     assert.equal(used.count, 1);

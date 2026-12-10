@@ -1,5 +1,5 @@
 // 掠夺战利品的完整结算（v118，AISLG-270；v122 AISLG-275 起野地与 NPC 城共用每日递减）：
-// 装填（loadByCarry）→ 每日本账号第 N 次递减（100 / 50 / 20%，野地与 NPC 城同一个计数）
+// 装填（loadByCarry）→ 每日本账号第 N 次递减（100 / 20%，野地与 NPC 城同一个计数）
 // → 钳城池储量上限入账（creditBattleLoot：装不下的作废）→ 补写战报字段 → 累计掠夺台账。
 // 从 plunder-tick.ts 拆出，避免该文件继续膨胀；调用方（plunder-tick）只负责池子 / 储量 /
 // 冷却与库存扣减、事件与返程。
@@ -46,7 +46,7 @@ export interface PlunderLootOutcome {
   credited: Resources;
   /** 因仓库满作废的量 */
   wasted: Resources;
-  /** 本次收益倍数（100 / 50 / 20） */
+  /** 本次收益倍数（100 / 20） */
   lootPercent: number;
 }
 

@@ -29,8 +29,9 @@ export interface SiegeCandidate {
 
 /**
  * 选一家势力的围攻目标：玩家**分城**（不是主城）、不是名城。入池条件只在本函数里写一份（v116，AISLG-264）：
- * 目标账号不在新手保护 / 主动免战，城不在被动免战，排除这家正在围 / 刚打输 24 小时内的城，
- * 并排除**已经被别家围攻中的账号**（需求「同一账号同一时间最多被 1 家势力围」）。
+ * 目标账号不在新手保护 / 主动免战，城不在被动免战，排除这家正在围的城、已被别家围攻中的账号
+ * （需求「同一账号同一时间最多被 1 家势力围」），以及 24 小时内刚击退过任意一家势力围攻的账号
+ * （v130，AISLG-296：击退冷却改为同账号跨 5 势力共用）。
  *
  * 两种取法（入池条件完全相同）：
  * - pickSiegeTarget（回落路径）：只看这家势力范围内、离老巢最近（距离相同随机），返回 1 座；
@@ -127,14 +128,15 @@ function siegeCandidatesQuery(args: {
        AND NOT EXISTS (
          SELECT 1 FROM faction_sieges s
          WHERE s.faction = ${factionParam} AND s.x = c.x AND s.y = c.y
-           AND (
-             s.resolved_at IS NULL
-             OR (s.outcome = 'repelled' AND s.resolved_at > ${nowParam}::timestamptz - make_interval(secs => ${cooldownParam} / 1000.0))
-           )
+           AND s.resolved_at IS NULL
        )
        AND NOT EXISTS (
          SELECT 1 FROM faction_sieges s2
-         WHERE s2.account_id = c.account_id AND s2.resolved_at IS NULL
+         WHERE s2.account_id = c.account_id
+           AND (
+             s2.resolved_at IS NULL
+             OR (s2.outcome = 'repelled' AND s2.resolved_at > ${nowParam}::timestamptz - make_interval(secs => ${cooldownParam} / 1000.0))
+           )
        )
      ORDER BY ${args.accountIds ? 'c.account_id, ' : ''}${distanceSql}, random()
      ${args.accountIds ? '' : 'LIMIT 1'}`;
@@ -155,7 +157,7 @@ export async function pickSiegeTarget(
     intervalMs: number;
     /** 最长预警提前量（毫秒，已按缩放；满级烽火台） */
     maxLeadMs: number;
-    /** 打输（守方守住）后同一座城的冷却（毫秒，已按缩放；24 小时） */
+    /** 守方击退围攻后同账号跨 5 势力共用的冷却（毫秒，已按缩放；24 小时，v130 AISLG-296） */
     lossCooldownMs: number;
     now?: Date;
   },

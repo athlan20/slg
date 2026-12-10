@@ -230,6 +230,30 @@ describe('仇恨选目标与档位（需 TEST_DATABASE_URL）', { skip: dbUrl ? 
     assert.equal(pick?.candidate.cityId, farNearBranchId);
   });
 
+  test('击退冷却账号级跨 5 势力共用（AISLG-296）：击退山越后 24 小时内南蛮仇恨选目标也跳过该账号全部分城', async () => {
+    const city = (await fx.pool.query(`SELECT x, y FROM cities WHERE id = $1`, [farNearBranchId])).rows[0] as { x: number; y: number };
+    const rowId = (
+      await fx.pool.query(
+        `INSERT INTO faction_sieges (faction, city_id, account_id, x, y, level, army, power, arrive_at, resolved_at, outcome, week_index)
+         VALUES ('shanyue', $1, $2, $3, $4, 5, '{}'::jsonb, 500, now() - interval '2 hours', now() - interval '1 hour', 'repelled', 0)
+         RETURNING id`,
+        [farNearBranchId, farAccountId, city.x, city.y],
+      )
+    ).rows[0].id as string;
+    try {
+      // raiderId 仍被山越围住，farAccountId 刚击退山越 → 南蛮在仇恨榜上找不到可用目标（farFarBranchId 也一起被屏蔽）
+      const pick = await pickHatredSiegeTarget(fx.pool, siegeArgs());
+      assert.equal(pick, null, '击退山越后 24 小时内南蛮不能围该账号的任何分城');
+      // 超过 24 小时后恢复可选
+      await fx.pool.query(`UPDATE faction_sieges SET resolved_at = now() - interval '25 hours' WHERE id = $1`, [rowId]);
+      const pickAfter = await pickHatredSiegeTarget(fx.pool, siegeArgs());
+      assert.equal(pickAfter?.candidate.accountId, farAccountId, '24 小时后南蛮可再次选中该账号');
+      assert.equal(pickAfter?.candidate.cityId, farNearBranchId);
+    } finally {
+      await fx.pool.query(`DELETE FROM faction_sieges WHERE id = $1`, [rowId]);
+    }
+  });
+
   test('GET_FACTIONS 的 hatredTier 只给请求者自己：前 5 名 target、其余 none', async () => {
     const now = new Date();
     // 南蛮的仇恨榜：记仇者（20,000）第 1、大户（基础 10,000）第 2 → 两人都是 target（前 5）

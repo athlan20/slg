@@ -948,7 +948,6 @@ export {
   WAREHOUSE_PROTECTION_SPLIT,
   PLUNDER_COOLDOWN_HOURS,
   PLUNDER_DAILY_FULL_LIMIT,
-  PLUNDER_DAILY_HALF_LIMIT,
   type PlunderDailyView,
 } from './protocol-plunder';
 
@@ -1086,8 +1085,8 @@ export interface CityView {
   defenseBonus: number;
   /** 账号科技等级（v27 AISLG-77；全账号共享，已计入 production / storage / defenseBonus；负重与行军加成由客户端折算） */
   techs: TechLevels;
-  /** 在外部队数与上限（v30 AISLG-80；v117 AISLG-269 上限改为生效值）：count = 行军中（含返程）+ 驻守野地，
-   *  limit = max(1, min(校场等级, 官府等级))，paradeLevel = 校场实际等级，governmentCapped = 是否被官府压住 */
+  /** 在外部队数与上限（v30 AISLG-80；v117 AISLG-269 取较小值；v130 AISLG-297 扩大 5 倍）：count = 行军中（含返程）+ 驻守野地，
+   *  limit = max(1, min(校场等级, 官府等级)) × 5，paradeLevel = 校场实际等级，governmentCapped = 是否被官府压住 */
   deploy: { count: number; limit: number; paradeLevel: number; governmentCapped: boolean };
   /** 预计断粮时间（v34 AISLG-107；ISO 8601）：已断粮 = 当前时刻；不会断粮为 null */
   starveAt: string | null;

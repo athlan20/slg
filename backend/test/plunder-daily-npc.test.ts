@@ -13,7 +13,7 @@ import { seedArenaNpcs } from '../common/src/arena-db';
 import { setTimeScaleCache } from '../common/src/time-scale';
 import { arenaDayIndex } from '../common/src/arena';
 import type { Resources } from '../common/src/protocol';
-import { PLUNDER_DAILY_FULL_LIMIT, PLUNDER_DAILY_HALF_LIMIT, type PlunderLoot } from '../common/src/plunder';
+import { PLUNDER_DAILY_FULL_LIMIT, type PlunderLoot } from '../common/src/plunder';
 import { resourcesTotal } from '../common/src/loot-cap';
 import { insertAccountWithCity } from '../api/src/auth';
 import { settlePlunderLoot } from '../worker/src/plunder-loot';
@@ -120,27 +120,27 @@ describe('NPC 城与野地共用掠夺每日计数（需 TEST_DATABASE_URL）', 
     await db?.drop();
   });
 
-  test('验收 1：野地已打 199 次后打赢 NPC 城 = 第 200 次（100%），下一次野地 = 第 201 次（50%）', async () => {
+  test('验收 1：野地已打 999 次后打赢 NPC 城 = 第 1000 次（100%），下一次野地 = 第 1001 次（20%）', async () => {
     const now = new Date();
-    const account = await newAccount('shared', 199, now);
+    const account = await newAccount('shared', PLUNDER_DAILY_FULL_LIMIT - 1, now);
     const npc = await settle(account, now);
-    assert.equal(npc.lootPercent, 100, 'NPC 城这一场是当天第 200 次，仍全额');
+    assert.equal(npc.lootPercent, 100, 'NPC 城这一场是当天第 1000 次，仍全额');
     assert.deepEqual(npc.carried, res(FULL_LOAD), '全额装车');
-    assert.equal(await countOf(account.id), 200, 'NPC 城掠夺计入同一个计数');
+    assert.equal(await countOf(account.id), PLUNDER_DAILY_FULL_LIMIT, 'NPC 城掠夺计入同一个计数');
 
     const wild = await settle(account, now);
-    assert.equal(wild.lootPercent, 50, '野地这一场是当天第 201 次，减半');
-    assert.deepEqual(wild.carried, res({ gold: 50, food: 450, wood: 0, stone: 0, iron: 0 }), '装车量按 50% 打折');
-    assert.equal(await countOf(account.id), 201);
+    assert.equal(wild.lootPercent, 20, '野地这一场是当天第 1001 次，两成');
+    assert.deepEqual(wild.carried, res({ gold: 20, food: 180, wood: 0, stone: 0, iron: 0 }), '装车量按 20% 打折');
+    assert.equal(await countOf(account.id), PLUNDER_DAILY_FULL_LIMIT + 1);
   });
 
-  test('验收 2：当天已掠夺 400 次（NPC 城刷出来的）后，第 401 次只剩 20%', async () => {
+  test('验收 2：当天已掠夺 1000 次（NPC 城刷出来的）后，第 1001 次只剩 20%', async () => {
     const now = new Date();
-    const account = await newAccount('tail', PLUNDER_DAILY_HALF_LIMIT, now);
+    const account = await newAccount('tail', PLUNDER_DAILY_FULL_LIMIT, now);
     const outcome = await settle(account, now);
     assert.equal(outcome.lootPercent, 20);
     assert.deepEqual(outcome.carried, res({ gold: 20, food: 180, wood: 0, stone: 0, iron: 0 }));
-    assert.equal(await countOf(account.id), PLUNDER_DAILY_HALF_LIMIT + 1);
+    assert.equal(await countOf(account.id), PLUNDER_DAILY_FULL_LIMIT + 1);
   });
 
   test('验收 3：冷却内（收益为零）不计数、不打折；打输走不到结算（只由调用方在获胜后调用）', async () => {
@@ -155,17 +155,17 @@ describe('NPC 城与野地共用掠夺每日计数（需 TEST_DATABASE_URL）', 
 
   test('验收 4：NPC 城库存按打折后的装车量扣减（carried 已乘倍数）', async () => {
     const now = new Date();
-    const account = await newAccount('stock', PLUNDER_DAILY_FULL_LIMIT + 100, now);
+    const account = await newAccount('stock', PLUNDER_DAILY_FULL_LIMIT, now);
     const outcome = await settle(account, now);
-    assert.equal(outcome.lootPercent, 50);
+    assert.equal(outcome.lootPercent, 20);
     // plunder-tick 用 outcome.carried 扣 NPC 城库存：装车量合计就是库存要扣掉的量
-    assert.deepEqual(outcome.carried, res({ gold: 50, food: 450, wood: 0, stone: 0, iron: 0 }));
+    assert.deepEqual(outcome.carried, res({ gold: 20, food: 180, wood: 0, stone: 0, iron: 0 }));
     assert.ok(resourcesTotal(outcome.carried) < resourcesTotal(res(FULL_LOAD)), '库存扣得比全额少，剩下的留给后面的人');
   });
 
   test('验收 5（服务端）：NPC 城战报补写 lootPercent，与野地同一条 patchBattleReportLoot 路径', async () => {
     const now = new Date();
-    const account = await newAccount('report', PLUNDER_DAILY_HALF_LIMIT, now);
+    const account = await newAccount('report', PLUNDER_DAILY_FULL_LIMIT, now);
     const reportId = await newReportId(account.id);
     const outcome = await inTx((client) =>
       settlePlunderLoot(

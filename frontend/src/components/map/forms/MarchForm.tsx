@@ -6,7 +6,7 @@
 import { useMemo } from 'react';
 import { carryBonusPercent, marchBonusPercent, marchTravelSeconds } from '../../../api/marchPlan';
 import { BRANCH_MIN_GOVERNMENT } from '../../../copy-cities';
-import { PLUNDER_DAILY_FULL_LIMIT, PLUNDER_DAILY_HALF_LIMIT } from '../../../api/protocol';
+import { PLUNDER_DAILY_FULL_LIMIT } from '../../../api/protocol';
 import { useCopy } from '../../../i18n/bundle';
 import { useDeployBlockedText } from '../../../state/deployContext';
 import { ConfirmButton } from './ConfirmButton';
@@ -26,11 +26,9 @@ export function MarchForm({ ctx, act }: { ctx: TargetCtx; act: MarchAct }) {
   // 出征前告诉玩家今天打了多少次、下一次还剩多少收益（两种目标都显示）
   const plunderRow =
     act === 'plunder' && plunderDaily
-      ? plunderDaily.lootPercent <= 20
-        ? { text: PLUNDER_DAILY_COPY.row(plunderDaily.count, plunderDaily.lootPercent), hint: PLUNDER_DAILY_COPY.tailHint(PLUNDER_DAILY_HALF_LIMIT) }
-        : plunderDaily.lootPercent <= 50
-          ? { text: PLUNDER_DAILY_COPY.row(plunderDaily.count, plunderDaily.lootPercent), hint: PLUNDER_DAILY_COPY.halfHint(PLUNDER_DAILY_FULL_LIMIT) }
-          : { text: PLUNDER_DAILY_COPY.row(plunderDaily.count, plunderDaily.lootPercent), hint: PLUNDER_DAILY_COPY.explain(PLUNDER_DAILY_FULL_LIMIT, PLUNDER_DAILY_HALF_LIMIT) }
+      ? plunderDaily.lootPercent < 100
+        ? { text: PLUNDER_DAILY_COPY.row(plunderDaily.count, plunderDaily.lootPercent), hint: PLUNDER_DAILY_COPY.tailHint(PLUNDER_DAILY_FULL_LIMIT) }
+        : { text: PLUNDER_DAILY_COPY.row(plunderDaily.count, plunderDaily.lootPercent), hint: PLUNDER_DAILY_COPY.explain(PLUNDER_DAILY_FULL_LIMIT) }
       : null;
   /** 他人玩家城（v38 AISLG-122）/ 他人分城（v40 AISLG-124）/ 他人占领的野地（v39 AISLG-123）；TargetPanel 只对他人目标给出这些页签 */
   const enemyCity = detail?.kind === 'city' && detail.owner !== null;

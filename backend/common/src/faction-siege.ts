@@ -64,7 +64,7 @@ export const FACTION_SIEGE_WEEK_DAYS = 7;
 /** 同一座城两次围攻之间的最小间隔基准：6 小时（随缩放） */
 export const FACTION_SIEGE_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
-/** 这座城守住一次（势力打输）后，该势力多少小时内不再打它：24 小时（随缩放） */
+/** 玩家守住一次（任意势力打输）后，同账号跨 5 势力多少小时内不再围攻其任意分城：24 小时（v130 AISLG-296；随缩放） */
 export const FACTION_SIEGE_LOSS_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
 /** 围攻预警提前量基准：60 分钟（随缩放，再吃烽火台加成） */
@@ -75,7 +75,7 @@ export function factionSiegeIntervalMs(): number {
   return scaledMs(FACTION_SIEGE_INTERVAL_MS);
 }
 
-/** 打输后同一座城的冷却时长（毫秒，随全局时间缩放） */
+/** 击退围攻后同账号全势力共用的冷却时长（毫秒，随全局时间缩放） */
 export function factionSiegeLossCooldownMs(): number {
   return scaledMs(FACTION_SIEGE_LOSS_COOLDOWN_MS);
 }

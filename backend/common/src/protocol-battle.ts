@@ -115,9 +115,9 @@ export interface BattleReportView {
   kind: 'wilderness' | 'npc_city' | 'npc_raid' | 'city_raid' | 'intercept' | 'yellow_turban' | 'pvp_raid' | 'pvp_wilderness' | 'pvp_conquest' | 'battlefield' | 'faction_lair';
   /** v76（AISLG-197）：本场获得的声望（按歼灭敌军参考战力；0 / 缺省 = 无） */
   prestigeGained?: number;
-  /** v129（AISLG-302）：本场获得的战功（仅攻方视角的玩家城战报；0 / 缺省 = 无） */
+  /** v135（AISLG-302）：本场获得的战功（仅攻方视角的玩家城战报；0 / 缺省 = 无） */
   pvpMerit?: number;
-  /** v129：攻破本应计战功，但同一攻方对同一守方账号当日已计过，不再计分（夺城加成不受影响） */
+  /** v135：攻破本应计战功，但同一攻方对同一守方账号当日已计过，不再计分（夺城加成不受影响） */
   pvpMeritCapped?: boolean;
   /** 报告持有方在本场战斗中的角色（攻方 = 出征者；守方 = 被袭击的驻军主） */
   role: 'attacker' | 'defender';
@@ -141,9 +141,9 @@ export interface BattleReportView {
   wallBreak?: { from: number; to: number };
   /** 城防器械用量（v73，AISLG-193；守城战实际用掉的器械，一种一项；无器械 / 未触发为缺省） */
   defenses?: DefenseUseView[];
-  /** 本次掠夺的收益倍数（v118，AISLG-270；百分数 100 / 50 / 20）——只有掠夺（野地掠夺与
+  /** 本次掠夺的收益倍数（v118，AISLG-270；v130 AISLG-298 起为两档 100 / 20）——只有掠夺（野地掠夺与
    *  NPC 城掠夺，v122 AISLG-275 起两者共用同一计数）会低于 100，其余战斗为 100 或缺省。
-   *  当天该账号合计第 201 次起减半、第 401 次起只剩两成，跨游戏日恢复 */
+   *  当天该账号合计第 1~1000 次全额、第 1001 次起只剩两成，跨游戏日恢复 */
   lootPercent?: number;
   /** 因城池储量上限作废的资源（v118；五种资源，只列出本次作废量 > 0 时的实际值，
    *  全 0 / 缺省 = 没有作废）。事件 march_completed 的 wasted 同口径 */
