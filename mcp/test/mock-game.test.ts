@@ -240,12 +240,13 @@ test('GET_TILES：positions 结构与顺序原样透传（op=160）', async () =
     assert.ok(tools.some((tool) => tool.name === 'GET_TILES'), '工具列表应包含 GET_TILES');
 
     const positions = [{ x: 999, y: 0 }, { x: 1, y: 2 }];
-    const result = await client.callTool({ name: 'GET_TILES', arguments: { positions } });
+    const result = await client.callTool({ name: 'GET_TILES', arguments: { positions, detail: true } });
     assert.equal((result as { isError?: boolean }).isError ?? false, false, `调用应成功：${textOf(result)}`);
     assert.ok(textOf(result).includes('echoOp'), '工具结果应包含游戏服务器应答');
 
     const request = game.requests.at(-1);
     assert.equal(request?.op, 160, 'GET_TILES 帧序号应为 160');
+    assert.equal(request?.data?.detail, true);
     assert.deepEqual(request?.data?.positions, positions, 'positions 的结构、数值与顺序应完全保留');
   });
 });
