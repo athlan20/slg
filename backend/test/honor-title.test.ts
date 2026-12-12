@@ -18,7 +18,7 @@ import { handleGetLeaderboard } from '../api/src/handlers-leaderboard';
 import { handleGetHallOfFame, handleGetSeason } from '../api/src/handlers-season';
 import { loadTileDetail } from '../api/src/views-world';
 import { playerView } from '../api/src/chat-view';
-import { bannedWordFilter } from '../api/src/chat-words';
+import { buildBannedWordFilter } from '../api/src/chat-words';
 
 import { createTempDatabase, type TempDatabase } from './season-test-db';
 
@@ -49,12 +49,13 @@ describe('展示称号的挑法（纯规则）', () => {
     assert.equal(pickHonorTitle(rows).displayTitle, '第 3 赛季·power·2');
   });
 
-  test('赛季也相同时按榜种固定顺序：力量 > 领土 > 掠夺 > 竞技场 > 将星塔 > 联盟 > 模型 > 其余', () => {
+  test('赛季也相同时按榜种固定顺序：力量 > 领土 > 掠夺 > 战功 > 竞技场 > 将星塔 > 联盟 > 模型 > 其余', () => {
     const rows = [
       honor(2, 'model', 2),
       honor(2, 'plunder', 2),
       honor(2, 'territory', 2),
       honor(2, 'power', 2),
+      honor(2, 'pvp', 2),
       honor(2, 'arena', 2),
       honor(2, 'starTower', 2),
       honor(2, 'alliance', 2),
@@ -62,7 +63,15 @@ describe('展示称号的挑法（纯规则）', () => {
     ];
     assert.equal(pickHonorTitle([...rows].reverse()).displayTitle, '第 2 赛季·power·2');
     assert.equal(pickHonorTitle(rows.filter((row) => row.kind !== 'power')).displayTitle, '第 2 赛季·territory·2');
-    assert.equal(pickHonorTitle(rows.filter((row) => !['power', 'territory', 'plunder'].includes(row.kind))).displayTitle, '第 2 赛季·arena·2');
+    assert.equal(pickHonorTitle(rows.filter((row) => !['power', 'territory'].includes(row.kind))).displayTitle, '第 2 赛季·plunder·2');
+    assert.equal(
+      pickHonorTitle(rows.filter((row) => !['power', 'territory', 'plunder'].includes(row.kind))).displayTitle,
+      '第 2 赛季·pvp·2',
+    );
+    assert.equal(
+      pickHonorTitle(rows.filter((row) => !['power', 'territory', 'plunder', 'pvp'].includes(row.kind))).displayTitle,
+      '第 2 赛季·arena·2',
+    );
     // 列表外的榜种（探索 / 洛阳）排在最后
     assert.equal(pickHonorTitle([honor(2, 'exploration', 2), honor(2, 'model', 2)]).displayTitle, '第 2 赛季·model·2');
   });
@@ -196,10 +205,11 @@ describe('称号下发（需 TEST_DATABASE_URL）', { skip: dbUrl ? false : '未
   });
 
   test('聊天玩家视图带称号与冠军标记', () => {
-    const view = playerView(championId, '冠军', bannedWordFilter(), 0, { displayTitle: '第 1 赛季·竞技场冠军', champion: true });
+    const filter = buildBannedWordFilter([]);
+    const view = playerView(championId, '冠军', filter, 0, { displayTitle: '第 1 赛季·竞技场冠军', champion: true });
     assert.equal(view.displayTitle, '第 1 赛季·竞技场冠军');
     assert.equal(view.champion, true);
-    const plain = playerView(plainId, '平民', bannedWordFilter());
+    const plain = playerView(plainId, '平民', filter);
     assert.equal(plain.displayTitle, null);
     assert.equal(plain.champion, false);
   });

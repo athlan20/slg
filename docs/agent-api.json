@@ -13874,7 +13874,7 @@
         {
           "name": "myHonors",
           "type": "array",
-          "desc": "本账号的荣誉称号：seasonId、kind（power / territory / plunder / model / arena / starTower）、rank（名次）、title（称号文本）。不带任何数值效果。"
+          "desc": "本账号的荣誉称号：seasonId、kind（power / territory / plunder / pvp / nobility / arena / starTower / exploration / model / luoyang）、rank（名次）、title（称号文本）。不带任何数值效果。"
         },
         {
           "name": "myIngotRewards",
@@ -13884,7 +13884,7 @@
         {
           "name": "displayTitle",
           "type": "string | null",
-          "desc": "本账号挂在名字旁边的展示称号（v119，AISLG-271）：从全部荣誉称号里自动挑 1 个（先比名次：冠军 > 亚军 > 季军 > 模型冠军；名次相同取赛季号大的；再相同按榜种顺序：力量、领土、掠夺、竞技场、将星塔、联盟、模型），没有称号为 null。与聊天 / 排行榜 / 名人堂 / 地块详情下发的 displayTitle 是同一个值。"
+          "desc": "本账号挂在名字旁边的展示称号（v119，AISLG-271）：从全部荣誉称号里自动挑 1 个（先比名次：冠军 > 亚军 > 季军 > 模型冠军；名次相同取赛季号大的；再相同按榜种顺序：力量、领土、掠夺、战功、竞技场、将星塔、联盟、模型，其他榜种排在其后，按 kind 字典序排列），没有称号为 null。与聊天 / 排行榜 / 名人堂 / 地块详情下发的 displayTitle 是同一个值。"
         },
         {
           "name": "champion",

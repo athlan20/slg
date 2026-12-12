@@ -309,6 +309,8 @@ describe('联盟榜与联盟信息（需 TEST_DATABASE_URL）', { skip: baseUrl 
       allianceId: tigerId,
       allianceName: 'Tiger',
       memberCount: 5,
+      displayTitle: null,
+      champion: false,
     });
     assert.equal(page.entries[1].allianceId, dragonId);
     assert.equal(page.entries[1].value, 26);
