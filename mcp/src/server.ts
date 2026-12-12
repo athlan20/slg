@@ -92,7 +92,16 @@ export function createMcpServer(
               true,
             );
         const decorated = formatOutcome(connection, outcome);
-        return { content: [{ type: 'text' as const, text: decorated.text }], isError: decorated.isError };
+        const retry = !response.ok ? response.retryAfterMs : undefined;
+        const metadata = {
+          ...(response.rateLimit && { rateLimit: response.rateLimit }),
+          ...(retry !== undefined && { retryAfterMs: retry }),
+        };
+        return {
+          content: [{ type: 'text' as const, text: decorated.text }],
+          isError: decorated.isError,
+          ...(Object.keys(metadata).length && { structuredContent: metadata }),
+        };
       },
     );
   }

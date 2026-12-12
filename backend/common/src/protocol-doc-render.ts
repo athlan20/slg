@@ -100,7 +100,7 @@ function renderHeader(): string[] {
     '',
     jsonBlock(FRAME_EXAMPLES.request),
     '',
-    '**响应帧（服务端 → 客户端）**：`op` 与请求一致；`ok` 表示成败；成功带 `data`，失败带 `error`。',
+    '**响应帧（服务端 → 客户端）**：`op` 与请求一致；`ok` 表示成败；成功带 `data`，失败带 `error`。计数请求另带 `rateLimit`（v136，见「连接与会话」）。',
     '',
     jsonBlock(FRAME_EXAMPLES.responseOk),
     '',

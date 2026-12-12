@@ -105,3 +105,141 @@ test('空闲 60 秒的账号条目被回收，被拒统计可取出并清零', (
   assert.equal(rl.drainRejects(), 'a3:agent:10=1');
   assert.equal(rl.drainRejects(), null);
 });
+
+test('放行快照：精确毫秒、无 limitedBy、op 独立且总量共享', () => {
+  const { rl, t } = make();
+  const first = rl.check('a1', 'agent', STATE);
+  assert.equal(first.allowed, true);
+  assert.deepEqual(first.rateLimit, {
+    windowMs: 60_000,
+    total: { limit: 2000, remaining: 1999, nextRefillInMs: 60_000 },
+    op: { limit: 180, remaining: 179, nextRefillInMs: 60_000 },
+  });
+  assert.equal('limitedBy' in first.rateLimit, false);
+
+  t.now += 250;
+  const second = rl.check('a1', 'agent', MAP);
+  assert.deepEqual(second.rateLimit, {
+    windowMs: 60_000,
+    total: { limit: 2000, remaining: 1998, nextRefillInMs: 59_750 },
+    op: { limit: 180, remaining: 179, nextRefillInMs: 60_000 },
+  });
+});
+
+test('无 op 上限时快照省略 op', () => {
+  const { rl } = make();
+  const decision = rl.check('a1', 'agent', OTHER);
+  assert.equal(decision.allowed, true);
+  assert.deepEqual(decision.rateLimit, {
+    windowMs: 60_000,
+    total: { limit: 2000, remaining: 1999, nextRefillInMs: 60_000 },
+  });
+  assert.equal('op' in decision.rateLimit, false);
+});
+
+test('仅总量触限且 op 队列为空：limitedBy=total、op 下次恢复为 0', () => {
+  const { rl } = make();
+  const total = RATE_LIMIT_QUOTAS.agent.total;
+  for (let i = 0; i < total; i += 1) {
+    assert.equal(rl.check('a1', 'agent', OTHER).allowed, true);
+  }
+  const denied = rl.check('a1', 'agent', STATE);
+  assert.equal(denied.allowed, false);
+  assert.equal(denied.retryAfterMs, 60_000);
+  assert.deepEqual(denied.rateLimit, {
+    windowMs: 60_000,
+    total: { limit: 2000, remaining: 0, nextRefillInMs: 60_000 },
+    op: { limit: 180, remaining: 180, nextRefillInMs: 0 },
+    limitedBy: 'total',
+  });
+});
+
+test('单项与总量同时触限：limitedBy=both', () => {
+  const { rl, t } = make();
+  rl.check('a1', 'agent', OTHER);
+  t.now += 1000;
+  const opLimit = RATE_LIMIT_QUOTAS.agent.perOp[STATE];
+  for (let i = 0; i < opLimit; i += 1) {
+    rl.check('a1', 'agent', STATE);
+    t.now += 100;
+  }
+  const total = RATE_LIMIT_QUOTAS.agent.total;
+  for (let i = 0; i < total - opLimit - 1; i += 1) {
+    rl.check('a1', 'agent', OTHER);
+  }
+  const denied = rl.check('a1', 'agent', STATE);
+  assert.equal(denied.allowed, false);
+  assert.equal(denied.retryAfterMs, 42_000);
+  assert.deepEqual(denied.rateLimit, {
+    windowMs: 60_000,
+    total: { limit: 2000, remaining: 0, nextRefillInMs: 41_000 },
+    op: { limit: 180, remaining: 0, nextRefillInMs: 42_000 },
+    limitedBy: 'both',
+  });
+});
+
+test('被拒不扣计数：连续拒绝的快照保持不变', () => {
+  const { rl } = make();
+  const opLimit = RATE_LIMIT_QUOTAS.agent.perOp[MAP];
+  for (let i = 0; i < opLimit; i += 1) {
+    rl.check('a1', 'agent', MAP);
+  }
+  const first = rl.check('a1', 'agent', MAP);
+  const second = rl.check('a1', 'agent', MAP);
+  assert.equal(first.allowed, false);
+  assert.equal(second.allowed, false);
+  assert.deepEqual(first.rateLimit, second.rateLimit);
+  assert.equal(first.rateLimit.op?.remaining, 0);
+  assert.equal(first.rateLimit.total.remaining, RATE_LIMIT_QUOTAS.agent.total - opLimit);
+  assert.equal(first.rateLimit.limitedBy, 'op');
+});
+
+test('逐笔恢复：每过一笔到期只放行一笔', () => {
+  const { rl, t } = make();
+  const limit = RATE_LIMIT_QUOTAS.agent.perOp[STATE];
+  for (let i = 0; i < limit; i += 1) {
+    rl.check('a1', 'agent', STATE);
+    t.now += 100;
+  }
+  const denied = rl.check('a1', 'agent', STATE);
+  assert.equal(denied.allowed, false);
+  assert.equal(denied.retryAfterMs, 42_000);
+
+  t.now += denied.retryAfterMs;
+  const recovered = rl.check('a1', 'agent', STATE);
+  assert.equal(recovered.allowed, true);
+  assert.equal(recovered.rateLimit.op?.remaining, 0);
+
+  const stillDenied = rl.check('a1', 'agent', STATE);
+  assert.equal(stillDenied.allowed, false);
+  assert.equal(stillDenied.retryAfterMs, 100);
+  assert.equal(stillDenied.rateLimit.limitedBy, 'op');
+
+  t.now += 100;
+  assert.equal(rl.check('a1', 'agent', STATE).allowed, true);
+});
+
+test('共享与隔离：同账号 op 共享总量、op 各自独立，角色与账号互不影响', () => {
+  const { rl } = make();
+  const stateFirst = rl.check('a1', 'agent', STATE).rateLimit;
+  assert.equal(stateFirst.total.remaining, 1999);
+  assert.equal(stateFirst.op?.remaining, 179);
+
+  const map = rl.check('a1', 'agent', MAP).rateLimit;
+  assert.equal(map.total.remaining, 1998);
+  assert.equal(map.op?.remaining, 179);
+
+  const stateSecond = rl.check('a1', 'agent', STATE).rateLimit;
+  assert.equal(stateSecond.total.remaining, 1997);
+  assert.equal(stateSecond.op?.remaining, 178);
+
+  assert.deepEqual(rl.check('a1', 'player', STATE).rateLimit, {
+    windowMs: 60_000,
+    total: { limit: 1200, remaining: 1199, nextRefillInMs: 60_000 },
+    op: { limit: 120, remaining: 119, nextRefillInMs: 60_000 },
+  });
+
+  const otherAccount = rl.check('a2', 'agent', STATE).rateLimit;
+  assert.equal(otherAccount.total.remaining, 1999);
+  assert.equal(otherAccount.op?.remaining, 179);
+});

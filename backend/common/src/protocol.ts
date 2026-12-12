@@ -902,6 +902,7 @@ export interface ErrorBody {
 
 /** 服务端响应帧：op 与请求一致 */
 export interface ResponseFrame {
+  rateLimit?: import('./rate-limit-config').RateLimitInfo;
   op: number;
   seq?: number;
   ok: boolean;

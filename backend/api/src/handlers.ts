@@ -21,7 +21,7 @@ import {
   recordAgentPresence,
 } from './handlers-auth';
 import type { ConnInfo, ConnectionRegistry } from './connections';
-import { readIntInRange, readOptionalNonNegativeInt, readString, respondError, respondOk } from './frames';
+import { readIntInRange, readOptionalNonNegativeInt, readString, requestRateLimit, respondError, respondOk } from './frames';
 import {
   handleBuild,
   handleCancelBuild,
@@ -186,22 +186,23 @@ export async function handleMessage(ctx: HandlerContext, conn: ConnInfo, raw: st
   }
 
   // AISLG-295：按账号限速（登录、登出与登录前协议不计数）；被拒不进入业务处理
-  if (conn.accountId && op !== Op.LOGIN && op !== Op.LOGOUT && !PRE_AUTH_OPS.has(op)) {
+  let decision;
+  if (conn.accountId && op !== Op.LOGOUT && !PRE_AUTH_OPS.has(op)) {
     ensureRateLimitSweeper();
-    const decision = rateLimiter.check(conn.accountId, conn.role === 'agent' ? 'agent' : 'player', op);
-    if (!decision.allowed) {
+    decision = rateLimiter.check(conn.accountId, conn.role === 'agent' ? 'agent' : 'player', op);
+  }
+  return requestRateLimit.run(decision?.rateLimit, async () => {
+    if (decision && !decision.allowed) {
       respondError(ctx.registry, conn, op, seq, 'RATE_LIMITED', { retryAfterMs: decision.retryAfterMs });
       return;
     }
-  }
-
-  try {
-    // AISLG-293：计时覆盖维护检查、cityId 校验与分发，前置查询的等池时间也计入
-    await runTimed(op, conn.accountId, ctx.pool, () => routeOp(ctx, conn, op, seq, data));
-  } catch (err) {
-    console.error('handleMessage error op=%d:', op, err);
-    respondError(ctx.registry, conn, op, seq, 'INTERNAL');
-  }
+    try {
+      await runTimed(op, conn.accountId, ctx.pool, () => routeOp(ctx, conn, op, seq, data));
+    } catch (err) {
+      console.error('handleMessage error op=%d:', op, err);
+      respondError(ctx.registry, conn, op, seq, 'INTERNAL');
+    }
+  });
 }
 
 /** 维护态拦截 → cityId 归属校验 → 分发 */
