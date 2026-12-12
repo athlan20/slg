@@ -3,7 +3,7 @@
 // - 发起指令的直接结果回给发送连接；同账号其他在线连接收到推送；
 // - 城池操作的校验在事务内加行锁后按最新状态重新校验（玩家 / Agent 同时提交按先后生效）。
 
-import { recordRequest } from './request-stats';
+import { recordAgentMap, recordRequest } from './request-stats';
 import { runTimed } from './request-timing';
 import { ensureRateLimitSweeper, rateLimiter, type RateLimitDecision } from './rate-limit';
 import pg from 'pg';
@@ -190,6 +190,7 @@ export async function handleMessage(ctx: HandlerContext, conn: ConnInfo, raw: st
   if (conn.accountId && op !== Op.LOGOUT && !PRE_AUTH_OPS.has(op)) {
     ensureRateLimitSweeper();
     decision = rateLimiter.check(conn.accountId, conn.role === 'agent' ? 'agent' : 'player', op);
+    if (conn.role === 'agent' && op === Op.GET_WORLD_MAP) recordAgentMap(decision);
   }
   return requestRateLimit.run(decision?.rateLimit, async () => {
     if (decision && !decision.allowed) {

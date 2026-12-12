@@ -6,7 +6,7 @@
 import { diagEnabled, diagLog } from '../../common/src/diag-log';
 import { flushLoopStats } from './loop-monitor';
 import { requestTiming } from './request-timing';
-import { rateLimiter } from './rate-limit';
+import { rateLimiter, type RateLimitDecision } from './rate-limit';
 
 export const REQUEST_STATS_INTERVAL_MS = 5 * 60_000;
 export const REQUEST_STATS_TOP = 10;
@@ -16,6 +16,34 @@ export class RequestStats {
   private byOp = new Map<number, number>();
   private byAccount = new Map<string, number>();
   private total = 0;
+  private map = this.emptyMapCounts();
+
+  private emptyMapCounts() {
+    return { allowed: 0, op: 0, total: 0, both: 0, waitLe1s: 0, waitLe10s: 0, waitGt10s: 0, maxMs: 0 };
+  }
+
+  /** 只看 Agent 地图请求，按判定计数，放行后业务失败也算消耗配额。 */
+  recordMap(decision: RateLimitDecision): void {
+    const { limitedBy } = decision.rateLimit;
+    if (!limitedBy) {
+      this.map.allowed++;
+      return;
+    }
+    this.map[limitedBy]++;
+    const ms = decision.retryAfterMs;
+    if (ms <= 1000) this.map.waitLe1s++;
+    else if (ms <= 10000) this.map.waitLe10s++;
+    else this.map.waitGt10s++;
+    this.map.maxMs = Math.max(this.map.maxMs, ms);
+  }
+
+  drainMap(): string | null {
+    const m = this.map;
+    if (!(m.allowed || m.op || m.total || m.both)) return null;
+    this.map = this.emptyMapCounts();
+    return `allowed=${m.allowed} op_only=${m.op} total_only=${m.total} both=${m.both} ` +
+      `wait_le_1s=${m.waitLe1s} wait_1_to_10s=${m.waitLe10s} wait_gt_10s=${m.waitGt10s} max_ms=${m.maxMs}`;
+  }
 
   record(op: number, accountId: string | null): void {
     this.total += 1;
@@ -52,7 +80,11 @@ export function recordRequest(op: number, accountId: string | null): void {
   }
 }
 
-/** 输出一轮统计（两行）；返回是否输出过，便于测试 */
+export function recordAgentMap(decision: RateLimitDecision): void {
+  if (diagEnabled()) stats.recordMap(decision);
+}
+
+/** 输出一轮统计；返回是否输出过，便于测试 */
 export function flushRequestStats(source: RequestStats = stats): boolean {
   const drained = source.drain();
   if (!drained) {
@@ -66,6 +98,8 @@ export function flushRequestStats(source: RequestStats = stats): boolean {
   if (timing) {
     diagLog('req-stats', `latency window=${minutes}m ${timing}`);
   }
+  const map = source.drainMap();
+  if (map) diagLog('req-stats', `agent_map window=${minutes}m ${map}`);
   // AISLG-295：被拒次数前 10（账号:角色:op）
   const rejected = rateLimiter.drainRejects();
   if (rejected) {
