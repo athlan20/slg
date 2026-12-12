@@ -30,15 +30,19 @@ export const RATE_LIMIT_QUOTAS: Readonly<Record<RateLimitRole, RateLimitQuota>> 
   },
 };
 
-/** 文档用的一句话配额说明 */
-export function rateLimitDocText(): string {
+/** 文档用的配额和退避说明 */
+export function rateLimitDocText(): string[] {
   const a = RATE_LIMIT_QUOTAS.agent;
   const p = RATE_LIMIT_QUOTAS.player;
-  return (
+  return [
     `按账号限速（v128 引入，v134 调整配额、配合 5 倍出征队列放宽 Agent 配额）：同一账号所有连接合并计数，Agent 连接与网页连接分开计，采用精确 ${RATE_LIMIT_WINDOW_MS / 1000} 秒滑动时间窗口（按服务端接收时间记账，非固定分钟窗口或令牌桶）。` +
-    `Agent 每分钟：GET_STATE（op 10）${a.perOp[10]} 次、GET_WORLD_MAP（op 30）${a.perOp[30]} 次、GET_TILE（op 31）${a.perOp[31]} 次，全部协议合计 ${a.total} 次；` +
-    `网页每分钟：${p.perOp[10]} / ${p.perOp[30]} / ${p.perOp[31]} 次，合计 ${p.total} 次。` +
-    'LOGIN / LOGOUT / 登录前协议不计数。超限返回 RATE_LIMITED，error 之外 data.retryAfterMs 为还需等待的毫秒数（窗口里最早一次请求过期的剩余时间，向上取整到 100ms），' +
-    '被拒请求不进入业务处理；客户端若在本地限频建议预留 1~2 秒网络抖动余量，触发限速时以 data.retryAfterMs 为准等待再发，不要立刻重试，也不要靠重连规避（限速按账号，不随连接清零）。'
-  );
+    `窗口只看最近 ${RATE_LIMIT_WINDOW_MS / 1000} 秒，每放行一次请求记一笔，满 ${RATE_LIMIT_WINDOW_MS / 1000} 秒的那一笔自动失效，到期逐笔释放，不做整窗口重置。`,
+    `Agent 每分钟：GET_STATE（op 10）${a.perOp[10]} 次、GET_WORLD_MAP（op 30）${a.perOp[30]} 次、GET_TILE（op 31）${a.perOp[31]} 次，全部协议合计 ${a.total} 次。` +
+    `网页每分钟：${p.perOp[10]} / ${p.perOp[30]} / ${p.perOp[31]} 次，合计 ${p.total} 次。`,
+    'LOGIN / LOGOUT / 登录前协议不计数。单项与总量任一触限即返回 RATE_LIMITED。被拒请求不进入业务处理，既不计入窗口，也不会延长已有记录的到期时间。重连或重新登录不会清零。',
+    '按账号限速时，data.retryAfterMs 为还需等待的毫秒数。服务端看每个触限队列中最早一笔记录还有多久过期，单项和总量同时触限时取较长的时间，向上取整到 100ms，正常最大 60000ms。' +
+      `例如 Agent 在 15 秒内用完 GET_WORLD_MAP 的 ${a.perOp[30]} 次额度，总量还有余量，首笔距今正好 15 秒，就要再等 45 秒。届时只恢复已过期的名额，其他连接也可能用掉这些名额。`,
+    '仅单项触限时暂停该操作，总量触限时暂停全部计数请求。当前回包只给等待时间，无法据此区分两者。若无法确认范围，可保守暂停全部计数请求。至少等满 data.retryAfterMs 再重试，本地限频建议预留 1~2 秒网络抖动余量。',
+    '例如连续收到三条推送需要刷新同一地图窗口，可合并成一次查询。已有相同查询在途时共用结果，后台目标池可短暂缓存，地块变化时更新或失效。额度可用后优先处理实时侦察，再刷新后台目标池。',
+  ];
 }
