@@ -146,6 +146,7 @@ export const PROTOCOL_CHANGELOG: readonly ProtocolChange[] = [
   { version: 133, summary: '每日掠夺递减调整为两档（AISLG-298，只改数值与文档，不增删字段）：同一账号每天成功的野地与 NPC 城掠夺合计由三档（1~200 次 100%、201~400 次 50%、401 次起 20%）改为两档——第 1~1000 次 100%、超过 1000 次（第 1001 次起）20%，取消 50% 中间档。其余口径（账号 + 游戏日清零、野地与 NPC 城共用计数、不计入 / 不打折范围、满仓作废）保持不变；GET_STATE 的 plunderDaily.lootPercent 与事件 / 战报的 lootPercent 取值现为 100 / 20。' },
   { version: 134, summary: '配合 5 倍出征队列进一步放宽账号限速配额（AISLG-299，只加不改）：Agent 每分钟 GET_STATE 180 / GET_WORLD_MAP 180 / GET_TILE 600、全部协议合计 2000；网页每分钟 GET_STATE 120 / GET_WORLD_MAP 240 / GET_TILE 240、全部协议合计 1200。' },
   { version: 135, summary: '战功榜（AISLG-302，只加不改，无新 op）：GET_LEADERBOARD 新增 kind=pvp「战功榜」（数值 = 本赛季累计战功，同分先达到者在前，0 不上榜；刷新节奏与快照名次数同其它榜）；GET_HALL_OF_FAME 的 kind 同步新增 pvp，换季存档前 50 名，前三名得称号「第 N 赛季·战功榜冠军 / 亚军 / 季军」（展示称号榜种顺序在掠夺榜之后、竞技场之前）。计分：攻破有守军的玩家城（战斗回合数 > 0 且攻方赢）基础 10，空城 0，夺下一座玩家分城额外 +50，攻破分与夺城分各自 = 向下取整（分值 × 官府等级差系数）后相加；同一攻方打同一守方账号每北京日只有第 1 次攻破计战功（夺城 +50 不占额度、每次夺城都给）；输、野地、NPC 城、势力、黄巾不计。只有荣誉，没有资源奖励。攻方视角的玩家城战报（pvp_raid / pvp_conquest）新增 pvpMerit（本次所得）与 pvpMeritCapped（当日已计过攻破、不再计分）。换季战功清零。' },
+  { version: 136, summary: '账号限速（AISLG-304，只加不改）：计数请求响应顶层新增 rateLimit，含 windowMs、total 和可选 op 的 limit、remaining、nextRefillInMs。被拒时 limitedBy 为 op、total 或 both，仍按 data.retryAfterMs 等待。' },
 ];
 
 /** 增量变更的 HTTP 路径（与 /agent-api.md 同域名；since 为调用方手上文档的版本号） */

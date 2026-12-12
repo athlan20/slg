@@ -36,6 +36,7 @@ class MockGame {
   scenario: Scenario = 'ok';
   /** 这些 op 号按错误应答（测错误路径） */
   failOps = new Set<number>();
+  quotaMode = false;
 
   private constructor() {
     this.server = new WebSocketServer({ host: '127.0.0.1', port: 0 });
@@ -79,6 +80,17 @@ class MockGame {
       return;
     }
     this.requests.push(frame);
+    if (this.quotaMode) {
+      const ok = this.requests.length === 1;
+      const total = { limit: 2000, remaining: 0, nextRefillInMs: 1234 };
+      socket.send(JSON.stringify({
+        op: frame.op, seq: frame.seq, ok,
+        rateLimit: { windowMs: 60000, total, ...(!ok && { limitedBy: 'total' }) },
+        data: ok ? { city: '主城' } : { retryAfterMs: 1300 },
+        ...(!ok && { error: { code: 'RATE_LIMITED', message: '限速' } }),
+      }));
+      return;
+    }
     if (this.failOps.has(frame.op)) {
       this.reply(socket, frame, false, { code: 'INVALID_PARAMS', message: '请求参数缺失或格式不正确' });
       return;
@@ -336,4 +348,21 @@ test('SLG_TOKEN 缺失：非零退出并在 stderr 给出清晰指引', () => {
   });
   assert.notEqual(run.status, 0, '应非零退出');
   assert.ok((run.stderr ?? '').includes('SLG_TOKEN'), `stderr 应提示 SLG_TOKEN：${run.stderr}`);
+});
+
+test('额度快照随工具结果透传，原有成功正文和限速提示仍可读', async () => {
+  await withMcp({}, async (game, client) => {
+    game.quotaMode = true;
+    const call = () => client.callTool({ name: 'BUILD', arguments: { kind: 'farm' } });
+    const rateLimit = { windowMs: 60000, total: { limit: 2000, remaining: 0, nextRefillInMs: 1234 } };
+    const ok = await call();
+    assert.deepEqual(JSON.parse(textOf(ok)), { city: '主城' });
+    assert.deepEqual(ok.structuredContent, { rateLimit });
+    const denied = await call();
+    assert.equal(denied.isError, true);
+    assert.match(textOf(denied), /retryAfterMs=1300/);
+    assert.deepEqual(denied.structuredContent, {
+      rateLimit: { ...rateLimit, limitedBy: 'total' }, retryAfterMs: 1300,
+    });
+  });
 });

@@ -5,6 +5,8 @@ import {
   RATE_LIMIT_IDLE_MS,
   RATE_LIMIT_QUOTAS,
   RATE_LIMIT_WINDOW_MS,
+  type RateLimitInfo,
+  type RateLimitQuota,
   type RateLimitRole,
 } from '../../common/src/rate-limit-config';
 
@@ -12,6 +14,8 @@ export interface RateLimitDecision {
   allowed: boolean;
   /** 被拒时：最早一次请求过期还要多久（向上取整到 100ms） */
   retryAfterMs: number;
+  /** 本次判定后的窗口快照；被拒时不扣减计数 */
+  rateLimit: RateLimitInfo;
 }
 
 /** 单个账号 + 角色的窗口：总量与各限速 op 各一条时间戳队列 */
@@ -32,6 +36,41 @@ function prune(list: number[], cutoff: number): void {
 }
 
 const ceil100 = (ms: number): number => Math.max(100, Math.ceil(ms / 100) * 100);
+
+/** 空队列视为已完全恢复；非空按最早一笔的精确到期毫秒，不取整 */
+function nextRefillInMs(list: number[], now: number): number {
+  return list.length === 0 ? 0 : list[0] + RATE_LIMIT_WINDOW_MS - now;
+}
+
+/** 生成判定后的窗口快照；仅被拒时带 limitedBy */
+function snapshot(
+  bucket: Bucket,
+  quota: RateLimitQuota,
+  opLimit: number | undefined,
+  opList: number[] | undefined,
+  now: number,
+  limitedBy?: 'op' | 'total' | 'both',
+): RateLimitInfo {
+  const info: RateLimitInfo = {
+    windowMs: RATE_LIMIT_WINDOW_MS,
+    total: {
+      limit: quota.total,
+      remaining: Math.max(0, quota.total - bucket.total.length),
+      nextRefillInMs: nextRefillInMs(bucket.total, now),
+    },
+  };
+  if (opLimit !== undefined && opList !== undefined) {
+    info.op = {
+      limit: opLimit,
+      remaining: Math.max(0, opLimit - opList.length),
+      nextRefillInMs: nextRefillInMs(opList, now),
+    };
+  }
+  if (limitedBy !== undefined) {
+    info.limitedBy = limitedBy;
+  }
+  return info;
+}
 
 export class RateLimiter {
   private buckets = new Map<string, Bucket>();
@@ -63,21 +102,32 @@ export class RateLimiter {
       }
       prune(opList, cutoff);
     }
+    const opExceeded = opList !== undefined && opLimit !== undefined && opList.length >= opLimit;
+    const totalExceeded = bucket.total.length >= quota.total;
     let retry = 0;
-    if (opList && opLimit !== undefined && opList.length >= opLimit) {
+    if (opExceeded && opList !== undefined) {
       retry = Math.max(retry, opList[0] + RATE_LIMIT_WINDOW_MS - now);
     }
-    if (bucket.total.length >= quota.total) {
+    if (totalExceeded) {
       retry = Math.max(retry, bucket.total[0] + RATE_LIMIT_WINDOW_MS - now);
     }
     if (retry > 0) {
       const rk = `${accountId}:${role}:${op}`;
       this.rejects.set(rk, (this.rejects.get(rk) ?? 0) + 1);
-      return { allowed: false, retryAfterMs: ceil100(retry) };
+      const limitedBy = opExceeded && totalExceeded ? 'both' : opExceeded ? 'op' : 'total';
+      return {
+        allowed: false,
+        retryAfterMs: ceil100(retry),
+        rateLimit: snapshot(bucket, quota, opLimit, opList, now, limitedBy),
+      };
     }
     bucket.total.push(now);
     opList?.push(now);
-    return { allowed: true, retryAfterMs: 0 };
+    return {
+      allowed: true,
+      retryAfterMs: 0,
+      rateLimit: snapshot(bucket, quota, opLimit, opList, now),
+    };
   }
 
   /** 回收空闲账号条目；返回回收数量 */

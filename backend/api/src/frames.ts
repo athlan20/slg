@@ -1,6 +1,7 @@
 // 协议帧层：错误文案、响应发送与请求参数读取。
 // handlers 只负责业务路由，帧的构造与字段校验集中在这里。
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { logLoginFailed } from './conn-diag';
 import type { ConnInfo, ConnectionRegistry } from './connections';
 import type { ErrorCode as ErrorCodeType, ResponseFrame } from '../../common/src/protocol';
@@ -235,6 +236,15 @@ export const ERROR_MESSAGES: Record<ErrorCodeType, string> = {
   INTERNAL: '服务端内部错误',
 };
 
+// 连接可并发处理多帧，快照只随当前请求传播，不能存到连接上。
+export const requestRateLimit = new AsyncLocalStorage<ResponseFrame['rateLimit']>();
+
+function sendResponse(registry: ConnectionRegistry, conn: ConnInfo, frame: ResponseFrame): void {
+  const info = requestRateLimit.getStore();
+  if (info) frame.rateLimit = info;
+  registry.send(conn, frame);
+}
+
 export function respondOk(
   registry: ConnectionRegistry,
   conn: ConnInfo,
@@ -246,7 +256,7 @@ export function respondOk(
   if (seq !== undefined) {
     frame.seq = seq;
   }
-  registry.send(conn, frame);
+  sendResponse(registry, conn, frame);
 }
 
 export function respondError(
@@ -269,7 +279,7 @@ export function respondError(
     frame.data = data;
   }
   logLoginFailed(conn, op, code);
-  registry.send(conn, frame);
+  sendResponse(registry, conn, frame);
 }
 
 export function readString(data: Record<string, unknown> | undefined, key: string): string | null {

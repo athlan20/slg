@@ -18,7 +18,10 @@ export interface FrameError {
   message: string;
 }
 
-export type GameResponse = { ok: true; data: Record<string, unknown> } | { ok: false; error: FrameError };
+export type GameResponse = (
+  | { ok: true; data: Record<string, unknown> }
+  | { ok: false; error: FrameError; retryAfterMs?: number }
+) & { rateLimit?: Record<string, unknown> };
 
 /** 环形缓冲里的一条通知（op ≥ 2000 的推送，或本服务写入的合成事件） */
 export interface BufferedNotification {
@@ -286,6 +289,7 @@ export class SlgConnection {
       ok?: unknown;
       data?: unknown;
       error?: unknown;
+      rateLimit?: Record<string, unknown>;
       eventId?: unknown;
     };
     try {
@@ -310,21 +314,24 @@ export class SlgConnection {
       }
       this.pending.delete(frame.seq);
       clearTimeout(pending.timer);
+      const quota = frame.rateLimit ? { rateLimit: frame.rateLimit } : {};
       if (frame.ok === true) {
-        pending.resolve({ ok: true, data: (frame.data ?? {}) as Record<string, unknown> });
+        pending.resolve({ ok: true, ...quota, data: (frame.data ?? {}) as Record<string, unknown> });
         return;
       }
       const error = frame.error as FrameError | undefined;
       const code = error?.code ?? 'UNKNOWN';
       let message = error?.message ?? '未知错误';
       // AISLG-295：RATE_LIMITED 当普通错误返回（不重连不重试），把 retryAfterMs 带进信息让 Agent 按它等待
+      let retry: number | undefined;
       if (code === 'RATE_LIMITED' && frame.data && typeof frame.data === 'object') {
         const retryAfterMs = (frame.data as Record<string, unknown>).retryAfterMs;
         if (typeof retryAfterMs === 'number') {
+          retry = retryAfterMs;
           message = `${message}（retryAfterMs=${retryAfterMs}：请等待这么久再发，不要立刻重试）`;
         }
       }
-      pending.resolve({ ok: false, error: { code, message } });
+      pending.resolve({ ok: false, ...quota, ...(retry !== undefined ? { retryAfterMs: retry } : {}), error: { code, message } });
     }
   }
 

@@ -1206,5 +1206,6 @@
  *   （展示称号榜种顺序：掠夺榜之后、竞技场之前）。计分：攻破有守军的玩家城（回合数 > 0 且攻方赢）基础 10，空城 0，夺下玩家分城额外 +50，
  *   攻破分与夺城分各自 floor(分值 × 官府等级差系数 pvpLevelFactor) 后相加；同一攻方打同一守方账号每北京日只有第 1 次攻破计分，夺城 +50 不占额度、每次夺城都给。只有荣誉，无资源奖励。
  *   战报（攻方视角的 pvp_raid / pvp_conquest）新增 pvpMerit 与 pvpMeritCapped。换季战功清零。
+ * v136（AISLG-304）：计数响应新增可选 rateLimit 额度快照，限速时附触限范围。
  */
-export const PROTOCOL_VERSION = 135;
+export const PROTOCOL_VERSION = 136;
