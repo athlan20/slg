@@ -40,6 +40,8 @@ export const Op = {
   GET_WORLD_MAP: 30,
   /** C→S 查询地块详情（data.x + data.y；v12，野地 / NPC 城池 / 城池） */
   GET_TILE: 31,
+  /** 同 GET_WORLD_MAP 视野的离散坐标批量查询（v137，AISLG-307） */
+  GET_TILES: 160,
   /** C→S 从主城出征（data.x/y 目标 + data.troops 按兵种数量；v16 新增可选 data.task plunder/occupy，缺省 plunder；目标为本账号分城时为调兵） */
   MARCH: 32,
   /** C→S 撤回占领野地的驻军（data.x + data.y；v12，撤回即放弃占领） */
@@ -902,6 +904,7 @@ export interface ErrorBody {
 
 /** 服务端响应帧：op 与请求一致 */
 export interface ResponseFrame {
+  rateLimit?: import('./rate-limit-config').RateLimitInfo;
   op: number;
   seq?: number;
   ok: boolean;

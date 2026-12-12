@@ -259,6 +259,11 @@ API 与 Worker 的诊断日志（AISLG-173）统一为 `<ISO 时间戳> [前缀]
 | `[loop-lag]` | 进程的事件循环卡顿超过 500ms（API 与 Worker 都有） | `max_ms` 卡顿时长。出现即说明进程自身被阻塞，与数据库无关 |
 | `[oauth-callback]` | 每次 GitHub 登录回调 | `result=` 结果：`ok` 成功，`unavailable` 不可用，`expired` 过期，`canceled` 用户取消，`already_bound` 已绑定；`reason=` 原因（`github:<kind>` 为换令牌阶段，`db:<分类>` 为数据库阶段）；`exchange_ms` 换令牌耗时，`db_ms` 查库耗时，`total_ms` 总耗时。绝不记授权码、令牌与 state |
 
+AISLG-306 起，有 Agent 地图请求时每 5 分钟另输出一行 `[req-stats] agent_map`。单独统计 Agent 的 GET_WORLD_MAP，网页和其他操作不计入。
+
+- `allowed` 是限流器放行数（包括随后业务失败的请求）。拒绝按 `op_only`（仅地图）、`total_only`（仅账号总量）和 `both`（两者同时）互斥计数。仅提高地图额度不能解除总量限制。
+- `wait_le_1s`、`wait_1_to_10s`、`wait_gt_10s` 分别统计建议等待 ≤1 秒、>1 至 10 秒、>10 秒的拒绝次数。`max_ms` 为最大建议等待毫秒数，不代表玩家实际等待时长。压测步骤见 [地图配额评估](../docs/map-rate-benchmark.md)。
+
 此外，连接上的错误原来输出为 `pg pool error (…)` / `pg client error (…)`，开启诊断后改为 `[db-conn] error … scope=pool|client`（同样保留错误信息）。
 
 ### 日志量与限流

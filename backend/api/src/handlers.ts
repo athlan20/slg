@@ -3,9 +3,11 @@
 // - 发起指令的直接结果回给发送连接；同账号其他在线连接收到推送；
 // - 城池操作的校验在事务内加行锁后按最新状态重新校验（玩家 / Agent 同时提交按先后生效）。
 
-import { recordRequest } from './request-stats';
+import { tilePositions } from '../../common/src/batch-tiles';
+import { handleGetTiles } from './handlers-tiles';
+import { recordAgentMap, recordRequest } from './request-stats';
 import { runTimed } from './request-timing';
-import { ensureRateLimitSweeper, rateLimiter } from './rate-limit';
+import { ensureRateLimitSweeper, rateLimiter, type RateLimitDecision } from './rate-limit';
 import pg from 'pg';
 import {
   Op,
@@ -21,7 +23,7 @@ import {
   recordAgentPresence,
 } from './handlers-auth';
 import type { ConnInfo, ConnectionRegistry } from './connections';
-import { readIntInRange, readOptionalNonNegativeInt, readString, respondError, respondOk } from './frames';
+import { readIntInRange, readOptionalNonNegativeInt, readString, requestRateLimit, respondError, respondOk } from './frames';
 import {
   handleBuild,
   handleCancelBuild,
@@ -186,22 +188,25 @@ export async function handleMessage(ctx: HandlerContext, conn: ConnInfo, raw: st
   }
 
   // AISLG-295：按账号限速（登录、登出与登录前协议不计数）；被拒不进入业务处理
-  if (conn.accountId && op !== Op.LOGIN && op !== Op.LOGOUT && !PRE_AUTH_OPS.has(op)) {
+  const points = op === Op.GET_TILES ? tilePositions(data?.positions) : null;
+  let decision: RateLimitDecision | undefined;
+  if (conn.accountId && op !== Op.LOGOUT && !PRE_AUTH_OPS.has(op)) {
     ensureRateLimitSweeper();
-    const decision = rateLimiter.check(conn.accountId, conn.role === 'agent' ? 'agent' : 'player', op);
-    if (!decision.allowed) {
+    decision = rateLimiter.check(conn.accountId, conn.role === 'agent' ? 'agent' : 'player', op, points?.length);
+    if (conn.role === 'agent' && op === Op.GET_WORLD_MAP) recordAgentMap(decision);
+  }
+  return requestRateLimit.run(decision?.rateLimit, async () => {
+    if (decision && !decision.allowed) {
       respondError(ctx.registry, conn, op, seq, 'RATE_LIMITED', { retryAfterMs: decision.retryAfterMs });
       return;
     }
-  }
-
-  try {
-    // AISLG-293：计时覆盖维护检查、cityId 校验与分发，前置查询的等池时间也计入
-    await runTimed(op, conn.accountId, ctx.pool, () => routeOp(ctx, conn, op, seq, data));
-  } catch (err) {
-    console.error('handleMessage error op=%d:', op, err);
-    respondError(ctx.registry, conn, op, seq, 'INTERNAL');
-  }
+    try {
+      await runTimed(op, conn.accountId, ctx.pool, () => routeOp(ctx, conn, op, seq, data, points));
+    } catch (err) {
+      console.error('handleMessage error op=%d:', op, err);
+      respondError(ctx.registry, conn, op, seq, 'INTERNAL');
+    }
+  });
 }
 
 /** 维护态拦截 → cityId 归属校验 → 分发 */
@@ -211,12 +216,14 @@ async function routeOp(
   op: number,
   seq: number | undefined,
   data: Record<string, unknown> | undefined,
+  points: ReturnType<typeof tilePositions>,
 ): Promise<void> {
   // v65（AISLG-134）：换季维护态下拒绝游戏类协议（维护态缓存约 2 秒，见 maintenance-gate.ts）
   if (!MAINTENANCE_EXEMPT_OPS.has(op) && (await maintenanceActive(ctx.pool))) {
     respondMaintenance(ctx, conn, op, seq);
     return;
   }
+  if (op === Op.GET_TILES) return handleGetTiles(ctx, conn, seq, points);
   // v24（AISLG-58）：城池类协议可选带 cityId（缺省 = 主城）；归属校验失败按参数错误拒绝
   let cityId: string | undefined;
   if (CITY_SCOPED_OPS.has(op) && data?.cityId !== undefined && data?.cityId !== null) {

@@ -11,6 +11,7 @@ import { OP_DOC } from '../common/src/protocol-doc-ops';
 import { ERROR_DOC, FRAME_EXAMPLES, type FieldDoc, type OpDoc, type RequestOpDoc } from '../common/src/protocol-doc';
 import { WALKTHROUGH } from '../common/src/protocol-doc-walkthrough';
 import { LEADERBOARD_KINDS, SERVER_BROADCAST_TYPES } from '../common/src/protocol-server';
+import { HONOR_KIND_ORDER } from '../common/src/honor-title';
 
 const OP_DOC_BY_NUMBER = OP_DOC as Record<number, OpDoc>;
 
@@ -151,4 +152,14 @@ test('SERVER_BROADCAST_TYPES 每一项都出现在 GET_SERVER_BROADCASTS 的 bro
   for (const type of SERVER_BROADCAST_TYPES) {
     assert.ok(detailField.desc.includes(type), `broadcasts[].detail 说明缺少 ${type} 的字段说明`);
   }
+});
+
+test('GET_SEASON 的展示称号含战功且顺序与 HONOR_KIND_ORDER 一致，myHonors 含 pvp', () => {
+  const doc = requestDocByName('GET_SEASON');
+  const displayTitle = fieldOf(doc, 'dataFields', 'displayTitle');
+  const myHonors = fieldOf(doc, 'dataFields', 'myHonors');
+
+  assert.deepEqual(HONOR_KIND_ORDER, ['power', 'territory', 'plunder', 'pvp', 'arena', 'starTower', 'alliance', 'model']);
+  assert.match(displayTitle.desc, /力量、领土、掠夺、战功、竞技场、将星塔、联盟、模型/);
+  assert.match(myHonors.desc, /\bpvp\b/);
 });

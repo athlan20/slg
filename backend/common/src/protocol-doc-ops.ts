@@ -4,6 +4,7 @@
 // Record<Op, OpDoc> 由类型系统强制覆盖全部协议号：新增协议漏写文档时 typecheck 失败。
 
 import { Op } from './protocol';
+import { REQUEST_GET_TILES } from './protocol-doc-ops-tiles';
 import { EXCHANGE_INPUT_PER_GOLD, FARM_COST, INITIAL_RESOURCES } from './rules';
 import type { OpDoc, RequestOpDoc } from './protocol-doc';
 import { withCityId } from './protocol-doc-ops-city-scope';
@@ -528,6 +529,7 @@ export const OP_DOC: Record<Op, OpDoc> = {
   [Op.GET_LUOYANG]: REQUEST_GET_LUOYANG,
   [Op.PUBLISH_DECREE]: REQUEST_PUBLISH_DECREE,
   [Op.PUSH_BATTLEFIELD_STATE]: PUSH_BATTLEFIELD_STATE,
+  [Op.GET_TILES]: REQUEST_GET_TILES,
   [Op.GET_WORLD_MAP]: REQUEST_GET_WORLD_MAP,
   [Op.GET_MAP_OVERVIEW]: REQUEST_GET_MAP_OVERVIEW,
   // 视野内的他人部队（v96，AISLG-230）：玩家与 Agent 同一接口、同一套裁剪

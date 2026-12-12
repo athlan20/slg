@@ -38,6 +38,8 @@ export const Op = {
   GET_WORLD_MAP: 30,
   /** 查询地块详情（v12）：data.x + data.y */
   GET_TILE: 31,
+  /** 同 GET_WORLD_MAP 视野的离散坐标批量查询（v137，AISLG-307） */
+  GET_TILES: 160,
   /** 出征（v12）：data.x/y 目标 + data.troops 按兵种数量；到达由服务端结算 */
   MARCH: 32,
   /** 撤回占领野地的驻军（v12）：data.x + data.y；撤回即放弃占领 */

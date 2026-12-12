@@ -51,3 +51,31 @@ test('readApiPoolMax：默认 16，合法值生效，非法值回落', async () 
     assert.equal(readApiPoolMax({ DB_POOL_MAX: bad }), 16, bad);
   }
 });
+
+test('Agent 地图放行、拒绝原因和等待区间互斥，输出后清零', async () => {
+  const source = new RequestStats();
+  const record = (wait: number, limitedBy?: 'op' | 'total' | 'both') => {
+    source.record(30, 'agent-test');
+    source.recordMap({
+      allowed: !limitedBy, retryAfterMs: wait,
+      rateLimit: {
+        windowMs: 60_000, limitedBy,
+        total: { limit: 2000, remaining: 0, nextRefillInMs: wait },
+      },
+    });
+  };
+  record(0);
+  record(1000, 'op');
+  record(1100, 'total');
+  record(10000, 'op');
+  record(10100, 'both');
+  const lines = await captureConsole(() => {
+    flushRequestStats(source);
+    source.record(10, 'agent-test');
+    flushRequestStats(source);
+  });
+  const rows = lines.filter(line => line.includes('agent_map'));
+  assert.equal(rows.length, 1);
+  assert.match(rows[0], /agent_map window=5m allowed=1 op_only=2 total_only=1 both=1 /);
+  assert.match(rows[0], /wait_le_1s=1 wait_1_to_10s=2 wait_gt_10s=1 max_ms=10100$/);
+});

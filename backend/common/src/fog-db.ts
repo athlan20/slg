@@ -1,6 +1,7 @@
 // 战争迷雾的数据库读写（AISLG-224）：探索位图的惰性维护、上次看到的地块快照、实时视野来源。
 // 纯几何见 fog.ts；行军探索的写入与简报见 fog-record.ts。
 // 锁序：先城（cities，调用方已锁） → fog_explored（本文件 FOR UPDATE） → world_tiles（只读）。
+import { tileFilter, type TileArea } from './tile-area';
 import type pg from 'pg';
 import {
   FOG_OPENING_RADIUS,
@@ -363,15 +364,13 @@ function mergeSources(bits: Uint8Array, sources: readonly VisionSource[]): numbe
 export async function loadSeenWindow(
   q: Queryable,
   accountId: string,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
+  ...area: TileArea
 ): Promise<Map<string, SeenRow>> {
+  const filter = tileFilter(area, 2);
   const res = await q.query(
     `SELECT x, y, kind, level, owner_account_id, owner_username, owner_city_id, owner_city_name, wild_famous, facility_level, seen_at
-     FROM fog_seen WHERE account_id = $1 AND x >= $2 AND x < $2 + $4 AND y >= $3 AND y < $3 + $5`,
-    [accountId, x, y, w, h],
+     FROM fog_seen WHERE account_id = $1 AND ${filter.sql}`,
+    [accountId, ...filter.values],
   );
   const out = new Map<string, SeenRow>();
   for (const row of res.rows as Array<Record<string, unknown>>) {
