@@ -5,7 +5,7 @@
 
 import { recordRequest } from './request-stats';
 import { runTimed } from './request-timing';
-import { ensureRateLimitSweeper, rateLimiter } from './rate-limit';
+import { ensureRateLimitSweeper, rateLimiter, type RateLimitDecision } from './rate-limit';
 import pg from 'pg';
 import {
   Op,
@@ -186,7 +186,7 @@ export async function handleMessage(ctx: HandlerContext, conn: ConnInfo, raw: st
   }
 
   // AISLG-295：按账号限速（登录、登出与登录前协议不计数）；被拒不进入业务处理
-  let decision;
+  let decision: RateLimitDecision | undefined;
   if (conn.accountId && op !== Op.LOGOUT && !PRE_AUTH_OPS.has(op)) {
     ensureRateLimitSweeper();
     decision = rateLimiter.check(conn.accountId, conn.role === 'agent' ? 'agent' : 'player', op);
