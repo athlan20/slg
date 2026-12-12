@@ -218,6 +218,31 @@ describe('战争迷雾复核修复（需 TEST_DATABASE_URL）', { skip: dbUrl ? 
     assert.deepEqual(after, before);
   });
 
+  test('GET_TILES 混合实时、快照与黑雾，只返回指定的坐标对并保持首次输入顺序', async () => {
+    const explored = { x: 746, y: 700 };
+    const hidden = { x: 900, y: 900 };
+    const live = { x: 700, y: 700 };
+    await tile(746, 700, { kind: 'wilderness', level: 3, owner: cityA });
+    await send(A, Op.GET_TILES, { positions: [explored] });
+    await tile(746, 700, { kind: 'city', level: 0, owner: cityC });
+    const positions = [explored, hidden, live, explored];
+    const query = async () => (await send(A, Op.GET_TILES, { positions })).res.data?.tiles;
+    const expected = async () => (await Promise.all([explored, hidden, live].map(
+      ({ x, y }) => loadFogWindow(pool, A, x, y, 1, 1),
+    ))).flat();
+    const visible = await expected();
+    assert.deepEqual(visible.map(t => [t.x, t.fog, t.kind]), [
+      [746, 'explored', 'wilderness'], [700, 'visible', 'city'],
+    ]);
+    assert.deepEqual(await query(), visible);
+    assert.deepEqual((await send(A, Op.GET_TILES, { positions: [hidden] })).res.data?.tiles, []);
+    setFogEnabledCache(false);
+    const all = await expected();
+    assert.deepEqual(all.map(t => t.x), [746, 900, 700]);
+    assert.deepEqual(await query(), all);
+    assert.equal((await loadFogWindow(pool, A, [hidden, live])).length, 2);
+  });
+
   // ---- 6. 小地图：已探索的城以快照为准 ----
 
   test('小地图：上次看到的玩家城迁走后，点位仍按快照显示', async () => {
@@ -249,6 +274,8 @@ describe('战争迷雾复核修复（需 TEST_DATABASE_URL）', { skip: dbUrl ? 
     const win = await loadFogWindow(pool, A, 955, 955, 10, 10);
     const camp = win.find((tileView) => tileView.x === 960 && tileView.y === 960);
     assert.ok(camp, '黄巾营地在窗口里');
+    const batch = await send(A, Op.GET_TILES, { positions: [{ x: 960, y: 960 }] });
+    assert.deepEqual(batch.res.data?.tiles, [camp]);
     assert.equal(camp?.fog, 'explored');
     assert.equal(camp?.seenAt, null);
     assert.ok(camp?.camp, '营地信息给出');

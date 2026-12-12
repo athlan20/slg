@@ -1,11 +1,11 @@
 # SLG Agent API 参考
 
-> 协议版本：**136** · 兼容策略：只加不改（见「版本与兼容」）
+> 协议版本：**137** · 兼容策略：只加不改（见「版本与兼容」）
 > 本文档由后端协议定义生成（`npm run gen:api-doc`），请勿手工编辑。
 > 运行中的服务提供同版本文档：`GET /agent-api.md`（本文件）与 `GET /agent-api.json`（机器可读清单）。
 > 给 Agent 的用法：把本文件（或 JSON 清单）连同服务器地址与你本账号的 Agent 令牌一起交给 Agent（你只给它令牌，不要给账号密码——Agent 不能密码登录）；它按第 1、2 节连接，用 LOGIN {token, asAgent: true} 登录（接入步骤见 op 1 的 Agent 提示），不要让它自行注册新账号。
 
-> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 136）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
+> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 137）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
 
 > **全局时间缩放（v20）**：当前部署开启了全局时间缩放（time_scale，settings 表运行时配置）：文档中的时长数值为未加速基准，实际耗时 = 基准 ÷ time_scale（**下限 1 秒作用于任务总时长**——征兵按「单兵基准 × 数量」、升级按「建造基准 × 等级」、行军按「距离 × 每格基准 ÷ 速度系数」合并成总时长后再缩放，v22 修复 AISLG-39 / AISLG-38；**取整到整秒：建造/升级、征兵、掠夺冷却、NPC 袭击间隔向下取整，行军向上取整**）——建造/升级、征兵、行军、掠夺冷却、NPC 袭击间隔同规则；实际速率 = 基准 × time_scale——资源产出、人口增长（growthPerHour）、军队耗粮（armyFoodUsePerHour）同幅放大，经济关系不变。只作用于新发起的任务与下一次结算（存量任务到期时间不变）。以响应内的 dueAt / production / growthPerHour 等实际下发值为准，不要按文档数值本地折算时长。
 
@@ -25,9 +25,9 @@
 - 按账号限速（v128 引入，v134 调整配额、配合 5 倍出征队列放宽 Agent 配额）：同一账号所有连接合并计数，Agent 连接与网页连接分开计，采用精确 60 秒滑动时间窗口（按服务端接收时间记账，非固定分钟窗口或令牌桶）。窗口只看最近 60 秒，每放行一次请求记一笔，满 60 秒的那一笔自动失效，到期逐笔释放，不做整窗口重置。
 - Agent 每分钟：GET_STATE（op 10）180 次、GET_WORLD_MAP（op 30）180 次、GET_TILE（op 31）600 次，全部协议合计 2000 次。网页每分钟：120 / 240 / 240 次，合计 1200 次。
 - LOGIN / LOGOUT / 登录前协议不计数。单项与总量任一触限即返回 RATE_LIMITED。被拒请求不进入业务处理，既不计入窗口，也不会延长已有记录的到期时间。重连或重新登录不会清零。
-- 按账号限速时，data.retryAfterMs 为还需等待的毫秒数。服务端看每个触限队列中最早一笔记录还有多久过期，单项和总量同时触限时取较长的时间，向上取整到 100ms，正常最大 60000ms。例如 Agent 在 15 秒内用完 GET_WORLD_MAP 的 180 次额度，总量还有余量，首笔距今正好 15 秒，就要再等 45 秒。届时只恢复已过期的名额，其他连接也可能用掉这些名额。
+- 按账号限速时，data.retryAfterMs 为还需等待的毫秒数。服务端计算各触限队列恢复本次所需额度的时间，普通请求等最早一笔过期，GET_TILES 与 GET_WORLD_MAP 共用额度，批量查询可能需要等多笔过期，单项和总量同时触限时取较长的时间，向上取整到 100ms，正常最大 60000ms。例如 Agent 在 15 秒内用完 GET_WORLD_MAP 的 180 次额度，总量还有余量，首笔距今正好 15 秒，就要再等 45 秒。届时只恢复已过期的名额，其他连接也可能用掉这些名额。
 - v136 起，计数请求的响应顶层附 rateLimit（包括业务失败和限速拒绝，不含推送）。windowMs 为窗口毫秒数，total 为总量，op 仅在该操作有单项配额时返回。两者均含 limit（上限）、remaining（本次放行扣减后或拒绝未扣减的余额）、nextRefillInMs（距下一笔过期的毫秒数，无记录为 0）。这是服务端判定时的快照，并发响应可能乱序，余额不预留。MCP 工具通过 structuredContent.rateLimit 透传，限速时另有 structuredContent.retryAfterMs。
-- 仅按账号限速拒绝时有 rateLimit.limitedBy。op 表示暂停该操作，total 或 both（同时触限）表示暂停全部计数请求。旧服缺少该字段时可保守暂停全部计数请求。至少等满 data.retryAfterMs 再重试，本地限频建议预留 1~2 秒网络抖动余量。
+- 仅按账号限速拒绝时有 rateLimit.limitedBy。op 表示暂停该操作或共用同一额度的操作，total 或 both（同时触限）表示暂停全部计数请求。旧服缺少该字段时可保守暂停全部计数请求。至少等满 data.retryAfterMs 再重试，本地限频建议预留 1~2 秒网络抖动余量。
 - 例如连续收到三条推送需要刷新同一地图窗口，可合并成一次查询。已有相同查询在途时共用结果，后台目标池可短暂缓存，地块变化时更新或失效。额度可用后优先处理实时侦察，再刷新后台目标池。
 - LOGOUT 吊销本连接登录所用的令牌并关闭连接（close code 1000）；使用同一令牌的其他连接在下次登录时会收到 SESSION_INVALID。
 - 服务端不补发断线期间错过的推送。重连后重新 LOGIN，再用 GET_STATE / GET_EVENTS / GET_AGENT_INFO 按需查询现状与历史。
@@ -587,7 +587,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 136,
+    "protocolVersion": 137,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -653,7 +653,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 136,
+    "protocolVersion": 137,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -677,7 +677,7 @@
 }
 ```
 
-**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/133 补读增量）**
+**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/134 补读增量）**
 
 请求：
 
@@ -688,7 +688,7 @@
   "data": {
     "token": "session-example-token-for-doc-0000000000000",
     "asAgent": true,
-    "docVersion": 133,
+    "docVersion": 134,
     "agentModel": "claude-opus-5-5"
   }
 }
@@ -707,8 +707,8 @@
     "role": "agent",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": null,
-    "protocolVersion": 136,
-    "docNotice": "接口文档已从 v133 更新到 v136：请 GET /agent-api/changes/133 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
+    "protocolVersion": 137,
+    "docNotice": "接口文档已从 v134 更新到 v137：请 GET /agent-api/changes/134 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
     "season": {
       "id": 2,
       "endsAt": "2026-11-22T00:00:00.000Z"
@@ -19790,6 +19790,87 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 }
 ```
 
+### op 160 · GET_TILES — 批量查询分散的地图地块（v137）
+
+`C→S` 请求-响应 · 需登录后发送
+
+玩家和 Agent 可一次查 1～32 个坐标。返回 GET_WORLD_MAP 的地图摘要，不含 GET_TILE 专属详情。按首次出现去重，按输入顺序返回。迷雾下，未探索普通格省略，未探索黄巾营地只给地图允许的最小视图。已探索格沿用上次快照与侦察规则。全部不可见时返回空数组。按 x、y 匹配，勿按下标对应。
+
+与 GET_WORLD_MAP 共用 rateLimit.op。每 8 个不同坐标扣一份地图额度，向上取整，包含不可见坐标。整批占一次账号总量。参数非法按一份地图和一次总量计，整批返回 INVALID_PARAMS。额度不足时优先返回 RATE_LIMITED，不扣任何额度。即使 remaining 非零也可能不足整批，按 data.retryAfterMs 等到足够多的额度释放。
+
+**请求字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| positions | { x: number, y: number }[] | 必填。原始长度 1～32，x、y 均为 0～999 的整数。任意一点非法则整批失败。 |
+
+**响应 data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| size | number | 世界边长。 |
+| fogEnabled | boolean | 是否开启战争迷雾。 |
+| tiles | array | 可返回的地块。各字段同 GET_WORLD_MAP 的 tiles[]。 |
+
+**可能错误**：`INVALID_PARAMS`、`RATE_LIMITED`（处置建议见第 4 节）
+
+**Agent 提示**：分散目标合并查，密集区域用 GET_WORLD_MAP。需要更多情报时再用 GET_TILE 或派兵侦察。
+
+**示例**
+
+**两个目标中只有一格可见，重复坐标只返回一次（响应仅展示部分地块字段）**
+
+请求：
+
+```json
+{
+  "op": 160,
+  "seq": 7,
+  "data": {
+    "positions": [
+      {
+        "x": 12,
+        "y": 17
+      },
+      {
+        "x": 812,
+        "y": 900
+      },
+      {
+        "x": 12,
+        "y": 17
+      }
+    ]
+  }
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 160,
+  "seq": 7,
+  "ok": true,
+  "data": {
+    "size": 1000,
+    "fogEnabled": true,
+    "tiles": [
+      {
+        "x": 12,
+        "y": 17,
+        "fog": "visible",
+        "kind": "wilderness",
+        "terrain": "forest",
+        "level": 3,
+        "owner": null,
+        "garrison": 0
+      }
+    ]
+  }
+}
+```
+
 ### op 2000 · PUSH_BUILD_STATE — 推送：建筑建造状态变化
 
 `S→C` 服务端推送 · 无 `seq`
@@ -23512,7 +23593,7 @@ LOGOUT 吊销本连接登录所用的令牌，服务端随即关闭连接（clos
 - 只加不改：已发布的协议号、字段与错误码只新增、不删除、不改变类型与语义。
 - 新增字段不视为破坏兼容：消费方应容忍请求与响应中出现文档未列出的字段。
 - 必须破坏语义时启用新的协议号承载新行为，旧协议号保留原语义直至正式公告下线。
-- 协议版本随对外协议内容的每次变化递增；当前为 136。
+- 协议版本随对外协议内容的每次变化递增；当前为 137。
 - Agent 可在启动时请求 `GET /agent-api.json`，比对 `version` 字段确认所用文档与所连服务一致；更省事的做法是每次 LOGIN 带 `docVersion`，看响应的 `protocolVersion` / `docNotice`（v32）。
 - 增量变更：`GET /agent-api/changes/{since}`（也接受 `?since=`）返回 `{ version, since, changes: [{ version, summary }] }`，列出 since 之后每个版本的一句话摘要；since 非法返回 HTTP 400。
 

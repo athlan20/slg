@@ -1,6 +1,7 @@
 // 遗迹与名将处所的数据库读写（AISLG-227，v93）：每季生成遗迹（幂等）、按视窗查未领取的遗迹与处所、
 // 名城首探者、每日领取数。纯挑点规则见 relic.ts；领取的并发判定在 Worker（fog-relic-claim.ts）。
 // 调用方对 fog_relics 的读不加锁；只有生成与领取会写。
+import { tileFilter, type TileArea } from './tile-area';
 import type pg from 'pg';
 import { placeRelics, HERO_SITES, RELIC_TOTAL, type PlacedRelic } from './relic';
 import type { RelicKind, RelicTier } from './protocol-world';
@@ -57,11 +58,12 @@ export interface RelicRow {
 }
 
 /** 视窗内未领取的遗迹（只读；调用方负责按探索状态裁剪） */
-export async function unclaimedRelicsInWindow(q: Queryable, x: number, y: number, w: number, h: number): Promise<RelicRow[]> {
+export async function unclaimedRelicsInWindow(q: Queryable, ...area: TileArea): Promise<RelicRow[]> {
+  const filter = tileFilter(area, 1);
   const res = await q.query(
     `SELECT x, y, tier, kind FROM fog_relics
-     WHERE claimed_by IS NULL AND x >= $1 AND x < $1 + $3 AND y >= $2 AND y < $2 + $4`,
-    [x, y, w, h],
+     WHERE claimed_by IS NULL AND ${filter.sql}`,
+    filter.values,
   );
   return (res.rows as Array<{ x: number; y: number; tier: RelicTier; kind: RelicKind }>).map((row) => ({ ...row }));
 }
@@ -89,17 +91,15 @@ export interface HeroSiteRow {
 export async function heroSitesInWindow(
   q: Queryable,
   accountId: string,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
+  ...area: TileArea
 ): Promise<HeroSiteRow[]> {
+  const filter = tileFilter(area, 2, 'wt.');
   const res = await q.query(
     `SELECT wt.x, wt.y, wt.wild_hero AS hero,
-            EXISTS (SELECT 1 FROM famous_heroes fh WHERE fh.name = wt.wild_hero AND fh.owner_account_id = $6) AS claimed
+            EXISTS (SELECT 1 FROM famous_heroes fh WHERE fh.name = wt.wild_hero AND fh.owner_account_id = $${filter.values.length + 2}) AS claimed
      FROM world_tiles wt
-     WHERE wt.wild_hero = ANY($1::text[]) AND wt.x >= $2 AND wt.x < $2 + $4 AND wt.y >= $3 AND wt.y < $3 + $5`,
-    [HERO_SITES.map((site) => site.hero), x, y, w, h, accountId],
+     WHERE wt.wild_hero = ANY($1::text[]) AND ${filter.sql}`,
+    [HERO_SITES.map((site) => site.hero), ...filter.values, accountId],
   );
   return (res.rows as Array<{ x: number; y: number; hero: string; claimed: boolean }>).map((row) => ({
     x: row.x,

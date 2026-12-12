@@ -1,6 +1,7 @@
 // 世界地图与地块的视图映射及查询（v12）。handlers-world 与 notify 共用；
 // 野地 / NPC 数值规则见 common/src/world.ts，本文件只做行到视图的映射。
 
+import { tileFilter, type TileArea } from '../../common/src/tile-area';
 import { campRowFromJson, ytTileCampView } from '../../common/src/yellow-turban-db';
 import pg from 'pg';
 import { nobilityName } from '../../common/src/nobility';
@@ -371,17 +372,19 @@ function campOf(row: TileQueryRow): TileView['camp'] {
 }
 
 /** 窗口式地图查询（坐标已由调用方钳制；按行序返回）。accountId 用于 NPC 城驻军的侦察掩蔽 */
-export async function loadWorldWindow(
-  q: pg.Pool | pg.PoolClient,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  accountId?: string,
+export function loadWorldWindow(
+  q: pg.Pool | pg.PoolClient, x: number, y: number, w: number, h: number, accountId?: string,
 ): Promise<TileView[]> {
+  return loadWorldArea(q, accountId, x, y, w, h);
+}
+
+export async function loadWorldArea(
+  q: pg.Pool | pg.PoolClient, accountId: string | undefined, ...area: TileArea
+): Promise<TileView[]> {
+  const filter = tileFilter(area, 2, 'wt.');
   const res = await q.query(
-    `${TILE_SELECT} WHERE wt.x >= $2 AND wt.x < $2 + $4 AND wt.y >= $3 AND wt.y < $3 + $5 ORDER BY wt.y, wt.x`,
-    [accountId ?? null, x, y, w, h],
+    `${TILE_SELECT} WHERE ${filter.sql} ORDER BY wt.y, wt.x`,
+    [accountId ?? null, ...filter.values],
   );
   return (res.rows as TileQueryRow[]).map((row) => tileView(row, accountId ?? undefined));
 }

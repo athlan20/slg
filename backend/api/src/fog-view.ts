@@ -6,6 +6,7 @@
 //   名城阶段与恢复时间）一律为 null 或 0。详情采用白名单：不从真实地块的视图整体展开；
 // - 未探索：窗口里不返回，但黄巾营地（camp）未探索也给出最小视图（坐标 / 地形 / camp）。
 // fog_enabled 关闭时本文件所有函数直接走原逻辑，不开事务、不写任何迷雾表（零影响）。
+import { tileFilter, type TileArea } from '../../common/src/tile-area';
 import type pg from 'pg';
 import { nobilityName } from '../../common/src/nobility';
 import {
@@ -35,7 +36,7 @@ import {
 import { inAnyVision, isCellExplored, type VisionSource } from '../../common/src/fog';
 import { applySiteViews } from './fog-site-view';
 import { loadTechLevels } from '../../common/src/tech-db';
-import { loadTileDetail, loadWorldWindow } from './views-world';
+import { loadTileDetail, loadWorldArea } from './views-world';
 
 /** 一次迷雾请求的上下文：探索位图、实时视野来源（同一事务内取得，互相一致） */
 export interface FogRequest {
@@ -147,12 +148,13 @@ interface IntelRow {
   scoutedAt: Date;
 }
 
-async function loadIntel(q: pg.PoolClient | pg.Pool, accountId: string, x: number, y: number, w: number, h: number): Promise<Map<string, IntelRow>> {
+async function loadIntel(q: pg.PoolClient | pg.Pool, accountId: string, ...area: TileArea): Promise<Map<string, IntelRow>> {
+  const filter = tileFilter(area, 2);
   const res = await q.query(
     `SELECT x, y, scouted_at, detail->'garrison' AS garrison, detail->'defenses' AS defenses, detail->'npcStock' AS npc_stock,
             detail->>'detail' AS detail_level, detail->'garrisonTotal' AS garrison_total
-     FROM scout_intel WHERE account_id = $1 AND x >= $2 AND x < $2 + $4 AND y >= $3 AND y < $3 + $5`,
-    [accountId, x, y, w, h],
+     FROM scout_intel WHERE account_id = $1 AND ${filter.sql}`,
+    [accountId, ...filter.values],
   );
   const out = new Map<string, IntelRow>();
   for (const row of res.rows as Array<Record<string, unknown>>) {
@@ -322,19 +324,16 @@ export function isLiveTile(req: FogRequest, tile: { x: number; y: number; kind: 
 export async function loadFogWindow(
   pool: pg.Pool,
   accountId: string,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
+  ...area: TileArea
 ): Promise<TileView[]> {
   if (!getFogEnabled()) {
     // 关闭：原样返回，不开事务、不写快照（零影响）
-    return loadWorldWindow(pool, x, y, w, h, accountId);
+    return loadWorldArea(pool, accountId, ...area);
   }
   return withFogRequest(pool, accountId, async (req) => {
-    const tiles = await loadWorldWindow(req.client, x, y, w, h, accountId);
-    const seen = await loadSeenWindow(req.client, accountId, x, y, w, h);
-    const intel = await loadIntel(req.client, accountId, x, y, w, h);
+    const tiles = await loadWorldArea(req.client, accountId, ...area);
+    const seen = await loadSeenWindow(req.client, accountId, ...area);
+    const intel = await loadIntel(req.client, accountId, ...area);
     const relations = await relationsOf(
       req.client,
       accountId,
@@ -359,7 +358,7 @@ export async function loadFogWindow(
       out.push(exploredTileView(factsOf(tile), seen.get(key), relations, famousAt, intel.get(key)));
     }
     await syncSeenTiles(req.client, accountId, live, req.now);
-    await applySiteViews(req, out, x, y, w, h);
+    await applySiteViews(req, out, ...area);
     return out;
   });
 }
