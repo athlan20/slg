@@ -2,7 +2,6 @@
 // 同一账号的所有连接合并计数；Agent 与网页分开计。配额见 common/src/rate-limit-config.ts。
 
 import { Op } from '../../common/src/protocol';
-import { TILES_PER_MAP_UNIT } from '../../common/src/batch-tiles';
 import {
   RATE_LIMIT_IDLE_MS,
   RATE_LIMIT_QUOTAS,
@@ -94,10 +93,10 @@ export class RateLimiter {
     bucket.lastSeen = now;
     const quota = RATE_LIMIT_QUOTAS[role];
     prune(bucket.total, cutoff);
-    // 摘要共用地图队列，详情共用单格队列。无效批次与普通无效请求一样计一份。
+    // 摘要共用地图队列、整批只占一份（v139，1～32 点同价，玩家与 Agent 相同）；
+    // 详情共用单格队列、按去重坐标数逐格扣。无效批次与普通无效请求一样计一份。
     const keyOp = op === Op.GET_TILES ? (detail ? Op.GET_TILE : Op.GET_WORLD_MAP) : op;
-    const unit = detail ? 1 : TILES_PER_MAP_UNIT;
-    const cost = op === Op.GET_TILES ? Math.max(1, Math.ceil(pointCount / unit)) : 1;
+    const cost = op === Op.GET_TILES && detail ? Math.max(1, pointCount) : 1;
     const opLimit = quota.perOp[keyOp];
     let opList: number[] | undefined;
     if (opLimit !== undefined) {
