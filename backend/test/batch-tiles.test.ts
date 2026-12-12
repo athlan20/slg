@@ -72,3 +72,23 @@ test('不足整批不扣费，等缺少的最后一份到期，同时触限时�
   assert.equal(attempt().rateLimit.op?.remaining, 0);
   assert.equal(limiter.check('a', 'agent', Op.GET_WORLD_MAP).allowed, false);
 });
+
+test('批量详情按原始长度限 16 格，严格校验开关，按去重数占单格额度', () => {
+  assert.equal(tilePositions(points, false)?.length, 32);
+  assert.equal(tilePositions(Array(17).fill(points[0]), true), null);
+  assert.equal(tilePositions([points[0]], 'true'), null);
+  assert.equal(tilePositions([points[0]], null), null);
+  const unique = tilePositions([...points.slice(0, 15), points[0]], true);
+  assert.equal(unique?.length, 15);
+  const limiter = new RateLimiter();
+  const quota = RATE_LIMIT_QUOTAS.player;
+  const batch = () => limiter.check('a', 'player', Op.GET_TILES, unique?.length, true);
+  const { rateLimit } = batch();
+  assert.equal(rateLimit.op?.remaining, quota.perOp[31] - 15);
+  assert.equal(rateLimit.total.remaining, quota.total - 1);
+  assert.equal(limiter.check('a', 'player', Op.GET_WORLD_MAP).rateLimit.op?.remaining, quota.perOp[30] - 1);
+  assert.equal(limiter.check('a', 'player', Op.GET_TILE).rateLimit.op?.remaining, quota.perOp[31] - 16);
+  for (let i = 0; i < quota.perOp[31] - 17; i++) limiter.check('a', 'player', Op.GET_TILE);
+  assert.equal(batch().allowed, false);
+  assert.equal(batch().rateLimit.op?.remaining, 1);
+});

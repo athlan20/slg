@@ -7,7 +7,7 @@ import pg from 'pg';
 import { ensureSchema } from '../common/src/db';
 import { setTimeScaleCache } from '../common/src/time-scale';
 import { setFogEnabledCache } from '../common/src/fog-config';
-import { EventType, Op, type InitiatorRole } from '../common/src/protocol';
+import { EventType, Op, type TileDetailView, type InitiatorRole } from '../common/src/protocol';
 import type { ConnectionRegistry, ConnInfo } from '../api/src/connections';
 import { handleMessage, type HandlerContext } from '../api/src/handlers';
 import { handleGetMapOverview } from '../api/src/map-overview';
@@ -218,6 +218,29 @@ describe('战争迷雾复核修复（需 TEST_DATABASE_URL）', { skip: dbUrl ? 
     assert.deepEqual(after, before);
   });
 
+  test('批量详情保留野地守军、掠夺时间与已侦察 NPC 库存，摘要不带详情', async () => {
+    const positions = [{ x: 701, y: 700 }, { x: 702, y: 700 }];
+    await tile(701, 700, { kind: 'wilderness', level: 4 });
+    await tile(702, 700, { kind: 'npc_city', level: 3 });
+    await pool.query(`UPDATE world_tiles SET plundered_at = now() WHERE x = 701 AND y = 700`);
+    await pool.query(`UPDATE world_tiles SET npc = '{}' WHERE x = 702 AND y = 700`);
+    await pool.query(`INSERT INTO tile_army (x,y,troop,count) VALUES (701,700,'militia',17)`);
+    await pool.query(`INSERT INTO scout_intel (account_id,x,y,detail,scouted_at)
+      VALUES ($1,702,700,'{"garrison":{"militia":42},"npcStock":{"gold":123}}',now())`, [A]);
+    const batch = await send(A, Op.GET_TILES, { positions, detail: true });
+    const tiles = batch.res.data?.tiles as TileDetailView[];
+    assert.equal(tiles.length, 2);
+    for (const [i, point] of positions.entries()) {
+      assert.deepEqual(tiles[i], (await send(A, Op.GET_TILE, point)).res.data?.tile);
+    }
+    assert.ok(tiles[0].plunderedAt && tiles[0].wilderness && tiles[0].nativePower > 0);
+    assert.equal(tiles[0].garrisonDetail.militia, 17);
+    assert.equal(tiles[1].npc?.stock.gold, 123);
+    assert.equal(tiles[1].garrisonDetail.militia, 42);
+    const summary = await send(A, Op.GET_TILES, { positions, detail: false });
+    assert.ok((summary.res.data?.tiles as object[]).every(t => !('garrisonDetail' in t)));
+  });
+
   test('GET_TILES 混合实时、快照与黑雾，只返回指定的坐标对并保持首次输入顺序', async () => {
     const explored = { x: 746, y: 700 };
     const hidden = { x: 900, y: 900 };
@@ -230,6 +253,17 @@ describe('战争迷雾复核修复（需 TEST_DATABASE_URL）', { skip: dbUrl ? 
     const expected = async () => (await Promise.all([explored, hidden, live].map(
       ({ x, y }) => loadFogWindow(pool, A, x, y, 1, 1),
     ))).flat();
+    const checkDetails = async (coords: typeof positions) => {
+      const singles = [];
+      for (const point of coords) {
+        const { res } = await send(A, Op.GET_TILE, point);
+        assert.ok(res.data?.tile);
+        singles.push(res.data.tile);
+      }
+      const batch = await send(A, Op.GET_TILES, { positions, detail: true });
+      assert.deepEqual(batch.res.data?.tiles, singles);
+    };
+    await checkDetails([explored, live]);
     const visible = await expected();
     assert.deepEqual(visible.map(t => [t.x, t.fog, t.kind]), [
       [746, 'explored', 'wilderness'], [700, 'visible', 'city'],
@@ -237,6 +271,7 @@ describe('战争迷雾复核修复（需 TEST_DATABASE_URL）', { skip: dbUrl ? 
     assert.deepEqual(await query(), visible);
     assert.deepEqual((await send(A, Op.GET_TILES, { positions: [hidden] })).res.data?.tiles, []);
     setFogEnabledCache(false);
+    await checkDetails([explored, hidden, live]);
     const all = await expected();
     assert.deepEqual(all.map(t => t.x), [746, 900, 700]);
     assert.deepEqual(await query(), all);
@@ -284,6 +319,8 @@ describe('战争迷雾复核修复（需 TEST_DATABASE_URL）', { skip: dbUrl ? 
     const detail = await loadFogTileDetail(pool, A, 960, 960);
     assert.equal(detail.kind, 'ok');
     if (detail.kind === 'ok') {
+      const full = await send(A, Op.GET_TILES, { positions: [{ x: 960, y: 960 }], detail: true });
+      assert.deepEqual(full.res.data?.tiles, [detail.detail]);
       assert.ok(detail.detail.camp);
       assert.equal(detail.detail.wilderness, null);
     }
