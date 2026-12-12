@@ -1,4 +1,6 @@
 import test from 'node:test';
+import { captureConsole, withEnv } from './diag-capture';
+import { flushRequestStats } from '../api/src/request-stats';
 import assert from 'node:assert/strict';
 import { handleMessage, type HandlerContext } from '../api/src/handlers';
 import { setMaintenanceCacheForTest } from '../api/src/maintenance-gate';
@@ -55,4 +57,22 @@ test('多连接共享地图配额，业务失败仍计数，被拒保留等待�
   assert.equal(denied.rateLimit?.limitedBy, 'op');
   assert.equal(denied.rateLimit?.total.remaining, last.rateLimit?.total.remaining);
   assert.ok(Number(denied.data?.retryAfterMs) > 0);
+});
+
+test('Agent 地图统计排除网页、其他操作、登录前请求和关闭诊断期间的请求', async () => {
+  const ctx = { pool: {}, registry: { send() {} } } as unknown as HandlerContext;
+  const conn = { accountId: 'map-stats', role: 'agent' } as ConnInfo;
+  const map = JSON.stringify({ op: Op.GET_WORLD_MAP });
+  setMaintenanceCacheForTest(true);
+  const lines = await captureConsole(() => withEnv({ DIAG_LOG: '1' }, async () => {
+    flushRequestStats();
+    await handleMessage(ctx, conn, map);
+    await handleMessage(ctx, { ...conn, role: 'player' }, map);
+    await handleMessage(ctx, { ...conn, accountId: null }, map);
+    await handleMessage(ctx, conn, JSON.stringify({ op: Op.GET_TILE }));
+    await withEnv({ DIAG_LOG: '0' }, () => handleMessage(ctx, conn, map));
+    flushRequestStats();
+  }));
+  const row = lines.filter(line => line.includes('agent_map')).at(-1);
+  assert.match(row ?? '', /allowed=1 op_only=0 total_only=0 both=0 /);
 });
