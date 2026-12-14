@@ -33,6 +33,7 @@ class MockGame {
   private readonly sockets: WebSocket[] = [];
   readonly logins: MockFrame[] = [];
   readonly requests: MockFrame[] = [];
+  readonly responseData = new Map<number, Record<string, unknown>>();
   scenario: Scenario = 'ok';
   /** 这些 op 号按错误应答（测错误路径） */
   failOps = new Set<number>();
@@ -95,7 +96,7 @@ class MockGame {
       this.reply(socket, frame, false, { code: 'INVALID_PARAMS', message: '请求参数缺失或格式不正确' });
       return;
     }
-    this.reply(socket, frame, true, { echoOp: frame.op, city: '主城' });
+    this.reply(socket, frame, true, this.responseData.get(frame.op) ?? { echoOp: frame.op, city: '主城' });
   }
 
   private reply(socket: WebSocket, frame: { op: number; seq: number }, ok: boolean, body: Record<string, unknown>): void {
@@ -234,15 +235,23 @@ test('工具清单：含游戏操作与 get_notifications，不含登录流程�
   });
 });
 
-test('GET_TILES：positions 结构与顺序原样透传（op=160）', async () => {
+test('GET_TILES：positions 与 visibility 原样透传（op=160）', async () => {
   await withMcp({}, async (game, client) => {
     const { tools } = await client.listTools();
-    assert.ok(tools.some((tool) => tool.name === 'GET_TILES'), '工具列表应包含 GET_TILES');
+    const tool = tools.find((tool) => tool.name === 'GET_TILES');
+    assert.match(tool?.description ?? '', /visibility/);
 
     const positions = [{ x: 999, y: 0 }, { x: 1, y: 2 }];
+    const response = {
+      size: 1000, fogEnabled: true, tiles: [{ ...positions[1], fog: 'visible' }], visibility: [
+        { ...positions[0], status: 'hidden', hasTile: false, seenAt: null, scoutedAt: null, garrisonSource: 'unknown' },
+        { ...positions[1], status: 'visible', hasTile: true, seenAt: null, scoutedAt: null, garrisonSource: 'live' },
+      ],
+    };
+    game.responseData.set(160, response);
     const result = await client.callTool({ name: 'GET_TILES', arguments: { positions, detail: true } });
     assert.equal((result as { isError?: boolean }).isError ?? false, false, `调用应成功：${textOf(result)}`);
-    assert.ok(textOf(result).includes('echoOp'), '工具结果应包含游戏服务器应答');
+    assert.deepEqual(JSON.parse(textOf(result)), response);
 
     const request = game.requests.at(-1);
     assert.equal(request?.op, 160, 'GET_TILES 帧序号应为 160');

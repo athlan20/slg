@@ -1,6 +1,6 @@
 # 批量刷新分散的地图目标
 
-协议 v139。GET_TILES（op 160）供玩家和 Agent 使用，MCP 同名工具的参数就是下方的 data。
+协议 v140。GET_TILES（op 160）供玩家和 Agent 使用，MCP 同名工具的参数就是下方的 data。
 
 ```json
 {"op":160,"seq":7,"data":{"positions":[{"x":12,"y":17},{"x":812,"y":900},{"x":12,"y":17}]}}
@@ -11,7 +11,7 @@
 - 不能从扣费结果推断视野：摘要的扣费与点数、可见格数无关。只有 1 份地图额度时，32 点的摘要批次仍可放行；额度为 0 时按 data.retryAfterMs 等最早一笔过期。连续区域可直接请求一个地图窗口。
 - 后端按成对坐标参数化查询，地块、侦察、探索快照和遗迹沿用窗口的处理流程。只改变 SQL 的坐标过滤条件，不查询两点间的外接矩形。
 
-## 批量详情（AISLG-308）
+## 批量详情与迷雾（AISLG-308、AISLG-310）
 
 ```json
 {"op":160,"seq":8,"data":{"detail":true,"positions":[{"x":12,"y":17},{"x":812,"y":900}]}}
@@ -19,7 +19,18 @@
 
 传入布尔值 `detail: true`，每批 1～16 个原始坐标。`data.tiles[]` 的每一项与同一时刻、同一账号查 `GET_TILE` 得到的 `data.tile` 一致，包括保护、掠夺时间、原住守军战力、驻军明细、NPC 侦察结果和野地收益。按去重后的坐标数消耗 GET_TILE 额度（每个不同坐标 1 份，最多 16 份），整批占一次总量。额度不足整批时不会部分扣费：返回 RATE_LIMITED 且零扣费，按 data.retryAfterMs 等缺少的那几笔恢复，不能用下一份额度的恢复时间替代。省略开关或传 false 时仍返回摘要。
 
-两种模式都按坐标匹配。未探索普通格会省略，不能判为无主。已探索但不在实时视野内的格仍按快照和侦察规则返回，单查也不会获得额外视野。迷雾规则、返回字段与可见性不随本次额度调整变化。
+详情模式还返回 `data.visibility[]`，每个去重后的坐标一项，按首次出现的顺序排列。上面的请求在第一格已探索、第二格仍在黑雾中时，可以得到以下 `visibility`：
+
+```json
+[
+  {"x":12,"y":17,"status":"explored","hasTile":true,"seenAt":"2026-12-14T08:00:00.000Z","scoutedAt":null,"garrisonSource":"unknown"},
+  {"x":812,"y":900,"status":"hidden","hasTile":false,"seenAt":null,"scoutedAt":null,"garrisonSource":"unknown"}
+]
+```
+
+先读 `visibility`，再按 `x`、`y` 匹配 `tiles`。`visible` 表示实时视野（迷雾关闭时，有地块的坐标均为 `visible`），`explored` 表示已探索但当前无视野，`hidden` 表示不可见。普通黑雾格的 `hasTile` 为 `false`，占领者未知。未探索黄巾营地为 `hidden` 且 `hasTile: true`，对应地块只提供公开的营地最小视图。全部为普通黑雾格时，`tiles` 为空，`visibility` 仍逐点返回。
+
+`seenAt` 是已探索格上次保存地块快照的时间，已探索但无该格快照时可为 `null`。`scoutedAt` 是可返回的最近侦察时间。两者彼此独立。`garrisonSource` 对应 `tiles[].garrison`。`live` 表示野地驻军实时值，`scout` 表示 NPC 城的侦察快照，即便位于当前视野内，`unknown` 表示驻军总数未知，旧字段里的 `0` 此时是占位值。NPC 城的粗略侦察用 `npc.garrisonTotal` 的范围，`garrisonDetail` 全零也是占位。玩家城的地块驻军字段不代表城内守军。对历史或不可见格，`owner: null`、`nativePower: 0`、`gatherRate: 0` 和 `plunderedAt: null` 都不足以判断当前战况。遗迹与名将处所继续依地图规则披露。
 
 两种模式共用同一套参数校验：无效参数（长度超限、坐标越界、非整数、detail 非布尔）整批返回 INVALID_PARAMS，按所选模式的 1 份额度、1 次总量计；限流拒绝不扣费。
 
