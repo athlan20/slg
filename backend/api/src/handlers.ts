@@ -5,7 +5,7 @@
 
 import { tilePositions } from '../../common/src/batch-tiles';
 import { handleGetTiles } from './handlers-tiles';
-import { recordAgentMap, recordRequest } from './request-stats';
+import { recordQuotaDecision, recordRequest } from './request-stats';
 import { runTimed } from './request-timing';
 import { ensureRateLimitSweeper, rateLimiter, type RateLimitDecision } from './rate-limit';
 import pg from 'pg';
@@ -192,8 +192,10 @@ export async function handleMessage(ctx: HandlerContext, conn: ConnInfo, raw: st
   let decision: RateLimitDecision | undefined;
   if (conn.accountId && op !== Op.LOGOUT && !PRE_AUTH_OPS.has(op)) {
     ensureRateLimitSweeper();
-    decision = rateLimiter.check(conn.accountId, conn.role === 'agent' ? 'agent' : 'player', op, points?.length, data?.detail === true);
-    if (conn.role === 'agent' && op === Op.GET_WORLD_MAP) recordAgentMap(decision);
+    const role = conn.role === 'agent' ? 'agent' : 'player';
+    const detail = data?.detail === true;
+    decision = rateLimiter.check(conn.accountId, role, op, points?.length, detail);
+    recordQuotaDecision(role, op, detail, decision);
   }
   return requestRateLimit.run(decision?.rateLimit, async () => {
     if (decision && !decision.allowed) {

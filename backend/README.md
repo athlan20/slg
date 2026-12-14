@@ -259,10 +259,21 @@ API 与 Worker 的诊断日志（AISLG-173）统一为 `<ISO 时间戳> [前缀]
 | `[loop-lag]` | 进程的事件循环卡顿超过 500ms（API 与 Worker 都有） | `max_ms` 卡顿时长。出现即说明进程自身被阻塞，与数据库无关 |
 | `[oauth-callback]` | 每次 GitHub 登录回调 | `result=` 结果：`ok` 成功，`unavailable` 不可用，`expired` 过期，`canceled` 用户取消，`already_bound` 已绑定；`reason=` 原因（`github:<kind>` 为换令牌阶段，`db:<分类>` 为数据库阶段）；`exchange_ms` 换令牌耗时，`db_ms` 查库耗时，`total_ms` 总耗时。绝不记授权码、令牌与 state |
 
-AISLG-306 起，有 Agent 地图请求时每 5 分钟另输出一行 `[req-stats] agent_map`。单独统计 Agent 的 GET_WORLD_MAP，网页和其他操作不计入。
+AISLG-311 的 `[req-stats] ratelimit` 每 5 分钟按 `role=agent|player` 和下表的 `group` 汇总，每个有活动的组合输出一行，随后清零。`window=5m` 是日志汇总周期，限流仍使用 60 秒滑动窗口。额度诊断只使用固定的角色和分组，单个周期最多 10 行，不记录账号 ID、坐标或原始请求。
 
-- `allowed` 是限流器放行数（包括随后业务失败的请求）。拒绝按 `op_only`（仅地图）、`total_only`（仅账号总量）和 `both`（两者同时）互斥计数。仅提高地图额度不能解除总量限制。
-- `wait_le_1s`、`wait_1_to_10s`、`wait_gt_10s` 分别统计建议等待 ≤1 秒、>1 至 10 秒、>10 秒的拒绝次数。`max_ms` 为最大建议等待毫秒数，不代表玩家实际等待时长。压测步骤见 [地图配额评估](../docs/map-rate-benchmark.md)。
+| `group` | 计入的操作 | `op_units` 归属的单项额度 |
+| --- | --- | --- |
+| `map_window` | `GET_WORLD_MAP` | 地图额度，每次 1 份 |
+| `batch_summary` | `GET_TILES` 摘要 | 与 `map_window` 共用地图额度，每批 1 份 |
+| `tile_detail` | `GET_TILE` | 单格额度，每次 1 份 |
+| `batch_detail` | `GET_TILES` 详情 | 与 `tile_detail` 共用单格额度，每个不同坐标 1 份，无效批次 1 份 |
+| `other` | 其余进入账号限流器的操作 | 若有单项额度则每次 1 份，例如 `GET_STATE` |
+
+- `allowed`、`rejected` 按请求计数，批量请求算一次。放行包括之后业务失败的请求，每次实际扣 1 份 `total_units`。`op_units` 是实际扣掉的单项额度份数。拒绝不扣任何额度。登录、登出、登录前协议和 IP 限频未进入账号限流器，均不计入。
+- `rejected` 是 `op_only`（仅单项额度）、`total_only`（仅账号总量）和 `both`（两者同时）的合计。同一角色的地图额度用量是 `map_window` 与 `batch_summary` 的 `op_units` 之和，单格额度用量是 `tile_detail` 与 `batch_detail` 的 `op_units` 之和。
+- `wait_le_1s`、`wait_1_to_10s`、`wait_gt_10s` 分别统计建议等待 ≤1 秒、>1 至 10 秒、>10 秒的拒绝次数。`max_ms` 为最大建议等待毫秒数。
+
+原 `[req-stats] agent_map` 行保留 AISLG-306 的字段和口径，只覆盖 Agent 的 `GET_WORLD_MAP`。查看两种日志时，避免把它与 `role=agent group=map_window` 重复累计。压测步骤见 [地图配额评估](../docs/map-rate-benchmark.md)。
 
 此外，连接上的错误原来输出为 `pg pool error (…)` / `pg client error (…)`，开启诊断后改为 `[db-conn] error … scope=pool|client`（同样保留错误信息）。
 
@@ -283,6 +294,9 @@ awk -v s='<开始>' -v e='<结束>' '$1 >= s && $1 < e' <日志文件> \
 
 # 只看某个关键字，例如占用者
 awk -v s='<开始>' -v e='<结束>' '$1 >= s && $1 < e' <日志文件> | grep '\[db-hold\]'
+
+# 查看各操作组的配额使用和拒绝原因
+awk -v s='<开始>' -v e='<结束>' '$1 >= s && $1 < e' <日志文件> | grep -F '[req-stats] ratelimit '
 ```
 
 看法提示：池排队（`[db-pool] state=queued`）同时 `[db-hold]` 出现长占用，说明是进程内某条路径占着连接不放，去看 `sql=` 与对应请求；`[db-probe]` 同一时段出现 `failed` / `slow`，说明数据库链路本身不稳；`[db-probe]` 正常而池排队，说明是池内部占满；出现 `[loop-lag]` 则是进程自身卡住。

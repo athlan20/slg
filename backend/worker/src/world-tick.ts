@@ -15,7 +15,7 @@ import pg from 'pg';
 import { EventType, TROOP_KINDS, type InitiatorRole, type TroopKind } from '../../common/src/protocol';
 import { insertEvent } from '../../common/src/events';
 import { NOTIFY_CHANNEL } from '../../common/src/db';
-import { toFullArmyCounts } from '../../common/src/battle';
+import { pvpWallDefensePercent, toFullArmyCounts } from '../../common/src/battle';
 import { loadNativeGarrison } from '../../common/src/native-garrison';
 import { famousEncounter } from '../../common/src/famous-city';
 import { getFactionEnabled } from '../../common/src/faction-config';
@@ -56,7 +56,6 @@ import { loadTechLevels } from '../../common/src/tech-db';
 import { defenseExtraPercent, scoutDetailOf } from '../../common/src/tech';
 import { degradeDefenses, loadCityDefenses } from '../../common/src/city-defense-db';
 import { famousWallExtraPercent } from '../../common/src/famous-effects';
-import { wallDefensePercent } from '../../common/src/battle';
 import { loadBuildingLevels } from '../../common/src/production';
 import { applyScoutDeception, withDeceptionMark } from './scout-deception';
 import { settleReturn } from './return-settle';
@@ -312,7 +311,7 @@ async function settleScoutArrival(
   // 驻军快照：占领野地 / 分城（kind='city'）取地块驻军；未占领野地取原住守军编成；
   // NPC 城池取驻防快照（随情报固化为当时数值）
   let garrison: Partial<Record<TroopKind, number>> = {};
-  /** v38（AISLG-122）：玩家城侦察的城墙减伤（城墙 + 守方城防科技）；其余目标为 undefined */
+  /** 玩家城侦察的城墙减伤（与 PvP 掠夺和征服同口径）；其余目标为 undefined */
   let pvpWallPercent: number | undefined;
   /** v73（AISLG-193）：玩家城侦察的器械库存（尚未按侦察科技降级） */
   let defenseStock: Awaited<ReturnType<typeof loadCityDefenses>> | null = null;
@@ -332,7 +331,7 @@ async function settleScoutArrival(
     garrison = npc?.famous ? famousEncounter(npc, new Date()).garrison : npc?.garrison ?? {};
   } else if (tile.kind === 'city' && tile.owner_city_id) {
     // v38（AISLG-122）：玩家城驻军 = 该城的 city_army（v24 起分城驻军不落地块驻军），
-    // 城墙减伤 = 城墙等级 + 守方城防科技（与守城战同口径）
+    // 城墙减伤包含守方城防科技与名城加成。
     const armyRes = await client.query(
       `SELECT troop, count FROM city_army WHERE city_id = $1 AND count > 0`,
       [tile.owner_city_id],
@@ -354,7 +353,7 @@ async function settleScoutArrival(
     const ownerRes = await client.query(`SELECT account_id, famous_name FROM cities WHERE id = $1`, [tile.owner_city_id]);
     const ownerCity = ownerRes.rows[0] as { account_id: string; famous_name: string | null } | undefined;
     // v62（AISLG-166）：守方名城（洛阳）城墙额外减伤与侦察口径一致
-    pvpWallPercent = wallDefensePercent(
+    pvpWallPercent = pvpWallDefensePercent(
       levels.wall ?? 0,
       (ownerCity ? defenseExtraPercent(await loadTechLevels(client, ownerCity.account_id)) : 0) + famousWallExtraPercent(ownerCity?.famous_name),
     );

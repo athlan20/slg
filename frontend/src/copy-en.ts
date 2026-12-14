@@ -41,7 +41,7 @@ export const BUILDING_DESC_EN = {
   warehouse:
     'Provides plunder protection by level: total protection 4000 × level, split evenly across Food/Wood/Stone/Iron at 1000 × level each. It does not change the storage cap. Plundering player cities arrives in a later phase.',
   wall:
-    'Provides a city defense bonus: +5% per level for levels 1–10 and +2% per level for levels 11–20 (placeholder values, 70% at level 20). Delivered with the city status.',
+    'Base wall damage reduction increases by 5 percentage points per level through level 10, by 2 through level 20, and by 1 through level 25 in Luoyang. Against player raids and conquests, levels 11–20 add 1.5 points each, leaving walls at level 20 and above 5 points below their baseline. Defense research and famous-city bonuses still apply.',
   parade_ground: "Limits how many of this city's troops can be out at the same time: see the building effect line.",
   beacon: 'Earlier attack warnings and clearer enemy intel: see the building effect line.',
   post_station: 'Speeds up troop transfers and transport between your own cities: see the building effect line.',
@@ -265,7 +265,7 @@ export const BUILDING_MODAL_EN = {
   productionLine: (resourceLabel: string, rate: number) => `+${rate}/h ${resourceLabel}`,
   populationLine: (current: number, cap: number, growthPerHour: number) => `Pop ${current}/${cap} · +${growthPerHour}/h`,
   // 城墙效果行：守城防御加成
-  defenseLine: (bonus: number) => `City defense bonus +${bonus}%`,
+  defenseLine: (bonus: number) => `Baseline wall damage reduction ${bonus}%`,
   // 军营效果行：当前等级已解锁的兵种数
   barracksLine: (unlocked: number, total: number) => `Recruitable troop types ${unlocked}/${total}`,
   // 仓库效果行：防掠夺保护量（总量 + 单资源）
@@ -299,7 +299,7 @@ export const BUILDING_MODAL_EN = {
 export const RECRUIT_PANEL_EN = {
   title: 'Barracks & Garrison',
   // 头部摘要：城墙提供的守城防御加成
-  defenseMeta: (bonus: number) => `City defense bonus +${bonus}%`,
+  defenseMeta: (bonus: number) => `Baseline wall damage reduction ${bonus}%`,
   armyLabel: 'City garrison',
   armyEmpty: 'No garrison yet',
   queueLabel: 'Recruit Queue',
