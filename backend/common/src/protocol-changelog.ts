@@ -150,6 +150,7 @@ export const PROTOCOL_CHANGELOG: readonly ProtocolChange[] = [
   { version: 137, summary: '新增 GET_TILES（op 160，AISLG-307），positions 传 1..32 个 {x,y}，按首次出现顺序返回同 GET_WORLD_MAP 视野的地块，未探索普通格省略。去重后每 8 点向上取整扣一份地图额度，整批占一次总量。' },
   { version: 138, summary: 'GET_TILES（op 160，AISLG-308）新增可选 detail，true 时最多 16 个坐标，每个返回项同 GET_TILE 的 tile，每个不同坐标占一份 GET_TILE 额度。默认仍返回地图摘要。' },
   { version: 139, summary: 'GET_TILES（op 160，AISLG-309）摘要额度改为整批一份：1～32 个坐标（去重后）都只占 1 份 GET_WORLD_MAP 共用额度，玩家与 Agent 相同，不再是每 8 个不同坐标一份；detail: true 仍按去重坐标数扣 GET_TILE、每批上限 16 个坐标；总量每批一次、非法参数扣一份、限流拒绝零扣费的口径不变。' },
+  { version: 140, summary: 'GET_TILES（op 160，AISLG-310）详情模式新增 visibility：按去重后的请求顺序逐点标记实时、已探索与不可见，并提供探索快照时间、侦察时间与驻军来源。原 tiles、单格查询、摘要与额度口径保持兼容。' },
 ];
 
 /** 增量变更的 HTTP 路径（与 /agent-api.md 同域名；since 为调用方手上文档的版本号） */

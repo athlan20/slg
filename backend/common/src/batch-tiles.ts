@@ -6,6 +6,18 @@ import { inWorld } from './world';
 export const MAX_DETAIL_POSITIONS = 16;
 export const MAX_TILE_POSITIONS = 32;
 
+/** GET_TILES 详情模式逐点返回的可见性信息（v140）。 */
+export interface TileVisibility extends Coord {
+  status: 'visible' | 'explored' | 'hidden';
+  /** 同一坐标是否同时出现在 tiles 中（未探索的公开营地也可能返回）。 */
+  hasTile: boolean;
+  /** 探索快照和侦察记录各自的时间（ISO 8601），未提供时为 null。 */
+  seenAt: string | null;
+  scoutedAt: string | null;
+  /** tiles[].garrison 的数据来源；unknown 时的 0 是占位值。 */
+  garrisonSource: 'live' | 'scout' | 'unknown';
+}
+
 /** 原始长度先限，再按首次出现顺序去重。不能根据可见性计费，否则会泄露迷雾信息。 */
 export function tilePositions(input: unknown, detail: unknown = false): Coord[] | null {
   if (typeof detail !== 'boolean') return null;
