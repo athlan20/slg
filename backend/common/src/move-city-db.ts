@@ -8,6 +8,11 @@ import { MOVE_CITY_MIN_GAP, moveCityDenials, moveTooClose, type MoveCityDenialCo
 import { loadItemCount } from './items-db';
 import type { ItemId } from './items';
 import type { MoveCityView } from './protocol-move-city';
+import type { TileRow } from './world-db';
+import { isFactionLairTarget } from './faction-db';
+import { loadCampAt } from './yellow-turban-db';
+import { getFogEnabled } from './fog-config';
+import { hasUnclaimedRelicAt } from './fog-relic-db';
 
 type Queryable = pg.Pool | pg.PoolClient;
 
@@ -116,57 +121,46 @@ export async function countMoveItem(q: Queryable, accountId: string, itemId: Ite
   return loadItemCount(q, accountId, itemId);
 }
 
-/**
- * 迁后出征限制的拦截判定（MARCH 与 SCOUT 入口共用）：城仍在出征限制内、且本次出征属于「攻击类」时，
- * 返回剩余秒数（retryAfterSeconds）；否则返回 null。
- * 攻击类 = 目标是他人城池 / 他人野地 / 无主野地 / NPC 城 / 黄巾营地 / 截击目标；
- * 允许的是运输、调兵（自己的城）、增援（自己名下的野地）与召回（召回不走这里）。
- * tile 为 null（越界等）时不拦，由各自的 TARGET 判定给出原有错误。
- */
-/** 城池是否仍在迁后出征限制内（攻击类判定之前的纯时间判断）：返回剩余秒数，否则 null（供驻军入场等整城出兵入口用） */
-export async function moveLockRemaining(q: Queryable, cityId: string, dbNow: Date): Promise<number | null> {
+/** 当前出发城生效中的迁城锁，供出征、侦察和战场入场共用。 */
+export async function loadMoveAttackLock(
+  q: Queryable,
+  cityId: string,
+  dbNow: Date,
+): Promise<{ retryAfterSeconds: number; moveLockUntil: string } | null> {
   const res = await q.query(`SELECT move_lock_until FROM cities WHERE id = $1`, [cityId]);
   const until = (res.rows[0] as { move_lock_until: Date | null } | undefined)?.move_lock_until ?? null;
   if (!until || until.getTime() <= dbNow.getTime()) {
     return null;
   }
-  return Math.max(1, Math.ceil((until.getTime() - dbNow.getTime()) / 1000));
+  return {
+    retryAfterSeconds: Math.max(1, Math.ceil((until.getTime() - dbNow.getTime()) / 1000)),
+    moveLockUntil: until.toISOString(),
+  };
 }
 
-export async function moveAttackLockRetry(
-  q: Queryable,
-  accountId: string,
-  cityId: string,
-  tile: { owner_city_id: string | null } | null,
-  task: string,
-  targetId: string | null,
-  dbNow: Date,
-): Promise<number | null> {
-  const left = await moveLockRemaining(q, cityId, dbNow);
-  if (left === null || !(await isAttackTarget(q, accountId, tile, task, targetId))) {
-    return null;
-  }
-  return left;
-}
-
-async function isAttackTarget(
-  q: Queryable,
-  accountId: string,
-  tile: { owner_city_id: string | null } | null,
-  task: string,
-  targetId: string | null,
-): Promise<boolean> {
-  if (targetId) {
-    // 截击移动目标：一律视为出征打别人
-    return true;
-  }
-  if (!tile || task === 'transport') {
+export async function isMoveLockOwnTile(q: Queryable, accountId: string, tile: TileRow): Promise<boolean> {
+  if (!tile.owner_city_id) {
     return false;
   }
-  if (!tile.owner_city_id) {
-    return true;
-  }
-  // 名下（本账号的城 / 野地）：调兵或增援，不是攻击
   const own = await q.query(`SELECT 1 FROM cities WHERE id = $1 AND account_id = $2`, [tile.owner_city_id, accountId]);
-  return !own.rowCount;
+  return own.rowCount === 1;
+}
+
+/** 调用方已锁目标格。普通 PvE 不含名城、势力城、势力老巢、黄巾、名将处所与待领遗迹。 */
+export async function isMoveLockPveTarget(
+  q: Queryable,
+  tile: TileRow,
+  ownWilderness = false,
+): Promise<boolean> {
+  if (isFactionLairTarget(tile) || tile.wild_hero ||
+      (tile.owner_city_id && !ownWilderness)) {
+    return false;
+  }
+  if (tile.kind === 'npc_city') {
+    return !!tile.npc && !tile.npc.famous && !tile.npc.faction;
+  }
+  if (tile.kind !== 'wilderness' || tile.npc || await loadCampAt(q, tile.x, tile.y)) {
+    return false;
+  }
+  return !getFogEnabled() || !(await hasUnclaimedRelicAt(q, tile.x, tile.y));
 }

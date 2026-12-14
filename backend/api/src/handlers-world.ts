@@ -48,11 +48,12 @@ import { decreeMarchSpeedPercent } from '../../common/src/luoyang';
 import { carryingPercent, marchingPercent } from '../../common/src/tech';
 import { resolveIntercept, resolveMarchTarget } from './march-target';
 import { breakNewbieProtection, insertAttackWarning, pushAttackWarning } from './pvp';
-import { blindEligibleTask, isUnknownTarget } from './fog-march';
+import { blindEligibleTask, cellVisibility } from './fog-march';
 import { ensureFogState } from '../../common/src/fog-db';
 import { getFogEnabled } from '../../common/src/fog-config';
+import { moveAttackAllowed } from './move-city-march';
 import { cityDispatchBlockedSeconds } from './stratagem-target';
-import { moveAttackLockRetry } from '../../common/src/move-city-db';
+import { loadMoveAttackLock } from '../../common/src/move-city-db';
 
 /** 事务内取数据库 now（十面埋伏等判定的统一时钟） */
 async function dbNowOf(client: pg.PoolClient): Promise<Date> {
@@ -218,28 +219,27 @@ export async function handleMarch(
     const tile = (tileRes.rowCount ? tileRes.rows[0] : null) as TileRow | null;
     const nowRes = await client.query(`SELECT now() AS now`);
     const dbNow = nowRes.rows[0].now as Date;
-    // v91（AISLG-220）：指定坐标迁城后 12 小时内，这座城不能发起攻击类出征（运输 / 调兵 / 增援自己野地不受限）
-    const moveLockLeft = await moveAttackLockRetry(client, accountId, snap.cityId, tile, task, targetId, dbNow);
-    if (moveLockLeft !== null) {
-      await client.query('ROLLBACK');
-      respondError(ctx.registry, conn, op, seq, 'MOVE_CITY_ATTACK_LOCK', { retryAfterSeconds: moveLockLeft });
-      return;
-    }
-    // v28（AISLG-78）：带 targetId = 截击移动目标（目标格内容无关，只核对目标与路线）
-    // v92（AISLG-224）：探索状态并入（每次用到迷雾都先维护）；盲打时校验被拒绝不报错，改为正常建行军
-    // 关闭迷雾时不碰探索状态（零影响）
+    const moveLock = await loadMoveAttackLock(client, snap.cityId, dbNow);
+    const fogEligible = !targetId && blindEligibleTask(task) && inWorld(x, y);
     if (getFogEnabled()) {
       await ensureFogState(client, accountId, dbNow);
     }
-    let fogDenied = false;
-    let target = targetId
-      ? await resolveIntercept(client, targetId, x, y, dbNow)
-      : await resolveMarchTarget(client, accountId, snap.cityId, tile, task, snap.levels.government, dbNow);
-    if (!target.purpose && !targetId && blindEligibleTask(task) && (await isUnknownTarget(client, accountId, x, y, dbNow))) {
-      // 盲打（迷雾中）：校验被拒绝不报错，照常建行军；不带 pvp（不发预警、不破保护），
-      // 并写 fog_denied：到达一律原路返回（Worker resolveArrival），不因目标此后变得可打而开战
+    const lockDenied = moveLock && !(await moveAttackAllowed(client, accountId, tile, task, targetId));
+    let target = lockDenied
+      ? { purpose: null }
+      : targetId
+        ? await resolveIntercept(client, targetId, x, y, dbNow)
+        : await resolveMarchTarget(client, accountId, snap.cityId, tile, task, snap.levels.government, dbNow);
+    const visibility = !target.purpose && fogEligible ? await cellVisibility(client, accountId, x, y, dbNow) : 'visible';
+    const fogDenied = visibility === 'unknown' || (moveLock !== null && visibility === 'explored');
+    if (lockDenied && !fogDenied) {
+      await client.query('ROLLBACK');
+      respondError(ctx.registry, conn, op, seq, 'MOVE_CITY_ATTACK_LOCK', moveLock);
+      return;
+    }
+    if (fogDenied) {
+      // 盲打被拒也照常出发，不带 PvP 标记。到达时安全返程。
       target = { purpose: task };
-      fogDenied = true;
     }
     if (!target.purpose) {
       await client.query('ROLLBACK');
@@ -346,13 +346,14 @@ export async function handleMarch(
       ambushMs = arriveMs < target.interceptWindow.from ? arriveMs : null;
     }
     const ins = await client.query(
-      `INSERT INTO marches (account_id, from_city_id, x, y, troops, purpose, status, initiator, arrive_at, cargo, target_id, ambush_at, hero_id, fog_denied)
-       VALUES ($1, $2, $3, $4, $5::jsonb, $6, 'marching', $7, $8, $9::jsonb, $10, $11, $12, $13)
+      `INSERT INTO marches (account_id, from_city_id, x, y, troops, purpose, status, initiator, arrive_at, cargo, target_id, ambush_at, hero_id, fog_denied, move_locked_pve)
+       VALUES ($1, $2, $3, $4, $5::jsonb, $6, 'marching', $7, $8, $9::jsonb, $10, $11, $12, $13, $14)
        RETURNING *`,
       [
         accountId, snap.cityId, x, y, JSON.stringify(troops), target.purpose, role,
         new Date(engageMs).toISOString(), cargo ? JSON.stringify(cargo) : null, targetId,
         ambushMs !== null ? new Date(ambushMs).toISOString() : null, marchHero ? marchHero.id : null, fogDenied,
+        moveLock !== null && (target.purpose === 'plunder' || target.purpose === 'occupy'),
       ],
     );
     const march = ins.rows[0] as MarchRow;

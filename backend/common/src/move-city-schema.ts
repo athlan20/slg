@@ -3,4 +3,6 @@
 
 export const MOVE_CITY_SCHEMA_SQL = `
 ALTER TABLE cities ADD COLUMN IF NOT EXISTS move_lock_until timestamptz;
+-- 锁内派出的普通 PvE 行军。途中锁到期或出发城易主（返程归属改到主城）都不能解除限制。
+ALTER TABLE marches ADD COLUMN IF NOT EXISTS move_locked_pve boolean NOT NULL DEFAULT false;
 `;

@@ -1,6 +1,6 @@
 // 城池迁移（AISLG-220，v91）的事务规则（需真实 PostgreSQL：设置 TEST_DATABASE_URL，用一次性临时库，别指向开发库）：
 // 预览 / 随机迁 / 指定坐标迁、旧格去向（主城变空野地，分城回归 NPC 城并写冷却）、每条拦截错误码、
-// 令不足不改数据、并发抢同一格、迁后出征限制（MARCH / SCOUT 拦截，运输 / 增援放行）。
+// 令不足不改数据、并发抢同一格、迁后出征限制（玩家目标仍受限、普通 PvE 放行）。
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import pg from 'pg';
@@ -376,7 +376,7 @@ describe('城池迁移（需 TEST_DATABASE_URL）', { skip: dbUrl ? false : '未
     }
   });
 
-  test('迁后出征限制：指定坐标迁后 MARCH 掠夺 / SCOUT 侦察返回 ATTACK_LOCK，增援自己野地放行，随机迁无限制，时限过后恢复', async () => {
+  test('迁后出征限制：指定坐标迁允许普通 PvE 与增援，只限制跨账号目标，时限过后恢复', async () => {
     const M = await account(100, 500);
     await pool.query(`INSERT INTO city_buildings (city_id, kind, level) VALUES ($1, 'parade_ground', 2)`, [M.cityId]);
     await pool.query(`INSERT INTO city_army (city_id, troop, count) VALUES ($1, 'scout', 5)`, [M.cityId]);
@@ -392,17 +392,23 @@ describe('城池迁移（需 TEST_DATABASE_URL）', { skip: dbUrl ? false : '未
     const view = await loadMoveCityView(pool, M.accountId, emptyItems());
     assert.ok(view.cities[0].moveLockUntil, 'GET_STATE 视图给出出限截止时刻');
 
-    const attack = await march(M, 320, 500);
+    assert.equal((await march(M, 320, 500)).ok, true, '普通野地可掠夺');
+    assert.equal((await scout(M, 320, 500)).ok, true, '普通野地可侦察');
+
+    const opponent = await account(340, 500);
+    const attack = await march(M, 340, 500);
     assert.equal(attack.error?.code, 'MOVE_CITY_ATTACK_LOCK', JSON.stringify(attack));
     assert.ok(Number(attack.data?.retryAfterSeconds) > 40000, '剩余约 12 小时');
-    assert.equal((await scout(M, 320, 500)).error?.code, 'MOVE_CITY_ATTACK_LOCK');
+    assert.equal(attack.data?.moveLockUntil, view.cities[0].moveLockUntil);
+    assert.equal((await scout(M, 340, 500)).error?.code, 'MOVE_CITY_ATTACK_LOCK');
 
     const reinforce = await march(M, 302, 500);
-    assert.notEqual(reinforce.error?.code, 'MOVE_CITY_ATTACK_LOCK', '增援自己名下的野地不受限');
+    assert.equal(reinforce.ok, true, '增援自己名下的野地放行');
+    assert.equal((await march(opponent, 320, 500)).ok, true, '锁只在迁城的出发城生效');
 
-    // 时限过后恢复
     await pool.query(`UPDATE cities SET move_lock_until = now() - interval '1 second' WHERE id = $1`, [M.cityId]);
-    assert.notEqual((await march(M, 320, 500)).error?.code, 'MOVE_CITY_ATTACK_LOCK');
+    assert.equal((await march(M, 340, 500)).ok, true, '锁过期后可掠夺玩家城');
+    assert.equal((await scout(M, 340, 500)).ok, true, '锁过期后可侦察玩家城');
 
     // 随机迁不设出限
     const RND = await account(100, 300);
