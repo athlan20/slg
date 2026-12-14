@@ -215,8 +215,9 @@ export async function handleMarch(
       respondError(ctx.registry, conn, op, seq, 'DEPLOY_LIMIT', cityState ? { city: cityState } : undefined);
       return;
     }
-    const tileRes = await client.query(`SELECT * FROM world_tiles WHERE x = $1 AND y = $2 FOR UPDATE`, [x, y]);
-    const tile = (tileRes.rowCount ? tileRes.rows[0] : null) as TileRow | null;
+    // 截击的坐标只用于校验移动路线，不读取该格的归属。
+    const tileRes = targetId ? null : await client.query(`SELECT * FROM world_tiles WHERE x = $1 AND y = $2 FOR UPDATE`, [x, y]);
+    const tile = (tileRes?.rows[0] ?? null) as TileRow | null;
     const nowRes = await client.query(`SELECT now() AS now`);
     const dbNow = nowRes.rows[0].now as Date;
     const moveLock = await loadMoveAttackLock(client, snap.cityId, dbNow);
@@ -224,7 +225,7 @@ export async function handleMarch(
     if (getFogEnabled()) {
       await ensureFogState(client, accountId, dbNow);
     }
-    const lockDenied = moveLock && !(await moveAttackAllowed(client, accountId, tile, task, targetId));
+    const lockDenied = moveLock && !targetId && !(await moveAttackAllowed(client, accountId, tile, task));
     let target = lockDenied
       ? { purpose: null }
       : targetId

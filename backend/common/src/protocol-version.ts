@@ -1214,5 +1214,6 @@
  *   逐格扣 GET_TILE 额度、每批上限 16 个坐标；每批总量、非法参数扣一份与限流拒绝零扣费的口径不变。
  * v140（AISLG-310）：GET_TILES 详情模式新增逐点 visibility，区分实时、已探索与不可见，说明快照、侦察时间与驻军来源。
  * v141（AISLG-314）：指定坐标迁城期间允许普通 PvE，出发与到达复核。MOVE_CITY_ATTACK_LOCK 附截止时刻。
+ * v142（AISLG-315）：指定坐标迁城期间可攻打和侦察存续的五方势力老巢，可截击 NPC 运粮商队和流寇。
  */
-export const PROTOCOL_VERSION = 141;
+export const PROTOCOL_VERSION = 142;

@@ -1,11 +1,11 @@
 # SLG Agent API 参考
 
-> 协议版本：**141** · 兼容策略：只加不改（见「版本与兼容」）
+> 协议版本：**142** · 兼容策略：只加不改（见「版本与兼容」）
 > 本文档由后端协议定义生成（`npm run gen:api-doc`），请勿手工编辑。
 > 运行中的服务提供同版本文档：`GET /agent-api.md`（本文件）与 `GET /agent-api.json`（机器可读清单）。
 > 给 Agent 的用法：把本文件（或 JSON 清单）连同服务器地址与你本账号的 Agent 令牌一起交给 Agent（你只给它令牌，不要给账号密码——Agent 不能密码登录）；它按第 1、2 节连接，用 LOGIN {token, asAgent: true} 登录（接入步骤见 op 1 的 Agent 提示），不要让它自行注册新账号。
 
-> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 141）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
+> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 142）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
 
 > **全局时间缩放（v20）**：当前部署开启了全局时间缩放（time_scale，settings 表运行时配置）：文档中的时长数值为未加速基准，实际耗时 = 基准 ÷ time_scale（**下限 1 秒作用于任务总时长**——征兵按「单兵基准 × 数量」、升级按「建造基准 × 等级」、行军按「距离 × 每格基准 ÷ 速度系数」合并成总时长后再缩放，v22 修复 AISLG-39 / AISLG-38；**取整到整秒：建造/升级、征兵、掠夺冷却、NPC 袭击间隔向下取整，行军向上取整**）——建造/升级、征兵、行军、掠夺冷却、NPC 袭击间隔同规则；实际速率 = 基准 × time_scale——资源产出、人口增长（growthPerHour）、军队耗粮（armyFoodUsePerHour）同幅放大，经济关系不变。只作用于新发起的任务与下一次结算（存量任务到期时间不变）。以响应内的 dueAt / production / growthPerHour 等实际下发值为准，不要按文档数值本地折算时长。
 
@@ -587,7 +587,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 141,
+    "protocolVersion": 142,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -653,7 +653,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 141,
+    "protocolVersion": 142,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -677,7 +677,7 @@
 }
 ```
 
-**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/138 补读增量）**
+**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/139 补读增量）**
 
 请求：
 
@@ -688,7 +688,7 @@
   "data": {
     "token": "session-example-token-for-doc-0000000000000",
     "asAgent": true,
-    "docVersion": 138,
+    "docVersion": 139,
     "agentModel": "claude-opus-5-5"
   }
 }
@@ -707,8 +707,8 @@
     "role": "agent",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": null,
-    "protocolVersion": 141,
-    "docNotice": "接口文档已从 v138 更新到 v141：请 GET /agent-api/changes/138 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
+    "protocolVersion": 142,
+    "docNotice": "接口文档已从 v139 更新到 v142：请 GET /agent-api/changes/139 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
     "season": {
       "id": 2,
       "endsAt": "2026-11-22T00:00:00.000Z"
@@ -4419,7 +4419,7 @@ Agent 连接上报自己的当前计划，供玩家的托管监控界面展示�
 
 从账号主城派出部队前往目标地块，到达后由服务端自动结算。编队 troops 按兵种给出数量（至少一种 > 0），发起时立即从城内驻军扣减；行军时长 = Chebyshev 距离 × 每格秒数（基准 15 秒/格，占位）÷ **编队最慢兵种的行军速度系数**（斥候 ×2、轻骑兵 ×1.5，其余 ×1）÷（1 + 行军科技加成，v27 每级 +5%；v30 AISLG-83：自己城池之间的调兵 / 运输再加出发城**驿站**加成，每级 +10%、10 级翻倍，出征野地 / NPC 城等其他目标不受影响，运输往返与失效返程同吃出发城驿站），**总时长**再 ÷ 全局时间缩放、向上取整、最少 1 秒（见文档头部；不是先把每格缩放取整再乘格数）。以响应里的 arriveAt 为准。v16 新增可选 **task**：`plunder`（掠夺，**缺省值**）或 `occupy`（占领）——只作用于野地与 NPC 城目标，侦察 / 调兵 / 增援忽略 task。目标与结算：**无主野地**按 task 掠夺或占领（战斗 vs 原住守军）；**本账号占领的野地** = 增援驻军（不战斗）；**未被占领的 NPC 城池**可掠夺，也可占领变分城（v24，AISLG-58；战斗 vs 驻防、守方据墙待敌）；**本账号分城** = 调兵（不战斗，到达并入该城驻军）；**发起前校验校场（v30，AISLG-80；v117 AISLG-269 改取较小值；v130 AISLG-297 扩大 5 倍）**：本城同时在外的部队数（行军中含返程 + 驻守野地，不计城内驻军）已达上限（上限 = max(1, min(校场等级, 本城官府等级)) × 5，未建校场 / 未建官府按保底 5 支，每级 +5 支，满级 20 为 100 支）时返回 DEPLOY_LIMIT，SCOUT 同；玩家城池（他人的）、他人占领地块与出发主城本身不可作为目标（玩家对抗随后续阶段开放）。**v38（AISLG-122，玩家对抗一）开放掠夺他人城池**：主城与分城都能打、不用宣战，战斗与 NPC 打主城同口径的守城战（城墙、城防科技、箭塔、守方城守全部生效），发起即给守方推送来袭预警（PUSH_ATTACK_WARNING，预警窗口 = 行军时长，敌情按守方烽火台分档）；守方处于新手保护返回 NEWBIE_PROTECTED、免战中返回 TARGET_IN_TRUCE（均附 until / retryAfterSeconds），攻方自己的主动免战生效中返回 SELF_TRUCE_ACTIVE（打野地 / NPC 不受限）；**task=occupy 对他人分城开放（v40，AISLG-124，玩家对抗三）**：主城仍返回 TASK_INVALID_FOR_TARGET（永不可占领，只能被掠夺）。分城占领资格与占 NPC 城同口径（GOVERNMENT_TOO_LOW / BRANCH_LIMIT / TARGET_LEVEL_TOO_HIGH，目标等级 = 该城官府等级），发起时初核、到达复核（名额没了照打、只降城防值不换主，事件 battle_won 记 occupied=false 与 denial）。守城战打赢一次（守军全灭）城防值 −35，攻方幸存冲车占比每 1% 再 +1.5（最多 +15）；**占领打赢不掠夺资源，掠夺打赢不降城防**；城防降到 0 且名额有空当场换主（详见「玩家对抗与城防值」一节与 GET_TILE 的 tile.durability）；每次打赢该城进入 4 小时（基准随缩放）被动免战，免战内城防不回涨、结束后每小时回涨 10 至满——占一座分城至少打 3 次、隔 8 小时以上，守方每次都有时间补兵 / 增援；在途到达时守方进入保护 / 免战则扑空返程（事件 outcome=aborted 附 cause）。**v39（AISLG-123，玩家对抗二）开放抢占他人占领的野地**：task='occupy'（缺省 plunder 返回 TASK_INVALID_FOR_TARGET——地里没有存货可抢）；野地战无城墙 / 箭塔 / 城守，守方 = 地块驻军，守方没留驻军不打、直接拿下（无战报）；发起即给守方推 PUSH_ATTACK_WARNING（target='wilderness'，敌情按其所属城烽火台分档），预警期间可向该地块增援（MARCH 打自己的地块 = 增援）；守方处于新手保护（NEWBIE_PROTECTED）或主动免战（TARGET_IN_TRUCE）时其全部野地不可被抢，但守方某座城的被动免战只保护城本身、不保护野地；地块处于换主保护期（被抢占后 1 小时基准随缩放）返回 TILE_PROTECTED；攻方自己的主动免战生效中同样不能抢（SELF_TRUCE_ACTIVE）。**抢占结算**：打赢且出发城占领名额（官府等级）有空 → 地块易主、幸存部队驻守并获得加成、地块进入换主保护（1 小时基准随缩放，玩家与 NPC 都不能再抢）；名额已满 → 守方照样失地（wilderness_lost cause=conquest）、地块变无主（不设保护）、攻方幸存返程（事件 battle_won 记 occupied=false / denial=TERRITORY_LIMIT）；打输 → 守方继续占领，攻方残部返程；战报 kind='pvp_wilderness' 攻守双方各一份。**到达复核口径（v39）**：到达时地块已无主（对方召回等）→ 扑空返程（aborted，cause=target_gone）；已易主第三人 → 扑空返程（aborted，cause=owner_changed）；已归本账号 → 转增援并入驻军。战斗为多回合推进结构（速度与射程影响接敌、城墙为守方提供受击减免；具体算法不对外公开，机制概览见术语表「战斗」、兵种数值见「兵种与战斗属性」）；攻方歼灭守方获胜、胜方幸存 ≥ 1，攻方战败（全灭或回合耗尽）时幸存部队撤回出发城。**兵力占比对称折算战损（v103 起，AISLG-244；v105 扩到所有战斗、攻守对称，AISLG-246）**：所有用战斗引擎结算的战斗都按同一条规则折算战损，攻守双方各算各的——对每一方，r = 本方参考战力 ÷ 对方参考战力，r ≤ 3 时不变，r > 3 时本方各兵种损失按 round(原损失 × 3 / r)（四舍五入、不多于原值），带越多兵战损越低（此前堆过 2 倍后战损几乎不再下降）；对方参考战力为 0（空守军）不折算。胜负 / 回合数 / 逐回合战报 / 战利品 / 掠夺与占领结算都不变，被碾压的一方 r < 1/3 战损不变，所以只会减少强者一方的损失。**掠夺结算（task=plunder）**：野地奖励池 = 地形对应资源 × 750 × 等级 + 金币 × 250 × 等级（v21 掠夺含金，AISLG-31；金矿 gold_mine 保持空池——金矿定位占领生息）；NPC 城 = 持久化库存（v21 起含金币；库存不再生、掠空后无收益）。实际带走量按**幸存部队负重**装填（Σ 数量 × 单兵 carry，v27 起再 × 负重科技加成（每级 +5%，向下取整）；运输任务的负重上限同口径：民夫 500、斥候/刀盾兵 80、轻骑兵 100，其余 60，占位），按**金→粮→木→石→铁**顺序装满即止，立即入账出发城（不钳储量上限）；不改归属、幸存部队返程；成功掠夺的地块进入 24 小时冷却（基准，受全局时间缩放；发起时校验 PLUNDER_COOLDOWN——v22 起该失败附 retryAfterSeconds（冷却截止 − 当前时刻，等满后重发必然受理；在途到达仍战斗但资源为零）。**掠夺玩家城（v38，AISLG-122）**：可抢池 = 城内资源先扣仓库保护（粮/木/石/铁 各保护 1000×仓库等级，金币不受保护），再乘单次比例上限（四资源 45%、金币 15%，v42 AISLG-126 校准拍板）与等级差衰减（出发城官府比目标城官府高 5 级起每多 1 级收益 −15%、最低 25%——大号打小号不禁止但收益递减），最后仍按幸存部队负重装填；攻破（守军全灭）后该城进入 4 小时（基准，随缩放）被动免战，玩家与 NPC 都不能再打它（GET_TILE 的 tile.protection 可查）；战报 kind='pvp_raid'，攻守双方各得一份；玩家城不受地块掠夺冷却限制（免战即冷却）。**名城（v24，AISLG-56，GET_TILE / 地图的 famous 字段标识，全图 8 座）分两阶段**：外围阶段对其出征（掠夺 / 占领都一样）打的是外围驻军（野战无城墙），打赢 = 外围清空、名城进入城守阶段（事件 battle_won 含 stage='outer'、outerCleared=true、recoversAt），无战利品；城守阶段（限时，超时外围恢复满编）再出征攻城守——task=plunder 掠夺其库存，task=occupy 占领并变分城（以名城命名、产量 +20%，名城计入分城上限）；外围未清时对其 task=occupy 返回 OUTER_NOT_CLEARED。名城守军 = 同等级普通 NPC 城 × 3（外围与城守各一半）。**名城任期轮换（v111，AISLG-259）**：每账号同一时间最多占 1 座名城（已有时 task=occupy 返回 FAMOUS_LIMIT），任期 7 天（按全局时间缩放；GET_STATE 的 city.famousExpiresAt 与地图 / GET_TILE 的 tile.famousExpiresAt 给出到期时刻）。任期届满该城重归无主 NPC 名城（外围满编 + 城守守军），城里驻军、该城名下野地驻军与在外部队回原主人主城，建筑、库存与建造 / 征兵 / 研究队列随城作废不退（与主动放弃分城一致）；到期前 24 小时 / 1 小时各推一次提醒（事件 famous_expiring，stage 1 / 2），到期写事件 famous_expired 与全服播报 famous_expired。到期失去这座城的原主人 48 小时内不能再占回它（新错误码 FAMOUS_BANNED，附 bannedUntil 与 retryAfterSeconds；tile.bannedUntil 可预查），但可以占其他名城，也可以打这座城的外围 / 掠夺。被玩家打下来不算到期：新主人任期重新从 7 天算，原主人不受封禁限制。**占领 NPC 城（task=occupy，v24）**：需同时满足——主城官府 ≥ 3 级（GOVERNMENT_TOO_LOW）；分城数 < 分城上限 = floor(主城官府等级 ÷ 2)（BRANCH_LIMIT，名城同样计入）；目标 NPC 城等级 ≤ 出发城的官府等级（TARGET_LEVEL_TOO_HIGH）。发起时初核，Worker 到达时复核（不满足则胜利后不建分城、幸存部队返程，事件 battle_won 记录 occupied=false 与 denial）。打赢后该城成为分城：接收 NPC 城的建筑与**剩余库存**，幸存部队进城驻守，分城可独立建造 / 征兵 / 出征（城池类协议带 cityId）；占领不受掠夺冷却限制，不另行掠夺（库存随城移交）。**占领野地结算（task=occupy 目标为野地）**：无一次性战利品；该城占领野地数低于官府等级（上限 = 官府等级，随官府升级提高）时改归属、幸存部队驻守并获得持续加成；发起时初核 TERRITORY_LIMIT，到达复核（超限则胜利后不改归属、幸存部队返程，事件记录 occupied=false / denial=TERRITORY_LIMIT）。**盟友不可攻击（v67，AISLG-182）**：目标城池 / 野地的主人与你同属一个联盟时，掠夺、抢占野地、占领分城一律返回 ALLY_NOT_ATTACKABLE（运输、增援、调兵不受影响）；出发后目标才成为盟友的，部队到达时不开战、原路返回（事件 outcome=aborted，cause=ALLY_NOT_ATTACKABLE）。**协防（v74，AISLG-194）**：task=assist 把部队派进盟友的主城 / 分城驻扎——行军时长与普通行军相同（驿站不加速）；每座城最多接收 5 支、同一账号对同一座城最多 1 支（在途也算，超限 ASSIST_LIMIT），任务占派出城校场名额、耗粮按野外 2 倍由出发城承担；守城战里与城主驻军合并成守方参战（各方科技只作用于各自部队，城守武将只加成城主部队），战后同一兵种伤亡按开战数量比例分摊（取整余数归城主），派出方会收到一份带 assistLosses 的战报；派出方随时可召回、城主可遣返（DISMISS_ASSIST），退盟 / 被踢 / 解散与分城易主时自动遣返。出发后才退盟的，到达按 ASSIST_NOT_ALLY 原路返回。每场战斗生成一份战报（GET_BATTLE_REPORTS 可查、PUSH_BATTLE_REPORT 推送）。 迷雾（v92，AISLG-224）：目标未探索且不在视野内时（只限 task = plunder / occupy），目标相关的校验（保护、免战、占领资格等）被拒绝也不报错：照常建立行军，响应结构与校验通过时完全一致，且不会向守方发来袭预警、不破除新手保护；到达后由服务端复核——守方仍受保护或目标已不是可打的对象时原路返回（aborted），否则按现有规则结算。兵力不足、出征上限等与目标无关的校验照旧报错。
 
-**指定坐标迁城后的普通 PvE（v141，AISLG-314）**：指定坐标迁城后，出发城有基准 12 小时的限制（按全局时间缩放）。期间可按任务原有规则掠夺、占领、侦察无主普通野地和普通 NPC 城；运输、调兵、增援自有野地和召回照常。对其他玩家的城池和野地、截击、协防、战场入场，以及名城、势力城、势力老巢、活动中的黄巾营地或老巢、在野名将处所、未领取的遗迹仍受限。可见目标及与地图目标无关的限制返回 MOVE_CITY_ATTACK_LOCK，响应含 retryAfterSeconds 与 moveLockUntil（ISO 8601）。迷雾中对不在实时视野内的坐标发起掠夺、占领或侦察时（含已探索历史快照），目标相关拒绝隐藏在正常行军响应中，部队到达后安全返程。锁内放行的普通 PvE 行军在到达时复核目标，锁即使已到期，若目标已成其他玩家领地或受限特殊目标也安全返程，不攻击、掠夺、占领或产出侦察情报。
+**指定坐标迁城后的 PvE（v142，AISLG-315）**：指定坐标迁城后，出发城有基准 12 小时的限制（按全局时间缩放）。期间可按任务原有规则掠夺、占领、侦察无主普通野地和普通 NPC 城，也可攻打和侦察未灭亡的五方势力老巢（不可占领，废墟仍返回 FACTION_LAIR_TARGET）。可截击地图上的 NPC 运粮商队和流寇，按移动目标的路线和时刻校验与结算，经过玩家地块、老巢或遗迹时不攻击地块、不领遗迹。玩家交易商队不可截击。运输、调兵、增援自有野地和召回照常。对其他玩家的城池和野地、协防、战场入场，以及名城、势力城、活动中的黄巾营地或老巢、在野名将处所、未领取的遗迹仍受限。可见目标及与地图目标无关的限制返回 MOVE_CITY_ATTACK_LOCK，响应含 retryAfterSeconds 与 moveLockUntil（ISO 8601）。迷雾中对不在实时视野内的坐标发起掠夺、占领或侦察时（含已探索历史快照），目标相关拒绝隐藏在正常行军响应中，部队到达后安全返程。锁内放行的地块任务在到达时复核目标，锁即使已到期，若目标已成其他玩家领地、受限特殊目标或已灭亡的老巢也安全返程，不攻击、掠夺、占领或产出侦察情报。
 
 **请求字段**
 
@@ -4429,7 +4429,7 @@ Agent 连接上报自己的当前计划，供玩家的托管监控界面展示�
 | y | number | 必填。目标地块 y，0..999。 |
 | troops | object | 必填。按兵种的派出数量（未知兵种、负数、非整数或全 0 返回 INVALID_PARAMS）；超过城内驻军返回 INSUFFICIENT_TROOPS。 |
 | task | 'plunder' \| 'occupy' \| 'transport' \| 'assist' | 可选（v16）。出征任务：plunder=掠夺（缺省）、occupy=占领（野地占领驻守；NPC 城占领变分城，v24）、transport=运输（v26，AISLG-79，目标只能是本账号的另一座城，须同时带 cargo）、assist=协防（v74，AISLG-194，目标只能是盟友的主城 / 分城；到达后驻扎在对方城里，守城时与城主驻军合并参战，随时可召回）。plunder / occupy 仅野地与 NPC 城目标接受，assist 仅盟友城接受（非盟友返回 ASSIST_NOT_ALLY，名额满 / 同账号重复返回 ASSIST_LIMIT），非法值返回 INVALID_PARAMS。缺省 plunder 对 v15 及以前不带 task 的客户端是破坏性语义变更（旧式请求从「战斗并占领」变为「掠夺」）。 |
-| targetId | string | 可选（v28，AISLG-78）。截击移动目标：目标 id（GET_MOVING_TARGETS）；此时 (x, y) 须是该目标路线上正在或将要经过的格（已过去的格 / 不在路线上返回 INVALID_PARAMS；目标不存在 / 已消失返回 MOVING_TARGET_GONE），task 被忽略、带 cargo 返回 INVALID_PARAMS。v35（AISLG-112）「到了先埋伏」：目标路线与时刻表固定，发起时即把 arriveAt 定为预计接战时刻 = max(部队到达时刻, 目标进入该格相邻范围（Chebyshev ≤ 1）的时刻)——提前到达的部队原地埋伏等目标经过，无需掐点；到达时目标已走出范围（太晚）仍按到达时刻结算、扑空返程。格式非 UUID 返回 INVALID_PARAMS。 |
+| targetId | string | 可选（v28，AISLG-78）。截击移动目标：NPC 运粮商队或流寇 id（GET_MOVING_TARGETS，玩家交易商队不可截击）；此时 (x, y) 须是该目标路线上正在或将要经过的格（已过去的格 / 不在路线上返回 INVALID_PARAMS；目标不存在 / 尚未出发 / 已消失返回 MOVING_TARGET_GONE），task 被忽略、带 cargo 返回 INVALID_PARAMS。v35（AISLG-112）「到了先埋伏」：目标路线与时刻表固定，发起时即把 arriveAt 定为预计接战时刻 = max(部队到达时刻, 目标进入该格相邻范围（Chebyshev ≤ 1）的时刻)——提前到达的部队原地埋伏等目标经过，无需掐点；到达时目标已走出范围（太晚）仍按到达时刻结算、扑空返程。格式非 UUID 返回 INVALID_PARAMS。 |
 | heroId | string | 可选（v36，AISLG-114）。随队武将 id（GET_HEROES 的 heroes[]）：全军攻击 + 武力 × 0.3%、受到伤害 − 智力 × 0.3%（各封顶 20%，统率超编按比例摊薄——能吃到加成的兵数 = 统率 × 20）。一支部队至多一名；同一武将同一时间只能在一支部队里；城守 / 重伤（战败后 2 小时基准）/ 欠饷的武将不能带队（GUARD_ASSIGN_DENIED / HERO_WOUNDED / HERO_ARREARS）。战报与 march_completed 事件的 heroExp 会带出武将与经验信息。 |
 | cargo | object | task=transport 时必填（v26）：运送的资源 { gold, wood, food, stone, iron }，各项缺省 0、须为非负整数，总量 ≥ 1（缺失 / 全 0 / 未知键 / 非法值返回 INVALID_PARAMS）；其余任务带 cargo 同样返回 INVALID_PARAMS。总量不得超过所派编队的负重（Σ 数量 × 单兵 carry，民夫 500、斥候/刀盾兵 80、轻骑兵 100，其余 60，与掠夺共用同一张表），超出返回 CARGO_OVER_CAPACITY；出发城现有资源不够返回 INSUFFICIENT_RESOURCES。 |
 | cityId | string | 可选（v24，AISLG-58）。要操作的城池 id（GET_STATE 响应的 cities[].id）；缺省 = 主城（账号创建最早的城），旧客户端不受影响。非本账号名下的城或格式不对返回 INVALID_PARAMS。每座城的资源 / 人口 / 仓储 / 建造与征兵队列 / 驻军各自独立；出征、侦察从该城出发、扣减该城驻军。取消类协议（CANCEL_BUILD / CANCEL_RECRUIT）按条目所属城池定位，无需传 cityId。与主城绑定、会忽略本字段的协议：GET_TECHS / RESEARCH_TECH / GET_HEROES（v87，AISLG-217：书院与酒馆只在主城建造，研究、招募与候选一律按主城判定；传了也不报错，结果与不传相同）。 |
@@ -4452,7 +4452,7 @@ Agent 连接上报自己的当前计划，供玩家的托管监控界面展示�
 | march.targetId | string \| null | 截击的移动目标 id（v28，AISLG-78）：purpose=intercept 及其撤回后的返程行军有值，其余为 null。 |
 | march.cargo | object \| null | 随行运送的资源（v26，Resources 形）：运输行军及其被撤回 / 目标失效后的返程行军携带，其余为 null。 |
 
-**可能错误**：`INVALID_PARAMS`、`MOVE_CITY_ATTACK_LOCK`、`INSUFFICIENT_RESOURCES`、`CARGO_OVER_CAPACITY`、`DEPLOY_LIMIT`、`MOVING_TARGET_GONE`、`TARGET_NOT_ATTACKABLE`、`INSUFFICIENT_TROOPS`、`PLUNDER_COOLDOWN`、`TASK_INVALID_FOR_TARGET`、`TERRITORY_LIMIT`、`GOVERNMENT_TOO_LOW`、`BRANCH_LIMIT`、`DISCARD_COOLDOWN`、`TARGET_LEVEL_TOO_HIGH`、`OUTER_NOT_CLEARED`、`NEWBIE_PROTECTED`、`TARGET_IN_TRUCE`、`SELF_TRUCE_ACTIVE`、`TILE_PROTECTED`、`ALLY_NOT_ATTACKABLE`、`WILD_HERO_UNOCCUPIABLE`（处置建议见第 4 节）
+**可能错误**：`INVALID_PARAMS`、`MOVE_CITY_ATTACK_LOCK`、`INSUFFICIENT_RESOURCES`、`CARGO_OVER_CAPACITY`、`DEPLOY_LIMIT`、`MOVING_TARGET_GONE`、`TARGET_NOT_ATTACKABLE`、`INSUFFICIENT_TROOPS`、`PLUNDER_COOLDOWN`、`TASK_INVALID_FOR_TARGET`、`TERRITORY_LIMIT`、`GOVERNMENT_TOO_LOW`、`BRANCH_LIMIT`、`DISCARD_COOLDOWN`、`TARGET_LEVEL_TOO_HIGH`、`OUTER_NOT_CLEARED`、`NEWBIE_PROTECTED`、`TARGET_IN_TRUCE`、`SELF_TRUCE_ACTIVE`、`TILE_PROTECTED`、`ALLY_NOT_ATTACKABLE`、`WILD_HERO_UNOCCUPIABLE`、`FACTION_LAIR_TARGET`（处置建议见第 4 节）
 
 **Agent 提示**：到达结算产生 march_completed 事件（purpose=plunder 时 outcome=plunder_won：含 loot 战利品、carry 负重、returning 返程行军 id；purpose=occupy 时 outcome=battle_won：含 occupied（false 时附 denial：野地为 TERRITORY_LIMIT 或 WILD_HERO_UNOCCUPIABLE（在野名将所在野地不可占领，v104），NPC 城为 GOVERNMENT_TOO_LOW / BRANCH_LIMIT / TARGET_LEVEL_TOO_HIGH（名城另有 FAMOUS_LIMIT 已占名城 / FAMOUS_BANNED 到期封禁中，v111）；NPC 城占领成功另含 cityId）），战斗另生成战报。掠夺量由幸存部队的负重封顶——想多带资源就多派民夫（单兵 carry 500，其余兵种 50–100）；同一地块 24 小时（基准）只能成功掠夺一次（GET_TILE 的 plunderedAt 可判冷却截止），占领不受冷却限制但受官府等级上限。**黄巾营地 / 老巢（v29，AISLG-76）**：目标格有进行中的营地（TileView.camp 非 null）时，MARCH 的掠夺任务即清剿营地——野战（无城墙）打营地当前守军（战后存量每小时恢复 25%），歼灭的黄巾单位数累计为贡献（输赢都算）；普通营地打赢消失并按幸存部队负重（含负重科技）装填掉落池（金 + 四资源）即时入账，清剿数 +1，达到 80% 出现老巢；老巢外围阶段打赢 = 外围清空（无战利品，限时内进入城守阶段），城守阶段打赢 = 老巢被击破（掉落 + 首杀播报 + 事件收场）；输方幸存部队撤回。task=occupy 返回 TASK_INVALID_FOR_TARGET，不受掠夺冷却限制。战报 kind='yellow_turban'，事件 march_completed 的 outcome=camp_won / camp_lost / boss_outer_cleared / boss_won（含 killed 歼敌数、campTier、stage）。**截击移动目标（带 targetId，v28，AISLG-78；v35 AISLG-112 改为「到了先埋伏」）**：目标路线与时刻表固定，发起时就把 arriveAt 定为预计接战时刻 = max(部队到达时刻, 目标进入选定格相邻范围（Chebyshev 距离 ≤ 1）的时刻)——部队提前到达则原地埋伏（MarchView.ambushAt 为埋伏开始时刻）等目标经过再开打，不必掐点；到达时目标已走出范围（太晚）→ 按到达时刻结算、「扑空」返程。接战为野战（无城墙，守军即目标守军，打赢目标消失，按幸存部队负重（含负重科技）装填其携带的资源即时入账，不钳储量上限；打输幸存部队撤回、目标原样留存）；目标已被他人击败或过时 → 「目标消失」，不接战、部队返程。埋伏期间部队照常占校场名额、按在外口径耗粮，可 RECALL_MARCH 撤回。三种结果都有战报（kind='intercept'，扑空 / 消失时 contact='missed' / 'gone'、endReason='no_contact'、rounds=0）与 march_completed 事件（outcome=intercepted / intercept_lost / intercept_missed / intercept_gone）。**运输（task=transport，v26，AISLG-79）**：目标必须是本账号的另一座城（出发城自身 / 野地 / NPC 城 / 他人城池返回 TASK_INVALID_FOR_TARGET）。发起即从出发城扣除 cargo 与派出部队；到达后货物**即时入账**目标城（与掠夺所得同规则：不钳储量上限），部队自动返程回出发城；运输队不会被 NPC 拦截（与「NPC 不攻击行军中的部队」同口径）；途中 RECALL_MARCH 撤回时货物随部队回到出发城，到达目标前目标城失效（如账号重置）同理带回。到达产生两条 march_completed 事件：出发城一条 outcome='transported'（含 cargo / cityId / cityName / returning），目标城一条 outcome='transport_received'（cityId 指向目标城，含 cargo / fromCityName）。同账号在线连接还会收到 PUSH_MARCH_STATE / PUSH_TILE_STATE / PUSH_BATTLE_REPORT。离线期间服务端照常结算，上线后用 GET_EVENTS（sinceId）补读。行军途中可 RECALL_MARCH 折返；城内驻军在 city.army，出征中的部队不在其中。
 
@@ -5058,7 +5058,7 @@ Agent 连接上报自己的当前计划，供玩家的托管监控界面展示�
 
 从主城派 count 名斥候侦察目标地块：行军 purpose='scout'（按斥候行军速度 ×2 折算时长），到达后不战斗，产出情报快照（守军按兵种构成、城墙守城减伤、NPC 城池可掠夺库存、占领者）并落为 march_completed 事件（outcome='scouted'，detail.intel 为完整快照），名城（v24）的情报按侦察时刻的阶段给出：intel.famous = { name, stage }，intel.garrison / wallDefensePercent 即该阶段的守军（外围驻军 / 城守驻军）与城墙口径（外围阶段野战无城墙）。随后斥候原地返程。**情报详细度随侦察科技（v27，AISLG-77）**：intel.detail = 'rough'（侦察科技 Lv0–2）时 intel.garrison 全 0、只有 intel.garrisonTotal { min, max } 给总兵力约数（真实 ±20%）；'kinds'（Lv3–5）给兵种明细、各兵种数量为近似值（真实 ±20%，按坐标固定、重复侦察不变）；'exact'（Lv6+）精确（garrisonTotal 的 min = max）。historic 情报无 detail 字段视为 exact；城墙与库存不降级。情报同时存为该账号对该地块的最近快照：此后 GET_TILE 对 NPC 城池返回该快照（此前为 null）。重新侦察会覆盖快照。目标限制：任意非本账号城池的地块；v38（AISLG-122）起侦察其他玩家的城池会读到该城的实时驻军（city_army）与玩家攻城适用的城墙减伤（含守方城防科技和名城加成，尚未扣冲车效果），守方处于新手保护期时被拒（NEWBIE_PROTECTED，附 until / retryAfterSeconds；免战不拦侦察），你自己处于新手保护期时侦察其他玩家会立即破保（事件 newbie_protection_ended）。校验顺序：先校验请求参数（坐标须在世界内）与城内斥候兵力（不足返回 INSUFFICIENT_TROOPS），再判定目标（自己的城池返回 INVALID_PARAMS）——因此城内无斥候时侦察自己的城池返回的是 INSUFFICIENT_TROOPS 而非 INVALID_PARAMS。
 
-**指定坐标迁城后的普通 PvE（v141，AISLG-314）**：指定坐标迁城后，出发城有基准 12 小时的限制（按全局时间缩放）。期间可按任务原有规则掠夺、占领、侦察无主普通野地和普通 NPC 城；运输、调兵、增援自有野地和召回照常。对其他玩家的城池和野地、截击、协防、战场入场，以及名城、势力城、势力老巢、活动中的黄巾营地或老巢、在野名将处所、未领取的遗迹仍受限。可见目标及与地图目标无关的限制返回 MOVE_CITY_ATTACK_LOCK，响应含 retryAfterSeconds 与 moveLockUntil（ISO 8601）。迷雾中对不在实时视野内的坐标发起掠夺、占领或侦察时（含已探索历史快照），目标相关拒绝隐藏在正常行军响应中，部队到达后安全返程。锁内放行的普通 PvE 行军在到达时复核目标，锁即使已到期，若目标已成其他玩家领地或受限特殊目标也安全返程，不攻击、掠夺、占领或产出侦察情报。
+**指定坐标迁城后的 PvE（v142，AISLG-315）**：指定坐标迁城后，出发城有基准 12 小时的限制（按全局时间缩放）。期间可按任务原有规则掠夺、占领、侦察无主普通野地和普通 NPC 城，也可攻打和侦察未灭亡的五方势力老巢（不可占领，废墟仍返回 FACTION_LAIR_TARGET）。可截击地图上的 NPC 运粮商队和流寇，按移动目标的路线和时刻校验与结算，经过玩家地块、老巢或遗迹时不攻击地块、不领遗迹。玩家交易商队不可截击。运输、调兵、增援自有野地和召回照常。对其他玩家的城池和野地、协防、战场入场，以及名城、势力城、活动中的黄巾营地或老巢、在野名将处所、未领取的遗迹仍受限。可见目标及与地图目标无关的限制返回 MOVE_CITY_ATTACK_LOCK，响应含 retryAfterSeconds 与 moveLockUntil（ISO 8601）。迷雾中对不在实时视野内的坐标发起掠夺、占领或侦察时（含已探索历史快照），目标相关拒绝隐藏在正常行军响应中，部队到达后安全返程。锁内放行的地块任务在到达时复核目标，锁即使已到期，若目标已成其他玩家领地、受限特殊目标或已灭亡的老巢也安全返程，不攻击、掠夺、占领或产出侦察情报。
 
 **请求字段**
 
@@ -5075,7 +5075,7 @@ Agent 连接上报自己的当前计划，供玩家的托管监控界面展示�
 | --- | --- | --- |
 | march | object | 侦察行军视图（purpose=scout；字段与 MARCH 响应相同）。 |
 
-**可能错误**：`INVALID_PARAMS`、`DEPLOY_LIMIT`、`INSUFFICIENT_TROOPS`、`NEWBIE_PROTECTED`、`ALLY_NOT_ATTACKABLE`、`MOVE_CITY_ATTACK_LOCK`（处置建议见第 4 节）
+**可能错误**：`INVALID_PARAMS`、`DEPLOY_LIMIT`、`INSUFFICIENT_TROOPS`、`NEWBIE_PROTECTED`、`ALLY_NOT_ATTACKABLE`、`MOVE_CITY_ATTACK_LOCK`、`FACTION_LAIR_TARGET`（处置建议见第 4 节）
 
 **Agent 提示**：侦察不发生战斗、斥候全数返程（当前无侦察对抗判定，占位）。攻 NPC 城池前先侦察：GET_TILE 的 npc 字段（驻防 + 库存）只对侦察过的地块开放；野地原住守军（v24）：Lv1–2 义兵 8×等级，Lv3 起义兵 6×等级 + 弓箭兵 (等级−2)，每块在基准上固定 ±20% 浮动、被打残后每小时恢复 25%——侦察可看到该地块此刻的具体编成；推荐兵力见文档「野地进攻口径」。
 
@@ -18889,7 +18889,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 
 迁后：新格变成本城（等级 0，同注册落位）；城的建筑、驻军、资源、武将、科技、队列、名下野地与城防 / 免战、联盟、爵位、保护状态全部保留。旧格：主城变回空野地（地形不变，等级按世界生成同口径重新抽取）；分城回归 NPC 城池（等级 = 来源等级，并写入与放弃分城同口径的占回冷却，冷却内不能再占这一格的 NPC 城）。
 
-指定坐标迁城后，出发城有基准 12 小时的限制（按全局时间缩放）。期间可按任务原有规则掠夺、占领、侦察无主普通野地和普通 NPC 城；运输、调兵、增援自有野地和召回照常。对其他玩家的城池和野地、截击、协防、战场入场，以及名城、势力城、势力老巢、活动中的黄巾营地或老巢、在野名将处所、未领取的遗迹仍受限。可见目标及与地图目标无关的限制返回 MOVE_CITY_ATTACK_LOCK，响应含 retryAfterSeconds 与 moveLockUntil（ISO 8601）。迷雾中对不在实时视野内的坐标发起掠夺、占领或侦察时（含已探索历史快照），目标相关拒绝隐藏在正常行军响应中，部队到达后安全返程。锁内放行的普通 PvE 行军在到达时复核目标，锁即使已到期，若目标已成其他玩家领地或受限特殊目标也安全返程，不攻击、掠夺、占领或产出侦察情报。随机迁没有这个限制。迁城不中断也不延长新手保护 / 免战，迁后没有额外保护期。
+指定坐标迁城后，出发城有基准 12 小时的限制（按全局时间缩放）。期间可按任务原有规则掠夺、占领、侦察无主普通野地和普通 NPC 城，也可攻打和侦察未灭亡的五方势力老巢（不可占领，废墟仍返回 FACTION_LAIR_TARGET）。可截击地图上的 NPC 运粮商队和流寇，按移动目标的路线和时刻校验与结算，经过玩家地块、老巢或遗迹时不攻击地块、不领遗迹。玩家交易商队不可截击。运输、调兵、增援自有野地和召回照常。对其他玩家的城池和野地、协防、战场入场，以及名城、势力城、活动中的黄巾营地或老巢、在野名将处所、未领取的遗迹仍受限。可见目标及与地图目标无关的限制返回 MOVE_CITY_ATTACK_LOCK，响应含 retryAfterSeconds 与 moveLockUntil（ISO 8601）。迷雾中对不在实时视野内的坐标发起掠夺、占领或侦察时（含已探索历史快照），目标相关拒绝隐藏在正常行军响应中，部队到达后安全返程。锁内放行的地块任务在到达时复核目标，锁即使已到期，若目标已成其他玩家领地、受限特殊目标或已灭亡的老巢也安全返程，不攻击、掠夺、占领或产出侦察情报。随机迁没有这个限制。迁城不中断也不延长新手保护 / 免战，迁后没有额外保护期。
 
 预览：preview = true 时不改任何数据，返回要消耗的道具、已有数量、目标格、距离、旧格去向与出征限制时长；条件不满足时预览同样返回对应错误码（附原因数据），不会只返回 ok。执行必须携带 confirm = true。
 
@@ -18919,7 +18919,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 
 **可能错误**：`INVALID_PARAMS`、`MOVE_CITY_FAMOUS`、`MOVE_CITY_ARMY_OUTSIDE`、`MOVE_CITY_HAS_ALLY_FORCE`、`MOVE_CITY_IN_BATTLE`、`MOVE_CITY_TILE_UNEXPLORED`、`MOVE_CITY_TILE_INVALID`、`MOVE_CITY_TILE_TAKEN`、`MOVE_CITY_TOO_CLOSE`、`MOVE_CITY_NO_SPACE`、`INSUFFICIENT_ITEM`（处置建议见第 4 节）
 
-**Agent 提示**：先 GET_STATE 看 moveCity：reasons 为空且对应道具持有数 ≥ 1 才可迁。指定坐标前先 GET_WORLD_MAP 找空野地（迷雾开启时须是已探索或实时视野内的格，否则返回 MOVE_CITY_TILE_UNEXPLORED），再用 preview = true 预览（看 to、distance、attackLockSeconds），玩家确认后才带 confirm = true 执行。收到 INSUFFICIENT_ITEM 时先 GET_ITEMS，由玩家决定是否 BUY_ITEM。pointing 迁后仍可打普通 PvE 目标，受限行动按各城的 moveLockUntil 安排。
+**Agent 提示**：先 GET_STATE 看 moveCity：reasons 为空且对应道具持有数 ≥ 1 才可迁。指定坐标前先 GET_WORLD_MAP 找空野地（迷雾开启时须是已探索或实时视野内的格，否则返回 MOVE_CITY_TILE_UNEXPLORED），再用 preview = true 预览（看 to、distance、attackLockSeconds），玩家确认后才带 confirm = true 执行。收到 INSUFFICIENT_ITEM 时先 GET_ITEMS，由玩家决定是否 BUY_ITEM。pointing 迁后仍可打普通 PvE 目标和未灭亡的势力老巢，也可截击 NPC 运粮商队或流寇，受限行动按各城的 moveLockUntil 安排。
 
 **示例**
 
@@ -19369,7 +19369,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 | factions[].suppression.weeklyBranchCap | number | 每周最多吞下的玩家分城数：0~2 档 2 座，3 档 1 座（本周已经吞满的不回溯）。 |
 | factions[].hatredTier | 'none' \| 'noticed' \| 'target' | （v116，AISLG-264）**请求者自己**在这家仇恨榜上的档位：target = 前 5 名（重点目标）、noticed = 第 6~20 名（被注意）、none = 其余（含仇恨为 0 或在榜外）。仇恨 = 基础仇恨（全服战力榜前 20 名，第 k 名 = 老巢第 1 营战力 × (21 − k) ÷ 20）+ 报复仇恨（打这家老巢每场的歼灭战力，半衰期 3 天），**具体数值不公开**，只给档位；这个字段只对你自己的账号有意义（别人的档位看不到）。被盯上的档位意味着这家发起的围攻会先挑仇恨高的玩家（不要求在它的势力范围内）。 |
 
-**Agent 提示**：势力城是你附近最好找的掠夺 / 占领目标：它们散在整片地盘上（不是全挤在老巢周围），守军与库存是同等级普通 NPC 城的 1.5 倍，打下来能带走更多、占领后分城库存也更厚。老巢周围 5 格内没有玩家城，所以别把坐标 (80, 80) / (920, 80) / (80, 920) / (920, 920) / (500, 500) 当成选址目标——注册落位与迁城都会避开那几块地方，派兵去老巢会被拒绝（FACTION_LAIR_TARGET）。势力确实会打人（v100，AISLG-240）：范围内的 NPC 袭击会带上势力旗号（PUSH_NPC_ATTACK_WARNING 的 faction / 事件 npc_attack_warning.detail.faction，如「南蛮来袭」），本季满 7 天后每家还会围攻范围内离老巢最近的玩家分城（见 PUSH_FACTION_SIEGE 与事件 faction_siege_warning / faction_siege / faction_city_lost）——主城与名城分城不会被围攻，城被吞后变成该势力的势力城，建筑与库存都在里面，任何玩家都能按占领 NPC 城的流程打回来。势力城被占下后归属立即消失；范围之外的老巢与地盘随本季天数增长，第 22 天起半径 250 格。v101（AISLG-241）起老巢可以打：MARCH（task=plunder）指向老巢坐标，一次只打当前一营（守城战、城墙减伤 50%），当前营守军打掉多少算多少、打输也保留残血，营清空才进下一营、已打掉的营不会回来（连续 72 小时没人进攻恢复 1 营）；20 营由弱到强（v106，AISLG-247）：第 1 营最弱、第 20 营最强，中间逐营递增，强度随全服玩家整体实力成长（具体算法不公开），每天刷新、只升不降，编成按 义兵 100 : 刀盾 30 : 弓箭 40 : 轻骑 12 缩放。每场按歼灭的守军战力发金币 4 / 木粮石铁各 20（v121，AISLG-273 由 2 / 10 翻倍，打输也发、不占负重；老巢同时调弱，奖励总量基本不变），声望与世界地图其余战斗一致、歼灭 1 点战力得 1 点声望（v114，AISLG-263 起；此前固定 1%），每场各自结算、打输也有，不是只给最后一击；打掉最后一营的玩家拿该势力首领名将（韩遂 / 蹋顿 / 孟获 / 费栈 / 张燕，全服唯一），灭亡时按贡献（累计歼灭守军战力）名次再发一次（数额是黄巾之乱同名次的 3 倍）。任何玩家都能打，不要求入盟、不算攻击玩家、不破新手保护；打之前先 SCOUT 看当前营守军，SCOUT / GET_FACTIONS 都能看到剩余营数与当前营百分比。faction_enabled 关闭的服上这些字段全部为空、也没有旗号与围攻，忽略即可。v107（AISLG-249）起打老巢有直接回报：每打掉 5 营升一档压制（factions[].suppression），围城军更弱、吞城更慢、3 档时每周吞分城从 2 座降到 1 座——不去打老巢，这家就一直维持最强。v116（AISLG-264）起势力会记仇：每家对每个账号有一个不公开的仇恨值（基础仇恨 = 全服战力榜前 20 名按名次给，报复仇恨 = 你打这家老巢每场的歼灭战力、半衰期 3 天），发起围攻时先挑仇恨最高、**不要求分城在它的范围内**——榜前 20 的账号即使远在地图另一侧也会被围，打过老巢的人会被优先盯上（打 3 次第 1 营大致就超过榜首的基础仇恨）。同一账号同一时间只被 1 家势力围；围城军强度接目标账号战力（max（官府等级 × 倍率，你的账号战力 × k），k 随天数 10% / 14% / 18%），大户面对的围城军与自己匹配、中小玩家与以前一致。你自己的档位看 factions[].hatredTier（none / noticed / target），不要试图推导别人的榜单。v121（AISLG-273）把老巢整体调弱：第 1 营门槛降到全服战力第 20 名 × 30%（下限 3,000）、第 20 营按第 3 名 × 25%，所以榜前十几名的单城战力就能打前几营、后几营仍留给大户；歼灭奖励单价翻倍（金币 4 / 四资源各 20，总量基本不变）。
+**Agent 提示**：势力城是你附近最好找的掠夺 / 占领目标：它们散在整片地盘上（不是全挤在老巢周围），守军与库存是同等级普通 NPC 城的 1.5 倍，打下来能带走更多、占领后分城库存也更厚。老巢周围 5 格内没有玩家城，所以别把坐标 (80, 80) / (920, 80) / (80, 920) / (920, 920) / (500, 500) 当成选址目标——注册落位与迁城都会避开那几块地方。未灭亡的老巢可攻打、可侦察，指定坐标迁城的限制期内也一样（v142，AISLG-315）。占领或对废墟出征会被拒绝（FACTION_LAIR_TARGET）。势力确实会打人（v100，AISLG-240）：范围内的 NPC 袭击会带上势力旗号（PUSH_NPC_ATTACK_WARNING 的 faction / 事件 npc_attack_warning.detail.faction，如「南蛮来袭」），本季满 7 天后每家还会围攻范围内离老巢最近的玩家分城（见 PUSH_FACTION_SIEGE 与事件 faction_siege_warning / faction_siege / faction_city_lost）——主城与名城分城不会被围攻，城被吞后变成该势力的势力城，建筑与库存都在里面，任何玩家都能按占领 NPC 城的流程打回来。势力城被占下后归属立即消失；范围之外的老巢与地盘随本季天数增长，第 22 天起半径 250 格。v101（AISLG-241）起老巢可以打：MARCH（task=plunder）指向老巢坐标，一次只打当前一营（守城战、城墙减伤 50%），当前营守军打掉多少算多少、打输也保留残血，营清空才进下一营、已打掉的营不会回来（连续 72 小时没人进攻恢复 1 营）；20 营由弱到强（v106，AISLG-247）：第 1 营最弱、第 20 营最强，中间逐营递增，强度随全服玩家整体实力成长（具体算法不公开），每天刷新、只升不降，编成按 义兵 100 : 刀盾 30 : 弓箭 40 : 轻骑 12 缩放。每场按歼灭的守军战力发金币 4 / 木粮石铁各 20（v121，AISLG-273 由 2 / 10 翻倍，打输也发、不占负重；老巢同时调弱，奖励总量基本不变），声望与世界地图其余战斗一致、歼灭 1 点战力得 1 点声望（v114，AISLG-263 起；此前固定 1%），每场各自结算、打输也有，不是只给最后一击；打掉最后一营的玩家拿该势力首领名将（韩遂 / 蹋顿 / 孟获 / 费栈 / 张燕，全服唯一），灭亡时按贡献（累计歼灭守军战力）名次再发一次（数额是黄巾之乱同名次的 3 倍）。任何玩家都能打，不要求入盟、不算攻击玩家、不破新手保护；打之前先 SCOUT 看当前营守军，SCOUT / GET_FACTIONS 都能看到剩余营数与当前营百分比。faction_enabled 关闭的服上这些字段全部为空、也没有旗号与围攻，忽略即可。v107（AISLG-249）起打老巢有直接回报：每打掉 5 营升一档压制（factions[].suppression），围城军更弱、吞城更慢、3 档时每周吞分城从 2 座降到 1 座——不去打老巢，这家就一直维持最强。v116（AISLG-264）起势力会记仇：每家对每个账号有一个不公开的仇恨值（基础仇恨 = 全服战力榜前 20 名按名次给，报复仇恨 = 你打这家老巢每场的歼灭战力、半衰期 3 天），发起围攻时先挑仇恨最高、**不要求分城在它的范围内**——榜前 20 的账号即使远在地图另一侧也会被围，打过老巢的人会被优先盯上（打 3 次第 1 营大致就超过榜首的基础仇恨）。同一账号同一时间只被 1 家势力围；围城军强度接目标账号战力（max（官府等级 × 倍率，你的账号战力 × k），k 随天数 10% / 14% / 18%），大户面对的围城军与自己匹配、中小玩家与以前一致。你自己的档位看 factions[].hatredTier（none / noticed / target），不要试图推导别人的榜单。v121（AISLG-273）把老巢整体调弱：第 1 营门槛降到全服战力第 20 名 × 30%（下限 3,000）、第 20 营按第 3 名 × 25%，所以榜前十几名的单城战力就能打前几营、后几营仍留给大户；歼灭奖励单价翻倍（金币 4 / 四资源各 20，总量基本不变）。
 
 **示例**
 
@@ -21961,7 +21961,7 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 | `RESEARCH_NOT_CANCELLABLE` | 没有可取消的研究（v27，AISLG-77）：账号当前没有进行中的研究、指定的 researchId 不属于本账号 / 已结束，或研究已到期等待结算。 | 先用 GET_TECHS 确认 research 字段；已完成的研究无法取消。 |
 | `DEPLOY_LIMIT` | 本城同时在外的部队数已达校场等级上限（v30，AISLG-80）：MARCH / SCOUT 发起时校验，上限 = max(1, min(校场等级, 本城官府等级)) × 5（未建校场 / 未建官府按保底 5 支，每级 +5 支，满级 20 级为 100 支；v117 AISLG-269 起由「校场等级」改为两者较小值，v130 AISLG-297 起扩大 5 倍），计入行军中、返程中、驻守野地的部队（每块占领野地算一支），不计城内驻军与交易所商队（不带兵）；已在外的部队不受影响、不强制召回，只拦新的出征，直到在外数量降到上限以下。失败 data 附 city（city.deploy = { count, limit, paradeLevel, governmentCapped }）。分城各算各的。 | 等在外部队回城 / 用 RECALL_GARRISON 召回驻军降到上限以下再出征，或升级官府（government）抬高上限（校场已高于官府时升官府直接生效）、必要时再升校场；GET_STATE 的 city.deploy 可提前判断（paradeLevel 为校场实际等级、governmentCapped 表示被官府压住）。 |
 | `PARADE_ABOVE_GOVERNMENT` | 校场等级不能超过本城官府等级（v117，AISLG-269）：BUILD / UPGRADE 校场 parade_ground 时，目标等级（连续升级取 toLevel 终点，并计入队列里已排的校场升级）大于本城**当前已建成的**官府等级即返回本错误码，不扣资源、不入队，失败响应附 city。排队中的官府升级不算（要到建成才生效）。已升高的校场不降级、不退资源，只在计算在外部队上限时取较小值。 | 先升级本城的官府（UPGRADE kind=government），等它建成后再升校场；不想等就把校场目标等级降到当前官府等级，或就让校场停在这个等级（在外部队上限此时由官府等级决定）。 |
-| `MOVING_TARGET_GONE` | 截击（MARCH 带 targetId，v28，AISLG-78）发起时目标不存在、已被击败或已过时消失。注意：发起后到达时目标才消失不报错，而是记「目标消失」战报、部队返程。 | 用 GET_MOVING_TARGETS 重新取目标列表，挑还存在的目标再发起。 |
+| `MOVING_TARGET_GONE` | 截击（MARCH 带 targetId）发起时，没有对应的在途 NPC 运粮商队或流寇。目标可能尚未出发、已被击败或已过时消失。发起后到达时目标才消失会记「目标消失」战报，部队返程。 | 用 GET_MOVING_TARGETS 重新取目标列表，挑还存在的目标再发起。 |
 | `TAVERN_NOT_BUILT` | （v36，AISLG-114）该城未建酒馆，无候选可招。 | 先建酒馆（BUILD kind=tavern），或到已建酒馆的城招募。 |
 | `HERO_CANDIDATE_GONE` | （v36，AISLG-114）候选武将不存在、已被招募或已随批次刷新失效。 | 重拉 GET_HEROES 取当前候选再招募。 |
 | `HERO_CAP_REACHED` | （v36，AISLG-114）普通将数量已达上限 = ⌈主城酒馆等级 ÷ 2⌉ + 1（附 normalCap；v87 起只读主城酒馆）。 | 升级酒馆提高上限，或先 DISMISS_HERO 腾名额。 |
@@ -22098,7 +22098,7 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 | `MOVE_CITY_NO_SPACE` | （v91，AISLG-220）随机迁城时世界中已没有可选的空野地。 | 改用指定坐标迁城（高级迁城令）选一块空野地，或等世界有空地后再试。 |
 | `TILE_UNEXPLORED` | 该地块在战争迷雾中未探索，且不在任何视野来源（城池 / 领地 / 行军 / 同盟或友盟的城池格）覆盖内，服务端不返回它的任何信息（v92，AISLG-224）。仅在 fog_enabled 开启时出现。 | 先派斥候或部队去这个方向探索（派去未探索坐标的出征本身允许，盲打时前端应提示“目标在迷雾中”）。也可以改查已探索的格子。 |
 | `MOVE_CITY_TILE_UNEXPLORED` | 高级迁城令（指定坐标）的目标格未探索，也不在实时视野内，无法指定为迁城目标（v92，AISLG-224）。随机迁城令不受影响。 | 先探索目标区域（派斥候或部队去那里），或改用随机迁城令。 |
-| `MOVE_CITY_ATTACK_LOCK` | （v141，AISLG-314）出发城仍处于指定坐标迁城限制期（基准 12 小时，按时间缩放），无法攻击或侦察其他玩家和受限特殊目标，也不能截击、协防或进入战场。响应附 retryAfterSeconds 与 moveLockUntil（ISO 8601）。 | 按 retryAfterSeconds 或 moveLockUntil 安排受限行动；期间可按原有任务规则掠夺、占领或侦察无主普通野地和普通 NPC 城，也可运输、调兵、增援自有野地与召回。 |
+| `MOVE_CITY_ATTACK_LOCK` | （v142，AISLG-315）出发城仍处于指定坐标迁城限制期（基准 12 小时，按时间缩放），无法攻击或侦察其他玩家和受限特殊目标，也不能协防或进入战场。响应附 retryAfterSeconds 与 moveLockUntil（ISO 8601）。 | 按 retryAfterSeconds 或 moveLockUntil 安排受限行动；期间可按原有任务规则掠夺、占领或侦察无主普通野地和普通 NPC 城，也可攻击或侦察未灭亡的势力老巢、截击 NPC 运粮商队和流寇。运输、调兵、增援自有野地与召回照常。 |
 | `FACILITY_TILE_INVALID` | （v97，AISLG-232）目标格不是本账号占领的野地：城池格、NPC 城池、无主野地、别人占领的野地都算。不扣任何资源。 | 用 GET_STATE 的 city.territory 核对本账号占领的野地坐标，只对列表中的地块发起 FACILITY_BUILD。 |
 | `FACILITY_MAX_LEVEL` | （v97，AISLG-232）这块地的望楼已经满级（3 级），不能再升级。不扣任何资源。 | 换一块自己占领的野地建望楼；每座城最多 2 座。 |
 | `FACILITY_BUILDING` | （v97，AISLG-232）这块地的望楼正在建造或升级中，同一块地同一时间只能有一个进行中的工程。不扣任何资源。 | 等 city.territory[].facility.building.finishAt 到点（Worker 到期完成）后再发起下一次升级。 |
@@ -23701,7 +23701,7 @@ LOGOUT 吊销本连接登录所用的令牌，服务端随即关闭连接（clos
 - 只加不改：已发布的协议号、字段与错误码只新增、不删除、不改变类型与语义。
 - 新增字段不视为破坏兼容：消费方应容忍请求与响应中出现文档未列出的字段。
 - 必须破坏语义时启用新的协议号承载新行为，旧协议号保留原语义直至正式公告下线。
-- 协议版本随对外协议内容的每次变化递增；当前为 141。
+- 协议版本随对外协议内容的每次变化递增；当前为 142。
 - Agent 可在启动时请求 `GET /agent-api.json`，比对 `version` 字段确认所用文档与所连服务一致；更省事的做法是每次 LOGIN 带 `docVersion`，看响应的 `protocolVersion` / `docNotice`（v32）。
 - 增量变更：`GET /agent-api/changes/{since}`（也接受 `?since=`）返回 `{ version, since, changes: [{ version, summary }] }`，列出 since 之后每个版本的一句话摘要；since 非法返回 HTTP 400。
 

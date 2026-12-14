@@ -128,8 +128,10 @@ export async function processDueMarches(pool: pg.Pool): Promise<number> {
         // （换主要把野地驻军 / 在外部队收回守方主城；锁序 出发城 → 目标城 → 守方主城 → 地块）
         await settleConquestTargets(client, march);
       }
-      const tileRes = await client.query(`SELECT * FROM world_tiles WHERE x = $1 AND y = $2 FOR UPDATE`, [march.x, march.y]);
-      const tile = (tileRes.rowCount ? tileRes.rows[0] : null) as TileRow | null;
+      const tileRes = march.purpose === 'intercept' ? null : await client.query(
+        `SELECT * FROM world_tiles WHERE x = $1 AND y = $2 FOR UPDATE`, [march.x, march.y],
+      );
+      const tile = (tileRes?.rows[0] ?? null) as TileRow | null;
       await resolveArrival(client, march, troops, tile, settled, notifies, movingNotifies, yt);
       resolved += 1;
     }
@@ -170,6 +172,11 @@ async function resolveArrival(
   // v92（AISLG-224 复核）：迷雾中的盲打校验曾被拒绝（fog_denied）：到达一律原路返回，不战斗、不掠夺、不侦察
   if (march.fog_denied) {
     await abortMarchToReturn(client, march, troops, settled, notifies);
+    return;
+  }
+  // 截击只结算移动目标。路线上的格可能是老巢、遗迹或玩家领地。
+  if (march.purpose === 'intercept') {
+    await resolveInterceptArrival(client, march, troops, settled, notifies, movingNotifies);
     return;
   }
   if (march.move_locked_pve) {
@@ -221,10 +228,6 @@ async function resolveArrival(
         return;
       }
     }
-  }
-  if (march.purpose === 'intercept') {
-    await resolveInterceptArrival(client, march, troops, settled, notifies, movingNotifies);
-    return;
   }
   if (march.purpose === 'scout') {
     await settleScoutArrival(client, march, troops, tile, settled, notifies);

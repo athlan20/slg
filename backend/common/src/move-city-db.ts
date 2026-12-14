@@ -146,14 +146,15 @@ export async function isMoveLockOwnTile(q: Queryable, accountId: string, tile: T
   return own.rowCount === 1;
 }
 
-/** 调用方已锁目标格。普通 PvE 不含名城、势力城、势力老巢、黄巾、名将处所与待领遗迹。 */
+/** 调用方已锁目标格。老巢仍须单独校验任务及灭亡状态。 */
 export async function isMoveLockPveTarget(
   q: Queryable,
   tile: TileRow,
   ownWilderness = false,
 ): Promise<boolean> {
-  if (isFactionLairTarget(tile) || tile.wild_hero ||
-      (tile.owner_city_id && !ownWilderness)) {
+  const lair = isFactionLairTarget(tile);
+  if (tile.wild_hero || (tile.owner_city_id && (!ownWilderness || lair)) ||
+      (lair && tile.kind !== 'wilderness')) {
     return false;
   }
   if (tile.kind === 'npc_city') {
