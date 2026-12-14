@@ -1,38 +1,20 @@
 // AISLG-306：从 backend/ 运行。只接受专用本地临时库，详见 docs/map-rate-benchmark.md。
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
-import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import pg from 'pg';
 import { Op } from '../common/src/protocol';
 import { setFogEnabled } from '../common/src/fog-config';
-import { seedAccount } from './smoke-account';
-import { Client } from './smoke-client';
+import { databaseStats, openBenchAgent, percentile, seedBenchAccount, withBenchApi } from './bench-support';
+import type { Client } from './smoke-client';
 
 const url = 'postgresql://slg@127.0.0.1:17306/slg_bench_306';
 assert.equal(process.env.DATABASE_URL, url, '请使用独立的 slg_bench_306 临时库');
 const db = new pg.Pool({ connectionString: url });
-const endpoint = '127.0.0.1:18306';
 const profiles = {
   normal: { batches: 30, interval: 2000 },
   burst: { batches: 40, interval: 300 },
 };
 type Profile = keyof typeof profiles;
-
-async function stats() {
-  const result = await db.query(`
-    SELECT sum(calls)::int AS calls, sum(total_exec_time) AS ms,
-           sum(shared_blks_dirtied)::int AS dirty, sum(wal_bytes)::float8 AS wal
-    FROM pg_stat_statements WHERE dbid = (SELECT oid FROM pg_database WHERE datname=current_database())
-      AND query NOT LIKE '%pg_stat_statements%'`);
-  return result.rows[0];
-}
-
-function percentile(values: number[], p: number) {
-  values.sort((a, b) => a - b);
-  return Number((values[Math.ceil(values.length * p) - 1] ?? 0).toFixed(1));
-}
 
 async function measure(agents: Client[], limit: number, size: number, fog: boolean, profile: Profile) {
   const { batches, interval } = profiles[profile];
@@ -57,7 +39,7 @@ async function measure(agents: Client[], limit: number, size: number, fog: boole
       waits.push(Number(frame.data?.retryAfterMs));
     }
   };
-  const before = await stats();
+  const before = await databaseStats(db);
   const start = performance.now();
   // 开环定时发出，上一轮尚未完成也不延迟下一轮；模拟推送唤醒后的集中请求。
   await Promise.all(Array.from({ length: batches }, async (_, n) => {
@@ -65,14 +47,14 @@ async function measure(agents: Client[], limit: number, size: number, fog: boole
     await Promise.all(agents.flatMap(c => Array.from({ length: 8 }, () => query(c))));
   }));
   const seconds = (performance.now() - start) / 1000;
-  const after = await stats();
+  const after = await databaseStats(db);
   assert.equal(latency.length, agents.length * Math.min(limit, batches * 8));
   assert.equal(latency.length + waits.length, agents.length * batches * 8);
   console.log(JSON.stringify({
     profile, size, fog, limit, accounts: agents.length, seconds: +seconds.toFixed(2),
     accepted: latency.length, rejected: waits.length,
-    wait50: percentile(waits, .5), wait95: percentile(waits, .95), waitMax: percentile(waits, 1),
-    p95: percentile(latency, .95), max: percentile(latency, 1), bytes, tiles,
+    wait50: percentile(waits, .5) ?? 0, wait95: percentile(waits, .95) ?? 0, waitMax: percentile(waits, 1) ?? 0,
+    p95: percentile(latency, .95) ?? 0, max: percentile(latency, 1) ?? 0, bytes, tiles,
     sql: after.calls - before.calls, sqlMs: Math.round(after.ms - before.ms),
     dirty: after.dirty - before.dirty, wal: after.wal - before.wal,
   }));
@@ -84,63 +66,21 @@ async function run(limit: number, size: number, fog: boolean, profile: Profile, 
   if (rows[0].settings) await setFogEnabled(db, fog);
   else assert.equal(fog, false);
   // 独立 API 子进程只在内存中覆盖 Agent 地图配额，不提供生产环境开关。
-  const api = spawn(process.execPath, ['--import', 'tsx', '-e', `
-    require('./common/src/rate-limit-config.ts').RATE_LIMIT_QUOTAS.agent.perOp[30] = ${limit};
+  await withBenchApi(18306, `
+    require('./common/src/rate-limit-config.ts').RATE_LIMIT_QUOTAS.agent.perOp[${Op.GET_WORLD_MAP}] = ${limit};
     require('./api/src/index.ts');
-  `], {
-    env: { ...process.env, HOST: '127.0.0.1', PORT: '18306', LOG_LEVEL: 'error', DIAG_LOG: '0' },
-    stdio: ['ignore', 'ignore', 'inherit'],
-  });
-  const closed = once(api, 'exit');
-  const clients: Client[] = [];
-  const open = async () => {
-    const client = await Client.connect('ws://' + endpoint + '/ws');
-    clients.push(client);
-    return client;
-  };
-  try {
-    for (let i = 0; ; i++) {
-      assert(api.exitCode === null && i < 600, '独立 API 启动失败');
-      if (await fetch('http://' + endpoint + '/health').then(r => r.ok).catch(() => false)) break;
-      await sleep(250);
-    }
+  `, process.env, async open => {
     while (tokens.length < 4) {
-      const username = 'b' + randomUUID().slice(0, 8);
-      const password = randomUUID();
-      await seedAccount(username, password);
-      const player = await open();
-      assert((await player.request(Op.LOGIN, { username, password, asAgent: false })).ok);
-      const token = (await player.request(Op.GET_AGENT_TOKEN)).data?.token;
-      assert(typeof token === 'string');
-      tokens.push(token);
+      tokens.push((await seedBenchAccount(open)).token);
     }
-    const agents = await Promise.all(tokens.map(async token => {
-      const client = await open();
-      assert((await client.request(Op.LOGIN, { token, asAgent: true })).ok);
-      return client;
-    }));
+    const agents = await Promise.all(tokens.map(token => openBenchAgent(open, token)));
     await measure(agents, limit, size, fog, profile);
-  } finally {
-    // 避免停 API 时连接池先于离线事件落库关闭。
-    try {
-      await Promise.allSettled(clients.map(async client => {
-        if (client.socket.readyState !== client.socket.OPEN) return;
-        const done = once(client.socket, 'close');
-        client.close();
-        await Promise.race([done, sleep(1500, undefined, { ref: false })]);
-      }));
-      await sleep(500);
-    } finally {
-      api.kill('SIGTERM');
-      await closed;
-    }
-  }
+  });
 }
 
 async function main() {
   const tokens: string[] = [];
-  await stats();
-  assert.equal(await fetch('http://' + endpoint + '/health').then(() => true).catch(() => false), false);
+  await databaseStats(db);
   if (process.argv.includes('--smoke')) {
     await run(180, 10, false, 'burst', tokens);
     return;

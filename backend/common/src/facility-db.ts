@@ -88,16 +88,15 @@ export function territoryFacilityView(row: FacilityRow | null, terrain?: string 
     kind: 'watchtower',
     level: row.level,
     visionRadius: builtFacilityVisionRadius(row.level, terrain),
-    building:
-      row.building_to !== null && row.finish_at !== null
-        ? { toLevel: row.building_to, finishAt: row.finish_at.toISOString() }
-        : null,
+    building: facilityBuildingView(row),
   };
 }
 
 /** 进行中的建造 / 升级（明细用）：只有主人看得到 */
-export function facilityBuildingView(row: FacilityRow | null): { toLevel: number; finishAt: string } | null {
-  return territoryFacilityView(row)?.building ?? null;
+export function facilityBuildingView(row: Pick<FacilityRow, 'kind' | 'building_to' | 'finish_at'> | null): { toLevel: number; finishAt: string } | null {
+  return row?.kind === 'watchtower' && row.building_to !== null && row.finish_at !== null
+    ? { toLevel: row.building_to, finishAt: row.finish_at.toISOString() }
+    : null;
 }
 
 /**

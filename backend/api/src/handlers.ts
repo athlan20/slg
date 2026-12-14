@@ -5,7 +5,7 @@
 
 import { tilePositions } from '../../common/src/batch-tiles';
 import { handleGetTiles } from './handlers-tiles';
-import { recordAgentMap, recordRequest } from './request-stats';
+import { recordQuotaDecision, recordRequest } from './request-stats';
 import { runTimed } from './request-timing';
 import { ensureRateLimitSweeper, rateLimiter, type RateLimitDecision } from './rate-limit';
 import pg from 'pg';
@@ -188,12 +188,14 @@ export async function handleMessage(ctx: HandlerContext, conn: ConnInfo, raw: st
   }
 
   // AISLG-295：按账号限速（登录、登出与登录前协议不计数）；被拒不进入业务处理
-  const points = op === Op.GET_TILES ? tilePositions(data?.positions) : null;
+  const points = op === Op.GET_TILES ? tilePositions(data?.positions, data?.detail) : null;
   let decision: RateLimitDecision | undefined;
   if (conn.accountId && op !== Op.LOGOUT && !PRE_AUTH_OPS.has(op)) {
     ensureRateLimitSweeper();
-    decision = rateLimiter.check(conn.accountId, conn.role === 'agent' ? 'agent' : 'player', op, points?.length);
-    if (conn.role === 'agent' && op === Op.GET_WORLD_MAP) recordAgentMap(decision);
+    const role = conn.role === 'agent' ? 'agent' : 'player';
+    const detail = data?.detail === true;
+    decision = rateLimiter.check(conn.accountId, role, op, points?.length, detail);
+    recordQuotaDecision(role, op, detail, decision);
   }
   return requestRateLimit.run(decision?.rateLimit, async () => {
     if (decision && !decision.allowed) {
@@ -223,7 +225,7 @@ async function routeOp(
     respondMaintenance(ctx, conn, op, seq);
     return;
   }
-  if (op === Op.GET_TILES) return handleGetTiles(ctx, conn, seq, points);
+  if (op === Op.GET_TILES) return handleGetTiles(ctx, conn, seq, points, data?.detail === true);
   // v24（AISLG-58）：城池类协议可选带 cityId（缺省 = 主城）；归属校验失败按参数错误拒绝
   let cityId: string | undefined;
   if (CITY_SCOPED_OPS.has(op) && data?.cityId !== undefined && data?.cityId !== null) {

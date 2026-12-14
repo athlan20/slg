@@ -1,9 +1,10 @@
 import test from 'node:test';
-import { captureConsole, withEnv } from './diag-capture';
+import { captureConsole, silenceConsole, withEnv } from './diag-capture';
 import { flushRequestStats } from '../api/src/request-stats';
 import assert from 'node:assert/strict';
 import { handleMessage, type HandlerContext } from '../api/src/handlers';
 import { setMaintenanceCacheForTest } from '../api/src/maintenance-gate';
+import { rateLimiter } from '../api/src/rate-limit';
 import type { ConnInfo } from '../api/src/connections';
 import { Op, type ResponseFrame } from '../common/src/protocol';
 import { RATE_LIMIT_QUOTAS } from '../common/src/rate-limit-config';
@@ -65,7 +66,7 @@ test('Agent 地图统计排除网页、其他操作、登录前请求和关闭�
   const map = JSON.stringify({ op: Op.GET_WORLD_MAP });
   setMaintenanceCacheForTest(true);
   const lines = await captureConsole(() => withEnv({ DIAG_LOG: '1' }, async () => {
-    flushRequestStats();
+    silenceConsole(() => flushRequestStats());
     await handleMessage(ctx, conn, map);
     await handleMessage(ctx, { ...conn, role: 'player' }, map);
     await handleMessage(ctx, { ...conn, accountId: null }, map);
@@ -75,4 +76,50 @@ test('Agent 地图统计排除网页、其他操作、登录前请求和关闭�
   }));
   const row = lines.filter(line => line.includes('agent_map')).at(-1);
   assert.match(row ?? '', /allowed=1 op_only=0 total_only=0 both=0 /);
+  const quotaLines = lines.filter(line => line.includes('ratelimit'));
+  assert.equal(quotaLines.length, 3);
+  assert.match(quotaLines[0], /role=agent group=map_window allowed=1 /);
+  assert.match(quotaLines[1], /role=player group=map_window allowed=1 /);
+  assert.match(quotaLines[2], /role=agent group=tile_detail allowed=1 /);
+});
+
+test('配额诊断按五组记录实际扣费，批量按一个请求计，拒绝零扣费', async () => {
+  let frame: ResponseFrame | undefined;
+  const ctx = {
+    pool: {},
+    registry: { send(_: ConnInfo, response: ResponseFrame) { frame = response; } },
+  } as unknown as HandlerContext;
+  const conn = { accountId: 'quota-groups-private', role: 'agent' } as ConnInfo;
+  const points = Array.from({ length: 32 }, (_, x) => ({ x, y: x }));
+  const detail = { detail: true, positions: [points[0], points[1], points[0]] };
+  const request = (op: Op, data?: object) => handleMessage(ctx, conn, JSON.stringify({ op, data }));
+  const lines = await captureConsole(() => withEnv({ DIAG_LOG: '1' }, async () => {
+    silenceConsole(() => flushRequestStats());
+    setMaintenanceCacheForTest(true);
+    await request(Op.GET_WORLD_MAP);
+    await request(Op.GET_TILES, { positions: points });
+    await request(Op.GET_TILE);
+    await request(Op.GET_TILES, detail);
+    await request(Op.GET_STATE);
+    await request(Op.GET_EVENTS);
+    setMaintenanceCacheForTest(false);
+    await request(Op.GET_TILES, { detail: true, positions: [] });
+    assert.equal(frame?.error?.code, 'INVALID_PARAMS');
+    const left = frame?.rateLimit?.op?.remaining ?? 0;
+    assert.equal(left, RATE_LIMIT_QUOTAS.agent.perOp[Op.GET_TILE] - 4);
+    for (let i = 1; i < left; i++) rateLimiter.check(conn.accountId!, 'agent', Op.GET_TILE);
+    await request(Op.GET_TILES, detail);
+    assert.equal(frame?.error?.code, 'RATE_LIMITED');
+    assert.equal(frame?.rateLimit?.op?.remaining, 1);
+    assert.equal(flushRequestStats(), true);
+    assert.equal(flushRequestStats(), false);
+  }));
+  const quota = lines.filter(line => line.includes('ratelimit'));
+  assert.equal(quota.length, 5);
+  assert.match(quota[0], /group=map_window allowed=1 rejected=0 total_units=1 op_units=1 /);
+  assert.match(quota[1], /group=batch_summary allowed=1 rejected=0 total_units=1 op_units=1 /);
+  assert.match(quota[2], /group=tile_detail allowed=1 rejected=0 total_units=1 op_units=1 /);
+  assert.match(quota[3], /group=batch_detail allowed=2 rejected=1 total_units=2 op_units=3 op_only=1 total_only=0 both=0 /);
+  assert.match(quota[4], /group=other allowed=2 rejected=0 total_units=2 op_units=1 /);
+  assert.doesNotMatch(quota.join('\n'), /quota-groups-private/);
 });

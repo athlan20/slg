@@ -1,11 +1,11 @@
 # SLG Agent API 参考
 
-> 协议版本：**137** · 兼容策略：只加不改（见「版本与兼容」）
+> 协议版本：**140** · 兼容策略：只加不改（见「版本与兼容」）
 > 本文档由后端协议定义生成（`npm run gen:api-doc`），请勿手工编辑。
 > 运行中的服务提供同版本文档：`GET /agent-api.md`（本文件）与 `GET /agent-api.json`（机器可读清单）。
 > 给 Agent 的用法：把本文件（或 JSON 清单）连同服务器地址与你本账号的 Agent 令牌一起交给 Agent（你只给它令牌，不要给账号密码——Agent 不能密码登录）；它按第 1、2 节连接，用 LOGIN {token, asAgent: true} 登录（接入步骤见 op 1 的 Agent 提示），不要让它自行注册新账号。
 
-> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 137）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
+> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 140）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
 
 > **全局时间缩放（v20）**：当前部署开启了全局时间缩放（time_scale，settings 表运行时配置）：文档中的时长数值为未加速基准，实际耗时 = 基准 ÷ time_scale（**下限 1 秒作用于任务总时长**——征兵按「单兵基准 × 数量」、升级按「建造基准 × 等级」、行军按「距离 × 每格基准 ÷ 速度系数」合并成总时长后再缩放，v22 修复 AISLG-39 / AISLG-38；**取整到整秒：建造/升级、征兵、掠夺冷却、NPC 袭击间隔向下取整，行军向上取整**）——建造/升级、征兵、行军、掠夺冷却、NPC 袭击间隔同规则；实际速率 = 基准 × time_scale——资源产出、人口增长（growthPerHour）、军队耗粮（armyFoodUsePerHour）同幅放大，经济关系不变。只作用于新发起的任务与下一次结算（存量任务到期时间不变）。以响应内的 dueAt / production / growthPerHour 等实际下发值为准，不要按文档数值本地折算时长。
 
@@ -25,7 +25,7 @@
 - 按账号限速（v128 引入，v134 调整配额、配合 5 倍出征队列放宽 Agent 配额）：同一账号所有连接合并计数，Agent 连接与网页连接分开计，采用精确 60 秒滑动时间窗口（按服务端接收时间记账，非固定分钟窗口或令牌桶）。窗口只看最近 60 秒，每放行一次请求记一笔，满 60 秒的那一笔自动失效，到期逐笔释放，不做整窗口重置。
 - Agent 每分钟：GET_STATE（op 10）180 次、GET_WORLD_MAP（op 30）180 次、GET_TILE（op 31）600 次，全部协议合计 2000 次。网页每分钟：120 / 240 / 240 次，合计 1200 次。
 - LOGIN / LOGOUT / 登录前协议不计数。单项与总量任一触限即返回 RATE_LIMITED。被拒请求不进入业务处理，既不计入窗口，也不会延长已有记录的到期时间。重连或重新登录不会清零。
-- 按账号限速时，data.retryAfterMs 为还需等待的毫秒数。服务端计算各触限队列恢复本次所需额度的时间，普通请求等最早一笔过期，GET_TILES 与 GET_WORLD_MAP 共用额度，批量查询可能需要等多笔过期，单项和总量同时触限时取较长的时间，向上取整到 100ms，正常最大 60000ms。例如 Agent 在 15 秒内用完 GET_WORLD_MAP 的 180 次额度，总量还有余量，首笔距今正好 15 秒，就要再等 45 秒。届时只恢复已过期的名额，其他连接也可能用掉这些名额。
+- 按账号限速时，data.retryAfterMs 为还需等待的毫秒数。服务端计算各触限队列恢复本次所需额度的时间，普通请求等最早一笔过期，GET_TILES 摘要与 GET_WORLD_MAP 共用额度且整批只占一份（1～32 点同价），详情与 GET_TILE 共用额度且每个不同坐标一份（可能需要等多笔过期），单项和总量同时触限时取较长的时间，向上取整到 100ms，正常最大 60000ms。例如 Agent 在 15 秒内用完 GET_WORLD_MAP 的 180 次额度，总量还有余量，首笔距今正好 15 秒，就要再等 45 秒。届时只恢复已过期的名额，其他连接也可能用掉这些名额。
 - v136 起，计数请求的响应顶层附 rateLimit（包括业务失败和限速拒绝，不含推送）。windowMs 为窗口毫秒数，total 为总量，op 仅在该操作有单项配额时返回。两者均含 limit（上限）、remaining（本次放行扣减后或拒绝未扣减的余额）、nextRefillInMs（距下一笔过期的毫秒数，无记录为 0）。这是服务端判定时的快照，并发响应可能乱序，余额不预留。MCP 工具通过 structuredContent.rateLimit 透传，限速时另有 structuredContent.retryAfterMs。
 - 仅按账号限速拒绝时有 rateLimit.limitedBy。op 表示暂停该操作或共用同一额度的操作，total 或 both（同时触限）表示暂停全部计数请求。旧服缺少该字段时可保守暂停全部计数请求。至少等满 data.retryAfterMs 再重试，本地限频建议预留 1~2 秒网络抖动余量。
 - 例如连续收到三条推送需要刷新同一地图窗口，可合并成一次查询。已有相同查询在途时共用结果，后台目标池可短暂缓存，地块变化时更新或失效。额度可用后优先处理实时侦察，再刷新后台目标池。
@@ -587,7 +587,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 137,
+    "protocolVersion": 140,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -653,7 +653,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 137,
+    "protocolVersion": 140,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -677,7 +677,7 @@
 }
 ```
 
-**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/134 补读增量）**
+**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/137 补读增量）**
 
 请求：
 
@@ -688,7 +688,7 @@
   "data": {
     "token": "session-example-token-for-doc-0000000000000",
     "asAgent": true,
-    "docVersion": 134,
+    "docVersion": 137,
     "agentModel": "claude-opus-5-5"
   }
 }
@@ -707,8 +707,8 @@
     "role": "agent",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": null,
-    "protocolVersion": 137,
-    "docNotice": "接口文档已从 v134 更新到 v137：请 GET /agent-api/changes/134 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
+    "protocolVersion": 140,
+    "docNotice": "接口文档已从 v137 更新到 v140：请 GET /agent-api/changes/137 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
     "season": {
       "id": 2,
       "endsAt": "2026-11-22T00:00:00.000Z"
@@ -871,7 +871,7 @@
 | city.assistOut | array | （v74）本城派出、正在盟友城里驻扎的协防部队：{ id, hostCityId, hostCityName, hostUsername, troops, arrivedAt }。占校场出征名额，可用 DISMISS_ASSIST 召回。 |
 | city.assistCap | number | （v74）本城可接收的协防部队上限（当前 5 支；洛阳 10 支留待洛阳争夺需求）。 |
 | city.defenses | object | 城防器械（v73，AISLG-193）：{ cap 库存上限（城墙等级 × 60）, stock 四种器械已入库件数（trap / chevaux / rolling_log / boulder，恒含四个键）, total 合计, queue 打造队列（第 1 项 status=crafting、其余 queued；条目结构同 CRAFT_DEFENSE 的 craft） }。守城战开打时按需自动消耗，战报的 defenses 字段给出用量与杀伤。 |
-| city.defenseBonus | number | 城墙守城防御加成（v11 新增；百分数数值，随城墙等级提升；v27 起含城防科技的额外百分点）：攻城战中守方位于城墙位的受击减免即按此值（机制见术语表「战斗」；具体结算算法不对外公开）。 |
+| city.defenseBonus | number | 城墙基准守城减伤（百分数，含城防科技和名城加成）。遭其他玩家掠夺或征服时，11 至 20 级城墙每级比基准额外少 0.5 个百分点，20 级及以上累计少 5 个百分点。战斗只对位于城墙位的守军应用城墙减伤。 |
 | city.marches | array | 本城进行中的行军（v12 新增）：status=marching 的出征与返程条目，按到达时间排序；到达结算后不在其中（结果见 march_completed 事件与推送）。 |
 | city.territory | array | 本城占领的野地（v12 新增）：{ x, y, terrain, level, resource, bonusRate 占领加成/小时, gatherRate 驻军采集/小时, garrison 驻军总数, clusterSize 连片块数（v23 新增，AISLG-59）, clusterBonusPercent 连片产量加成百分数（v23 新增：3–4 块 10 / ≥5 块 20，不足 3 块为 0）, reserve 野地储量（v61 新增，AISLG-165；档位与当前储量 / 上限 / 预计采空或回满时刻，本城占领的地块恒给出数值）, facility 这块地上的望楼（v97 新增，AISLG-232；{ kind（恒为 watchtower）, level 已建成等级 0..3, visionRadius 视野半径 1 级 6 / 2 级 8 / 3 级 10 格（丘陵上的野地各 +2：8 / 10 / 12，上限 12；level 为 0 时 0，AISLG-233）, building: { toLevel, finishAt } \| null 进行中的建造 / 升级 }，没盖为 null）}；production 已计入 bonusRate、gatherRate 与连片加成——连片按同地形 + 上下左右相邻计算，占领 / 失守后按最新领地自动重算。v61 起 gatherRate 受储量约束：储量空时驻军只按恢复速度（5%/h，v130 起）采集，采空不需要撤兵，留兵即按恢复速度小量采集。 |
 | plunderDaily | object | （v118，AISLG-270；v122 AISLG-275 起野地与 NPC 城共用；v133 AISLG-298 调整为两档）今日掠夺次数与下一次的收益倍数：{ count 今日已成功的掠夺次数（野地与 NPC 城合计）, lootPercent 下一次掠夺（野地或 NPC 城）的收益倍数（100 / 20）, resetAt 次数清零时刻（ISO 8601，东八区自然日；时间缩放时按缩放后的日长切分，与竞技场 / 武将每日次数同口径） }。规则：同一账号当天第 1~1000 次掠夺全额（100%）、超过 1000 次（第 1001 次起）只剩两成（20%）（只打折资源，战斗 / 伤亡 / 声望 / 连胜照旧）；野地掠夺与 NPC 城掠夺（普通 NPC 城，含名城的内城 / 城守阶段）**记同一个计数**，按当天第几次统一打折——只有**成功的掠夺**（打赢且目标不在 24 小时掠夺冷却内）计数，打输、冷却内收益为零的都不计数；NPC 城库存按打折后的装车量扣减（剩下的库存留在城里，后面的人还能抢）。截击、玩家城掠夺、黄巾营地 / 首领、名城外城、五方势力老巢、占领 NPC 城（occupy 拿库存）都不计数、不打折。跨游戏日自动回到 100%。 |
@@ -2943,7 +2943,7 @@
 
 `C→S` 请求-响应 · 需登录后发送
 
-把指定类型的建筑升到下一等级（v5 新增；每种建筑同城唯一，成长走升级）。**v87（AISLG-217）：书院 academy 与酒馆 tavern 只能在主城升级——cityId 指向分城时返回 BUILDING_MAIN_ONLY，不扣资源、不入队。** **v117（AISLG-269）：校场 parade_ground 升到的目标等级（含 toLevel 整链终点与队列里已排的校场升级）不能超过本城已建成的官府等级，超过返回新错误码 PARADE_ABOVE_GOVERNMENT（不扣资源、不入队；排队中的官府升级不算）。** 与 BUILD 共用建造队列：无在建时立即开工，有在建时入队（排队上限内），队满返回 QUEUE_FULL。该类型已在队列中（含首次建造进行中、等级仍为 0）返回 BUILDING_EXISTS（在队冲突先于未建成判定）；未建造且不在队列返回 BUILDING_NOT_BUILT；已达等级上限（普通 20 级，v31 AISLG-85 由 10 级开放到 20 级；v63 AISLG-167 占有对应名城时其主题建筑可到 25 级，见 city.levelMax；占位数值）返回 BUILDING_LEVEL_MAX。升级成本 = 建造成本 × 升级倍数，升级时长 = 建造时长 × 升级倍数（均为占位公式；全局时间缩放作用于该总时长，钳 1 秒）：第 L → L+1 级的倍数 1~9 级 = L（线性，即升到 10 级为止的前期成本与耗时不变），L ≥ 10 时 = 9 × 1.3^(L − 9)（10→11 ≈ ×11.7、14→15 ≈ ×33.4、19→20 ≈ ×124.1；10→20 合计约 499 倍基础成本），成本逐项四舍五入；CityView.costs 的 upgrade / upgradeSeconds 与 chain 都按此公式下发。城墙守城减伤前 10 级每级 +5%、11~20 级每级 +2%（20 级 70%）、21~25 级每级 +1%（v63，仅名城洛阳的主题城墙可达，25 级 75%），其他按等级线性增长的效果（人口 / 产金 / 占领上限 / 分城上限 / 仓库保护 / 校场 / 烽火台 / 驿站等）本期不改。完成后产量、人口上限或仓储上限按新等级计算。失败响应均附当前城池状态（**data 仅含 city，无 build 载荷**——客户端必须先判 ok 再取载荷；v22 起资源不足时另附 shortfall 缺口与 retryAfterSeconds，见下方错误说明）。**v22（AISLG-43）连续升级**：可选 `toLevel`（当前等级 +2 .. 该城该建筑的等级上限，普通 20、名城主题建筑 25）一次把该建筑升到目标等级——中间每一级合成**一条**队列条目：整链按各级公式价在发起时**一次性预扣**（快照即全额，取消排队条目按快照全额返还）、只占 **1 个**队列位、Worker 到达一级推进一级（build.level 为当前推进中的目标等级、build.toLevel 为整链终点），每级完成各发一条 build_completed 事件；响应另附 chain 数组给出每级 { level, cost, seconds }。边界口径：toLevel 超过该建筑等级上限返回 BUILDING_LEVEL_MAX；toLevel ≤ 当前 +1（含低于当前等级的取值）视同单级升级（等效于不带 toLevel，不报错）；发起时整链校验资源，**中间级不会出现资源不足**（资源不足整单回滚、不入队，不存在「只做到某一级」的部分完成）。
+把指定类型的建筑升到下一等级（v5 新增；每种建筑同城唯一，成长走升级）。**v87（AISLG-217）：书院 academy 与酒馆 tavern 只能在主城升级——cityId 指向分城时返回 BUILDING_MAIN_ONLY，不扣资源、不入队。** **v117（AISLG-269）：校场 parade_ground 升到的目标等级（含 toLevel 整链终点与队列里已排的校场升级）不能超过本城已建成的官府等级，超过返回新错误码 PARADE_ABOVE_GOVERNMENT（不扣资源、不入队；排队中的官府升级不算）。** 与 BUILD 共用建造队列：无在建时立即开工，有在建时入队（排队上限内），队满返回 QUEUE_FULL。该类型已在队列中（含首次建造进行中、等级仍为 0）返回 BUILDING_EXISTS（在队冲突先于未建成判定）；未建造且不在队列返回 BUILDING_NOT_BUILT；已达等级上限（普通 20 级，v31 AISLG-85 由 10 级开放到 20 级；v63 AISLG-167 占有对应名城时其主题建筑可到 25 级，见 city.levelMax；占位数值）返回 BUILDING_LEVEL_MAX。升级成本 = 建造成本 × 升级倍数，升级时长 = 建造时长 × 升级倍数（均为占位公式；全局时间缩放作用于该总时长，钳 1 秒）：第 L → L+1 级的倍数 1~9 级 = L（线性，即升到 10 级为止的前期成本与耗时不变），L ≥ 10 时 = 9 × 1.3^(L − 9)（10→11 ≈ ×11.7、14→15 ≈ ×33.4、19→20 ≈ ×124.1；10→20 合计约 499 倍基础成本），成本逐项四舍五入；CityView.costs 的 upgrade / upgradeSeconds 与 chain 都按此公式下发。城墙基准减伤前 10 级每级 +5 个百分点、11~20 级每级 +2（20 级为 70%）、21~25 级每级 +1（只限洛阳，25 级为 75%）；遭其他玩家掠夺或征服时，11~20 级每级改加 1.5 个百分点，20 级及以上累计比基准少 5 个百分点，其他按等级线性增长的效果（人口 / 产金 / 占领上限 / 分城上限 / 仓库保护 / 校场 / 烽火台 / 驿站等）本期不改。完成后产量、人口上限或仓储上限按新等级计算。失败响应均附当前城池状态（**data 仅含 city，无 build 载荷**——客户端必须先判 ok 再取载荷；v22 起资源不足时另附 shortfall 缺口与 retryAfterSeconds，见下方错误说明）。**v22（AISLG-43）连续升级**：可选 `toLevel`（当前等级 +2 .. 该城该建筑的等级上限，普通 20、名城主题建筑 25）一次把该建筑升到目标等级——中间每一级合成**一条**队列条目：整链按各级公式价在发起时**一次性预扣**（快照即全额，取消排队条目按快照全额返还）、只占 **1 个**队列位、Worker 到达一级推进一级（build.level 为当前推进中的目标等级、build.toLevel 为整链终点），每级完成各发一条 build_completed 事件；响应另附 chain 数组给出每级 { level, cost, seconds }。边界口径：toLevel 超过该建筑等级上限返回 BUILDING_LEVEL_MAX；toLevel ≤ 当前 +1（含低于当前等级的取值）视同单级升级（等效于不带 toLevel，不报错）；发起时整链校验资源，**中间级不会出现资源不足**（资源不足整单回滚、不入队，不存在「只做到某一级」的部分完成）。
 
 **请求字段**
 
@@ -5054,7 +5054,7 @@ Agent 连接上报自己的当前计划，供玩家的托管监控界面展示�
 
 `C→S` 请求-响应 · 需登录后发送
 
-从主城派 count 名斥候侦察目标地块：行军 purpose='scout'（按斥候行军速度 ×2 折算时长），到达后不战斗，产出情报快照（守军按兵种构成、城墙守城减伤、NPC 城池可掠夺库存、占领者）并落为 march_completed 事件（outcome='scouted'，detail.intel 为完整快照），名城（v24）的情报按侦察时刻的阶段给出：intel.famous = { name, stage }，intel.garrison / wallDefensePercent 即该阶段的守军（外围驻军 / 城守驻军）与城墙口径（外围阶段野战无城墙）。随后斥候原地返程。**情报详细度随侦察科技（v27，AISLG-77）**：intel.detail = 'rough'（侦察科技 Lv0–2）时 intel.garrison 全 0、只有 intel.garrisonTotal { min, max } 给总兵力约数（真实 ±20%）；'kinds'（Lv3–5）给兵种明细、各兵种数量为近似值（真实 ±20%，按坐标固定、重复侦察不变）；'exact'（Lv6+）精确（garrisonTotal 的 min = max）。historic 情报无 detail 字段视为 exact；城墙与库存不降级。情报同时存为该账号对该地块的最近快照：此后 GET_TILE 对 NPC 城池返回该快照（此前为 null）。重新侦察会覆盖快照。目标限制：任意非本账号城池的地块；v38（AISLG-122）起侦察其他玩家的城池会读到该城的实时驻军（city_army）与城墙减伤（城墙 + 守方城防科技），守方处于新手保护期时被拒（NEWBIE_PROTECTED，附 until / retryAfterSeconds；免战不拦侦察），你自己处于新手保护期时侦察其他玩家会立即破保（事件 newbie_protection_ended）。校验顺序：先校验请求参数（坐标须在世界内）与城内斥候兵力（不足返回 INSUFFICIENT_TROOPS），再判定目标（自己的城池返回 INVALID_PARAMS）——因此城内无斥候时侦察自己的城池返回的是 INSUFFICIENT_TROOPS 而非 INVALID_PARAMS。
+从主城派 count 名斥候侦察目标地块：行军 purpose='scout'（按斥候行军速度 ×2 折算时长），到达后不战斗，产出情报快照（守军按兵种构成、城墙守城减伤、NPC 城池可掠夺库存、占领者）并落为 march_completed 事件（outcome='scouted'，detail.intel 为完整快照），名城（v24）的情报按侦察时刻的阶段给出：intel.famous = { name, stage }，intel.garrison / wallDefensePercent 即该阶段的守军（外围驻军 / 城守驻军）与城墙口径（外围阶段野战无城墙）。随后斥候原地返程。**情报详细度随侦察科技（v27，AISLG-77）**：intel.detail = 'rough'（侦察科技 Lv0–2）时 intel.garrison 全 0、只有 intel.garrisonTotal { min, max } 给总兵力约数（真实 ±20%）；'kinds'（Lv3–5）给兵种明细、各兵种数量为近似值（真实 ±20%，按坐标固定、重复侦察不变）；'exact'（Lv6+）精确（garrisonTotal 的 min = max）。historic 情报无 detail 字段视为 exact；城墙与库存不降级。情报同时存为该账号对该地块的最近快照：此后 GET_TILE 对 NPC 城池返回该快照（此前为 null）。重新侦察会覆盖快照。目标限制：任意非本账号城池的地块；v38（AISLG-122）起侦察其他玩家的城池会读到该城的实时驻军（city_army）与玩家攻城适用的城墙减伤（含守方城防科技和名城加成，尚未扣冲车效果），守方处于新手保护期时被拒（NEWBIE_PROTECTED，附 until / retryAfterSeconds；免战不拦侦察），你自己处于新手保护期时侦察其他玩家会立即破保（事件 newbie_protection_ended）。校验顺序：先校验请求参数（坐标须在世界内）与城内斥候兵力（不足返回 INSUFFICIENT_TROOPS），再判定目标（自己的城池返回 INVALID_PARAMS）——因此城内无斥候时侦察自己的城池返回的是 INSUFFICIENT_TROOPS 而非 INVALID_PARAMS。
 
 **请求字段**
 
@@ -5379,7 +5379,7 @@ Agent 连接上报自己的当前计划，供玩家的托管监控界面展示�
 | reports[].rounds | number | 实际回合数。 |
 | reports[].endReason | 'defender_wiped' \| 'attacker_wiped' \| 'round_limit' \| 'no_contact' | 守方全灭 / 攻方全灭（含同回合同归于尽）/ 回合耗尽（攻方未能突破，v15 起幸存部队撤回出发城）/ 未接战（v28 截击扑空或目标消失，见 contact）。 |
 | reports[].attacker / reports[].defender | object | 双方汇总：{ name 展示名, troops 编成, losses 损失, survivors 幸存, damage 总输出, units 总单位数, totalHp 总血量, avgRange 平均射程（1 位小数，数量加权——会被大量近战稀释，不代表克制关系）, maxRange 编成单兵射程最大值, rangedUnits 远程单位数（射程 > 近战基准 10，当前即弓箭兵）, hero 武将（v36 新增，AISLG-114/115：{ name, lead, force, wit, atkPercent, defPercent }——攻方 = 随队武将、守方 = 城守（仅守城战 kind=city_raid），atkPercent/defPercent 为按部队规模折算后的实际生效加成；未配将 / 历史战报为 null）, wounded 伤兵 / captured 被俘（v85 新增，AISLG-212：玩家一方损失 × 20% 进伤兵营；被胜方抓走的部分只含基础七兵种；NPC 一方 wounded 为全 0；历史战报缺省视为 0）, captives 抓到的俘虏（v85 新增：胜方为玩家时才有，从败方损失抓 10% 进胜方城的俘虏营；平局 / NPC 胜为缺省 0）}。阵亡 = losses − wounded − captured；伤兵 / 俘虏的后续处置用 GET_STATE 的 city.wounded / captives + RESTORE_TROOPS。units/totalHp/avgRange 为 v21 新增、maxRange/rangedUnits 为 v23 新增（AISLG-49），hero 为 v36 新增，服务端按 troops 汇总下发，历史战报同样补齐；判断「对方有多少单位在远端输出、够多远」用 maxRange + rangedUnits，不要用 avgRange。 |
-| reports[].wallDefensePercent | number | 守方城墙守城减伤（百分数；非守城战斗为 0）。 |
+| reports[].wallDefensePercent | number | 开战时守方城墙减伤（应用玩家城掠夺／征服调整和城防科技、名城加成，尚未扣冲车效果；百分数，可含小数；野战为 0）。 |
 | reports[].lootPercent | number \| undefined | 本次掠夺的收益倍数（v118，AISLG-270；v122 AISLG-275 起野地与 NPC 城共用；v130 AISLG-298 调整为两档）：100 / 20，只有掠夺（野地掠夺与 NPC 城掠夺，含名城的内城 / 城守阶段）会低于 100——同一账号当天野地与 NPC 城合计第 1~1000 次全额、超过 1000 次（第 1001 次起）只剩两成，其余战斗与历史战报为缺省（视同 100）。只打折资源，战斗、伤亡、声望、连胜照旧。 |
 | reports[].wasted | object \| undefined | 因城池储量上限作废的资源（v118，AISLG-270）：{ gold, food, wood, stone, iron }，只有本次有资源装不下时才给出（缺省 = 没有作废）。入账城每种资源最多补到 storage 上限（金币 100 万 × 缩放），超出部分不进城但仍从目标扣走。城里快满时先花掉 / 运输分流再抢。 |
 | reports[].roundLog | array | 逐回合统计：{ round, attackerDamage, defenderDamage, attackerKilled, defenderKilled, towerDamage? }（推进回合伤害为 0；towerDamage 为该回合箭塔伤害，已含在 defenderDamage 内，v30）。v105（AISLG-246）起战损按兵力占比对称折算，逐回合统计保留引擎原值、合计可能大于最终 losses——总损失以 attacker / defender 的 losses 为准。 |
@@ -19790,19 +19790,22 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 }
 ```
 
-### op 160 · GET_TILES — 批量查询分散的地图地块（v137）
+### op 160 · GET_TILES — 批量查询分散的地图地块（v137 起，v140 详情逐点标记可见性）
 
 `C→S` 请求-响应 · 需登录后发送
 
-玩家和 Agent 可一次查 1～32 个坐标。返回 GET_WORLD_MAP 的地图摘要，不含 GET_TILE 专属详情。按首次出现去重，按输入顺序返回。迷雾下，未探索普通格省略，未探索黄巾营地只给地图允许的最小视图。已探索格沿用上次快照与侦察规则。全部不可见时返回空数组。按 x、y 匹配，勿按下标对应。
+默认返回 GET_WORLD_MAP 摘要，最多 32 个坐标。传 detail: true 时最多 16 个坐标，tiles 每项同 GET_TILE 的 tile，另有 visibility 按首次出现的去重顺序逐点返回，包括没有地块详情的坐标。status 为 visible（实时）、explored（已探索，目前无视野）或 hidden（不可见）。迷雾关闭时有地块的坐标为 visible。迷雾下，未探索普通格在 tiles 中省略，未探索黄巾营地仍在 tiles 中给最小视图，且 status 为 hidden。按 x、y 匹配 tiles 和 visibility。
 
-与 GET_WORLD_MAP 共用 rateLimit.op。每 8 个不同坐标扣一份地图额度，向上取整，包含不可见坐标。整批占一次账号总量。参数非法按一份地图和一次总量计，整批返回 INVALID_PARAMS。额度不足时优先返回 RATE_LIMITED，不扣任何额度。即使 remaining 非零也可能不足整批，按 data.retryAfterMs 等到足够多的额度释放。
+已探索格的占领者以 seenAt 对应的快照为准，seenAt 为 null 时没有地块快照。scoutedAt 是最近侦察时间，与探索快照各自独立；实时视野中的 NPC 驻防和库存也需要侦察。garrisonSource 说明 tiles[].garrison 的来源，unknown 时 0 是占位值；scout 时是历史侦察数据，粗略侦察应读 npc.garrisonTotal 的范围。已探索地块的 nativePower、gatherRate、plunderedAt 等动态字段仍可能是 0 或 null 占位，已探索或不可见时勿用它们推断当前战况。玩家城的地块驻军字段不代表城内守军。
+
+摘要与 GET_WORLD_MAP 共用 rateLimit.op，整批（1～32 个坐标）只扣一份地图额度，玩家与 Agent 相同，与去重后的点数、可见格数无关。详情与 GET_TILE 共用额度，按去重后的坐标数每个扣一份。两种模式均计入不可见坐标。每批只占一次账号总量。参数非法按对应模式一份额度和一次总量计，整批返回 INVALID_PARAMS。额度不足时优先返回 RATE_LIMITED，不扣任何额度：摘要只差一份时按 data.retryAfterMs 等最早一笔过期，详情可能需要等多笔。
 
 **请求字段**
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| positions | { x: number, y: number }[] | 必填。原始长度 1～32，x、y 均为 0～999 的整数。任意一点非法则整批失败。 |
+| detail | boolean | 可选。默认 false 返回摘要，true 返回单格详情。 |
+| positions | { x: number, y: number }[] | 必填。原始长度 1～32（详情 1～16），x、y 均为 0～999 的整数。任意一点非法则整批失败。 |
 
 **响应 data 字段**
 
@@ -19810,11 +19813,17 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 | --- | --- | --- |
 | size | number | 世界边长。 |
 | fogEnabled | boolean | 是否开启战争迷雾。 |
-| tiles | array | 可返回的地块。各字段同 GET_WORLD_MAP 的 tiles[]。 |
+| tiles | array | 可返回的地块。默认同 GET_WORLD_MAP 的 tiles[]。detail 为 true 时每项同 GET_TILE 的 data.tile，含 plunderedAt、nativePower、garrisonDetail、npc、wilderness 等，遵循同一视野与侦察规则。 |
+| visibility | array | 仅 detail: true 返回。每个去重后的请求坐标都有一项 { x, y, status, hasTile, seenAt, scoutedAt, garrisonSource }。 |
+| visibility[].status | 'visible' \| 'explored' \| 'hidden' | 实时、已探索但无当前视野、不可见（也用于没有可返回地块的坐标）。 |
+| visibility[].hasTile | boolean | 同一坐标是否有对应的 tiles 项。未探索的公开黄巾营地为 true，只给营地最小视图。 |
+| visibility[].seenAt | string \| null | 地块快照时间（ISO 8601）。实时或没保存地块快照时为 null。 |
+| visibility[].scoutedAt | string \| null | 该详情公开的最近一次侦察时间（ISO 8601）；无可返回侦察记录时为 null。 |
+| visibility[].garrisonSource | 'live' \| 'scout' \| 'unknown' | tiles[].garrison 的来源：实时野地驻军、NPC 城侦察快照、未知。unknown 时的 0 不能判为空地或空城。 |
 
 **可能错误**：`INVALID_PARAMS`、`RATE_LIMITED`（处置建议见第 4 节）
 
-**Agent 提示**：分散目标合并查，密集区域用 GET_WORLD_MAP。需要更多情报时再用 GET_TILE 或派兵侦察。
+**Agent 提示**：分散目标可合批，密集区域用 GET_WORLD_MAP。摘要 1～32 点只占 1 份地图额度。批量复核用 detail: true（按点数扣 GET_TILE），先读 visibility，再按 x、y 找 tiles。hidden、旧快照或 garrisonSource=unknown 都不能证明无主或无守军。NPC 的侦察时间由 scoutedAt 给出。
 
 **示例**
 
@@ -19865,6 +19874,101 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
         "level": 3,
         "owner": null,
         "garrison": 0
+      }
+    ]
+  }
+}
+```
+
+**详情逐点标记实时、已探索与不可见（tiles 仅展示部分字段）**
+
+请求：
+
+```json
+{
+  "op": 160,
+  "seq": 8,
+  "data": {
+    "detail": true,
+    "positions": [
+      {
+        "x": 12,
+        "y": 17
+      },
+      {
+        "x": 50,
+        "y": 30
+      },
+      {
+        "x": 812,
+        "y": 900
+      },
+      {
+        "x": 12,
+        "y": 17
+      }
+    ]
+  }
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 160,
+  "seq": 8,
+  "ok": true,
+  "data": {
+    "size": 1000,
+    "fogEnabled": true,
+    "tiles": [
+      {
+        "x": 12,
+        "y": 17,
+        "fog": "visible",
+        "kind": "wilderness",
+        "garrison": 0,
+        "seenAt": null,
+        "scoutedAt": null
+      },
+      {
+        "x": 50,
+        "y": 30,
+        "fog": "explored",
+        "kind": "npc_city",
+        "garrison": 42,
+        "seenAt": "2026-12-14T08:00:00.000Z",
+        "scoutedAt": "2026-12-14T07:00:00.000Z"
+      }
+    ],
+    "visibility": [
+      {
+        "x": 12,
+        "y": 17,
+        "status": "visible",
+        "hasTile": true,
+        "seenAt": null,
+        "scoutedAt": null,
+        "garrisonSource": "live"
+      },
+      {
+        "x": 50,
+        "y": 30,
+        "status": "explored",
+        "hasTile": true,
+        "seenAt": "2026-12-14T08:00:00.000Z",
+        "scoutedAt": "2026-12-14T07:00:00.000Z",
+        "garrisonSource": "scout"
+      },
+      {
+        "x": 812,
+        "y": 900,
+        "status": "hidden",
+        "hasTile": false,
+        "seenAt": null,
+        "scoutedAt": null,
+        "garrisonSource": "unknown"
       }
     ]
   }
@@ -23593,7 +23697,7 @@ LOGOUT 吊销本连接登录所用的令牌，服务端随即关闭连接（clos
 - 只加不改：已发布的协议号、字段与错误码只新增、不删除、不改变类型与语义。
 - 新增字段不视为破坏兼容：消费方应容忍请求与响应中出现文档未列出的字段。
 - 必须破坏语义时启用新的协议号承载新行为，旧协议号保留原语义直至正式公告下线。
-- 协议版本随对外协议内容的每次变化递增；当前为 137。
+- 协议版本随对外协议内容的每次变化递增；当前为 140。
 - Agent 可在启动时请求 `GET /agent-api.json`，比对 `version` 字段确认所用文档与所连服务一致；更省事的做法是每次 LOGIN 带 `docVersion`，看响应的 `protocolVersion` / `docNotice`（v32）。
 - 增量变更：`GET /agent-api/changes/{since}`（也接受 `?since=`）返回 `{ version, since, changes: [{ version, summary }] }`，列出 since 之后每个版本的一句话摘要；since 非法返回 HTTP 400。
 

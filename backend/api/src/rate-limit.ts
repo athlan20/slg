@@ -2,7 +2,6 @@
 // 同一账号的所有连接合并计数；Agent 与网页分开计。配额见 common/src/rate-limit-config.ts。
 
 import { Op } from '../../common/src/protocol';
-import { TILES_PER_MAP_UNIT } from '../../common/src/batch-tiles';
 import {
   RATE_LIMIT_IDLE_MS,
   RATE_LIMIT_QUOTAS,
@@ -14,6 +13,8 @@ import {
 
 export interface RateLimitDecision {
   allowed: boolean;
+  /** 实际计入单项额度的份数；拒绝或没有单项额度时为 0 */
+  opUnits: number;
   /** 被拒时：满足本次请求所需的等待时间（向上取整到 100ms） */
   retryAfterMs: number;
   /** 本次判定后的窗口快照；被拒时不扣减计数 */
@@ -76,13 +77,11 @@ function snapshot(
 
 export class RateLimiter {
   private buckets = new Map<string, Bucket>();
-  /** 本统计周期的被拒次数：key = accountId:role:op */
-  private rejects = new Map<string, number>();
 
   constructor(private readonly now: () => number = Date.now) {}
 
   /** 判断并（放行时）计数一次请求。被拒的请求不计入窗口 */
-  check(accountId: string, role: RateLimitRole, op: number, pointCount = 1): RateLimitDecision {
+  check(accountId: string, role: RateLimitRole, op: number, pointCount = 1, detail = false): RateLimitDecision {
     const now = this.now();
     const cutoff = now - RATE_LIMIT_WINDOW_MS;
     const key = `${accountId}:${role}`;
@@ -94,9 +93,10 @@ export class RateLimiter {
     bucket.lastSeen = now;
     const quota = RATE_LIMIT_QUOTAS[role];
     prune(bucket.total, cutoff);
-    // 批量查图和窗口共用同一队列。无效批次与普通无效请求一样计一份。
-    const keyOp = op === Op.GET_TILES ? Op.GET_WORLD_MAP : op;
-    const cost = op === Op.GET_TILES ? Math.max(1, Math.ceil(pointCount / TILES_PER_MAP_UNIT)) : 1;
+    // 摘要共用地图队列、整批只占一份（v139，1～32 点同价，玩家与 Agent 相同）；
+    // 详情共用单格队列、按去重坐标数逐格扣。无效批次与普通无效请求一样计一份。
+    const keyOp = op === Op.GET_TILES ? (detail ? Op.GET_TILE : Op.GET_WORLD_MAP) : op;
+    const cost = op === Op.GET_TILES && detail ? Math.max(1, pointCount) : 1;
     const opLimit = quota.perOp[keyOp];
     let opList: number[] | undefined;
     if (opLimit !== undefined) {
@@ -119,11 +119,10 @@ export class RateLimiter {
       retry = Math.max(retry, bucket.total[0] + RATE_LIMIT_WINDOW_MS - now);
     }
     if (retry > 0) {
-      const rk = `${accountId}:${role}:${op}`;
-      this.rejects.set(rk, (this.rejects.get(rk) ?? 0) + 1);
       const limitedBy = opExceeded && totalExceeded ? 'both' : opExceeded ? 'op' : 'total';
       return {
         allowed: false,
+        opUnits: 0,
         retryAfterMs: ceil100(retry),
         rateLimit: snapshot(bucket, quota, opLimit, opList, now, limitedBy),
       };
@@ -132,6 +131,7 @@ export class RateLimiter {
     for (let i = 0; i < cost; i++) opList?.push(now);
     return {
       allowed: true,
+      opUnits: opList ? cost : 0,
       retryAfterMs: 0,
       rateLimit: snapshot(bucket, quota, opLimit, opList, now),
     };
@@ -152,20 +152,6 @@ export class RateLimiter {
 
   size(): number {
     return this.buckets.size;
-  }
-
-  /** 取出被拒统计前 N 名（账号:角色:op=次数）并清零；没有被拒时返回 null */
-  drainRejects(top = 10): string | null {
-    if (this.rejects.size === 0) {
-      return null;
-    }
-    const text = [...this.rejects.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, top)
-      .map(([k, n]) => `${k}=${n}`)
-      .join(' ');
-    this.rejects = new Map();
-    return text;
   }
 
   /** 启动定时回收；timer unref，不阻止退出 */

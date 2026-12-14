@@ -1208,5 +1208,10 @@
  *   战报（攻方视角的 pvp_raid / pvp_conquest）新增 pvpMerit 与 pvpMeritCapped。换季战功清零。
  * v136（AISLG-304）：计数响应新增可选 rateLimit 额度快照，限速时附触限范围。
  * v137（AISLG-307）：GET_TILES（160）批量查地图，最多 32 个坐标，每 8 个不同点占 1 份地图额度。
+ * v138（AISLG-308）：GET_TILES 增加可选 detail，批量返回 GET_TILE 详情。
+ * v139（AISLG-309）：GET_TILES 摘要模式的额度计量从「每 8 个不同坐标一份」改为整批一份——无论 1～32 个
+ *   坐标（去重后），整批只占 1 份 GET_WORLD_MAP 共用额度，玩家与 Agent 相同；detail: true 仍按去重坐标数
+ *   逐格扣 GET_TILE 额度、每批上限 16 个坐标；每批总量、非法参数扣一份与限流拒绝零扣费的口径不变。
+ * v140（AISLG-310）：GET_TILES 详情模式新增逐点 visibility，区分实时、已探索与不可见，说明快照、侦察时间与驻军来源。
  */
-export const PROTOCOL_VERSION = 137;
+export const PROTOCOL_VERSION = 140;

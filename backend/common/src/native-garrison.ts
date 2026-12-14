@@ -80,10 +80,14 @@ export async function loadNativeGarrison(
     `SELECT remaining, now() AS now, updated_at FROM native_garrison_state WHERE x = $1 AND y = $2`,
     [tile.x, tile.y],
   );
-  if (res.rowCount === 0) {
-    return fullGarrisonOf(tile);
-  }
-  const row = res.rows[0] as { remaining: TroopCounts; now: Date; updated_at: Date };
+  return nativeGarrisonFromState(tile, res.rows[0] ?? null);
+}
+
+export function nativeGarrisonFromState(
+  tile: { x: number; y: number; level: number; wild_hero?: string | null },
+  row: { remaining: TroopCounts | null; now: Date; updated_at: Date } | null,
+): TroopCounts {
+  if (!row?.remaining) return fullGarrisonOf(tile);
   return currentNativeGarrison(tile.level, tile, { remaining: row.remaining, updatedAt: row.updated_at }, row.now, Boolean(tile.wild_hero));
 }
 
