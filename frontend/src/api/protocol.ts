@@ -5,7 +5,7 @@ import type { CityGuardView } from './protocol-hero';
 import type { CityStratagemView } from './protocol-stratagem';
 import { RESOURCE_KEYS } from './protocol-wire';
 
-export const PROTOCOL_VERSION = 141;
+export const PROTOCOL_VERSION = 142;
 
 /** v125（AISLG-289）：同账号有新的网页登录，本连接被服务端顶替关闭的 close code；收到后不要自动重连 */
 export const PLAYER_REPLACED_CLOSE_CODE = 4005;

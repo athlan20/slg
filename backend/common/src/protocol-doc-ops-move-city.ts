@@ -10,7 +10,7 @@ const ITEM_NAME_RANDOM = ITEM_DEFS.find((def) => def.id === 'city_order')?.name 
 const ITEM_NAME_POINTING = ITEM_DEFS.find((def) => def.id === 'city_order_adv')?.name ?? '高级迁城令';
 const LOCK_HOURS = MOVE_CITY_ATTACK_LOCK_MS / (60 * 60 * 1000);
 
-export const MOVE_CITY_PVE_RULE = `指定坐标迁城后，出发城有基准 ${LOCK_HOURS} 小时的限制（按全局时间缩放）。期间可按任务原有规则掠夺、占领、侦察无主普通野地和普通 NPC 城；运输、调兵、增援自有野地和召回照常。对其他玩家的城池和野地、截击、协防、战场入场，以及名城、势力城、势力老巢、活动中的黄巾营地或老巢、在野名将处所、未领取的遗迹仍受限。可见目标及与地图目标无关的限制返回 MOVE_CITY_ATTACK_LOCK，响应含 retryAfterSeconds 与 moveLockUntil（ISO 8601）。迷雾中对不在实时视野内的坐标发起掠夺、占领或侦察时（含已探索历史快照），目标相关拒绝隐藏在正常行军响应中，部队到达后安全返程。锁内放行的普通 PvE 行军在到达时复核目标，锁即使已到期，若目标已成其他玩家领地或受限特殊目标也安全返程，不攻击、掠夺、占领或产出侦察情报。`;
+export const MOVE_CITY_PVE_RULE = `指定坐标迁城后，出发城有基准 ${LOCK_HOURS} 小时的限制（按全局时间缩放）。期间可按任务原有规则掠夺、占领、侦察无主普通野地和普通 NPC 城，也可攻打和侦察未灭亡的五方势力老巢（不可占领，废墟仍返回 FACTION_LAIR_TARGET）。可截击地图上的 NPC 运粮商队和流寇，按移动目标的路线和时刻校验与结算，经过玩家地块、老巢或遗迹时不攻击地块、不领遗迹。玩家交易商队不可截击。运输、调兵、增援自有野地和召回照常。对其他玩家的城池和野地、协防、战场入场，以及名城、势力城、活动中的黄巾营地或老巢、在野名将处所、未领取的遗迹仍受限。可见目标及与地图目标无关的限制返回 MOVE_CITY_ATTACK_LOCK，响应含 retryAfterSeconds 与 moveLockUntil（ISO 8601）。迷雾中对不在实时视野内的坐标发起掠夺、占领或侦察时（含已探索历史快照），目标相关拒绝隐藏在正常行军响应中，部队到达后安全返程。锁内放行的地块任务在到达时复核目标，锁即使已到期，若目标已成其他玩家领地、受限特殊目标或已灭亡的老巢也安全返程，不攻击、掠夺、占领或产出侦察情报。`;
 
 /** GET_STATE 的迁城字段（接入 protocol-doc-ops.ts 的 REQUEST_GET_STATE.dataFields） */
 export const MOVE_CITY_STATE_FIELDS: FieldDoc[] = [
@@ -114,5 +114,5 @@ export const REQUEST_MOVE_CITY: RequestOpDoc = {
     },
   ],
   agentNote:
-    '先 GET_STATE 看 moveCity：reasons 为空且对应道具持有数 ≥ 1 才可迁。指定坐标前先 GET_WORLD_MAP 找空野地（迷雾开启时须是已探索或实时视野内的格，否则返回 MOVE_CITY_TILE_UNEXPLORED），再用 preview = true 预览（看 to、distance、attackLockSeconds），玩家确认后才带 confirm = true 执行。收到 INSUFFICIENT_ITEM 时先 GET_ITEMS，由玩家决定是否 BUY_ITEM。pointing 迁后仍可打普通 PvE 目标，受限行动按各城的 moveLockUntil 安排。',
+    '先 GET_STATE 看 moveCity：reasons 为空且对应道具持有数 ≥ 1 才可迁。指定坐标前先 GET_WORLD_MAP 找空野地（迷雾开启时须是已探索或实时视野内的格，否则返回 MOVE_CITY_TILE_UNEXPLORED），再用 preview = true 预览（看 to、distance、attackLockSeconds），玩家确认后才带 confirm = true 执行。收到 INSUFFICIENT_ITEM 时先 GET_ITEMS，由玩家决定是否 BUY_ITEM。pointing 迁后仍可打普通 PvE 目标和未灭亡的势力老巢，也可截击 NPC 运粮商队或流寇，受限行动按各城的 moveLockUntil 安排。',
 };

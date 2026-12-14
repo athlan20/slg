@@ -25,7 +25,7 @@ import { parseCargo } from '../../common/src/transport';
 import { loadMovingTarget, rowIndexAt, rowStepMs } from '../../common/src/moving-target-db';
 import { loadCampAt } from '../../common/src/yellow-turban-db';
 import { isAllyOfCity, pvpTargetDenial, wildernessDenial } from './march-target-guards';
-import { reachWindowOf, routeIndexOfCell } from '../../common/src/moving-target';
+import { isMovingKind, reachWindowOf, routeIndexOfCell } from '../../common/src/moving-target';
 import { canAssist, cannotAttack } from '../../common/src/alliance-db';
 import { assistLimitDenial } from '../../common/src/city-assist-db';
 import { factionLairAttackable, isFactionLairTarget } from '../../common/src/faction-db';
@@ -420,10 +420,13 @@ export async function resolveIntercept(
   dbNow: Date,
 ): Promise<MarchTargetVerdict> {
   const row = await loadMovingTarget(client, targetId);
-  if (!row || row.status !== 'active' || row.ends_at.getTime() <= dbNow.getTime()) {
+  if (!row || !isMovingKind(row.kind) || row.status !== 'active') {
     return { purpose: null, reason: 'MOVING_TARGET_GONE' };
   }
-  const index = rowIndexAt(row, dbNow.getTime()) ?? 0;
+  const index = rowIndexAt(row, dbNow.getTime());
+  if (index === null) {
+    return { purpose: null, reason: 'MOVING_TARGET_GONE' };
+  }
   if (routeIndexOfCell(row.route, x, y, index) < 0) {
     return { purpose: null, reason: 'INVALID_PARAMS' };
   }
