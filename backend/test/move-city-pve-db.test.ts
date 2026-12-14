@@ -4,6 +4,9 @@ import pg from 'pg';
 import { ensureSchema } from '../common/src/db';
 import { setFogEnabledCache } from '../common/src/fog-config';
 import { setFactionEnabledCache } from '../common/src/faction-config';
+import { FACTIONS } from '../common/src/faction';
+import { ensureFactions } from '../common/src/faction-db';
+import { ROUTE_STEPS, type MovingKind } from '../common/src/moving-target';
 import { EventType, Op, type MarchTask, type Resources } from '../common/src/protocol';
 import { setTimeScaleCache } from '../common/src/time-scale';
 import { npcSnapshot } from '../common/src/world';
@@ -13,6 +16,8 @@ import { runWithCity } from '../api/src/city-scope';
 import { handleMarch } from '../api/src/handlers-world';
 import { handleScout } from '../api/src/handlers-battle';
 import { handleEnterBattlefield } from '../api/src/handlers-battlefield-entry';
+import { handleMoveCity } from '../api/src/handlers-move-city';
+import { handleBuyMarketOrder, handleCreateMarketOrder } from '../api/src/handlers-market';
 import { detachCityFromOwner } from '../worker/src/city-detach';
 import { processDueMarches } from '../worker/src/world-tick';
 import { createTempDatabase, type TempDatabase } from './season-test-db';
@@ -22,10 +27,15 @@ type City = { accountId: string; cityId: string };
 type Frame = {
   ok: boolean;
   error?: { code: string };
-  data?: { march?: { id: string; purpose: string }; retryAfterSeconds?: number; moveLockUntil?: string };
+  data?: {
+    march?: { id: string; purpose: string; ambushAt: string | null };
+    order?: { id: string };
+    retryAfterSeconds?: number;
+    moveLockUntil?: string;
+  };
 };
 
-describe('指定坐标迁城后的 PvE（AISLG-314）', { skip: !dbUrl }, () => {
+describe('指定坐标迁城后的 PvE（AISLG-314 / AISLG-315）', { skip: !dbUrl }, () => {
   let db: TempDatabase;
   let pool: pg.Pool;
 
@@ -64,7 +74,12 @@ describe('指定坐标迁城后的 PvE（AISLG-314）', { skip: !dbUrl }, () => 
   }
 
   async function wilderness(x: number, y: number, owner?: City): Promise<void> {
-    await pool.query(`INSERT INTO world_tiles (x,y,terrain,kind,level,owner_city_id) VALUES ($1,$2,'plain','wilderness',1,$3)`, [x, y, owner?.cityId ?? null]);
+    await pool.query(
+      `INSERT INTO world_tiles (x,y,terrain,kind,level,owner_city_id) VALUES ($1,$2,'plain','wilderness',1,$3)
+       ON CONFLICT (x,y) DO UPDATE SET terrain = 'plain', kind = 'wilderness', level = 1,
+                                       owner_city_id = EXCLUDED.owner_city_id, npc = NULL`,
+      [x, y, owner?.cityId ?? null],
+    );
   }
 
   async function perform(city: City, handler: (ctx: HandlerContext, conn: ConnInfo) => Promise<void>): Promise<Frame> {
@@ -134,14 +149,12 @@ describe('指定坐标迁城后的 PvE（AISLG-314）', { skip: !dbUrl }, () => 
     assert.equal((await march(from, 101, 100)).error?.code, 'PLUNDER_COOLDOWN');
   });
 
-  test('有效迁城锁拦住玩家城、野地、截击、协防、战场入场和可见特殊目标', async () => {
+  test('有效迁城锁拦住玩家城、野地、协防、战场入场和可见特殊目标', async () => {
     const from = await makeCity(200, 200, undefined, true);
     const other = await makeCity(202, 200);
     await wilderness(201, 200, other);
-    await wilderness(203, 200);
     await wilderness(204, 200);
     await wilderness(205, 200);
-    await pool.query(`UPDATE world_tiles SET faction_lair = 'liangzhou' WHERE x = 203 AND y = 200`);
     await pool.query(
       `INSERT INTO world_tiles (x,y,terrain,kind,level,npc) VALUES (206,200,'plain','npc_city',1,$1),(207,200,'plain','npc_city',1,$2)`,
       [{ ...npcSnapshot(1), famous: { name: '洛阳' } }, { ...npcSnapshot(1), faction: 'liangzhou' }],
@@ -151,7 +164,7 @@ describe('指定坐标迁城后的 PvE（AISLG-314）', { skip: !dbUrl }, () => 
     await pool.query(`INSERT INTO yt_camps (event_id,x,y,tier) VALUES ($1,204,200,'boss')`, [ev.rows[0].id]);
     setFactionEnabledCache(true);
     try {
-      for (const x of [201, 202, 203, 204, 205, 206, 207]) {
+      for (const x of [201, 202, 204, 205, 206, 207]) {
         const attack = await march(from, x, 200);
         assert.equal(attack.error?.code, 'MOVE_CITY_ATTACK_LOCK', `MARCH x=${x}`);
         assert.ok((attack.data?.retryAfterSeconds ?? 0) > 43000);
@@ -160,7 +173,6 @@ describe('指定坐标迁城后的 PvE（AISLG-314）', { skip: !dbUrl }, () => 
       }
       assert.equal((await march(from, 201, 200, 'occupy')).error?.code, 'MOVE_CITY_ATTACK_LOCK');
       assert.equal((await march(from, 202, 200, 'assist')).error?.code, 'MOVE_CITY_ATTACK_LOCK');
-      assert.equal((await march(from, 210, 200, 'plunder', 1, null, '00000000-0000-0000-0000-000000000001')).error?.code, 'MOVE_CITY_ATTACK_LOCK');
       const battlefield = await pool.query(
         `INSERT INTO battlefield_events (signup_start,start_at,end_at)
          VALUES (now(),now() + interval '1 hour',now() + interval '2 hours') RETURNING id`,
@@ -176,6 +188,166 @@ describe('指定坐标迁城后的 PvE（AISLG-314）', { skip: !dbUrl }, () => 
       setFactionEnabledCache(null);
       await pool.query(`DELETE FROM yt_events WHERE id = $1`, [ev.rows[0].id]);
     }
+  });
+
+  async function seedFactionLairs(): Promise<void> {
+    const client = await pool.connect();
+    try {
+      await ensureFactions(client);
+    } finally {
+      client.release();
+    }
+  }
+
+  test('五方老巢可在锁内攻打和侦察，占领与废墟仍拒绝，老巢在途中灭亡则原路返回', async () => {
+    setFactionEnabledCache(true);
+    try {
+      await seedFactionLairs();
+      for (const { key, lair: { x, y } } of FACTIONS) {
+        const from = await makeCity(x - 6, y, undefined, true);
+        const attack = marchOf(await march(from, x, y));
+        const intel = marchOf(await scout(from, x, y));
+        assert.equal((await march(from, x, y, 'occupy')).error?.code, 'FACTION_LAIR_TARGET');
+        await arrive([attack.id, intel.id]);
+        const battle = await result(attack.id);
+        const scoutResult = await result(intel.id);
+        assert.match(battle.outcome, /^lair_(won|lost)$/);
+        assert.equal(battle.faction.key, key);
+        assert.equal(scoutResult.outcome, 'scouted');
+        assert.ok(scoutResult.intel.garrisonTotal.max > 0);
+        assert.equal((await pool.query(`SELECT kind FROM battle_reports WHERE id = $1`, [battle.reportId])).rows[0].kind, 'faction_lair');
+      }
+
+      const from = await makeCity(901, 920, undefined, true);
+      const attack = marchOf(await march(from, 920, 920));
+      const intel = marchOf(await scout(from, 920, 920));
+      await pool.query(`UPDATE faction_lairs SET destroyed_at = now(), camps_remaining = 0 WHERE key = 'shanyue'`);
+      await arrive([attack.id, intel.id]);
+      assert.equal((await result(attack.id)).outcome, 'aborted');
+      assert.equal((await result(intel.id)).outcome, 'aborted');
+      assert.equal((await march(from, 920, 920)).error?.code, 'FACTION_LAIR_TARGET');
+      assert.equal((await scout(from, 920, 920)).error?.code, 'FACTION_LAIR_TARGET');
+    } finally {
+      setFactionEnabledCache(null);
+    }
+  });
+
+  async function movingTarget(kind: MovingKind, status = 'active'): Promise<string> {
+    const route = Array.from({ length: ROUTE_STEPS }, (_, i) => [490 + i, 500]);
+    const { rows } = await pool.query(
+      `INSERT INTO moving_targets (kind, level, status, route, started_at, ends_at, garrison, stock)
+       VALUES ($1, 1, $2, $3, now() - interval '5 minutes', now() + interval '67 minutes', '{"militia":5}', '{"food":100}') RETURNING id`,
+      [kind, status, JSON.stringify(route)],
+    );
+    return rows[0].id;
+  }
+
+  async function arriveIntercept(id: string, targetId: string, lateBySeconds = 0): Promise<void> {
+    // 将行军和移动目标的时刻表等量前移，保留发起时计算的接战位置。
+    await pool.query(
+      `UPDATE moving_targets t SET started_at = t.started_at - (m.arrive_at - now() + make_interval(secs => $3)),
+                                   ends_at = t.ends_at - (m.arrive_at - now() + make_interval(secs => $3))
+       FROM marches m WHERE m.id = $1 AND t.id = $2`,
+      [id, targetId, 2 + lateBySeconds],
+    );
+    await arrive([id]);
+  }
+
+  test('高迁后可截击运粮商队和流寇，只结算移动目标，按路线与时刻拒绝无效目标', async () => {
+    const from = await makeCity(470, 500);
+    const other = await makeCity(509, 500);
+    await wilderness(494, 500);
+    await wilderness(498, 500, other);
+    await wilderness(502, 500);
+    await pool.query(`INSERT INTO user_items (account_id, item_id, count) VALUES ($1, 'city_order_adv', 1)`, [from.accountId]);
+    setFactionEnabledCache(true);
+    try {
+      await seedFactionLairs();
+      const lairBefore = (await pool.query(`SELECT last_battle_at FROM faction_lairs WHERE key = 'heishan'`)).rows[0].last_battle_at;
+      const moved = await perform(from, (ctx, conn) => handleMoveCity(ctx, conn, Op.MOVE_CITY, 1, {
+        cityId: from.cityId, mode: 'pointing', x: 494, y: 500, confirm: true,
+      }));
+      assert.equal(moved.ok, true, JSON.stringify(moved));
+      assert.ok(moved.data?.moveLockUntil);
+      setFogEnabledCache(true);
+      await pool.query(`INSERT INTO fog_relics (x,y,tier,kind) VALUES (502,500,'common','ruin')`);
+      const expired = await movingTarget('caravan', 'expired');
+      const future = await movingTarget('caravan');
+      await pool.query(`UPDATE moving_targets SET started_at = now() + interval '1 minute' WHERE id = $1`, [future]);
+      for (const id of [expired, future, '00000000-0000-0000-0000-000000000001']) {
+        assert.equal((await march(from, 498, 500, 'plunder', 1, null, id)).error?.code, 'MOVING_TARGET_GONE');
+      }
+
+      for (const [kind, x] of [['caravan', 498], ['bandit', 500], ['caravan', 502]] as const) {
+        const target = await movingTarget(kind);
+        assert.equal((await march(from, 490, 500, 'plunder', 1, null, target)).error?.code, 'INVALID_PARAMS', '目标已走过');
+        assert.equal((await march(from, x, 501, 'plunder', 1, null, target)).error?.code, 'INVALID_PARAMS', '坐标偏离路线');
+        const intercept = marchOf(await march(from, x, 500, 'plunder', 750, null, target));
+        assert.equal(intercept.purpose, 'intercept');
+        assert.ok(intercept.ambushAt, '按时刻表提前到达时原地埋伏');
+        await arriveIntercept(intercept.id, target);
+        const outcome = await result(intercept.id);
+        assert.equal(outcome.outcome, 'intercepted');
+        assert.equal(outcome.targetId, target);
+        assert.equal((await pool.query(`SELECT defeated_by FROM moving_targets WHERE id = $1`, [target])).rows[0].defeated_by, from.accountId);
+      }
+
+      for (const [contact, late] of [['gone', 0], ['missed', 600]] as const) {
+        const target = await movingTarget('caravan');
+        const intercept = marchOf(await march(from, 500, 500, 'plunder', 750, null, target));
+        if (contact === 'gone') {
+          await pool.query(`UPDATE moving_targets SET status = 'defeated' WHERE id = $1`, [target]);
+        }
+        await arriveIntercept(intercept.id, target, late);
+        const outcome = await result(intercept.id);
+        assert.equal(outcome.outcome, 'intercept_' + contact);
+        assert.ok(outcome.returning);
+      }
+
+      const { rows } = await pool.query(
+        `SELECT (SELECT owner_city_id FROM world_tiles WHERE x = 498 AND y = 500) AS owner,
+                (SELECT last_battle_at FROM faction_lairs WHERE key = 'heishan') AS lair_battle,
+                (SELECT claimed_by FROM fog_relics WHERE x = 502 AND y = 500) AS relic,
+                ARRAY(SELECT kind FROM battle_reports WHERE account_id = $1 ORDER BY id) AS reports`,
+        [from.accountId],
+      );
+      assert.deepEqual(rows[0], { owner: other.cityId, lair_battle: lairBefore, relic: null, reports: Array(5).fill('intercept') });
+    } finally {
+      setFactionEnabledCache(null);
+      setFogEnabledCache(null);
+    }
+  });
+
+  test('锁内不能截击交易所生成的玩家商队，成交双方照常交割', async () => {
+    const seller = await makeCity(700, 700);
+    const buyer = await makeCity(720, 700, undefined, true);
+    const order = await perform(seller, (ctx, conn) => handleCreateMarketOrder(ctx, conn, Op.CREATE_MARKET_ORDER, 1, {
+      sellResource: 'wood', buyResource: 'gold', amount: 1000, unitPrice: 0.4,
+    }));
+    assert.equal(order.ok, true, JSON.stringify(order));
+    assert.ok(order.data?.order);
+    const orderId = order.data.order.id;
+    const trade = await perform(buyer, (ctx, conn) => handleBuyMarketOrder(ctx, conn, Op.BUY_MARKET_ORDER, 1, { orderId, quantity: 1000 }));
+    assert.equal(trade.ok, true, JSON.stringify(trade));
+    const { rows } = await pool.query(
+      `SELECT m.id, m.x, m.y, m.purpose FROM market_trades t JOIN marches m ON m.id IN (t.goods_march_id, t.payment_march_id)
+       WHERE t.order_id = $1`, [orderId],
+    );
+    assert.equal(rows.length, 2);
+    for (const { id, x, y, purpose } of rows) {
+      assert.equal(purpose, 'caravan');
+      assert.equal((await march(buyer, x, y, 'plunder', 1, null, id)).error?.code, 'MOVING_TARGET_GONE');
+    }
+    const balances = async () => (await pool.query(
+      `SELECT (SELECT gold::int FROM cities WHERE id = $1) AS seller_gold,
+              (SELECT wood::int FROM cities WHERE id = $2) AS buyer_wood`,
+      [seller.cityId, buyer.cityId],
+    )).rows[0];
+    const before = await balances();
+    const ids = rows.map(({ id }) => id);
+    await arrive(ids);
+    assert.equal((await pool.query(`SELECT id FROM marches WHERE id = ANY($1) AND status = 'completed'`, [ids])).rowCount, 2);
+    assert.deepEqual(await balances(), { seller_gold: before.seller_gold + 380, buyer_wood: before.buyer_wood + 950 });
   });
 
   test('未知格与已探索的历史格不泄漏当前目标，普通 PvE 的盲派仍可正常结算', async () => {

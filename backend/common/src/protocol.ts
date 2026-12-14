@@ -810,7 +810,7 @@ export const ErrorCode = {
   MOVE_CITY_TOO_CLOSE: 'MOVE_CITY_TOO_CLOSE',
   /** 迁城：随机选址时世界已无可用空野地（v91） */
   MOVE_CITY_NO_SPACE: 'MOVE_CITY_NO_SPACE',
-  /** 指定坐标迁城后，玩家目标、特殊目标及截击 / 协防 / 战场入场受限（v141；附 retryAfterSeconds、moveLockUntil） */
+  /** 指定坐标迁城后，玩家目标、受限特殊目标及协防 / 战场入场受限（v142；附 retryAfterSeconds、moveLockUntil） */
   MOVE_CITY_ATTACK_LOCK: 'MOVE_CITY_ATTACK_LOCK',
   /** v92（AISLG-224）：查询未探索的地块（迷雾未开放该格；GET_TILE 用） */
   TILE_UNEXPLORED: 'TILE_UNEXPLORED',

@@ -90,7 +90,7 @@ export async function resolveInterceptArrival(
   const target = march.target_id ? await loadMovingTarget(client, march.target_id, true) : null;
   const arriveMs = march.arrive_at.getTime();
   const label = target && isMovingKind(target.kind) ? MOVING_KIND_INFO[target.kind].label : '移动目标';
-  const index = target ? rowIndexAt(target, arriveMs) : null;
+  const index = target && isMovingKind(target.kind) ? rowIndexAt(target, arriveMs) : null;
 
   // 目标消失：不存在 / 已被击败 / 到达时已过时
   if (!target || index === null) {

@@ -392,7 +392,7 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     action: '先升级本城的官府（UPGRADE kind=government），等它建成后再升校场；不想等就把校场目标等级降到当前官府等级，或就让校场停在这个等级（在外部队上限此时由官府等级决定）。',
   },
   MOVING_TARGET_GONE: {
-    desc: '截击（MARCH 带 targetId，v28，AISLG-78）发起时目标不存在、已被击败或已过时消失。注意：发起后到达时目标才消失不报错，而是记「目标消失」战报、部队返程。',
+    desc: '截击（MARCH 带 targetId）发起时，没有对应的在途 NPC 运粮商队或流寇。目标可能尚未出发、已被击败或已过时消失。发起后到达时目标才消失会记「目标消失」战报，部队返程。',
     action: '用 GET_MOVING_TARGETS 重新取目标列表，挑还存在的目标再发起。',
   },
   TAVERN_NOT_BUILT: {
@@ -1032,8 +1032,8 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     action: '先探索目标区域（派斥候或部队去那里），或改用随机迁城令。',
   },
   MOVE_CITY_ATTACK_LOCK: {
-    desc: '（v141，AISLG-314）出发城仍处于指定坐标迁城限制期（基准 12 小时，按时间缩放），无法攻击或侦察其他玩家和受限特殊目标，也不能截击、协防或进入战场。响应附 retryAfterSeconds 与 moveLockUntil（ISO 8601）。',
-    action: '按 retryAfterSeconds 或 moveLockUntil 安排受限行动；期间可按原有任务规则掠夺、占领或侦察无主普通野地和普通 NPC 城，也可运输、调兵、增援自有野地与召回。',
+    desc: '（v142，AISLG-315）出发城仍处于指定坐标迁城限制期（基准 12 小时，按时间缩放），无法攻击或侦察其他玩家和受限特殊目标，也不能协防或进入战场。响应附 retryAfterSeconds 与 moveLockUntil（ISO 8601）。',
+    action: '按 retryAfterSeconds 或 moveLockUntil 安排受限行动；期间可按原有任务规则掠夺、占领或侦察无主普通野地和普通 NPC 城，也可攻击或侦察未灭亡的势力老巢、截击 NPC 运粮商队和流寇。运输、调兵、增援自有野地与召回照常。',
   },
   FACILITY_TILE_INVALID: {
     desc: '（v97，AISLG-232）目标格不是本账号占领的野地：城池格、NPC 城池、无主野地、别人占领的野地都算。不扣任何资源。',
