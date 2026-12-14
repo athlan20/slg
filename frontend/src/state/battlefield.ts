@@ -1,6 +1,7 @@
 // 剧本战场会话切片（v75，AISLG-198；v80 赤壁火攻 / 连锁）：拉取战场状态、报名、入场、拆队、行军 / 攻打、商店兑换、据点技能。
 // 推送只带事件摘要，收到后一律重拉权威状态；页面打开期间每分钟兜底重拉一次。
 
+import { moveCityErrorText } from '../api/moveCityText';
 import { useCallback, useEffect, useState } from 'react';
 import type { ApiClient } from '../api/client';
 import {
@@ -34,7 +35,10 @@ export interface BattlefieldSession {
 }
 
 /** 战场错误文案：优先按错误码取本地化文案，没有对应码时回退服务端文案 */
-export function battlefieldErrorText(code: string | undefined, message: string | undefined): string {
+export function battlefieldErrorText(code: string | undefined, message: string | undefined, data?: Record<string, unknown>): string {
+  if (code === 'MOVE_CITY_ATTACK_LOCK') {
+    return moveCityErrorText(code, message, data);
+  }
   const { BATTLEFIELD_COPY } = getCopy();
   const errors = BATTLEFIELD_COPY.errors as Record<string, string>;
   if (code && code in errors) {
@@ -87,7 +91,7 @@ export function useBattlefieldSession(deps: {
       try {
         const res = await client.request(op, data);
         if (!res.ok) {
-          setError(battlefieldErrorText(res.error?.code, res.error?.message));
+          setError(battlefieldErrorText(res.error?.code, res.error?.message, res.data));
           return false;
         }
         if (op === Op.GET_BATTLEFIELD) {

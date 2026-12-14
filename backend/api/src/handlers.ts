@@ -38,12 +38,12 @@ import { handleGetStratagems, handleCastStratagem } from './handlers-stratagem';
 import { handleCancelDefenseCraft, handleCraftDefense } from './handlers-defense';
 import { handleDismissAssist } from './handlers-assist';
 import {
-  handleEnterBattlefield,
   handleGetBattlefield,
   handleMarchBattlefieldSquad,
   handleSignupBattlefield,
   handleSplitBattlefieldSquad,
 } from './handlers-battlefield';
+import { handleEnterBattlefield } from './handlers-battlefield-entry';
 import { handleBuyBattlefieldItem } from './handlers-battlefield-shop';
 import { handleChainBattlefieldStronghold, handleFireBattlefieldStronghold } from './handlers-battlefield-skill';
 import { handleClaimNobilitySalary, handleGetNobility } from './handlers-nobility';

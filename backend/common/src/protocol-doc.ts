@@ -1032,8 +1032,8 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     action: '先探索目标区域（派斥候或部队去那里），或改用随机迁城令。',
   },
   MOVE_CITY_ATTACK_LOCK: {
-    desc: '（v91，AISLG-220）指定坐标迁城后 12 小时内，这座城的掠夺 / 占领 / 侦察 / 派协防（以及其他攻击类出征）被拒；响应附 retryAfterSeconds。运输、调兵、增援自己名下野地与召回不受限。',
-    action: '等待 retryAfterSeconds 之后再出征打别人；期间可以正常运输、调兵与增援。',
+    desc: '（v141，AISLG-314）出发城仍处于指定坐标迁城限制期（基准 12 小时，按时间缩放），无法攻击或侦察其他玩家和受限特殊目标，也不能截击、协防或进入战场。响应附 retryAfterSeconds 与 moveLockUntil（ISO 8601）。',
+    action: '按 retryAfterSeconds 或 moveLockUntil 安排受限行动；期间可按原有任务规则掠夺、占领或侦察无主普通野地和普通 NPC 城，也可运输、调兵、增援自有野地与召回。',
   },
   FACILITY_TILE_INVALID: {
     desc: '（v97，AISLG-232）目标格不是本账号占领的野地：城池格、NPC 城池、无主野地、别人占领的野地都算。不扣任何资源。',

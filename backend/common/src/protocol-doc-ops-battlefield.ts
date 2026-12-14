@@ -235,12 +235,12 @@ export const REQUEST_ENTER_BATTLEFIELD: RequestOpDoc = {
   preAuth: false,
   summary:
     `报名后、开战前，从主城带一支部队进入战场：按人口计最多 ${BATTLEFIELD_ENTRY_POPULATION}（铁骑兵 3、辎重车 6……），部队从主城驻军扣除，战场结束后幸存部队回到主城。` +
-    '每人每场只能入场一次，开战后不能追加兵力。入场后队伍出现在自己大营旁，可用 SPLIT_BATTLEFIELD_SQUAD 拆成最多 3 队。',
+    '每人每场只能入场一次，开战后不能追加兵力。入场后队伍出现在自己大营旁，可用 SPLIT_BATTLEFIELD_SQUAD 拆成最多 3 队。主城处于指定坐标迁城限制期时，入场返回 MOVE_CITY_ATTACK_LOCK（附 retryAfterSeconds、moveLockUntil）。',
   requestFields: [
     { name: 'troops', type: 'object', desc: `必填。按兵种数量（非负整数，至少 1 个单位）：{ militia, swordsman, archer, cavalry, ... }，键集同 MARCH.troops；按人口合计 ≤ ${BATTLEFIELD_ENTRY_POPULATION}。` },
   ],
   dataFields: STATE_DATA_FIELDS,
-  errors: ['INVALID_PARAMS', 'BATTLEFIELD_NOT_JOINED', 'BATTLEFIELD_ENTRY_CLOSED', 'BATTLEFIELD_ALREADY_ENTERED', 'BATTLEFIELD_POPULATION_LIMIT', 'INSUFFICIENT_TROOPS'],
+  errors: ['INVALID_PARAMS', 'BATTLEFIELD_NOT_JOINED', 'BATTLEFIELD_ENTRY_CLOSED', 'BATTLEFIELD_ALREADY_ENTERED', 'BATTLEFIELD_POPULATION_LIMIT', 'INSUFFICIENT_TROOPS', 'MOVE_CITY_ATTACK_LOCK'],
   examples: [
     {
       caption: '带 700 单位入场',

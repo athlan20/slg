@@ -151,6 +151,7 @@ export const PROTOCOL_CHANGELOG: readonly ProtocolChange[] = [
   { version: 138, summary: 'GET_TILES（op 160，AISLG-308）新增可选 detail，true 时最多 16 个坐标，每个返回项同 GET_TILE 的 tile，每个不同坐标占一份 GET_TILE 额度。默认仍返回地图摘要。' },
   { version: 139, summary: 'GET_TILES（op 160，AISLG-309）摘要额度改为整批一份：1～32 个坐标（去重后）都只占 1 份 GET_WORLD_MAP 共用额度，玩家与 Agent 相同，不再是每 8 个不同坐标一份；detail: true 仍按去重坐标数扣 GET_TILE、每批上限 16 个坐标；总量每批一次、非法参数扣一份、限流拒绝零扣费的口径不变。' },
   { version: 140, summary: 'GET_TILES（op 160，AISLG-310）详情模式新增 visibility：按去重后的请求顺序逐点标记实时、已探索与不可见，并提供探索快照时间、侦察时间与驻军来源。原 tiles、单格查询、摘要与额度口径保持兼容。' },
+  { version: 141, summary: '指定坐标迁城限制（AISLG-314）：出发城在基准 12 小时内可掠夺、占领或侦察无主普通野地与普通 NPC 城；玩家目标、特殊目标、截击、协防和战场入场仍受限。MOVE_CITY_ATTACK_LOCK 附 retryAfterSeconds 和 moveLockUntil。迷雾下隐藏不可实时看见的坐标相关拒绝；锁内 PvE 行军到达时仍复核，目标易主或变为受限目标则原路返回。' },
 ];
 
 /** 增量变更的 HTTP 路径（与 /agent-api.md 同域名；since 为调用方手上文档的版本号） */

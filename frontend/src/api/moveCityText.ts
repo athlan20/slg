@@ -1,10 +1,11 @@
 // 城池迁移的错误码 → 提示与事件流文字（v91，AISLG-220）。文案取 MOVE_CITY_COPY（按界面语言）。
 
 import type { EventView, ErrorCode } from './protocol';
+import { formatDurationText } from './format';
 import { getCopy } from '../i18n/bundle';
 
 /** 迁城协议的错误码 → 提示；未知码回退到服务端 message */
-export function moveCityErrorText(code: ErrorCode | undefined, message: string | undefined): string {
+export function moveCityErrorText(code: ErrorCode | undefined, message: string | undefined, data?: Record<string, unknown>): string {
   const { MOVE_CITY_COPY } = getCopy();
   const { errors } = MOVE_CITY_COPY;
   switch (code) {
@@ -16,10 +17,16 @@ export function moveCityErrorText(code: ErrorCode | undefined, message: string |
     case 'MOVE_CITY_TILE_TAKEN':
     case 'MOVE_CITY_TOO_CLOSE':
     case 'MOVE_CITY_NO_SPACE':
-    case 'MOVE_CITY_ATTACK_LOCK':
     case 'INSUFFICIENT_ITEM':
     case 'INVALID_PARAMS':
       return errors[code];
+    case 'MOVE_CITY_ATTACK_LOCK': {
+      const seconds = data?.retryAfterSeconds;
+      const remaining = typeof seconds === 'number' && seconds > 0
+        ? MOVE_CITY_COPY.lockRemaining(formatDurationText(seconds))
+        : '';
+      return errors.MOVE_CITY_ATTACK_LOCK + remaining;
+    }
     default:
       return message || errors.fallback;
   }

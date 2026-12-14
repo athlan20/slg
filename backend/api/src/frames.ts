@@ -229,7 +229,7 @@ export const ERROR_MESSAGES: Record<ErrorCodeType, string> = {
   MOVE_CITY_TILE_TAKEN: '目标地块刚被占用，请重新选择',
   MOVE_CITY_TOO_CLOSE: '离其他玩家城池太近（需至少间隔 3 格）',
   MOVE_CITY_NO_SPACE: '世界中已没有可迁入的空野地',
-  MOVE_CITY_ATTACK_LOCK: '迁城后 12 小时内这座城不能出征打别人',
+  MOVE_CITY_ATTACK_LOCK: '这座城仍在指定坐标迁城限制期，当前行动受限。可出征或侦察无主普通野地和普通 NPC 城',
   ANNOUNCEMENT_NOT_FOUND: '公告不存在、已撤回或尚未生效',
   MAINTENANCE: '服务器正在换季维护，请稍后再试',
   // AGENT_TOKEN_LIMIT（v43 多令牌上限）已随 v46 移除

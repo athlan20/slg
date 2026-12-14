@@ -13,6 +13,7 @@ import {
   type ErrorCode,
   type Resources,
 } from './protocol';
+import { moveCityErrorText } from './moveCityText';
 import { getCopy } from '../i18n/bundle';
 import { formatClock, formatDurationText } from './format';
 
@@ -299,6 +300,8 @@ export function marchErrorText(
 ): string {
   const { COPY, CITY_COPY, DEFENSE_COPY, HERO_COPY, EXTRA_STATE } = getCopy();
   switch (code) {
+    case 'MOVE_CITY_ATTACK_LOCK':
+      return moveCityErrorText(code, message, data);
     case 'TARGET_NOT_ATTACKABLE':
       return COPY.errors.world.targetNotAttackable;
     case 'INSUFFICIENT_TROOPS':

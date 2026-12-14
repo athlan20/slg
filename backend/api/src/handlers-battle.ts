@@ -9,15 +9,13 @@
 // - GET_BATTLE_REPORTS 按账号倒序分页（beforeId 游标）。
 
 import type pg from 'pg';
-import { moveAttackLockRetry } from '../../common/src/move-city-db';
+import { isMoveLockOwnTile, isMoveLockPveTarget, loadMoveAttackLock } from '../../common/src/move-city-db';
 import { marchingPercent } from '../../common/src/tech';
 import { Op, EventType, type InitiatorRole } from '../../common/src/protocol';
 import { insertEvent } from '../../common/src/events';
 import { recordMarchExploration } from '../../common/src/fog-record';
-import { ensureFogState } from '../../common/src/fog-db';
-import { getFogEnabled } from '../../common/src/fog-config';
 import type { ErrorCode } from '../../common/src/protocol';
-import { isUnknownTarget } from './fog-march';
+import { cellVisibility } from './fog-march';
 import { walkedFractionOf } from '../../common/src/fog';
 import { listBattleReports, saveBattleReportComment } from '../../common/src/battle-db';
 import { inWorld, marchTravelSeconds } from '../../common/src/world';
@@ -32,6 +30,7 @@ import { checkHeroMarchable } from './handlers-hero';
 import { cannotAttack } from '../../common/src/alliance-db';
 import { isLuoyangName, luoyangWindowOpen, nextLuoyangOpen, decreeMarchSpeedPercent } from '../../common/src/luoyang';
 import { loadActiveDecree } from '../../common/src/luoyang-db';
+import type { TileRow } from '../../common/src/world-db';
 import { isAllyOfCity } from './march-target-guards';
 import { factionLairAttackable, isFactionLairTarget } from '../../common/src/faction-db';
 import { cityDispatchBlockedSeconds } from './stratagem-target';
@@ -128,44 +127,25 @@ export async function handleScout(
       }
       scoutHero = { id: verdict.hero.id, name: verdict.hero.name };
     }
-    const tileRes = await client.query(`SELECT kind, owner_city_id, npc, faction_lair FROM world_tiles WHERE x = $1 AND y = $2 FOR UPDATE`, [x, y]);
-    const tile = (tileRes.rowCount ? tileRes.rows[0] : null) as
-      | { kind: string; owner_city_id: string | null; npc: unknown; faction_lair: string | null }
-      | null;
-    // v99（AISLG-239）：势力老巢不是普通野地；v101（AISLG-241）起本季未灭亡的老巢可以侦察（看当前营守军），
-    // 已灭亡的废墟仍拒绝（与 MARCH 同一道拦截）
-    if (isFactionLairTarget(tile) && !(tile?.faction_lair && (await factionLairAttackable(client, tile.faction_lair)))) {
-      await client.query('ROLLBACK');
-      respondError(ctx.registry, conn, op, seq, 'FACTION_LAIR_TARGET');
-      return;
-    }
-    // v91（AISLG-220）：指定坐标迁城后 12 小时内，这座城不能侦察他人城池 / 野地（侦察属于攻击类出征）
-    const scoutLockLeft = await moveAttackLockRetry(client, accountId, snap.cityId, tile, 'plunder', null, ambushNowRes.rows[0].now as Date);
-    if (scoutLockLeft !== null) {
-      await client.query('ROLLBACK');
-      respondError(ctx.registry, conn, op, seq, 'MOVE_CITY_ATTACK_LOCK', { retryAfterSeconds: scoutLockLeft });
-      return;
-    }
-    // v92（AISLG-224 复核）：校验照跑。目标相关的拒绝：迷雾中的未知格不报错，照常出发并写 fog_denied
-    // （到达原路返回、不产出情报）；已探索 / 视野内的照旧报错。通过时走完整流程（含 pvpTarget 破保护）
+    const tileRes = await client.query(`SELECT * FROM world_tiles WHERE x = $1 AND y = $2 FOR UPDATE`, [x, y]);
+    const tile = (tileRes.rows[0] ?? null) as TileRow | null;
     const scoutNow = ambushNowRes.rows[0].now as Date;
-    const fogOn = getFogEnabled();
-    if (fogOn) {
-      await ensureFogState(client, accountId, scoutNow);
+    const moveLock = await loadMoveAttackLock(client, snap.cityId, scoutNow);
+    const visibility = await cellVisibility(client, accountId, x, y, scoutNow);
+    const lockDenied = moveLock && tile && !(await isMoveLockOwnTile(client, accountId, tile)) &&
+      !(await isMoveLockPveTarget(client, tile));
+    const verdict: Awaited<ReturnType<typeof scoutTargetVerdict>> = lockDenied
+      ? { code: 'MOVE_CITY_ATTACK_LOCK', data: moveLock, pvpTarget: null }
+      : await scoutTargetVerdict(client, accountId, tile, scoutNow);
+    // 迁城锁只根据实时可见性对外拒绝，历史快照不能验证当前目标。
+    const hideTargetDenial = visibility === 'unknown' || (moveLock !== null && visibility === 'explored');
+    if (verdict.code && !hideTargetDenial) {
+      await client.query('ROLLBACK');
+      respondError(ctx.registry, conn, op, seq, verdict.code, verdict.data);
+      return;
     }
-    const unknown = fogOn && (await isUnknownTarget(client, accountId, x, y, scoutNow));
-    const verdict = await scoutTargetVerdict(client, accountId, tile, scoutNow);
-    let fogDenied = false;
-    let pvpTarget = verdict.pvpTarget;
-    if (verdict.code) {
-      if (!unknown) {
-        await client.query('ROLLBACK');
-        respondError(ctx.registry, conn, op, seq, verdict.code, verdict.data);
-        return;
-      }
-      fogDenied = true;
-      pvpTarget = null;
-    }
+    const fogDenied = verdict.code !== null;
+    const pvpTarget = verdict.pvpTarget;
     // 扣减城内斥候（与出征同一规则：发起时立即扣减）
     await client.query(
       `UPDATE city_army SET count = count - $2, updated_at = now() WHERE city_id = $1 AND troop = 'scout'`,
@@ -176,10 +156,10 @@ export async function handleScout(
     const decree = await loadActiveDecree(client, accountId);
     const travel = marchTravelSeconds(snap.x, snap.y, x, y, troops, marchingPercent(snap.techs) + decreeMarchSpeedPercent(decree?.kind ?? null, decree?.until ?? null, new Date()));
     const ins = await client.query(
-      `INSERT INTO marches (account_id, from_city_id, x, y, troops, purpose, status, initiator, arrive_at, hero_id, fog_denied)
-       VALUES ($1, $2, $3, $4, $5::jsonb, 'scout', 'marching', $6, now() + make_interval(secs => $7), $8, $9)
+      `INSERT INTO marches (account_id, from_city_id, x, y, troops, purpose, status, initiator, arrive_at, hero_id, fog_denied, move_locked_pve)
+       VALUES ($1, $2, $3, $4, $5::jsonb, 'scout', 'marching', $6, now() + make_interval(secs => $7), $8, $9, $10)
        RETURNING *`,
-      [accountId, snap.cityId, x, y, JSON.stringify(troops), role, travel, scoutHero ? scoutHero.id : null, fogDenied],
+      [accountId, snap.cityId, x, y, JSON.stringify(troops), role, travel, scoutHero ? scoutHero.id : null, fogDenied, moveLock !== null],
     );
     const march = ins.rows[0] as MarchRow;
     await insertEvent(client, {
@@ -389,9 +369,12 @@ export async function handleAgentCommentReport(
 async function scoutTargetVerdict(
   client: pg.PoolClient,
   accountId: string,
-  tile: { kind: string; owner_city_id: string | null } | null,
+  tile: TileRow | null,
   now: Date,
 ): Promise<{ code: ErrorCode | null; data?: Record<string, unknown>; pvpTarget: { accountId: string; username: string } | null }> {
+  if (isFactionLairTarget(tile) && !(tile?.faction_lair && await factionLairAttackable(client, tile.faction_lair))) {
+    return { code: 'FACTION_LAIR_TARGET', pvpTarget: null };
+  }
   const none: { code: null; pvpTarget: null } = { code: null, pvpTarget: null };
   if (tile && tile.kind === 'city' && tile.owner_city_id) {
     const ownerRes = await client.query(

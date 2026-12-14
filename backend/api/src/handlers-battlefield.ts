@@ -1,17 +1,14 @@
-// 剧本战场（v75，AISLG-198；v80，AISLG-199）的玩家操作：查询、报名、入场、拆队、行军 / 攻打
-// （商店在 handlers-battlefield-shop.ts，赤壁火攻 / 连锁在 handlers-battlefield-skill.ts）。
+// 剧本战场（v75，AISLG-198；v80，AISLG-199）的玩家操作：查询、报名、拆队、行军 / 攻打
+// （入场在 handlers-battlefield-entry.ts，商店在 handlers-battlefield-shop.ts，赤壁火攻 / 连锁在 handlers-battlefield-skill.ts）。
 // 地图与据点状态的查询在 GET_BATTLEFIELD；行军的到达结算与据点战斗在 Worker
 // （worker/src/battlefield-tick.ts），API 只校验并写入行军意图。
 // 规则与数值见 common/src/battlefield.ts；报名 / 入场 / 行军 / 兑换 Agent 都能做。
 
-import { moveLockRemaining } from '../../common/src/move-city-db';
 import pg from 'pg';
 import { Op, EventType, TROOP_KINDS, isBattlefieldCamp, type TroopKind } from '../../common/src/protocol';
 import {
   BATTLEFIELD_CHIBI_NOBILITY_INDEX,
-  BATTLEFIELD_ENTRY_POPULATION,
   BATTLEFIELD_MAX_SQUADS,
-  battlefieldEntryPopulation,
   battlefieldMarchMs,
   battlefieldPassable,
   battlefieldPathSteps,
@@ -29,7 +26,6 @@ import {
 import { insertEvent } from '../../common/src/events';
 import { effectiveLevelSql } from '../../common/src/production';
 import { respondError, respondOk } from './frames';
-import { cityDispatchBlockedSeconds } from './stratagem-target';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
 
@@ -70,7 +66,7 @@ async function lockSquad(client: Client, squadId: string, accountId: string) {
 }
 
 /** 读取请求里的部队编成：只接受非负整数，未列出的兵种按 0；未知键忽略 */
-function readTroops(value: unknown): Partial<Record<TroopKind, number>> | null {
+export function readTroops(value: unknown): Partial<Record<TroopKind, number>> | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return null;
   }
@@ -228,133 +224,6 @@ export async function handleSignupBattlefield(
       type: EventType.BATTLEFIELD_SIGNED_UP,
       initiator: conn.role,
       detail: { eventId: event.id, camp: joinCamp },
-    });
-    await client.query('COMMIT');
-  } catch (err) {
-    await client.query('ROLLBACK').catch(() => undefined);
-    throw err;
-  } finally {
-    client.release();
-  }
-  await broadcastState(ctx, accountId, 'signup');
-  await respondState(ctx, conn, op, seq, accountId);
-}
-
-/** ENTER_BATTLEFIELD（op 122）：开战前从主城带一支部队入场（人口 ≤ 3000，每人一次） */
-export async function handleEnterBattlefield(
-  ctx: HandlerContext,
-  conn: ConnInfo,
-  op: number,
-  seq: number | undefined,
-  data: Record<string, unknown> | undefined,
-): Promise<void> {
-  const accountId = conn.accountId as string;
-  const troops = readTroops(data?.troops);
-  if (!troops) {
-    respondError(ctx.registry, conn, op, seq, 'INVALID_PARAMS');
-    return;
-  }
-  const population = battlefieldEntryPopulation(troops);
-  if (population > BATTLEFIELD_ENTRY_POPULATION) {
-    respondError(ctx.registry, conn, op, seq, 'BATTLEFIELD_POPULATION_LIMIT', {
-      limit: BATTLEFIELD_ENTRY_POPULATION,
-      current: population,
-    });
-    return;
-  }
-  const client = await ctx.pool.connect();
-  let camp: 'yuan' | 'cao' = 'yuan';
-  try {
-    await client.query('BEGIN');
-    const eventRes = await client.query(`SELECT * FROM battlefield_events ORDER BY signup_start DESC LIMIT 1`);
-    const event = eventRes.rows[0] as { id: string; status: string; start_at: Date } | undefined;
-    if (!event || event.status !== 'signup' || Date.now() >= event.start_at.getTime()) {
-      await client.query('ROLLBACK');
-      respondError(ctx.registry, conn, op, seq, 'BATTLEFIELD_ENTRY_CLOSED');
-      return;
-    }
-    const partRes = await client.query(
-      `SELECT * FROM battlefield_participants WHERE event_id = $1 AND account_id = $2 FOR UPDATE`,
-      [event.id, accountId],
-    );
-    const participant = partRes.rows[0] as
-      | { camp: string; main_city_id: string; entered_at: Date | null }
-      | undefined;
-    if (!participant) {
-      await client.query('ROLLBACK');
-      respondError(ctx.registry, conn, op, seq, 'BATTLEFIELD_NOT_JOINED');
-      return;
-    }
-    if (participant.entered_at) {
-      await client.query('ROLLBACK');
-      respondError(ctx.registry, conn, op, seq, 'BATTLEFIELD_ALREADY_ENTERED');
-      return;
-    }
-    camp = participant.camp === 'cao' ? 'cao' : 'yuan';
-    // v86（AISLG-211）：中了十面埋伏的城不能带部队进剧本战场（与出征 / 商队同一道拦截）
-    const ambushNowRes = await client.query(`SELECT now() AS now`);
-    const ambushLeft = await cityDispatchBlockedSeconds(client, participant.main_city_id, ambushNowRes.rows[0].now as Date);
-    if (ambushLeft !== null) {
-      await client.query('ROLLBACK');
-      respondError(ctx.registry, conn, op, seq, 'CITY_AMBUSHED', { retryAfterSeconds: ambushLeft });
-      return;
-    }
-    // v91（AISLG-220）：指定坐标迁城后 12 小时内，主城不能派兵入场（入场即出征打据点）
-    const moveLockLeft = await moveLockRemaining(client, participant.main_city_id, ambushNowRes.rows[0].now as Date);
-    if (moveLockLeft !== null) {
-      await client.query('ROLLBACK');
-      respondError(ctx.registry, conn, op, seq, 'MOVE_CITY_ATTACK_LOCK', { retryAfterSeconds: moveLockLeft });
-      return;
-    }
-    // 锁城内驻军并校验兵够不够
-    const armyRes = await client.query(`SELECT troop, count FROM city_army WHERE city_id = $1 FOR UPDATE`, [
-      participant.main_city_id,
-    ]);
-    const available = new Map<string, number>();
-    for (const row of armyRes.rows as Array<{ troop: string; count: number }>) {
-      available.set(row.troop, Number(row.count));
-    }
-    for (const kind of TROOP_KINDS) {
-      const want = troops[kind] ?? 0;
-      if (want > (available.get(kind) ?? 0)) {
-        await client.query('ROLLBACK');
-        respondError(ctx.registry, conn, op, seq, 'INSUFFICIENT_TROOPS', { troop: kind, need: want, have: available.get(kind) ?? 0 });
-        return;
-      }
-    }
-    for (const kind of TROOP_KINDS) {
-      const want = troops[kind] ?? 0;
-      if (want <= 0) {
-        continue;
-      }
-      await client.query(`UPDATE city_army SET count = count - $3, updated_at = now() WHERE city_id = $1 AND troop = $2`, [
-        participant.main_city_id,
-        kind,
-        want,
-      ]);
-      await client.query(`DELETE FROM city_army WHERE city_id = $1 AND troop = $2 AND count <= 0`, [
-        participant.main_city_id,
-        kind,
-      ]);
-    }
-    // 出生点在自己大营旁边（大营格留给据点守军）
-    const spawn = camp === 'yuan' ? { x: 3, y: 15 } : { x: 26, y: 15 };
-    const squad = await client.query(
-      `INSERT INTO battlefield_squads
-         (event_id, account_id, camp, x, y, origin_x, origin_y, troops, status)
-       VALUES ($1, $2, $3, $4, $5, $4, $5, $6::jsonb, 'idle') RETURNING id`,
-      [event.id, accountId, camp, spawn.x, spawn.y, JSON.stringify(troops)],
-    );
-    await client.query(`UPDATE battlefield_participants SET entered_at = now() WHERE event_id = $1 AND account_id = $2`, [
-      event.id,
-      accountId,
-    ]);
-    await insertEvent(client, {
-      accountId,
-      cityId: participant.main_city_id,
-      type: EventType.BATTLEFIELD_ENTERED,
-      initiator: conn.role,
-      detail: { eventId: event.id, camp, troops, population, squadId: squad.rows[0].id },
     });
     await client.query('COMMIT');
   } catch (err) {
