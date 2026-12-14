@@ -18,7 +18,7 @@
 import pg from 'pg';
 import { EventType, type InitiatorRole, type TroopKind } from '../../common/src/protocol';
 import { insertEvent } from '../../common/src/events';
-import { armyPower, resolveBattle, wallDefensePercent } from '../../common/src/battle';
+import { armyPower, pvpWallDefensePercent, resolveBattle } from '../../common/src/battle';
 import { combatTechBonus, defenseExtraPercent, repairPercent } from '../../common/src/tech';
 import { loadTechLevels } from '../../common/src/tech-db';
 import { consumeCityDefenses, loadCityDefenses } from '../../common/src/city-defense-db';
@@ -132,7 +132,7 @@ export async function resolvePvpConquestArrival(
   // v62（AISLG-166）：守方名城（洛阳）城墙额外减伤、长安箭塔伤害
   const famousName = await loadFamousName(client, city.id);
   const defenderTechs = await loadTechLevels(client, city.account_id);
-  const wall = wallDefensePercent(levels.wall ?? 0, defenseExtraPercent(defenderTechs) + famousWallExtraPercent(famousName));
+  const wall = pvpWallDefensePercent(levels.wall ?? 0, defenseExtraPercent(defenderTechs) + famousWallExtraPercent(famousName));
   const guard = await loadCityGuard(client, city.id);
   const garrisonTotal = Object.values(garrison).reduce((sum, n) => sum + (n ?? 0), 0);
   const guardBonus = battleBonusOf(guard, setup.hostUnits);
