@@ -138,6 +138,8 @@ export async function saveBattleReport(
 export interface MarchRow {
   /** 迷雾（AISLG-224 复核）：盲打校验被拒（到达原路返回） */
   fog_denied?: boolean;
+  /** 出发时在指定坐标迁城锁内，只能结算普通 PvE。 */
+  move_locked_pve?: boolean;
   id: string;
   account_id: string;
   from_city_id: string;

@@ -2,6 +2,7 @@
 // 预览不满足时只显示服务端原因（不给确认按钮），令不足时给「去商店购买」入口。
 
 import { useEffect, useState } from 'react';
+import { formatDurationText } from '../../api/format';
 import { useCopy } from '../../i18n/bundle';
 import type { MoveCityMode, MoveCityPreviewData } from '../../api/protocol';
 import type { MoveCitySession, MoveTarget } from '../../state/moveCitySession';
@@ -83,7 +84,7 @@ export function MoveCityConfirm({ cityId, mode, target, moveCity, onCancel, onDo
           )}
           {load.data.distance !== null ? <p role="迁城确认-距离" className="break-words">{C.distance(load.data.distance)}</p> : null}
           <p role="迁城确认-旧位置" className="break-words">{load.data.oldTile === 'wilderness' ? C.oldMain : C.oldBranch}</p>
-          {load.data.attackLockSeconds !== null ? <p role="迁城确认-出征限制" className="break-words text-warn">{C.lockNote}</p> : null}
+          {load.data.attackLockSeconds !== null ? <p role="迁城确认-出征限制" className="break-words text-warn">{C.lockNote(formatDurationText(load.data.attackLockSeconds))}</p> : null}
         </div>
       ) : null}
       {submitError ? <p role="迁城确认-提交错误" className="break-words text-[12px] text-st-error">{submitError}</p> : null}
