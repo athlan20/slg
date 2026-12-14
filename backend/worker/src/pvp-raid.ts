@@ -14,7 +14,7 @@
 import pg from 'pg';
 import { EventType, type Resources, type TroopKind } from '../../common/src/protocol';
 import { insertEvent } from '../../common/src/events';
-import { armyPower, resolveBattle, wallDefensePercent } from '../../common/src/battle';
+import { armyPower, pvpWallDefensePercent, resolveBattle } from '../../common/src/battle';
 import { armyCarryCapacity } from '../../common/src/troops';
 import { carryingPercent, combatTechBonus, defenseExtraPercent } from '../../common/src/tech';
 import { loadTechLevels } from '../../common/src/tech-db';
@@ -137,7 +137,7 @@ export async function resolvePvpPlunderArrival(
   const garrison = setup.hostArmy;
   // v62（AISLG-166）：守方名城（洛阳）城墙额外减伤、长安箭塔伤害，效果跟着被攻城走
   const famousName = await loadFamousName(client, city.id);
-  const wall = wallDefensePercent(levels.wall ?? 0, (await defenseBonusOfDefender(client, city.account_id)) + famousWallExtraPercent(famousName));
+  const wall = pvpWallDefensePercent(levels.wall ?? 0, (await defenseBonusOfDefender(client, city.account_id)) + famousWallExtraPercent(famousName));
   const guard = await loadCityGuard(client, city.id);
   const garrisonTotal = Object.values(garrison).reduce((sum, n) => sum + (n ?? 0), 0);
   const guardBonus = battleBonusOf(guard, setup.hostUnits);
@@ -376,7 +376,7 @@ async function abortProtected(
   notifies.push({ reason: 'march_resolved', accountId: march.account_id, marchId: march.id });
 }
 
-/** 守方的城墙减伤（城墙等级 + 城防科技） */
+/** 守方城防科技提供的额外减伤百分点 */
 async function defenseBonusOfDefender(client: pg.PoolClient, accountId: string): Promise<number> {
   return defenseExtraPercent(await loadTechLevels(client, accountId));
 }

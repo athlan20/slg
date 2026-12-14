@@ -363,7 +363,7 @@ export function buildScoutIntel(
   owner: { username: string; cityName: string } | null,
   at: string,
   techs?: TechLevels,
-  /** v38（AISLG-122）：玩家城目标的城墙减伤（城墙 + 守方城防科技，守城战同口径）；其余目标不传 */
+  /** 玩家城目标的城墙减伤（与 PvP 掠夺和征服同口径）；其余目标不传 */
   pvpWallPercent?: number,
   /** v73（AISLG-193）：玩家城目标的城防器械（已按侦察科技降级）；野地 / NPC 城为 null */
   defenses?: DefenseScoutView | null,

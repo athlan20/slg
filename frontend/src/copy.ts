@@ -49,7 +49,7 @@ export const BUILDING_DESC: Record<BuildingKind, string> = {
   government: '自动产出金币（金），产量 = 等级 × 每级速率，无需配置。',
   barracks: '征募士兵驻守城池（v11）：等级解锁更多兵种；发起时立即扣减资源与人口，队列独立于建造队列（1 征募中 + 2 排队）。',
   warehouse: '按等级提供防掠夺保护（v16）：保护总量 4000 × 等级，粮/木/石/铁固定均分各 1000 × 等级；不改变储量上限。玩家城掠夺随后续阶段接入。',
-  wall: '提供守城防御加成（v11）：前 10 级每级 +5%、11~20 级每级 +2%（占位数值，20 级 70%）；占领洛阳后可升到 25 级，21~25 级每级 +1%（25 级 75%），失守后按 20 级生效。随城池状态下发。',
+  wall: '城墙基准减伤前 10 级每级 +5 个百分点，11～20 级每级 +2，洛阳 21～25 级每级 +1。被其他玩家掠夺或攻城时，11～20 级每级只加 1.5 个百分点，20 级及以上累计少 5 个百分点。城防科技与名城加成照常叠加。',
   parade_ground: '限制本城同时在外的部队数（v30）：详见建筑效果行。',
   beacon: '来袭预警更早、敌情更清楚（v30）：详见建筑效果行。',
   post_station: '加快自己城池之间的调兵和运输（v30）：详见建筑效果行。',
@@ -276,7 +276,7 @@ const BUILDING_MODAL = {
   populationLine: (current: number, cap: number, growthPerHour: number) =>
     `人口 ${current}/${cap} · +${growthPerHour}/h`,
   /** 城墙效果行（v11）：守城防御加成，占位 = 等级 × 5% */
-  defenseLine: (bonus: number) => `守城加成 +${bonus}%`,
+  defenseLine: (bonus: number) => `基准守城减伤 ${bonus}%`,
   /** 军营效果行（v11）：当前等级已解锁的兵种数 */
   barracksLine: (unlocked: number, total: number) => `可征兵种 ${unlocked}/${total}`,
   /** 仓库效果行（v16）：防掠夺保护量（总量 + 单资源） */
@@ -309,7 +309,7 @@ const BUILDING_MODAL = {
 const RECRUIT_PANEL = {
   title: '军营与驻军',
   /** 头部摘要：城墙提供的守城防御加成（v11，占位 = 城墙等级 × 5%） */
-  defenseMeta: (bonus: number) => `守城加成 +${bonus}%`,
+  defenseMeta: (bonus: number) => `基准守城减伤 ${bonus}%`,
   armyLabel: '城内驻军',
   armyEmpty: '暂无驻军',
   queueLabel: '征兵队列',
