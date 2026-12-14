@@ -87,7 +87,7 @@ test('同账号多连接合并计数（按账号而非连接）', () => {
   assert.equal(rl.check('a1', 'agent', TILE).allowed, false);
 });
 
-test('空闲 60 秒的账号条目被回收，被拒统计可取出并清零', () => {
+test('空闲 60 秒的账号条目被回收', () => {
   const { rl, t } = make();
   rl.check('a1', 'agent', STATE);
   rl.check('a2', 'agent', STATE);
@@ -97,13 +97,6 @@ test('空闲 60 秒的账号条目被回收，被拒统计可取出并清零', (
   t.now += 30_000;
   assert.equal(rl.sweep(), 1);
   assert.equal(rl.size(), 1);
-  const agentState = RATE_LIMIT_QUOTAS.agent.perOp[STATE];
-  for (let i = 0; i < agentState; i += 1) {
-    rl.check('a3', 'agent', STATE);
-  }
-  rl.check('a3', 'agent', STATE);
-  assert.equal(rl.drainRejects(), 'a3:agent:10=1');
-  assert.equal(rl.drainRejects(), null);
 });
 
 test('放行快照：精确毫秒、无 limitedBy、op 独立且总量共享', () => {

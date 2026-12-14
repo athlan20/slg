@@ -13,6 +13,8 @@ import {
 
 export interface RateLimitDecision {
   allowed: boolean;
+  /** 实际计入单项额度的份数；拒绝或没有单项额度时为 0 */
+  opUnits: number;
   /** 被拒时：满足本次请求所需的等待时间（向上取整到 100ms） */
   retryAfterMs: number;
   /** 本次判定后的窗口快照；被拒时不扣减计数 */
@@ -75,8 +77,6 @@ function snapshot(
 
 export class RateLimiter {
   private buckets = new Map<string, Bucket>();
-  /** 本统计周期的被拒次数：key = accountId:role:op */
-  private rejects = new Map<string, number>();
 
   constructor(private readonly now: () => number = Date.now) {}
 
@@ -119,11 +119,10 @@ export class RateLimiter {
       retry = Math.max(retry, bucket.total[0] + RATE_LIMIT_WINDOW_MS - now);
     }
     if (retry > 0) {
-      const rk = `${accountId}:${role}:${op}`;
-      this.rejects.set(rk, (this.rejects.get(rk) ?? 0) + 1);
       const limitedBy = opExceeded && totalExceeded ? 'both' : opExceeded ? 'op' : 'total';
       return {
         allowed: false,
+        opUnits: 0,
         retryAfterMs: ceil100(retry),
         rateLimit: snapshot(bucket, quota, opLimit, opList, now, limitedBy),
       };
@@ -132,6 +131,7 @@ export class RateLimiter {
     for (let i = 0; i < cost; i++) opList?.push(now);
     return {
       allowed: true,
+      opUnits: opList ? cost : 0,
       retryAfterMs: 0,
       rateLimit: snapshot(bucket, quota, opLimit, opList, now),
     };
@@ -152,20 +152,6 @@ export class RateLimiter {
 
   size(): number {
     return this.buckets.size;
-  }
-
-  /** 取出被拒统计前 N 名（账号:角色:op=次数）并清零；没有被拒时返回 null */
-  drainRejects(top = 10): string | null {
-    if (this.rejects.size === 0) {
-      return null;
-    }
-    const text = [...this.rejects.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, top)
-      .map(([k, n]) => `${k}=${n}`)
-      .join(' ');
-    this.rejects = new Map();
-    return text;
   }
 
   /** 启动定时回收；timer unref，不阻止退出 */

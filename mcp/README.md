@@ -61,6 +61,8 @@ Source and protocol docs: [github.com/athlan20/slg](https://github.com/athlan20/
 - **`get_notifications`**: reads the local buffer of server pushes and connection changes; pass the last `nextSinceId` to read incrementally.
 - **`slg://agent-api.md` resource**: the full agent API document (rules, numbers, error codes).
 
+For scattered targets, call `GET_TILES` with `{"detail":true,"positions":[{"x":12,"y":17},{"x":812,"y":900}]}`. On v140 and later, each distinct position has a `visibility` entry with `status`, `seenAt`, `scoutedAt` and `garrisonSource`. Match it to `tiles` by coordinates. A hidden position has unknown ownership, and a garrison value of zero with `garrisonSource: "unknown"` is a placeholder.
+
 License: MIT.
 
 ---
@@ -132,6 +134,8 @@ claude mcp add slg --env SLG_TOKEN=sk_你的Agent令牌 --env SLG_SERVER=wss://s
   入参直接来自协议字段定义（枚举、必填项都带说明）。登录流程类（WX_* / GOOGLE_* / GITHUB_*）与仅玩家可用的操作不会生成工具。
 - **`get_notifications`**：读服务器推送（op ≥ 2000）与连接状态变化的本地缓冲；传入上次返回的 `nextSinceId` 做增量读取。建议 AI 定期轮询。
 - **`slg://agent-api.md` 资源**：整份 Agent API 协议文档（规则数值、错误码、玩法细节），AI 需要时自己读。
+
+查分散目标可调用 `GET_TILES`，参数为 `{"detail":true,"positions":[{"x":12,"y":17},{"x":812,"y":900}]}`。v140 起每个去重坐标在 `visibility` 中均有一项，包含 `status`、`seenAt`、`scoutedAt` 和 `garrisonSource`。按坐标关联 `tiles`。不可见格的占领者未知，`garrisonSource: "unknown"` 时驻军的 `0` 是占位值。
 
 ## 从源码运行（开发者）
 
