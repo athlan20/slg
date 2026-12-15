@@ -1,5 +1,5 @@
 // 多城会话状态（v24，AISLG-58，从 useGameSession 拆出以控制单文件行数）：
-// - 账号全部城池与分城名额（GET_STATE 的 cities / branch）；
+// - 账号全部城池、固定城池归属（GET_STATE 的 cities / fixedCities）；
 // - 当前操作的城池：选中后由请求层（api/cityScope）给城池类协议统一注入 cityId，
 //   GET_STATE 随之返回该城的状态。登录 / 登出 / 重置账号复位为主城。
 
@@ -10,10 +10,12 @@ import type {
   CapitalSwapView,
   CityRefView,
   CityView,
+  FixedCityView,
   ItemCounts,
   MoveCityView,
   PlunderDailyView,
 } from '../api/protocol';
+import { normalizeFixedCities } from './fixedCities';
 
 /** 账号礼金（v89，AISLG-221）：余额与每季发放额度（GET_STATE 的 gift / giftSeasonGrant，未拉到为 null） */
 export interface GiftView {
@@ -36,6 +38,8 @@ export interface ItemsUpdate {
 
 export interface CityList {
   cities: CityRefView[];
+  /** 本季固定城池与当前归属（AISLG-316；GET_STATE 的 fixedCities，字段缺省时为空数组） */
+  fixedCities: FixedCityView[];
   branch: BranchInfoView | null;
   /** 设为主城的账号级状态与逐分城不可设原因（v82，AISLG-205；GET_STATE 的 capitalSwap，未拉到为 null） */
   capitalSwap: CapitalSwapView | null;
@@ -59,7 +63,7 @@ export interface CityList {
   plunderDaily: PlunderDailyView | null;
   /** 当前正在操作的城池 id（null = 尚未获取） */
   activeCityId: string | null;
-  /** 吸收一次 GET_STATE 响应的 cities / branch；选中的城已不存在时复位主城 */
+  /** 吸收一次 GET_STATE 响应的 cities / fixedCities / branch；选中的城已不存在时复位主城 */
   applyState: (data: Record<string, unknown> | undefined) => void;
   /** 吸收道具变化（BUY_ITEM / GET_ITEMS 响应、PUSH_ACCOUNT_STATE items_changed / ingot_changed）：只改给出的字段，礼金余额保留每季额度 */
   applyItems: (update: ItemsUpdate) => void;
@@ -71,6 +75,7 @@ export interface CityList {
 
 export function useCityList(setCity: (city: CityView | null) => void): CityList {
   const [cities, setCities] = useState<CityRefView[]>([]);
+  const [fixedCities, setFixedCities] = useState<FixedCityView[]>([]);
   const [branch, setBranch] = useState<BranchInfoView | null>(null);
   const [capitalSwap, setCapitalSwap] = useState<CapitalSwapView | null>(null);
   const [gift, setGift] = useState<GiftView | null>(null);
@@ -96,6 +101,10 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
     const info = data?.branch as BranchInfoView | undefined;
     if (info) {
       setBranch(info);
+    }
+    // 固定城池（AISLG-316）：字段缺省时保留现状（旧服务端不下发），给出数组才接受
+    if (data !== undefined && data !== null && 'fixedCities' in data) {
+      setFixedCities(normalizeFixedCities(data.fixedCities));
     }
     const swap = data?.capitalSwap as CapitalSwapView | undefined;
     if (swap) {
@@ -169,6 +178,7 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
   const reset = useCallback(() => {
     setActiveCityId(null);
     setCities([]);
+    setFixedCities([]);
     setBranch(null);
     setCapitalSwap(null);
     setGift(null);
@@ -197,6 +207,7 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
 
   return {
     cities,
+    fixedCities,
     branch,
     capitalSwap,
     gift,

@@ -67,6 +67,7 @@ export function MapCard({ role }: MapCardProps) {
         overview={session.mapOverview}
         allianceMarks={session.allianceMarks.marks}
         cityList={session.cityList.cities}
+        fixedCities={session.cityList.fixedCities}
         npcWarnings={incoming}
         factions={session.factions.state}
       />

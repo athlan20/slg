@@ -153,7 +153,9 @@ export const PROTOCOL_CHANGELOG: readonly ProtocolChange[] = [
   { version: 140, summary: 'GET_TILES（op 160，AISLG-310）详情模式新增 visibility：按去重后的请求顺序逐点标记实时、已探索与不可见，并提供探索快照时间、侦察时间与驻军来源。原 tiles、单格查询、摘要与额度口径保持兼容。' },
   { version: 141, summary: '指定坐标迁城限制（AISLG-314）：出发城在基准 12 小时内可掠夺、占领或侦察无主普通野地与普通 NPC 城；玩家目标、特殊目标、截击、协防和战场入场仍受限。MOVE_CITY_ATTACK_LOCK 附 retryAfterSeconds 和 moveLockUntil。迷雾下隐藏不可实时看见的坐标相关拒绝；锁内 PvE 行军到达时仍复核，目标易主或变为受限目标则原路返回。' },
   { version: 142, summary: '指定坐标迁城限制（AISLG-315）：锁内可攻打和侦察存续的五方势力老巢，不能占领，废墟仍不可打。可按路线和时刻截击地图 NPC 运粮商队和流寇，单独结算截击，不攻击地块或领取遗迹，玩家交易商队不可截击。原有迷雾和在途复核照常。' },
-  { version: 143, summary: '冲车数值调整（AISLG-320，不改接口结构）：攻城战冲车破墙由按攻方存活兵数占比改为按攻方存活总人口占比（冲车单兵 5 人口，每占总人口 1% 使城墙减伤相对降低 8%、最多降 80%，每回合按存活人口重算）；冲车单兵征募基准时长由 60 秒缩短为 35 秒。' },
+  { version: 143, summary: '固定城（AISLG-316，只加不改）：GET_STATE 新增 fixedCities（50 座固定城的 id / name / tier / x / y 与当前 ownerId / ownerName / mine），branch.limit 恒为 -1（取消分城数量上限，BRANCH_LIMIT / BRANCH_LIMIT_EXCEEDED 停用）。普通随机 NPC 城不能再转分城（新错误码 NPC_CITY_NOT_OCCUPIABLE，仍可掠夺）；固定城可占领且不走旧名城限制（每账号 1 座 / 任期 / 封禁 / 爵位门槛），旧名城不再开放新增占领，已有名城保留原任期。固定城不能设为主城（FIXED_CITY_NOT_CAPITAL）、不能改名（FIXED_CITY_RENAME）、不能迁移（MOVE_CITY_FIXED）；放弃 / 重置 / NPC 收回后原地恢复 NPC 城，编号、名字、坐标不变。' },
+  { version: 144, summary: '幕僚令提升 Agent 请求额度（AISLG-318）：生效中的 advisor_order 每张给 Agent 每分钟额度加 GET_STATE 200 / GET_WORLD_MAP 200 / GET_TILE 600、全部协议合计 +1000，最多计 3 张（第 4 张起只加连接名额），与在线 Agent 连接数无关，既有生效中的权益同样适用。Agent 基础额度 GET_STATE / GET_WORLD_MAP 由 180 上调到 200（GET_TILE 600、合计 2000 不变），即 1 / 2 / 3 张时合计 3000 / 4000 / 5000。使用成功立即生效、到期当刻回到基础值，额度变化不清空滑动窗口；降额后历史用量超限照常拒绝，data.retryAfterMs 等到队列降到新上限以下所需的一笔过期，rateLimit 的 limit 显示当前（含加成）上限。网页额度不变。' },
+  { version: 145, summary: '冲车数值调整（AISLG-320，不改接口结构）：攻城战冲车破墙由按攻方存活兵数占比改为按攻方存活总人口占比（冲车单兵 5 人口，每占总人口 1% 使城墙减伤相对降低 8%、最多降 80%，每回合按存活人口重算）；冲车单兵征募基准时长由 60 秒缩短为 35 秒。' },
 ];
 
 /** 增量变更的 HTTP 路径（与 /agent-api.md 同域名；since 为调用方手上文档的版本号） */

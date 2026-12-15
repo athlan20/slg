@@ -15,7 +15,7 @@ export const ITEM_COPY_EN = {
   descs: {
     city_order: 'Uses 1 order to relocate the city once to a random spot.',
     city_order_adv: 'Uses 1 order to relocate the city once to chosen coordinates.',
-    advisor_order: 'On use, the Agent connection limit +1 and all extra connections are extended by 7 days; at most 10 Agent connections in total, and the expiry is at most 28 days from now.',
+    advisor_order: 'On use, the Agent connection limit +1, the Agent request quota goes up one step (at most 3 orders count), and all extra connections are extended by 7 days; at most 10 Agent connections in total, and the expiry is at most 28 days from now.',
   },
   owned: (count: number) => `Owned ${count}`,
   paidKept: (count: number) => `${count} kept across seasons`,

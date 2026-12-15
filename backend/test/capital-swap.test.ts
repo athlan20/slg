@@ -28,9 +28,10 @@ describe('设为主城的纯规则（无需数据库）', () => {
     assert.equal(capitalSwapDenial(base), null);
   });
 
-  test('名城优先于其它判定', () => {
-    const denial = capitalSwapDenial({ ...base, famous: true, underAttack: true, durability: 10, branchCount: 9 });
-    assert.equal(denial?.code, 'FAMOUS_CITY_NOT_CAPITAL');
+  test('固定城优先于旧名城与其它判定（v143，AISLG-316）', () => {
+    const denial = capitalSwapDenial({ ...base, fixed: true, famous: true, underAttack: true, durability: 10 });
+    assert.equal(denial?.code, 'FIXED_CITY_NOT_CAPITAL');
+    assert.equal(capitalSwapDenial({ ...base, famous: true, underAttack: true, durability: 10 })?.code, 'FAMOUS_CITY_NOT_CAPITAL');
   });
 
   test('冷却未结束返回 CAPITAL_SWAP_COOLDOWN 与向上取整的剩余秒数；截止时刻等于现在即已结束', () => {
@@ -41,14 +42,11 @@ describe('设为主城的纯规则（无需数据库）', () => {
     assert.equal(capitalSwapDenial({ ...base, cooldownUntil: now }), null);
   });
 
-  test('来袭、城防未满、分城超限依次判定', () => {
+  test('来袭、城防未满依次判定；v143 起分城数量不再参与', () => {
     assert.equal(capitalSwapDenial({ ...base, underAttack: true })?.code, 'CAPITAL_SWAP_UNDER_ATTACK');
     assert.equal(capitalSwapDenial({ ...base, durability: 99 })?.code, 'CAPITAL_SWAP_DURABILITY_LOW');
-    // 官府 5 级 → 上限 2；3 座分城超限，附新上限与当前分城数
-    const over = capitalSwapDenial({ ...base, branchCount: 3, newMainGovernment: 5 });
-    assert.deepEqual(over, { code: 'BRANCH_LIMIT_EXCEEDED', data: { limit: 2, branchCount: 3 } });
-    // 官府 6 级 → 上限 3：刚好满额可换
-    assert.equal(capitalSwapDenial({ ...base, branchCount: 3, newMainGovernment: 6 }), null);
+    // 官府等级与分城数都不再决定上限：100 座分城、官府 1 级仍可设为主城
+    assert.equal(capitalSwapDenial({ ...base, branchCount: 100, newMainGovernment: 1 }), null);
   });
 
   test('冷却基准为 24 小时，按时间缩放换算，不随官府等级变', () => {
@@ -215,23 +213,14 @@ describe('设为主城的事务规则（需 TEST_DATABASE_URL）', { skip: dbUrl
       assert.equal((await loadCapitalSwapView(pool, A)).underAttack, false, '来袭结束后视图清除');
     });
 
-    test('目标城城防未满 100 时拒绝；按惰性结算已回满的放行（城防判定先于分城上限）', async () => {
+    test('目标城城防未满 100 时拒绝；按惰性结算已回满的放行（v143 起不再校验分城数量）', async () => {
       await pool.query(`UPDATE cities SET durability = 65, durability_settled_at = now() WHERE id = $1`, [P]);
       assert.equal((await setCapital(A, P)).res.error?.code, 'CAPITAL_SWAP_DURABILITY_LOW', '刚被打残、未回涨');
-      // Q 被打到 65 后已过 10 小时，每小时回涨 10，结算为满值：城防放行，随后停在分城上限（官府 4 级上限 2，分城 3 座）
+      // Q 被打到 65 后已过 10 小时，每小时回涨 10：惰性结算为满值，分城数量（3 座）不再是拒绝理由
       await pool.query(`UPDATE cities SET durability = 65, durability_settled_at = now() - interval '10 hours' WHERE id = $1`, [Q]);
-      assert.equal((await setCapital(A, Q)).res.error?.code, 'BRANCH_LIMIT_EXCEEDED');
+      assert.equal(await loadBranchStanding(pool, A).then((r) => r.branchCount), 3);
       await pool.query(`UPDATE cities SET durability = 100, durability_settled_at = NULL WHERE id = $1`, [Q]);
       await pool.query(`UPDATE cities SET durability = 100, durability_settled_at = NULL WHERE id = $1`, [P]);
-    });
-
-    test('换完后分城数不能超过新主城的分城上限（BRANCH_LIMIT_EXCEEDED，附 limit 与 branchCount）', async () => {
-      // 当前分城 P / Q / F 共 3 座；Q 官府 5 级 → 上限 2
-      await pool.query(`UPDATE city_buildings SET level = 5 WHERE city_id = $1 AND kind = 'government'`, [Q]);
-      const res = (await setCapital(A, Q)).res;
-      assert.equal(res.error?.code, 'BRANCH_LIMIT_EXCEEDED');
-      assert.deepEqual(res.data, { limit: 2, branchCount: 3 });
-      assert.equal(await mainOf(A), M, '失败不改写');
     });
 
     test('成功对调：目标成为主城、原主城变为分城（城防满值起算），两城的建筑 / 资源 / 驻军不变，写事件与推送', async () => {
@@ -245,7 +234,7 @@ describe('设为主城的事务规则（需 TEST_DATABASE_URL）', { skip: dbUrl
       assert.equal(res.ok, true, JSON.stringify(res));
       assert.equal(res.data?.capitalId, P);
       assert.equal(res.data?.formerCapitalId, M);
-      assert.equal(res.data?.branchLimit, 3, '新主城官府 6 级 → 上限 3');
+      assert.equal(res.data?.branchLimit, -1, 'v143 起分城数量无上限');
       const until = Date.parse(String(res.data?.cooldownUntil));
       assert.ok(Math.abs(until - Date.now() - DAY_MS) < 60_000, '冷却约 24 小时');
 
@@ -291,10 +280,10 @@ describe('设为主城的事务规则（需 TEST_DATABASE_URL）', { skip: dbUrl
       assert.ok(retry > 86_300 && retry <= 86_400, `剩余约 24 小时（${retry}）`);
       const view = await loadCapitalSwapView(pool, A);
       assert.ok(view.cooldownUntil, '冷却截止时刻可见');
-      // GET_STATE 逐城原因：名城与分城超限照常给出；冷却与来袭是账号级的，不进 blocked
+      // GET_STATE 逐城原因：只有固定城 / 旧名城 / 城防未满这类与城本身有关的原因；冷却与来袭是账号级的，不进 blocked
       assert.equal(view.blocked[F], 'FAMOUS_CITY_NOT_CAPITAL');
-      assert.equal(view.blocked[Q], 'BRANCH_LIMIT_EXCEEDED', 'Q 官府 5 级上限 2，分城 3 座');
-      assert.equal(view.blocked[M], 'BRANCH_LIMIT_EXCEEDED', 'M 官府 2 级上限 1');
+      assert.equal(view.blocked[Q], undefined, '分城数量不再产生 blocked');
+      assert.equal(view.blocked[M], undefined, '分城数量不再产生 blocked');
     });
 
     test('满 24 小时后可再换：把冷却截止调到过去，并把原主城 M 的官府升到 6 级后对调回去', async () => {
@@ -364,16 +353,14 @@ describe('设为主城的事务规则（需 TEST_DATABASE_URL）', { skip: dbUrl
     assert.equal(await count(`SELECT count(*)::int AS n FROM cities WHERE id = $1`, [ME]), 1, '原主城保留（变为分城）');
   });
 
-  test('分城上限复核：官府 6 级（上限 3）可换、官府 5 级（上限 2）不可换', async () => {
+  test('分城数量无上限：已有 3 座分城、目标城官府 5 级（旧上限 2）也能设为主城', async () => {
     const D = await newAccount('capital-d');
     await city({ accountId: D, name: '主城D', x: 3000, y: 3000, government: 6 });
     const D1 = await city({ accountId: D, name: '分城D1', x: 3100, y: 3100, government: 5, durability: 100 });
     await city({ accountId: D, name: '分城D2', x: 3200, y: 3200, government: 3, durability: 100 });
     await city({ accountId: D, name: '分城D3', x: 3300, y: 3300, government: 1, durability: 100 });
-    assert.equal((await setCapital(D, D1)).res.error?.code, 'BRANCH_LIMIT_EXCEEDED', '3 座分城，官府 5 级上限 2');
-    await pool.query(`UPDATE city_buildings SET level = 6 WHERE city_id = $1 AND kind = 'government'`, [D1]);
     const ok = (await setCapital(D, D1)).res;
     assert.equal(ok.ok, true, JSON.stringify(ok));
-    assert.equal(ok.data?.branchLimit, 3);
+    assert.equal(ok.data?.branchLimit, -1);
   });
 });

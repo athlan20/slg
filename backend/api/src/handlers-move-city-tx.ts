@@ -33,6 +33,8 @@ import { getFogEnabled } from '../../common/src/fog-config';
 import { getFactionEnabled } from '../../common/src/faction-config';
 import { inFactionLairClearance } from '../../common/src/faction';
 import { hasUnclaimedRelicAt } from '../../common/src/fog-relic-db';
+import { isFixedCityTile } from '../../common/src/city-economy';
+import { settleExpansionBeforeOwnershipChange } from '../../common/src/city-economy-settle';
 
 export interface Point {
   x: number;
@@ -132,6 +134,13 @@ export async function moveCityTx(
             : null,
       },
     };
+  }
+
+  // AISLG-317：分城迁离固定城坐标后就不再算固定分城，账号的扩张折扣基数会变小。
+  // 全部城池行已按 id 升序锁好，写入前先把固定分城结算到此刻（旧折扣覆盖旧区间），
+  // 否则剩余固定分城与本城都会追溯增产。
+  if (await isFixedCityTile(client, from.x, from.y)) {
+    await settleExpansionBeforeOwnershipChange(client, [accountId]);
   }
 
   // ---- 写入（以下任一步失败由调用方整体回滚）----

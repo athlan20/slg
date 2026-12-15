@@ -129,6 +129,7 @@ export async function handleDisbandTroops(
       snap.productionBonusPercent + snap.luoyangBonusPercent,
       snap.techs,
       snap.guardProductionPercent,
+      snap.expansion.multiplier,
     );
     if (projectStarvation(afterResources.food, rates.food - armyUsePerHour, Date.now()).starveAtMs === null) {
       await client.query(

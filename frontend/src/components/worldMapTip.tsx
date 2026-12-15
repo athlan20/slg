@@ -5,7 +5,7 @@
 import { getCopy, useCopy } from '../i18n/bundle';
 import { tName } from '../i18n/names';
 import { getLang } from '../i18n/lang';
-import type { AllianceMarkView, NpcStockTier, TileView } from '../api/protocol';
+import type { AllianceMarkView, FixedCityView, NpcStockTier, TileView } from '../api/protocol';
 import type { CitySide } from './worldMapMarks';
 import { famousEffectText } from './famousEffectText';
 import { famousStageText } from './famousStageText';
@@ -35,6 +35,8 @@ export const NPC_TIER_CLASS: Record<NpcStockTier, string> = {
 export interface TileTip {
   tile: TileView;
   isOwn: boolean;
+  /** 本格若是固定城池（AISLG-316）：给出城名 / 等级 / 城主，缺省为 null */
+  fixed?: FixedCityView | null;
   style: { left?: number; right?: number; top?: number; bottom?: number };
   /** 本格的联盟标记（无则 null） */
   mark: AllianceMarkView | null;
@@ -51,8 +53,12 @@ export function citySide(tile: TileView, isOwn: boolean): CitySide {
 }
 
 /** 地块标题：悬浮提示与读屏共用（非组件辅助：体内取当前语言文案包；城名 / 名城名走 tName） */
-export function tileTitle(tile: TileView, isOwn: boolean): string {
+export function tileTitle(tile: TileView, isOwn: boolean, fixed?: FixedCityView | null): string {
   const { TERRAIN_LABEL, TILE_KIND_LABEL, CITY_COPY, EXTRA_MAP } = getCopy();
+  // 固定城池（AISLG-316）：名字与编号来自全服配置，不受地块字段是否带城名影响
+  if (fixed) {
+    return EXTRA_MAP.fixedCity.title(tName(fixed.name));
+  }
   if (tile.kind === 'city') {
     return `${tile.owner ? tName(tile.owner.cityName) : TILE_KIND_LABEL.city} · ${isOwn ? EXTRA_MAP.tileTip.ownCity : EXTRA_MAP.tileTip.playerCity}`;
   }
@@ -65,10 +71,31 @@ export function tileTitle(tile: TileView, isOwn: boolean): string {
   return `${TERRAIN_LABEL[tile.terrain] ?? tile.terrain} · ${TILE_KIND_LABEL.wilderness} Lv${tile.level}`;
 }
 
+/** 城池格底部城名：固定城（AISLG-316）/ 旧名城取历史城名，玩家城取城主城名，无名兜底「城池」 */
+export function cityTileName(tile: TileView, fixed?: FixedCityView | null): string {
+  if (fixed) {
+    return tName(fixed.name);
+  }
+  if (tile.kind === 'npc_city') {
+    return tile.famous ? tName(tile.famous.name) : `NPC Lv${tile.level}`;
+  }
+  return tile.owner ? tName(tile.owner.cityName) : getCopy().TILE_KIND_LABEL.city;
+}
+
 /** 归属说明：城池写城主，野地写占领者 */
-export function tileOwnerText(tile: TileView, isOwn: boolean): string {
+export function tileOwnerText(tile: TileView, isOwn: boolean, fixed?: FixedCityView | null): string {
   const { COPY, EXTRA_MAP, ALLIANCE_COPY } = getCopy();
   const tip = EXTRA_MAP.tileTip;
+  // 固定城池（AISLG-316）：归属以 fixedCities 为准（无主就是 NPC 守城）
+  if (fixed) {
+    if (fixed.ownerId === null) {
+      return tip.npcGuard;
+    }
+    if (isOwn || fixed.mine) {
+      return tip.yourCity;
+    }
+    return tip.owner(fixed.ownerName ?? COPY.worldMap.ownerNone);
+  }
   if (tile.faction?.isLair) {
     return tile.faction.destroyed ? EXTRA_MAP.faction.destroyed : EXTRA_MAP.faction.lairWall;
   }
@@ -96,9 +123,9 @@ export function tileFactionText(tile: TileView): string {
   return faction.isLair ? EXTRA_MAP.faction.lairTile(name) : EXTRA_MAP.faction.cityHint(name);
 }
 
-export function tileAria(tile: TileView, isOwn: boolean): string {
+export function tileAria(tile: TileView, isOwn: boolean, fixed?: FixedCityView | null): string {
   const { EXTRA_MAP } = getCopy();
-  return `(${tile.x},${tile.y}) ${tileTitle(tile, isOwn)}${EXTRA_MAP.tileTip.ariaSep(tileOwnerText(tile, isOwn))}`;
+  return `(${tile.x},${tile.y}) ${tileTitle(tile, isOwn, fixed)}${EXTRA_MAP.tileTip.ariaSep(tileOwnerText(tile, isOwn, fixed))}`;
 }
 
 interface WorldMapTooltipProps {
@@ -125,14 +152,20 @@ export function WorldMapTooltip({ tip, clusters, yieldMap }: WorldMapTooltipProp
       {tip ? (
         <>
           <div className="flex items-baseline justify-between gap-3">
-            <b className="font-semibold">{tileTitle(tip.tile, tip.isOwn)}</b>
+            <b className="font-semibold">{tileTitle(tip.tile, tip.isOwn, tip.fixed)}</b>
             <em className="font-mono text-[11px] not-italic text-faint">
               ({tip.tile.x},{tip.tile.y})
             </em>
           </div>
-          <div className={tip.isOwn ? 'text-accent' : tip.tile.owner?.ally ? 'text-st-online' : tip.tile.owner ? 'text-warn' : 'text-dim'}>
-            {tileOwnerText(tip.tile, tip.isOwn)}
+          <div className={tip.isOwn || tip.fixed?.mine ? 'text-accent' : tip.tile.owner?.ally ? 'text-st-online' : tip.tile.owner ? 'text-warn' : 'text-dim'}>
+            {tileOwnerText(tip.tile, tip.isOwn, tip.fixed)}
           </div>
+          {/* 固定城池（AISLG-316）：等级与本人持有数（如 11/50） */}
+          {tip.fixed ? (
+            <div role="世界地图视野-固定城池提示" className="text-gold">
+              {getCopy().EXTRA_MAP.fixedCity.tierRow(tip.fixed.tier)}
+            </div>
+          ) : null}
           {/* 势力归属（v99，AISLG-239）：势力城 / 老巢在悬浮提示里标出来 */}
           {tip.tile.faction && !tip.tile.faction.isLair ? (
             <div role="世界地图视野-势力归属提示" className="text-gold">
