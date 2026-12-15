@@ -157,6 +157,7 @@ export const PROTOCOL_CHANGELOG: readonly ProtocolChange[] = [
   { version: 144, summary: '幕僚令提升 Agent 请求额度（AISLG-318）：生效中的 advisor_order 每张给 Agent 每分钟额度加 GET_STATE 200 / GET_WORLD_MAP 200 / GET_TILE 600、全部协议合计 +1000，最多计 3 张（第 4 张起只加连接名额），与在线 Agent 连接数无关，既有生效中的权益同样适用。Agent 基础额度 GET_STATE / GET_WORLD_MAP 由 180 上调到 200（GET_TILE 600、合计 2000 不变），即 1 / 2 / 3 张时合计 3000 / 4000 / 5000。使用成功立即生效、到期当刻回到基础值，额度变化不清空滑动窗口；降额后历史用量超限照常拒绝，data.retryAfterMs 等到队列降到新上限以下所需的一笔过期，rateLimit 的 limit 显示当前（含加成）上限。网页额度不变。' },
   { version: 145, summary: '冲车数值调整（AISLG-320，不改接口结构）：攻城战冲车破墙由按攻方存活兵数占比改为按攻方存活总人口占比（冲车单兵 5 人口，每占总人口 1% 使城墙减伤相对降低 8%、最多降 80%，每回合按存活人口重算）；冲车单兵征募基准时长由 60 秒缩短为 35 秒。' },
   { version: 146, summary: '侦察到达推送直带情报（AISLG-321，只加不改）：斥候到达目标格时，PUSH_MARCH_STATE（reason=march_arrived 且 march.purpose=scout）新增可选字段 data.intel，直接附带完整侦察快照（与 scout_intel 及 march_completed 事件 detail.intel 同形态），避免高频发兵账号在事件列表里捞不到侦察结果；非侦察行军推送形态不变。' },
+  { version: 147, summary: '辎重车行军速度提升并加强跨城运粮文档引导（AISLG-324，只改数值与文档，不增删协议号 / 字段 / 错误码）：TROOP_STATS.supply_wagon.marchSpeed 从 0.7 提升至 1（与民夫 / 步兵持平），避免跨城运粮及步兵护送编队被拖慢；同步在二期兵种定位、MARCH 运输与断粮引导文档补充大兵团跨城补粮优先使用辎重车（supply_wagon，负重 5000 = 民夫 10 倍，行军速度 1.0 与民夫持平，运输到达即时入账且不钳仓库上限）。' },
 ];
 
 /** 增量变更的 HTTP 路径（与 /agent-api.md 同域名；since 为调用方手上文档的版本号） */

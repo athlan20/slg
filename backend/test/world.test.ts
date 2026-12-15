@@ -28,6 +28,7 @@ import { productionPerHour } from '../common/src/production';
 import { FIXED_CITIES } from '../common/src/fixed-cities';
 import { territoryDisplayRates } from '../common/src/wilderness-reserve';
 
+import { TROOP_STATS } from '../common/src/battle-engine';
 import { setTimeScaleCache } from '../common/src/time-scale';
 
 // 本文件断言未加速基准值（AISLG-38 全局缩放语义由 time-scale.test.ts 专测）
@@ -129,6 +130,9 @@ test('行军时长 = Chebyshev 距离 × 每格秒数 ÷ 编队最慢兵种速�
   assert.equal(marchTravelSeconds(0, 0, 10, 0, { scout: 5 }), Math.ceil((10 * perTile) / 2));
   assert.equal(marchTravelSeconds(0, 0, 10, 0, { scout: 5, porter: 1 }), 10 * perTile, '混编按最慢兵种');
   assert.equal(marchTravelSeconds(0, 0, 10, 0, { cavalry: 9 }), Math.ceil((10 * perTile) / 1.5), '纯骑兵 ×1.5');
+  assert.equal(TROOP_STATS.supply_wagon.marchSpeed, 1, '辎重车行军速度系数为 1');
+  assert.equal(marchTravelSeconds(0, 0, 10, 0, { supply_wagon: 5 }), 10 * perTile, '纯辎重车按基准速度 1（与民夫持平）');
+  assert.equal(marchTravelSeconds(0, 0, 10, 0, { supply_wagon: 5, pikeman: 20, swordsman: 10 }), 10 * perTile, '辎重车 + 护送步兵不被 0.7 拖慢');
 });
 
 test('地图窗口与坐标钳制', () => {

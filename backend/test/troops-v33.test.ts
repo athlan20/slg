@@ -20,7 +20,7 @@ const steady = () => 0.99;
 
 test('四个新兵种的属性与成本与需求一致', () => {
   assert.deepEqual(TROOP_STATS.siege_ram, { hp: 1500, atk: 60, def: 200, speed: 10, range: 10, marchSpeed: 0.6 });
-  assert.deepEqual(TROOP_STATS.supply_wagon, { hp: 600, atk: 0, def: 50, speed: 8, range: 10, marchSpeed: 0.7 });
+  assert.deepEqual(TROOP_STATS.supply_wagon, { hp: 600, atk: 0, def: 50, speed: 8, range: 10, marchSpeed: 1 });
   assert.deepEqual(TROOP_STATS.ballista, { hp: 300, atk: 260, def: 40, speed: 8, range: 95, marchSpeed: 0.6 });
   assert.deepEqual(TROOP_STATS.iron_cavalry, { hp: 2400, atk: 620, def: 420, speed: 70, range: 10, marchSpeed: 1.2 });
   assert.deepEqual(TROOP_INFO.siege_ram.cost, { gold: 400, wood: 400, food: 80, stone: 100, iron: 100 });
@@ -50,10 +50,16 @@ test('军营解锁等级：辎重车 3 / 床弩 7 / 冲车 8 / 铁骑兵 11；�
   }
 });
 
-test('辎重车负重 5000 计入编队负重；行军速度按全编队最慢兵种', () => {
+test('辎重车负重 5000 计入编队负重；行军速度与民夫持平且不拖慢步兵护送编队', () => {
+  assert.equal(TROOP_STATS.supply_wagon.marchSpeed, 1);
   assert.equal(armyCarryCapacity({ supply_wagon: 3, militia: 10 }), 3 * 5000 + 10 * 60);
   const normal = marchTravelSeconds(0, 0, 40, 0, { militia: 10 }, 0);
+  const porterOnly = marchTravelSeconds(0, 0, 40, 0, { porter: 3 }, 0);
+  const wagonOnly = marchTravelSeconds(0, 0, 40, 0, { supply_wagon: 3 }, 0);
+  const wagonEscorted = marchTravelSeconds(0, 0, 40, 0, { supply_wagon: 3, pikeman: 10, swordsman: 10 }, 0);
   const withRam = marchTravelSeconds(0, 0, 40, 0, { militia: 10, siege_ram: 1 }, 0);
+  assert.equal(wagonOnly, porterOnly, '纯辎重车行军速度与民夫一致');
+  assert.equal(wagonEscorted, normal, '辎重车 + 步兵护送编队不被 0.7 拖慢');
   assert.ok(withRam > normal * 1.5, `带冲车（0.6）显著变慢：${normal} → ${withRam}`);
 });
 

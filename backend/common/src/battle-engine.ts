@@ -77,9 +77,9 @@ export const TROOP_STATS: Record<TroopKind, TroopStats> = {
   swordsman: { hp: 1000, atk: 260, def: 280, speed: 16, range: 10, marchSpeed: 1 },
   archer: { hp: 250, atk: 240, def: 60, speed: 20, range: 70, marchSpeed: 1 },
   cavalry: { hp: 1100, atk: 380, def: 150, speed: 110, range: 10, marchSpeed: 1.5 },
-  // 二期四兵种（v32）：铁骑兵后期重装主力 / 辎重车纯后勤（攻 0）/ 床弩射程最远（95）脆而慢 / 冲车肉厚攻低、攻城时削弱城墙减伤
+  // 二期四兵种（v32）：铁骑兵后期重装主力 / 辎重车纯后勤（攻 0，v145 AISLG-324 行军速度提至 1 与民夫持平）/ 床弩射程最远（95）脆而慢 / 冲车肉厚攻低、攻城时削弱城墙减伤
   iron_cavalry: { hp: 2400, atk: 620, def: 420, speed: 70, range: 10, marchSpeed: 1.2 },
-  supply_wagon: { hp: 600, atk: 0, def: 50, speed: 8, range: 10, marchSpeed: 0.7 },
+  supply_wagon: { hp: 600, atk: 0, def: 50, speed: 8, range: 10, marchSpeed: 1 },
   ballista: { hp: 300, atk: 260, def: 40, speed: 8, range: 95, marchSpeed: 0.6 },
   siege_ram: { hp: 1500, atk: 60, def: 200, speed: 10, range: 10, marchSpeed: 0.6 },
   // v64 名城专属兵种（AISLG-168，占位）：步兵 4 种按 f≈1.5（白毦 1.55、虎卫 1.6、丹阳 1.45）；西凉铁骑 f=1.35；
