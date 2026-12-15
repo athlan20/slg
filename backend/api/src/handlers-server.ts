@@ -4,6 +4,7 @@
 import { listServerBroadcasts } from '../../common/src/server-broadcast';
 import { isServerBroadcastCategory, type ServerBroadcastCategory } from '../../common/src/protocol-server';
 import { readIntInRange, readString, respondError, respondOk } from './frames';
+import { readPoolOf } from './pool-config';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
 
@@ -28,6 +29,6 @@ export async function handleGetServerBroadcasts(
     return;
   }
   const category = rawCategory === null ? undefined : (rawCategory as ServerBroadcastCategory);
-  const broadcasts = await listServerBroadcasts(ctx.pool, limit, category);
+  const broadcasts = await listServerBroadcasts(readPoolOf(ctx), limit, category);
   respondOk(ctx.registry, conn, op, seq, { broadcasts });
 }

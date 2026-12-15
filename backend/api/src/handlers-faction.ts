@@ -8,6 +8,7 @@
 import { getCurrentSeason } from '../../common/src/season-db';
 import { loadFactionView } from '../../common/src/faction-db';
 import { respondOk } from './frames';
+import { readPoolOf } from './pool-config';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
 
@@ -18,7 +19,8 @@ export async function handleGetFactions(
   op: number,
   seq: number | undefined,
 ): Promise<void> {
-  const season = await getCurrentSeason(ctx.pool);
-  const view = await loadFactionView(ctx.pool, season ? season.startAt : null, new Date(), conn.accountId);
+  const pool = readPoolOf(ctx);
+  const season = await getCurrentSeason(pool);
+  const view = await loadFactionView(pool, season ? season.startAt : null, new Date(), conn.accountId);
   respondOk(ctx.registry, conn, op, seq, { ...view });
 }

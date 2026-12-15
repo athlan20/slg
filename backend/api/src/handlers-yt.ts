@@ -11,6 +11,7 @@ import {
   ytEventView,
 } from '../../common/src/yellow-turban-db';
 import { respondOk } from './frames';
+import { readPoolOf } from './pool-config';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
 
@@ -22,15 +23,16 @@ export async function handleGetYellowTurban(
   seq: number | undefined,
 ): Promise<void> {
   const accountId = conn.accountId as string;
-  const active = await loadActiveYtEvent(ctx.pool);
-  const event = active ?? (await loadLatestYtEvent(ctx.pool));
-  const camps = active ? await loadActiveCamps(ctx.pool, active.id) : [];
+  const pool = readPoolOf(ctx);
+  const active = await loadActiveYtEvent(pool);
+  const event = active ?? (await loadLatestYtEvent(pool));
+  const camps = active ? await loadActiveCamps(pool, active.id) : [];
   const now = new Date();
 
   let top: YtContributionView[] = [];
   let me: { killed: number; rank: number } | null = null;
   if (event) {
-    const ranked = await ctx.pool.query(
+    const ranked = await pool.query(
       `SELECT c.account_id, a.username, c.killed,
               RANK() OVER (ORDER BY c.killed DESC) AS rank
        FROM yt_contrib c JOIN accounts a ON a.id = c.account_id

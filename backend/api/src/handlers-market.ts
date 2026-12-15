@@ -36,6 +36,7 @@ import { marchingPercent } from '../../common/src/tech';
 import { marchTravelSeconds } from '../../common/src/world';
 import { currentCityId } from './city-scope';
 import { readIntInRange, readString, respondError, respondOk } from './frames';
+import { readPoolOf } from './pool-config';
 import type { HandlerContext } from './handlers';
 import { cityDispatchBlockedSeconds } from './stratagem-target';
 import type { ConnInfo } from './connections';
@@ -128,9 +129,9 @@ export async function handleGetMarket(
   }
   const page = readIntInRange(data, 'page', 1, 1000, 1);
   const [orders, mine, limits] = await Promise.all([
-    loadMarketOrders(ctx.pool, accountId, { sellResource: sellRaw ?? undefined, buyResource: buyRaw ?? undefined }, page, PAGE_SIZE),
-    loadMyMarket(ctx.pool, accountId),
-    loadMarketLimits(ctx.pool, accountId),
+    loadMarketOrders(readPoolOf(ctx), accountId, { sellResource: sellRaw ?? undefined, buyResource: buyRaw ?? undefined }, page, PAGE_SIZE),
+    loadMyMarket(readPoolOf(ctx), accountId),
+    loadMarketLimits(readPoolOf(ctx), accountId),
   ]);
   respondOk(ctx.registry, conn, op, seq, {
     orders: orders.orders,
