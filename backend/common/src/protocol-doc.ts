@@ -299,9 +299,13 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     desc: '占领 NPC 城（MARCH task=occupy 目标为 NPC 城池）需要主城官府 ≥ 3 级（v24，AISLG-58）。',
     action: '先升级主城官府到 3 级；或对该 NPC 城改用 task=plunder 掠夺。',
   },
+  NPC_CITY_NOT_OCCUPIABLE: {
+    desc: '普通随机 NPC 城不能再转为本账号分城（v143，AISLG-316 / AISLG-317）：MARCH task=occupy 对普通 NPC 城发起时直接返回本码；在途到达时同样不建分城、幸存部队返程。普通 NPC 城仍可 task=plunder 掠夺；本季 50 座固定城与旧名城不受影响，仍可占领。',
+    action: '想拿资源就改用 task=plunder（或不带 task）；想扩城请占 fixedCities 列表里的固定城或旧名城。',
+  },
   BRANCH_LIMIT: {
-    desc: '分城数已达上限（v24 起：上限 = floor(主城官府等级 ÷ 2)，v57 由 ÷3 放宽，名城同样计入；发起时初核，Worker 到达时复核——胜利后超限不建分城、幸存部队返程，事件记录 denial=BRANCH_LIMIT）。',
-    action: '升级主城官府（每升 2 级多 1 个名额），或放弃一座不需要的分城（DISCARD_CITY），或改用 task=plunder 掠夺。',
+    desc: '已停用（v143，AISLG-316）：分城数量上限取消，占领 NPC 城 / 夺取他人分城 / 设为主城都不再校验名额，GET_STATE 的 branch.limit 恒为 -1。保留错误码定义仅为旧客户端兼容，服务端不再返回。',
+    action: '无需处理；直接继续占领或设为主城即可。',
   },
   TARGET_LEVEL_TOO_HIGH: {
     desc: '目标 NPC 城等级高于出发城的官府等级（v24：只能占领不高于出发城官府等级的城）。',
@@ -355,9 +359,17 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     desc: '目标分城的城防值未满 100（v82，AISLG-205）：被打残的城不能临时换成不可占领的主城。',
     action: '等城防回满（免战结束后每小时回涨），或改选城防满的分城。',
   },
+  FIXED_CITY_NOT_CAPITAL: {
+    desc: '固定城不能设为主城（v143，AISLG-316）：固定城保留历史名称、编号与坐标，必须保持可被其他玩家占领，不能变成永不被占领的主城。',
+    action: '改选普通分城；固定城只能作为分城持有，被夺走时旗帜与归属立即切换。',
+  },
   BRANCH_LIMIT_EXCEEDED: {
-    desc: '设为主城后分城数会超过新主城的分城上限（v82，AISLG-205）：上限 = floor(新主城官府等级 ÷ 2)；响应 data.limit 为新上限、data.branchCount 为当前分城数（对调前后不变）。',
-    action: '先升级目标分城的官府到能容纳当前分城数的等级，或放弃一座分城（DISCARD_CITY）后再设为主城。',
+    desc: '已停用（v143，AISLG-316）：分城数量上限取消，设为主城不再校验分城数。保留错误码定义仅为旧客户端兼容，服务端不再返回。',
+    action: '无需处理；直接设为主城即可。',
+  },
+  FIXED_CITY_RENAME: {
+    desc: '固定城不能改名（v143，AISLG-316）：固定城保留历史名称与编号，改名请求被拒，城名不变。',
+    action: '固定城的名字与编号本季不可修改；其他城池仍可用 RENAME_CITY 正常改名。',
   },
   OUTER_NOT_CLEARED: {
     desc: '名城外围驻军尚未清空时对其发起 task=occupy（v24，AISLG-56）：名城分两阶段攻打，先清外围、外围清空后才能攻城守并占领。',
@@ -987,6 +999,10 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     desc: '（v109，AISLG-253）每账号每小时最多失败 10 次（码不存在 / 格式不对 / 已被使用 / 过期 / 同一通用码已兑过 / 已被领完都算），超过后 1 小时内所有兑换请求都返回本码，即使码是正确的；响应附 retryAfterSeconds。成功兑换不计入失败次数，本码自身也不再累加计数。',
     action: '按 retryAfterSeconds 等待后再兑换；不要继续尝试（只会让窗口继续被占满）。',
   },
+  MOVE_CITY_FIXED: {
+    desc: '固定城不能迁移（v143，AISLG-316）：固定城的编号、历史名称与坐标本季固定，不能使用迁城令移动。',
+    action: '改迁普通主城 / 分城；固定城只能通过攻防易主，坐标与城名不变。',
+  },
   MOVE_CITY_FAMOUS: {
     desc: '（v91，AISLG-220）名城（特殊城池）不能迁移；不扣令、不改任何数据。',
     action: '换一座非名城的城迁移；名城只能靠攻占 / 经营保有。',
@@ -1115,7 +1131,7 @@ export const GLOSSARY: Array<{ term: string; desc: string }> = [
   },
   {
     term: '城池（city）',
-    desc: '玩家当前的城池，容纳资源、人口与建筑；玩家可为它改名（RENAME_CITY），城池带等级（level，v24 起 = 该城官府等级，官府升级城池等级跟着升）。允许多座城池：注册创建主城；占领 NPC 城池后该地块成为分城（GET_STATE 的 cities 列出全部城池，v12）。v24（AISLG-58）起分城可独立建造、征兵、出征：城池类协议（GET_STATE / BUILD / UPGRADE / RENAME_CITY / RECRUIT / EXCHANGE / MARCH / SCOUT）带可选 cityId 指定操作哪座城，缺省 = 主城；各城的资源、人口、仓储、建造与征兵队列、驻军与产耗粮单独结算、互不串账。分城名额 = floor(主城官府等级 ÷ 2)，占领 NPC 城需主城官府 ≥ 3（见 MARCH）。',
+    desc: '玩家当前的城池，容纳资源、人口与建筑；玩家可为它改名（RENAME_CITY），城池带等级（level，v24 起 = 该城官府等级，官府升级城池等级跟着升）。允许多座城池：注册创建主城；占领 NPC 城池后该地块成为分城（GET_STATE 的 cities 列出全部城池，v12）。v24（AISLG-58）起分城可独立建造、征兵、出征：城池类协议（GET_STATE / BUILD / UPGRADE / RENAME_CITY / RECRUIT / EXCHANGE / MARCH / SCOUT）带可选 cityId 指定操作哪座城，缺省 = 主城；各城的资源、人口、仓储、建造与征兵队列、驻军与产耗粮单独结算、互不串账。占领 NPC 城需主城官府 ≥ 3（见 MARCH）；v143（AISLG-316）起取消分城数量上限（branch.limit = -1），普通随机 NPC 城不再能转分城，只有本季固定城与旧名城可以占领。',
   },
   {
     term: '世界地图（world）',
@@ -1155,7 +1171,7 @@ export const GLOSSARY: Array<{ term: string; desc: string }> = [
   },
   {
     term: '名城（famous city）',
-    desc: '全图 8 座高亮的 NPC 名城（v24，AISLG-56；官渡 / 许昌 / 洛阳 / 长安 / 成都 / 建业 / 襄阳 / 邺城，从 Lv3 NPC 城原地升格，分散在地图各区域；地块 famous 字段标识名称、阶段与独占加成）。分两阶段攻打：先清外围驻军（外围阶段，对其出征打外围），外围清空后进入城守阶段，限时内（famous.recoversAt，约 6 小时 ÷ 时间缩放）出征攻城守——占领后成为分城（名称为名城名）并带独占加成：该城产量 +20%（只对占领者生效，已计入 city.production）；另有一项独有效果（v62，AISLG-166，只对占领者生效，跟着城走）：洛阳守城城墙减伤 +5 个百分点、长安箭塔伤害 +20%、官渡 / 成都 / 建业 / 邺城辖下对应资源的野地产出 +25%、许昌自己城池之间的调兵 / 运输行军速度 +20%、襄阳仓库防掠夺保护额 +50%。超时无人攻下城守则外围恢复满编。守军 = 同等级普通 NPC 城 × 3（外围与城守各一半）。名城计入分城上限。',
+    desc: '全图 8 座高亮的 NPC 名城（v24，AISLG-56；官渡 / 许昌 / 洛阳 / 长安 / 成都 / 建业 / 襄阳 / 邺城，从 Lv3 NPC 城原地升格，分散在地图各区域；地块 famous 字段标识名称、阶段与独占加成）。分两阶段攻打：先清外围驻军（外围阶段，对其出征打外围），外围清空后进入城守阶段，限时内（famous.recoversAt，约 6 小时 ÷ 时间缩放）出征攻城守——占领后成为分城（名称为名城名）并带独占加成：该城产量 +20%（只对占领者生效，已计入 city.production）；另有一项独有效果（v62，AISLG-166，只对占领者生效，跟着城走）：洛阳守城城墙减伤 +5 个百分点、长安箭塔伤害 +20%、官渡 / 成都 / 建业 / 邺城辖下对应资源的野地产出 +25%、许昌自己城池之间的调兵 / 运输行军速度 +20%、襄阳仓库防掠夺保护额 +50%。超时无人攻下城守则外围恢复满编。守军 = 同等级普通 NPC 城 × 3（外围与城守各一半）。v143（AISLG-316）起名城仍计入当前持有数，但不再受分城数量上限；固定城另按 fixedCities 统计，不占用旧名城名额。',
   },
   {
     term: 'NPC 袭击（npc raid）',

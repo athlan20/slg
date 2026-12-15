@@ -31,6 +31,7 @@ import { checkOccupyNpcCity } from '../../common/src/branch-city';
 import { loadBranchStanding } from '../../common/src/branch-city-db';
 import { famousTenureMs } from '../../common/src/famous-tenure';
 import { loadFamousTenureState } from '../../common/src/famous-tenure-db';
+import { loadFixedCityByCityId } from '../../common/src/fixed-city-db';
 import { detachCityFromOwner } from './city-detach';
 import {
   CITY_CONQUEST_PROTECTION_MS,
@@ -269,14 +270,15 @@ export async function resolvePvpConquestArrival(
   const standing = await loadBranchStanding(client, march.account_id);
   const fromLevels = await loadBuildingLevels(client, march.from_city_id);
   const targetLevel = (await loadBuildingLevels(client, city.id)).government;
-  // v111（AISLG-259）：目标是名城时另核「每账号最多 1 座」与「到期封禁 48 小时」（发起后可能已占 / 刚被封）
-  const famousTenure = city.famous_name
+  // v143（AISLG-316）：固定城不走旧名城限制，也不再有分城数量上限
+  const fixed = (await loadFixedCityByCityId(client, city.id)) !== null;
+  // v111（AISLG-259）：目标是旧名城时另核「每账号最多 1 座」与「到期封禁 48 小时」（发起后可能已占 / 刚被封）
+  const famousTenure = !fixed && city.famous_name
     ? await loadFamousTenureState(client, march.account_id, city.famous_name, now)
     : undefined;
   const denial = checkOccupyNpcCity({
     mainGovernment: standing.mainGovernment,
     fromGovernment: fromLevels.government,
-    branchCount: standing.branchCount,
     targetLevel,
     famous: famousTenure,
     now,

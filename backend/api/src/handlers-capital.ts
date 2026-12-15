@@ -8,7 +8,8 @@ import pg from 'pg';
 import { EventType, Op, type ErrorCode, type InitiatorRole } from '../../common/src/protocol';
 import { insertEvent } from '../../common/src/events';
 import { loadBuildingLevels } from '../../common/src/production';
-import { branchCityLimit } from '../../common/src/branch-city';
+import { BRANCH_LIMIT_UNLIMITED } from '../../common/src/branch-city';
+import { loadFixedCityByCityId } from '../../common/src/fixed-city-db';
 import { DURABILITY_MAX, settleDurability } from '../../common/src/protection';
 import { repairPercent } from '../../common/src/tech';
 import { loadTechLevels } from '../../common/src/tech-db';
@@ -116,9 +117,11 @@ async function setCapitalTx(client: pg.PoolClient, accountId: string, targetId: 
   const cooldownUntil = (cooldownRes.rows[0] as { until: Date } | undefined)?.until ?? null;
   const underAttack = await loadIncomingAttack(client, accountId);
   const levels = await loadBuildingLevels(client, targetId);
+  const fixed = (await loadFixedCityByCityId(client, targetId)) !== null;
   const techs = await loadTechLevels(client, accountId);
 
   const denial = capitalSwapDenial({
+    fixed,
     famous: target.famous_name !== null,
     cooldownUntil,
     underAttack,
@@ -158,6 +161,6 @@ async function setCapitalTx(client: pg.PoolClient, accountId: string, targetId: 
     capitalId: targetId,
     formerCapitalId: mainId,
     cooldownUntil: nextCooldown,
-    branchLimit: branchCityLimit(levels.government),
+    branchLimit: BRANCH_LIMIT_UNLIMITED,
   };
 }
