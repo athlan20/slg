@@ -17,7 +17,7 @@ async function stampFamous(client: pg.PoolClient, x: number, y: number, name: st
   if (!row.npc || row.npc.famous) {
     return;
   }
-  // 固定城（v136，AISLG-316）不充当旧名城：本季两条体系并存，固定城自己不走名城限制
+  // 固定城（v143，AISLG-316）不充当旧名城：本季两条体系并存，固定城自己不走名城限制
   if (row.npc.fixed) {
     return;
   }

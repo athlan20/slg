@@ -47,7 +47,7 @@ export const RESET_TABLES: readonly string[] = [
   'tile_army',
   'native_garrison_state',
   'famous_cities',
-  // 固定城池（v136，AISLG-316）：只记录本季刷出的 50 座固定城，换季清空后按静态配置重新落位
+  // 固定城池（v143，AISLG-316）：只记录本季刷出的 50 座固定城，换季清空后按静态配置重新落位
   //（见 common/src/fixed-cities-db.ts）；城池名单与坐标在 common/src/fixed-cities.ts，跨季不变
   'fixed_cities',
   'fixed_city_skips',

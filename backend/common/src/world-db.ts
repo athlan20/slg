@@ -73,7 +73,7 @@ export async function ensureWorld(pool: pg.Pool): Promise<void> {
         }
       }
     }
-    // 固定城池（v136，AISLG-316）：50 座。新图在 generateWorldTiles 里已预留地块，这里写本季的登记行；
+    // 固定城池（v143，AISLG-316）：50 座。新图在 generateWorldTiles 里已预留地块，这里写本季的登记行；
     // 本次上线时存量地图没有固定城，在这里补刷——与玩家城 / 名城 / 势力 / 遗迹冲突的跳过本季（不挪、不覆盖、不另找坐标）。
     // 必须在下面城池落位（claimCityTile）与名城挑选之前：玩家的主城 / 分城不会再落到这些格子上。
     const fixed = await ensureFixedCities(client);
@@ -178,7 +178,7 @@ async function wipeWorldForRebuild(client: pg.PoolClient): Promise<void> {
   await client.query(`DELETE FROM tile_army`);
   await client.query(`DELETE FROM world_tiles`);
   await client.query(`DELETE FROM famous_cities`);
-  // 固定城登记跟世界坐标走：世界重建后由 ensureFixedCities 按静态配置重新落位（v136，AISLG-316）
+  // 固定城登记跟世界坐标走：世界重建后由 ensureFixedCities 按静态配置重新落位（v143，AISLG-316）
   await client.query(`DELETE FROM fixed_cities`);
   await client.query(`DELETE FROM fixed_city_skips`);
   await client.query(`UPDATE cities SET x = NULL, y = NULL`);

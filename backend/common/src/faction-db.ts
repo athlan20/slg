@@ -108,7 +108,7 @@ export async function createFaction(client: pg.PoolClient, def: FactionDef): Pro
 }
 
 /** 范围内可吞的 NPC 城条件：NPC 城、非名城、非固定城、还没有任何势力归属（已被其他势力吞掉的不再改主）。
- *  固定城按 fixed_cities 登记表判定（v136，AISLG-316）：地块快照上的 fixed 标记在恢复 NPC 城时可能重建，
+ *  固定城按 fixed_cities 登记表判定（v143，AISLG-316）：地块快照上的 fixed 标记在恢复 NPC 城时可能重建，
  *  登记表才是「这座城是固定城」的权威来源。 */
 const SWALLOWABLE_SQL = `kind = 'npc_city' AND npc IS NOT NULL AND npc->'famous' IS NULL AND npc->>'faction' IS NULL
   AND NOT EXISTS (SELECT 1 FROM fixed_cities f WHERE f.x = world_tiles.x AND f.y = world_tiles.y)`;

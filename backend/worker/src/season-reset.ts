@@ -148,7 +148,7 @@ export async function runSeasonReset(pool: pg.Pool, options: SeasonResetOptions 
       await insertWorldTiles(client, generateWorldTiles(seed));
       // 整表重灌后立即收集统计信息：否则新图刚上线的前几分钟查询计划按空表估算（同事务内 ANALYZE 合法）
       await client.query(`ANALYZE world_tiles`);
-      // 固定城池（v136，AISLG-316）：fixed_cities 已随 RESET_TABLES 清空，这里按新图重新登记全部 50 座；
+      // 固定城池（v143，AISLG-316）：fixed_cities 已随 RESET_TABLES 清空，这里按新图重新登记全部 50 座；
       // 必须放在名城 / 势力 / 野外名将 / 遗迹与玩家出生之前（新图生成时已预留这 50 格，故必然 50/50 落位）
       const fixed = await ensureFixedCities(client);
       if (fixed.skipped.length > 0) {
