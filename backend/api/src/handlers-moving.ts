@@ -3,6 +3,7 @@
 
 import { loadActiveMovingTargets, movingTargetView } from '../../common/src/moving-target-db';
 import { respondOk } from './frames';
+import { readPoolOf } from './pool-config';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
 
@@ -13,7 +14,7 @@ export async function handleGetMovingTargets(
   op: number,
   seq: number | undefined,
 ): Promise<void> {
-  const rows = await loadActiveMovingTargets(ctx.pool);
+  const rows = await loadActiveMovingTargets(readPoolOf(ctx));
   const now = Date.now();
   respondOk(ctx.registry, conn, op, seq, { targets: rows.map((row) => movingTargetView(row, now)) });
 }

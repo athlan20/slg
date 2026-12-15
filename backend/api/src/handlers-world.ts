@@ -57,6 +57,20 @@ import { moveAttackAllowed } from './move-city-march';
 import { cityDispatchBlockedSeconds } from './stratagem-target';
 import { loadMoveAttackLock } from '../../common/src/move-city-db';
 
+/** 出征目标校验拒绝时，仅本城状态相关限制才需要附带城池快照（AISLG-323）：
+ *  目标冷却 / 保护 / 不可攻类拒绝跳过二次 loadCityState，避免高频空打放大写池拥堵。 */
+const CITY_STATE_TARGET_REJECTS = new Set([
+  'TERRITORY_LIMIT',
+  'GOVERNMENT_TOO_LOW',
+  'BRANCH_LIMIT',
+  'TARGET_LEVEL_TOO_HIGH',
+  'FAMOUS_LIMIT',
+]);
+
+export function marchTargetRejectNeedsCityState(reason: string | undefined): boolean {
+  return reason !== undefined && CITY_STATE_TARGET_REJECTS.has(reason);
+}
+
 /**
  * 窗口式地图查询的窗口解析（GET_WORLD_MAP / GET_VISIBLE_MARCHES 共用）：
  * w/h 越界视为未提供（取缺省），不钳制放大（v17）；x/y 缺省按主城居中折算，再按世界边界钳制。
@@ -241,7 +255,9 @@ export async function handleMarch(
     }
     if (!target.purpose) {
       await client.query('ROLLBACK');
-      const cityState = await loadCityState(ctx.pool, accountId);
+      const cityState = marchTargetRejectNeedsCityState(target.reason)
+        ? await loadCityState(ctx.pool, accountId)
+        : null;
       // v22（AISLG-43）：掠夺冷却附 retryAfterSeconds（冷却截止 − 当前时刻，客户端睡满即重发）
       const cooldownLeft =
         target.reason === 'PLUNDER_COOLDOWN' && tile?.plundered_at
