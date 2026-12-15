@@ -13,7 +13,7 @@ import { getTimeScale, refreshTimeScale, timeScaleStale } from '../../common/src
 import { fogConfigStale, refreshFogEnabled } from '../../common/src/fog-config';
 import { factionConfigStale, refreshFactionEnabled } from '../../common/src/faction-config';
 import { registerCors } from './cors';
-import { readApiPoolMax } from './pool-config';
+import { readApiPoolMax, readApiReadPoolMax } from './pool-config';
 import { startLoopMonitor } from './loop-monitor';
 import { startRequestStatsReporter } from './request-stats';
 import { instrumentPool } from './request-timing';
@@ -78,8 +78,10 @@ async function main(): Promise<void> {
   const { host, port, database } = readDbConfig();
   console.log(`slg-api connecting to PostgreSQL ${host}:${port}/${database} ...`);
   const pool = createPool('slg-api', readApiPoolMax());
+  const readPool = createPool('slg-api-read', readApiReadPoolMax());
   if (diagEnabled()) {
     instrumentPool(pool); // AISLG-293：计量请求等池连接耗时
+    instrumentPool(readPool);
   }
   // 启动迁移与世界生成可能跑十几秒的整表语句，走维护池（超时放宽），运行期请求仍走上面的 pool
   const maintenancePool = createPool('slg-api-maint', 2, { maintenance: true });
@@ -123,7 +125,7 @@ async function main(): Promise<void> {
   const wechatConfig = readWechatConfig();
   const wxTtl = Number(process.env.WX_TICKET_TTL_SECONDS || 180);
   const wx = createWxService(wechatConfig ? createWechatClient(wechatConfig) : null, Number.isFinite(wxTtl) && wxTtl > 0 ? wxTtl : 180);
-  const ctx: HandlerContext = { pool, registry, wx, passwordDisabledHosts: readPasswordDisabledHosts() };
+  const ctx: HandlerContext = { pool, readPool, registry, wx, passwordDisabledHosts: readPasswordDisabledHosts() };
   // 充值（v108，AISLG-251）：没配 CREEM_* 时整体关闭——CREATE_TOPUP 返回 TOPUP_UNAVAILABLE，
   // 回调路由回 503，其余功能（含礼金买道具）照常
   ctx.payments = createPaymentService();
@@ -345,6 +347,7 @@ async function main(): Promise<void> {
     registry.closeAll(1001, 'server shutdown');
     await app.close();
     await pool.end();
+    await readPool.end();
     process.exit(0);
   };
   process.on('SIGINT', () => void shutdown('SIGINT'));
