@@ -59,7 +59,7 @@ function counterText(kind: TroopKind): string {
     ...info.resists.map((r) => `抗性：受${names(r.from)}攻击 ${r.percent}%`),
   ];
   if (kind === 'siege_ram') {
-    parts.push(`破墙：攻城时每占攻方存活总兵数 1% 使守方城墙减伤相对降低 ${RAM_BREAK_PER_PERCENT}%（最多 ${RAM_BREAK_MAX_PERCENT}%）`);
+    parts.push(`破墙：攻城时冲车存活人口每占攻方存活总人口 1% 使守方城墙减伤相对降低 ${RAM_BREAK_PER_PERCENT}%（最多 ${RAM_BREAK_MAX_PERCENT}%）`);
   }
   return parts.length > 0 ? parts.join('；') : '—';
 }

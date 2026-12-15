@@ -526,6 +526,8 @@ export interface MarchStatePushData {
   /** march_time_changed=到达时刻被计谋改写（v86，AISLG-211：金蝉脱壳 / 八门金锁），march 为改后的行军 */
   reason: 'march_started' | 'march_arrived' | 'march_returned' | 'march_time_changed';
   march: MarchView;
+  /** v146（AISLG-321）：仅侦察行军到达（reason='march_arrived' 且 march.purpose='scout'）时附带完整侦察快照 */
+  intel?: ScoutIntel;
 }
 
 /** PUSH_TILE_STATE（op 2006）推送载荷 */

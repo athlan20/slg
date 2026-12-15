@@ -6,7 +6,7 @@ import type { InitiatorRole, Resources } from './protocol';
 import type { FamousEffectView } from './famous-effects';
 import type { DefenseScoutView } from './protocol-defense';
 import type { ArmyCounts, TroopKind } from './protocol-army';
-import type { MarchPurpose, MarchTask } from './protocol-battle';
+import type { MarchPurpose, MarchTask, ScoutIntel } from './protocol-battle';
 import type { YtTileCampView } from './protocol-yt';
 import type { FactionTileView } from './protocol-faction';
 
@@ -453,6 +453,8 @@ export interface MarchStatePushData {
    *  march_time_changed=行军到达时刻被计谋改写（v86，AISLG-211 金蝉脱壳 / 八门金锁；march 为改后的最新行军） */
   reason: 'march_started' | 'march_arrived' | 'march_returned' | 'march_time_changed';
   march: MarchView;
+  /** v146（AISLG-321）：仅侦察行军到达（reason='march_arrived' 且 march.purpose='scout'）时附带完整侦察快照 */
+  intel?: ScoutIntel;
 }
 
 /** PUSH_TILE_STATE（op 2006）推送载荷：地块归属 / 驻军变化 */

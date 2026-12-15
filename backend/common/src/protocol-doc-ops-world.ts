@@ -458,8 +458,9 @@ export const PUSH_MARCH_STATE: PushOpDoc = {
   title: '推送：行军状态变化（v12）',
   summary: `行军状态变化时推送给该账号所有在线连接（发起连接除外）：march_started=出征或召回发起、march_arrived=出征到达并结算（战斗 / 掠夺 / 占领结果见 march_completed 事件）、march_returned=返程部队回城并入驻军。purpose 取值与 MARCH 响应相同（v16 新增 plunder / occupy / reinforce；attack 仅存量在途行军）。`,
   dataFields: [
-    { name: 'reason', type: "'march_started' | 'march_arrived' | 'march_returned'", desc: '触发本次推送的状态变化。' },
+    { name: 'reason', type: "'march_started' | 'march_arrived' | 'march_returned' | 'march_time_changed'", desc: '触发本次推送的状态变化。' },
     { name: 'march', type: 'object', desc: '行军视图，字段与 MARCH 响应相同；arrived/returned 时 resolvedAt 非空。' },
+    { name: 'intel', type: 'object', desc: '可选（v146，AISLG-321）：仅侦察行军到达（reason=march_arrived 且 march.purpose=scout）时直接附带完整侦察快照，形态与 march_completed（outcome=scouted）事件的 detail.intel 一致。' },
   ],
   examples: [
     { op: Op.PUSH_MARCH_STATE, push: true, data: { reason: 'march_started', march: MARCH_VIEW } },
@@ -468,7 +469,7 @@ export const PUSH_MARCH_STATE: PushOpDoc = {
       push: true, data: { reason: 'march_arrived', march: { ...MARCH_VIEW, status: 'arrived', resolvedAt: MARRIVE_AT } },
     },
   ],
-  agentNote: '收到 march_arrived 后读 GET_EVENTS 的 march_completed 事件取胜负与战利品明细（v16：plunder_won 含 loot / carry / returning；battle_won 在占领被拒时含 occupied=false 与 denial）；march_returned 把 march.troops 并入本地 city.army。',
+  agentNote: '收到 march_arrived 后：侦察行军（march.purpose=scout）可直接从本推送的 data.intel 读取完整侦察快照，无需再去翻可能被高频行军事件冲掉的 GET_EVENTS；其余战斗/掠夺/占领行军读 GET_EVENTS 的 march_completed 事件取胜负与战利品明细；march_returned 把 march.troops 并入本地 city.army。',
 };
 
 export const PUSH_NPC_ATTACK_WARNING: PushOpDoc = {
