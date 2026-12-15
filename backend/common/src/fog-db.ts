@@ -328,7 +328,7 @@ export async function ensureFogState(
       return { bits: newFogBits(), fresh: [], sources };
     }
     const ins = await client.query(
-      `INSERT INTO fog_explored (account_id, bits) VALUES ($1, $2) ON CONFLICT (account_id) DO NOTHING`,
+      `INSERT INTO fog_explored (account_id, bits, reached_at) VALUES ($1, $2, now()) ON CONFLICT (account_id) DO NOTHING`,
       [accountId, Buffer.from(init.bits)],
     );
     row = await client.query(`SELECT bits FROM fog_explored WHERE account_id = $1 FOR UPDATE`, [accountId]);
@@ -343,10 +343,10 @@ export async function ensureFogState(
     for (const index of new Set(changedChunks)) {
       await syncSeenTiles(client, accountId, chunkCoords(index), now);
     }
-    await client.query(`UPDATE fog_explored SET bits = $2, updated_at = now() WHERE account_id = $1`, [
-      accountId,
-      Buffer.from(bits),
-    ]);
+    await client.query(
+      `UPDATE fog_explored SET bits = $2, updated_at = now(), reached_at = now() WHERE account_id = $1`,
+      [accountId, Buffer.from(bits)],
+    );
   }
   return { bits, fresh: changedChunks, sources };
 }

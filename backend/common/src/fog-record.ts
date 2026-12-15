@@ -145,16 +145,17 @@ export async function recordMarchExploration(
     coordSet.set(key, { x, y });
   }
   const facts = await syncSeenTiles(client, trip.accountId, [...coordSet.values()], now);
-  await client.query(`UPDATE fog_explored SET bits = $2, updated_at = now() WHERE account_id = $1`, [
-    trip.accountId,
-    Buffer.from(state.bits),
-  ]);
-  // 首探：名城 / 处所所在区块是这趟新探索的才算（开局、城池视野、返程都不是这趟新探索的）
-  if (fogOn && fresh.length > 0) {
-    await recordFirstExplores(client, { marchId: trip.marchId, accountId: trip.accountId, fromCityId: trip.fromCityId }, new Set(fresh), now);
-  }
   if (fresh.length === 0) {
+    // AISLG-325：没有新探索区块时不再写 fog_explored（不改写 reached_at，也避免 100% 玩家每次行军写库）
     return { freshChunks: 0, eventId: null };
+  }
+  await client.query(
+    `UPDATE fog_explored SET bits = $2, updated_at = now(), reached_at = now() WHERE account_id = $1`,
+    [trip.accountId, Buffer.from(state.bits)],
+  );
+  // 首探：名城 / 处所所在区块是这趟新探索的才算（开局、城池视野、返程都不是这趟新探索的）
+  if (fogOn) {
+    await recordFirstExplores(client, { marchId: trip.marchId, accountId: trip.accountId, fromCityId: trip.fromCityId }, new Set(fresh), now);
   }
   const freshSet = new Set(fresh);
   const freshFacts = facts.filter((fact) => freshSet.has(chunkIndexOf(fact.x, fact.y)));
