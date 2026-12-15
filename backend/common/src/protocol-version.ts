@@ -1215,5 +1215,6 @@
  * v140（AISLG-310）：GET_TILES 详情模式新增逐点 visibility，区分实时、已探索与不可见，说明快照、侦察时间与驻军来源。
  * v141（AISLG-314）：指定坐标迁城期间允许普通 PvE，出发与到达复核。MOVE_CITY_ATTACK_LOCK 附截止时刻。
  * v142（AISLG-315）：指定坐标迁城期间可攻打和侦察存续的五方势力老巢，可截击 NPC 运粮商队和流寇。
+ * v143（AISLG-321）：侦察行军到达时的 PUSH_MARCH_STATE（reason=march_arrived、purpose=scout）直接附带完整侦察快照 intel。
  */
-export const PROTOCOL_VERSION = 142;
+export const PROTOCOL_VERSION = 143;

@@ -153,6 +153,7 @@ export const PROTOCOL_CHANGELOG: readonly ProtocolChange[] = [
   { version: 140, summary: 'GET_TILES（op 160，AISLG-310）详情模式新增 visibility：按去重后的请求顺序逐点标记实时、已探索与不可见，并提供探索快照时间、侦察时间与驻军来源。原 tiles、单格查询、摘要与额度口径保持兼容。' },
   { version: 141, summary: '指定坐标迁城限制（AISLG-314）：出发城在基准 12 小时内可掠夺、占领或侦察无主普通野地与普通 NPC 城；玩家目标、特殊目标、截击、协防和战场入场仍受限。MOVE_CITY_ATTACK_LOCK 附 retryAfterSeconds 和 moveLockUntil。迷雾下隐藏不可实时看见的坐标相关拒绝；锁内 PvE 行军到达时仍复核，目标易主或变为受限目标则原路返回。' },
   { version: 142, summary: '指定坐标迁城限制（AISLG-315）：锁内可攻打和侦察存续的五方势力老巢，不能占领，废墟仍不可打。可按路线和时刻截击地图 NPC 运粮商队和流寇，单独结算截击，不攻击地块或领取遗迹，玩家交易商队不可截击。原有迷雾和在途复核照常。' },
+  { version: 143, summary: '侦察到达推送直带情报（AISLG-321，只加不改）：斥候到达目标格时，PUSH_MARCH_STATE（reason=march_arrived 且 march.purpose=scout）新增可选字段 data.intel，直接附带完整侦察快照（与 scout_intel 及 march_completed 事件 detail.intel 同形态），避免高频发兵账号在事件列表里捞不到侦察结果；非侦察行军推送形态不变。' },
 ];
 
 /** 增量变更的 HTTP 路径（与 /agent-api.md 同域名；since 为调用方手上文档的版本号） */
