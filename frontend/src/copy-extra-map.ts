@@ -46,6 +46,28 @@ export const EXTRA_MAP = {
     /** 读屏文案里标题与归属的分隔（中文全角逗号） */
     ariaSep: (owner: string) => `，${owner}`,
   },
+  /** 固定城池（AISLG-316）：50 座全服共用的城；旗色与旗上字表示城主，无主显示 NPC */
+  fixedCity: {
+    panelTitle: '固定城池',
+    panelMeta: (mine: number, total: number) => `持有 ${mine}/${total}`,
+    title: (name: string) => `固定城池 · ${name}`,
+    tierRow: (tier: string) => `固定城池 等级 ${tier}`,
+    ownerRow: (owner: string) => `当前城主：${owner}`,
+    ownerYou: '你',
+    ownerNpc: 'NPC 守城',
+    ownerUnknown: '未知城主',
+    holdingRow: (mine: number, total: number) => `你的固定城池 ${mine}/${total}`,
+    flagTitle: (name: string, owner: string) => `${name} · ${owner}`,
+    flagMine: '我',
+    flagNpc: 'N',
+    flagUnknown: '?',
+    legend: '固定城池（旗色与旗上字即城主）',
+    listHint: '点一行定位到该城；旗色与旗上字表示当前城主',
+    rowHint: (name: string, x: number, y: number) => `${name} (${x},${y})：点击在地图上定位`,
+    plunderOnly: '普通 NPC 城只能掠夺，不能变成分城',
+    occupyHint: (minGovernment: number) =>
+      `占领为分城：主城官府 ≥ ${minGovernment} 级、目标城等级 ≤ 出发城官府等级；占领后计入 50 城归属`,
+  },
   /** 图层开关新增的两项（AISLG-216）：流寇·商队 / 黄巾 / 领地三条既有文案在 copy-pages 的 MAPUI_COPY */
   layers: {
     marches: '行军',

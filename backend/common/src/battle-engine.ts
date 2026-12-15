@@ -25,7 +25,7 @@
 // 三处以引擎结果为准（v15 前幸存者凭空消失的记账缺口见评审记录）。
 
 import { TROOP_KINDS, type ArmyCounts, type TroopKind } from './protocol';
-import { CAVALRY_KINDS, counterMultiplier, ramAdjustedWall } from './troop-counter';
+import { CAVALRY_KINDS, TROOP_POPULATION, counterMultiplier, ramAdjustedWall } from './troop-counter';
 import {
   DEFENSE_INFO,
   INFANTRY_KINDS,
@@ -77,9 +77,9 @@ export const TROOP_STATS: Record<TroopKind, TroopStats> = {
   swordsman: { hp: 1000, atk: 260, def: 280, speed: 16, range: 10, marchSpeed: 1 },
   archer: { hp: 250, atk: 240, def: 60, speed: 20, range: 70, marchSpeed: 1 },
   cavalry: { hp: 1100, atk: 380, def: 150, speed: 110, range: 10, marchSpeed: 1.5 },
-  // 二期四兵种（v32）：铁骑兵后期重装主力 / 辎重车纯后勤（攻 0）/ 床弩射程最远（95）脆而慢 / 冲车肉厚攻低、攻城时削弱城墙减伤
+  // 二期四兵种（v32）：铁骑兵后期重装主力 / 辎重车纯后勤（攻 0，v145 AISLG-324 行军速度提至 1 与民夫持平）/ 床弩射程最远（95）脆而慢 / 冲车肉厚攻低、攻城时削弱城墙减伤
   iron_cavalry: { hp: 2400, atk: 620, def: 420, speed: 70, range: 10, marchSpeed: 1.2 },
-  supply_wagon: { hp: 600, atk: 0, def: 50, speed: 8, range: 10, marchSpeed: 0.7 },
+  supply_wagon: { hp: 600, atk: 0, def: 50, speed: 8, range: 10, marchSpeed: 1 },
   ballista: { hp: 300, atk: 260, def: 40, speed: 8, range: 95, marchSpeed: 0.6 },
   siege_ram: { hp: 1500, atk: 60, def: 200, speed: 10, range: 10, marchSpeed: 0.6 },
   // v64 名城专属兵种（AISLG-168，占位）：步兵 4 种按 f≈1.5（白毦 1.55、虎卫 1.6、丹阳 1.45）；西凉铁骑 f=1.35；
@@ -452,14 +452,25 @@ export function simulateBattle(
     defenseUsed[kind].killed += killed;
     return { damage: used * per, killed };
   };
-  /** 当前回合有效城墙减伤：冲车（v32）每回合按攻方存活冲车占比重新计算 */
+  /** 当前回合有效城墙减伤：冲车（v32；v143 按存活人口占比）每回合按攻方存活冲车人口占比重新计算 */
   const currentWall = (): number => {
     if (!siege || wall <= 0) {
       return wall;
     }
-    const alive = attStacks.reduce((sum, s) => sum + Math.max(0, s.count), 0);
-    const rams = attStacks.filter((s) => s.kind === 'siege_ram').reduce((sum, s) => sum + Math.max(0, s.count), 0);
-    return alive > 0 ? ramAdjustedWall(wall, rams / alive) : wall;
+    let alivePop = 0;
+    let ramPop = 0;
+    for (const s of attStacks) {
+      const count = Math.max(0, s.count);
+      if (count <= 0) {
+        continue;
+      }
+      const pop = count * TROOP_POPULATION[s.kind];
+      alivePop += pop;
+      if (s.kind === 'siege_ram') {
+        ramPop += pop;
+      }
+    }
+    return alivePop > 0 ? ramAdjustedWall(wall, ramPop / alivePop) : wall;
   };
   outer: while (round < maxRounds) {
     round += 1;

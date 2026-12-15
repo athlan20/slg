@@ -15,18 +15,18 @@ function make(): { rl: RateLimiter; t: { now: number } } {
   return { rl: new RateLimiter(() => t.now), t };
 }
 
-test('Agent 一分钟内第 181 次 GET_STATE 被拒，等到 retryAfterMs 后恢复', () => {
+test('Agent 一分钟内第 201 次 GET_STATE 被拒，等到 retryAfterMs 后恢复', () => {
   const { rl, t } = make();
   const limit = RATE_LIMIT_QUOTAS.agent.perOp[STATE];
-  assert.equal(limit, 180);
+  assert.equal(limit, 200);
   for (let i = 0; i < limit; i += 1) {
     assert.equal(rl.check('a1', 'agent', STATE).allowed, true);
     t.now += 200;
   }
   const denied = rl.check('a1', 'agent', STATE);
   assert.equal(denied.allowed, false);
-  // 第 1 次在 36 秒前：还需 24 秒
-  assert.equal(denied.retryAfterMs, 24_000);
+  // 第 1 次在 40 秒前：还需 20 秒
+  assert.equal(denied.retryAfterMs, 20_000);
   t.now += denied.retryAfterMs;
   assert.equal(rl.check('a1', 'agent', STATE).allowed, true);
 });
@@ -34,7 +34,7 @@ test('Agent 一分钟内第 181 次 GET_STATE 被拒，等到 retryAfterMs 后�
 test('retryAfterMs 向上取整到 100ms', () => {
   const { rl, t } = make();
   const limit = RATE_LIMIT_QUOTAS.agent.perOp[MAP];
-  assert.equal(limit, 180);
+  assert.equal(limit, 200);
   for (let i = 0; i < limit; i += 1) {
     rl.check('a1', 'agent', MAP);
   }
@@ -106,7 +106,7 @@ test('放行快照：精确毫秒、无 limitedBy、op 独立且总量共享', (
   assert.deepEqual(first.rateLimit, {
     windowMs: 60_000,
     total: { limit: 2000, remaining: 1999, nextRefillInMs: 60_000 },
-    op: { limit: 180, remaining: 179, nextRefillInMs: 60_000 },
+    op: { limit: 200, remaining: 199, nextRefillInMs: 60_000 },
   });
   assert.equal('limitedBy' in first.rateLimit, false);
 
@@ -115,7 +115,7 @@ test('放行快照：精确毫秒、无 limitedBy、op 独立且总量共享', (
   assert.deepEqual(second.rateLimit, {
     windowMs: 60_000,
     total: { limit: 2000, remaining: 1998, nextRefillInMs: 59_750 },
-    op: { limit: 180, remaining: 179, nextRefillInMs: 60_000 },
+    op: { limit: 200, remaining: 199, nextRefillInMs: 60_000 },
   });
 });
 
@@ -142,7 +142,7 @@ test('仅总量触限且 op 队列为空：limitedBy=total、op 下次恢复为 
   assert.deepEqual(denied.rateLimit, {
     windowMs: 60_000,
     total: { limit: 2000, remaining: 0, nextRefillInMs: 60_000 },
-    op: { limit: 180, remaining: 180, nextRefillInMs: 0 },
+    op: { limit: 200, remaining: 200, nextRefillInMs: 0 },
     limitedBy: 'total',
   });
 });
@@ -162,11 +162,11 @@ test('单项与总量同时触限：limitedBy=both', () => {
   }
   const denied = rl.check('a1', 'agent', STATE);
   assert.equal(denied.allowed, false);
-  assert.equal(denied.retryAfterMs, 42_000);
+  assert.equal(denied.retryAfterMs, 40_000);
   assert.deepEqual(denied.rateLimit, {
     windowMs: 60_000,
-    total: { limit: 2000, remaining: 0, nextRefillInMs: 41_000 },
-    op: { limit: 180, remaining: 0, nextRefillInMs: 42_000 },
+    total: { limit: 2000, remaining: 0, nextRefillInMs: 39_000 },
+    op: { limit: 200, remaining: 0, nextRefillInMs: 40_000 },
     limitedBy: 'both',
   });
 });
@@ -196,7 +196,7 @@ test('逐笔恢复：每过一笔到期只放行一笔', () => {
   }
   const denied = rl.check('a1', 'agent', STATE);
   assert.equal(denied.allowed, false);
-  assert.equal(denied.retryAfterMs, 42_000);
+  assert.equal(denied.retryAfterMs, 40_000);
 
   t.now += denied.retryAfterMs;
   const recovered = rl.check('a1', 'agent', STATE);
@@ -216,15 +216,15 @@ test('共享与隔离：同账号 op 共享总量、op 各自独立，角色与�
   const { rl } = make();
   const stateFirst = rl.check('a1', 'agent', STATE).rateLimit;
   assert.equal(stateFirst.total.remaining, 1999);
-  assert.equal(stateFirst.op?.remaining, 179);
+  assert.equal(stateFirst.op?.remaining, 199);
 
   const map = rl.check('a1', 'agent', MAP).rateLimit;
   assert.equal(map.total.remaining, 1998);
-  assert.equal(map.op?.remaining, 179);
+  assert.equal(map.op?.remaining, 199);
 
   const stateSecond = rl.check('a1', 'agent', STATE).rateLimit;
   assert.equal(stateSecond.total.remaining, 1997);
-  assert.equal(stateSecond.op?.remaining, 178);
+  assert.equal(stateSecond.op?.remaining, 198);
 
   assert.deepEqual(rl.check('a1', 'player', STATE).rateLimit, {
     windowMs: 60_000,
@@ -234,5 +234,5 @@ test('共享与隔离：同账号 op 共享总量、op 各自独立，角色与�
 
   const otherAccount = rl.check('a2', 'agent', STATE).rateLimit;
   assert.equal(otherAccount.total.remaining, 1999);
-  assert.equal(otherAccount.op?.remaining, 179);
+  assert.equal(otherAccount.op?.remaining, 199);
 });

@@ -151,6 +151,7 @@ export const ERRORS_EN = {
   },
   rename: {
     invalidParams: 'The name must be 1..24 characters after trimming leading and trailing whitespace',
+    fixedCity: 'Fixed Cities keep their historical name and number and cannot be renamed',
     fallback: 'Rename failed',
   },
   reset: {

@@ -59,7 +59,7 @@ function counterText(kind: TroopKind): string {
     ...info.resists.map((r) => `抗性：受${names(r.from)}攻击 ${r.percent}%`),
   ];
   if (kind === 'siege_ram') {
-    parts.push(`破墙：攻城时每占攻方存活总兵数 1% 使守方城墙减伤相对降低 ${RAM_BREAK_PER_PERCENT}%（最多 ${RAM_BREAK_MAX_PERCENT}%）`);
+    parts.push(`破墙：攻城时冲车存活人口每占攻方存活总人口 1% 使守方城墙减伤相对降低 ${RAM_BREAK_PER_PERCENT}%（最多 ${RAM_BREAK_MAX_PERCENT}%）`);
   }
   return parts.length > 0 ? parts.join('；') : '—';
 }
@@ -299,9 +299,13 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     desc: '占领 NPC 城（MARCH task=occupy 目标为 NPC 城池）需要主城官府 ≥ 3 级（v24，AISLG-58）。',
     action: '先升级主城官府到 3 级；或对该 NPC 城改用 task=plunder 掠夺。',
   },
+  NPC_CITY_NOT_OCCUPIABLE: {
+    desc: '普通随机 NPC 城不能再转为本账号分城（v143，AISLG-316 / AISLG-317）：MARCH task=occupy 对普通 NPC 城发起时直接返回本码；在途到达时同样不建分城、幸存部队返程。普通 NPC 城仍可 task=plunder 掠夺；本季最多 50 座固定城不受影响，仍可占领。',
+    action: '想拿资源就改用 task=plunder（或不带 task）；想扩城请占 fixedCities 列表里的固定城。',
+  },
   BRANCH_LIMIT: {
-    desc: '分城数已达上限（v24 起：上限 = floor(主城官府等级 ÷ 2)，v57 由 ÷3 放宽，名城同样计入；发起时初核，Worker 到达时复核——胜利后超限不建分城、幸存部队返程，事件记录 denial=BRANCH_LIMIT）。',
-    action: '升级主城官府（每升 2 级多 1 个名额），或放弃一座不需要的分城（DISCARD_CITY），或改用 task=plunder 掠夺。',
+    desc: '已停用（v143，AISLG-316）：分城数量上限取消，占领 NPC 城 / 夺取他人分城 / 设为主城都不再校验名额，GET_STATE 的 branch.limit 恒为 -1。保留错误码定义仅为旧客户端兼容，服务端不再返回。',
+    action: '无需处理；直接继续占领或设为主城即可。',
   },
   TARGET_LEVEL_TOO_HIGH: {
     desc: '目标 NPC 城等级高于出发城的官府等级（v24：只能占领不高于出发城官府等级的城）。',
@@ -333,7 +337,7 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
   },
   CITY_STARVING: {
     desc: 'RESTORE_TROOPS 劝回逃兵被拒：该城正在断粮（粮食归零且净产量为负，v85，AISLG-212）。不改任何数据。',
-    action: '先恢复粮食净产出（运送粮食、减少驻军或提高产量），断粮结束后再劝回逃兵（注意逃兵 24 小时过期）。',
+    action: '先跨城运粮或恢复粮食净产出（大兵团跨城补粮优先使用辎重车 supply_wagon：负重 5000 = 民夫 10 倍，行军速度 1.0 与民夫持平，MARCH task=transport 到达即时入账且不钳仓库上限；也可减少驻军或提高产量），断粮结束后再劝回逃兵（注意逃兵 24 小时过期）。',
   },
   WILDERNESS_GARRISONED: {
     desc: '名下野地里仍有驻军，不能放弃（v57，AISLG-153）：放弃后野地转为无主，驻军无处安放。',
@@ -355,9 +359,17 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     desc: '目标分城的城防值未满 100（v82，AISLG-205）：被打残的城不能临时换成不可占领的主城。',
     action: '等城防回满（免战结束后每小时回涨），或改选城防满的分城。',
   },
+  FIXED_CITY_NOT_CAPITAL: {
+    desc: '固定城不能设为主城（v143，AISLG-316）：固定城保留历史名称、编号与坐标，必须保持可被其他玩家占领，不能变成永不被占领的主城。',
+    action: '改选普通分城；固定城只能作为分城持有，被夺走时旗帜与归属立即切换。',
+  },
   BRANCH_LIMIT_EXCEEDED: {
-    desc: '设为主城后分城数会超过新主城的分城上限（v82，AISLG-205）：上限 = floor(新主城官府等级 ÷ 2)；响应 data.limit 为新上限、data.branchCount 为当前分城数（对调前后不变）。',
-    action: '先升级目标分城的官府到能容纳当前分城数的等级，或放弃一座分城（DISCARD_CITY）后再设为主城。',
+    desc: '已停用（v143，AISLG-316）：分城数量上限取消，设为主城不再校验分城数。保留错误码定义仅为旧客户端兼容，服务端不再返回。',
+    action: '无需处理；直接设为主城即可。',
+  },
+  FIXED_CITY_RENAME: {
+    desc: '固定城不能改名（v143，AISLG-316）：固定城保留历史名称与编号，改名请求被拒，城名不变。',
+    action: '固定城的名字与编号本季不可修改；其他城池仍可用 RENAME_CITY 正常改名。',
   },
   OUTER_NOT_CLEARED: {
     desc: '名城外围驻军尚未清空时对其发起 task=occupy（v24，AISLG-56）：名城分两阶段攻打，先清外围、外围清空后才能攻城守并占领。',
@@ -987,6 +999,10 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     desc: '（v109，AISLG-253）每账号每小时最多失败 10 次（码不存在 / 格式不对 / 已被使用 / 过期 / 同一通用码已兑过 / 已被领完都算），超过后 1 小时内所有兑换请求都返回本码，即使码是正确的；响应附 retryAfterSeconds。成功兑换不计入失败次数，本码自身也不再累加计数。',
     action: '按 retryAfterSeconds 等待后再兑换；不要继续尝试（只会让窗口继续被占满）。',
   },
+  MOVE_CITY_FIXED: {
+    desc: '固定城不能迁移（v143，AISLG-316）：固定城的编号、历史名称与坐标本季固定，不能使用迁城令移动。',
+    action: '改迁普通主城 / 分城；固定城只能通过攻防易主，坐标与城名不变。',
+  },
   MOVE_CITY_FAMOUS: {
     desc: '（v91，AISLG-220）名城（特殊城池）不能迁移；不扣令、不改任何数据。',
     action: '换一座非名城的城迁移；名城只能靠攻占 / 经营保有。',
@@ -1078,7 +1094,7 @@ export const CONNECTION_RULES: string[] = [
   'LOGOUT 吊销本连接登录所用的令牌并关闭连接（close code 1000）；使用同一令牌的其他连接在下次登录时会收到 SESSION_INVALID。',
   '服务端不补发断线期间错过的推送。重连后重新 LOGIN，再用 GET_STATE / GET_EVENTS / GET_AGENT_INFO 按需查询现状与历史。',
   '服务端主动断开的情形：登录超时（close code 4001）、服务端关闭（1001）、单帧超过 64KB（1009）、连接无响应（心跳超时，直接断开，客户端看到的一般是 1006）、玩家重置了 Agent 令牌（4003）、同账号 Agent 超额被顶替（4004）、同账号有新的网页登录（4005）。',
-  'Agent 连接上限（v124，AISLG-288）：每个账号同时可挂的 Agent 连接有上限（默认 3 条，服务端可调整；网页 / 玩家连接不计数）。使用道具幕僚令（USE_ITEM，v126；v127 改版）每张额外 +1 条并把所有额外连接统一延期 7 天（总数最多 10 条，到期时间最长使用时刻起 28 天；额外条数与统一到期时刻见 GET_STATE / GET_ITEMS 的 agentSlotCount / agentSlotUntil）；到期后在线 Agent 超出上限时，服务端 1 分钟内关掉登录最早的那条（同样是 close code 4004）。超出上限的那条 Agent 登录成功时，服务端关掉登录最早的那条 Agent 连接（close code 4004，reason "agent replaced"）。**收到 4004 不要自动重连**——那说明同一个令牌已有更新的 Agent 接管；自动重连会把别的 Agent 顶下去、互相顶替不停。同一账号 10 分钟内顶替满 6 次后进入 10 分钟冷却：冷却期内 Agent 已满时新的 Agent 登录返回 AGENT_CONN_LIMIT（不顶替），收到它同样不要自动重连。网页（玩家）连接（v125，AISLG-289）另算：每个账号同时只保留 1 条，新的网页登录成功时关掉其余网页连接（close code 4005，reason "player replaced"）。登录类型由 LOGIN 的 asAgent 自报，Agent 若声明 asAgent=false 也按网页计、会把玩家的网页顶下线——Agent 请始终用 asAgent=true。',
+  'Agent 连接上限（v124，AISLG-288）：每个账号同时可挂的 Agent 连接有上限（默认 3 条，服务端可调整；网页 / 玩家连接不计数）。使用道具幕僚令（USE_ITEM，v126；v127 改版）每张额外 +1 条并把所有额外连接统一延期 7 天（总数最多 10 条，到期时间最长使用时刻起 28 天；额外条数与统一到期时刻见 GET_STATE / GET_ITEMS 的 agentSlotCount / agentSlotUntil；v144 起同一张生效中的幕僚令还提升 Agent 的请求额度，最多计 3 张，数值见上一节「按账号限速」）；到期后在线 Agent 超出上限时，服务端 1 分钟内关掉登录最早的那条（同样是 close code 4004）。超出上限的那条 Agent 登录成功时，服务端关掉登录最早的那条 Agent 连接（close code 4004，reason "agent replaced"）。**收到 4004 不要自动重连**——那说明同一个令牌已有更新的 Agent 接管；自动重连会把别的 Agent 顶下去、互相顶替不停。同一账号 10 分钟内顶替满 6 次后进入 10 分钟冷却：冷却期内 Agent 已满时新的 Agent 登录返回 AGENT_CONN_LIMIT（不顶替），收到它同样不要自动重连。网页（玩家）连接（v125，AISLG-289）另算：每个账号同时只保留 1 条，新的网页登录成功时关掉其余网页连接（close code 4005，reason "player replaced"）。登录类型由 LOGIN 的 asAgent 自报，Agent 若声明 asAgent=false 也按网页计、会把玩家的网页顶下线——Agent 请始终用 asAgent=true。',
   '心跳（v123，AISLG-284）：服务端每 30 秒向每条连接发一次 WebSocket 协议层 Ping；收到 Pong 或该连接发来的任意一条消息都算存活，连续约 60 秒既没有 Pong 也没有任何消息的连接会被服务端断开。常见 WebSocket 库（浏览器、Node ws、Python websockets 等）会自动回 Pong，无需额外处理；若你的客户端不会自动回 Pong，请至少每 30 秒发一条请求（如 GET_SEASON）。断开后重连并重新 LOGIN 即可；Agent 仍应自行检测连接静默并断线重连。',
   '生产环境使用 wss://（TLS）连接；ws:// 仅限本地开发。',
 ];
@@ -1093,7 +1109,7 @@ export const GLOSSARY: Array<{ term: string; desc: string }> = [
   },
   {
     term: '兵种（troop）',
-    desc: '一期七种：porter 民夫、militia 义兵、scout 斥候、pikeman 长枪兵、swordsman 刀盾兵、archer 弓箭兵、cavalry 轻骑兵；二期（v33，AISLG-86~90）再加铁骑兵 iron_cavalry（军营 11 级后期重装主力）、辎重车 supply_wagon（军营 3 级，负重 5000 的纯后勤）、床弩 ballista（军营 7 级，射程 95）、冲车 siege_ram（军营 8 级，攻城时削弱城墙减伤）；v64（AISLG-168）再加 8 种名城专属兵（羽林卫 yulin_guard、丹阳兵 danyang_soldier、白毦兵 baimao_soldier、虎卫军 huwei_guard、诸葛连弩兵 zhuge_crossbow、先登死士 xiandeng_warrior、虎豹骑 hubao_cavalry、西凉铁骑 xiliang_cavalry），只能在占领对应名城的分城征募。各有军营等级门槛、单兵成本、时长与小时耗粮（占位数值，见 RECRUIT）；军队耗粮已接入（v14，见 GET_STATE 的 armyFoodUsePerHour）。city.army 按兵种统计城内驻军，征兵完成时累加。',
+    desc: '一期七种：porter 民夫、militia 义兵、scout 斥候、pikeman 长枪兵、swordsman 刀盾兵、archer 弓箭兵、cavalry 轻骑兵；二期（v33，AISLG-86~90）再加铁骑兵 iron_cavalry（军营 11 级后期重装主力）、辎重车 supply_wagon（军营 3 级，负重 5000 = 民夫 10 倍、行军速度 1.0 与民夫持平的纯后勤，大兵团跨城补粮首选，运输到达即时入账且不钳仓库上限）、床弩 ballista（军营 7 级，射程 95）、冲车 siege_ram（军营 8 级，攻城时削弱城墙减伤）；v64（AISLG-168）再加 8 种名城专属兵（羽林卫 yulin_guard、丹阳兵 danyang_soldier、白毦兵 baimao_soldier、虎卫军 huwei_guard、诸葛连弩兵 zhuge_crossbow、先登死士 xiandeng_warrior、虎豹骑 hubao_cavalry、西凉铁骑 xiliang_cavalry），只能在占领对应名城的分城征募。各有军营等级门槛、单兵成本、时长与小时耗粮（占位数值，见 RECRUIT）；军队耗粮已接入（v14，见 GET_STATE 的 armyFoodUsePerHour）。city.army 按兵种统计城内驻军，征兵完成时累加。',
   },
   {
     term: '征兵队列（recruitQueue）',
@@ -1115,7 +1131,7 @@ export const GLOSSARY: Array<{ term: string; desc: string }> = [
   },
   {
     term: '城池（city）',
-    desc: '玩家当前的城池，容纳资源、人口与建筑；玩家可为它改名（RENAME_CITY），城池带等级（level，v24 起 = 该城官府等级，官府升级城池等级跟着升）。允许多座城池：注册创建主城；占领 NPC 城池后该地块成为分城（GET_STATE 的 cities 列出全部城池，v12）。v24（AISLG-58）起分城可独立建造、征兵、出征：城池类协议（GET_STATE / BUILD / UPGRADE / RENAME_CITY / RECRUIT / EXCHANGE / MARCH / SCOUT）带可选 cityId 指定操作哪座城，缺省 = 主城；各城的资源、人口、仓储、建造与征兵队列、驻军与产耗粮单独结算、互不串账。分城名额 = floor(主城官府等级 ÷ 2)，占领 NPC 城需主城官府 ≥ 3（见 MARCH）。',
+    desc: '玩家当前的城池，容纳资源、人口与建筑；玩家可为它改名（RENAME_CITY），城池带等级（level，v24 起 = 该城官府等级，官府升级城池等级跟着升）。允许多座城池：注册创建主城；占领 NPC 城池后该地块成为分城（GET_STATE 的 cities 列出全部城池，v12）。v24（AISLG-58）起分城可独立建造、征兵、出征：城池类协议（GET_STATE / BUILD / UPGRADE / RENAME_CITY / RECRUIT / EXCHANGE / MARCH / SCOUT）带可选 cityId 指定操作哪座城，缺省 = 主城；各城的资源、人口、仓储、建造与征兵队列、驻军与产耗粮单独结算、互不串账。占领 NPC 城需主城官府 ≥ 3（见 MARCH）；v143（AISLG-316）起取消分城数量上限（branch.limit = -1），普通随机 NPC 城不再能转分城，只有本季固定城可以占领。',
   },
   {
     term: '世界地图（world）',
@@ -1139,7 +1155,7 @@ export const GLOSSARY: Array<{ term: string; desc: string }> = [
   },
   {
     term: '行军（march）',
-    desc: `MARCH 从主城派出部队（发起时立即扣减城内驻军），时长 = Chebyshev 距离 × 每格秒数（默认 15 秒，占位）÷ 编队最慢兵种的行军速度系数（斥候 ×2、轻骑兵 ×1.5，占位），总时长再 ÷ 全局时间缩放（钳 1 秒）；到达由服务端自动结算（战斗 / 增援 / 调兵 / 侦察）。RECALL_GARRISON 不带 troops 时撤回占领野地的全部驻军（即放弃占领），带 troops（v83）时按兵种部分撤回（保留占领）；RECALL_MARCH 把行军途中（status=marching 且非返程）的部队原地折返（同速回程）。`,
+    desc: `MARCH 从主城派出部队（发起时立即扣减城内驻军），时长 = Chebyshev 距离 × 每格秒数（默认 15 秒，占位）÷ 编队最慢兵种的行军速度系数（斥候 ×2、轻骑兵 ×1.5、铁骑兵 ×1.2、辎重车与步兵等 ×1.0、床弩/冲车 ×0.6，占位），总时长再 ÷ 全局时间缩放（钳 1 秒）；到达由服务端自动结算（战斗 / 增援 / 调兵 / 侦察）。RECALL_GARRISON 不带 troops 时撤回占领野地的全部驻军（即放弃占领），带 troops（v83）时按兵种部分撤回（保留占领）；RECALL_MARCH 把行军途中（status=marching 且非返程）的部队原地折返（同速回程）。`,
   },
   {
     term: '战报（battle report）',
@@ -1155,7 +1171,7 @@ export const GLOSSARY: Array<{ term: string; desc: string }> = [
   },
   {
     term: '名城（famous city）',
-    desc: '全图 8 座高亮的 NPC 名城（v24，AISLG-56；官渡 / 许昌 / 洛阳 / 长安 / 成都 / 建业 / 襄阳 / 邺城，从 Lv3 NPC 城原地升格，分散在地图各区域；地块 famous 字段标识名称、阶段与独占加成）。分两阶段攻打：先清外围驻军（外围阶段，对其出征打外围），外围清空后进入城守阶段，限时内（famous.recoversAt，约 6 小时 ÷ 时间缩放）出征攻城守——占领后成为分城（名称为名城名）并带独占加成：该城产量 +20%（只对占领者生效，已计入 city.production）；另有一项独有效果（v62，AISLG-166，只对占领者生效，跟着城走）：洛阳守城城墙减伤 +5 个百分点、长安箭塔伤害 +20%、官渡 / 成都 / 建业 / 邺城辖下对应资源的野地产出 +25%、许昌自己城池之间的调兵 / 运输行军速度 +20%、襄阳仓库防掠夺保护额 +50%。超时无人攻下城守则外围恢复满编。守军 = 同等级普通 NPC 城 × 3（外围与城守各一半）。名城计入分城上限。',
+    desc: '全图 8 座高亮的 NPC 名城（v24，AISLG-56；官渡 / 许昌 / 洛阳 / 长安 / 成都 / 建业 / 襄阳 / 邺城，从 Lv3 NPC 城原地升格，分散在地图各区域；地块 famous 字段标识名称、阶段与独占加成）。分两阶段攻打：先清外围驻军（外围阶段，对其出征打外围），外围清空后进入城守阶段，限时内（famous.recoversAt，约 6 小时 ÷ 时间缩放）出征攻城守——占领后成为分城（名称为名城名）并带独占加成：该城产量 +20%（只对占领者生效，已计入 city.production）；另有一项独有效果（v62，AISLG-166，只对占领者生效，跟着城走）：洛阳守城城墙减伤 +5 个百分点、长安箭塔伤害 +20%、官渡 / 成都 / 建业 / 邺城辖下对应资源的野地产出 +25%、许昌自己城池之间的调兵 / 运输行军速度 +20%、襄阳仓库防掠夺保护额 +50%。超时无人攻下城守则外围恢复满编。守军 = 同等级普通 NPC 城 × 3（外围与城守各一半）。v143（AISLG-316）起名城仍计入当前持有数，但不再受分城数量上限；固定城另按 fixedCities 统计，不占用旧名城名额。',
   },
   {
     term: 'NPC 袭击（npc raid）',

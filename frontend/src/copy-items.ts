@@ -16,7 +16,7 @@ export const ITEM_COPY = {
   descs: {
     city_order: '消耗 1 张，随机迁城一次。',
     city_order_adv: '消耗 1 张，指定坐标迁城一次。',
-    advisor_order: '使用后 Agent 连接上限 +1，并把所有额外连接延期 7 天；Agent 连接总数最多 10 条，到期时间最长为 28 天后。',
+    advisor_order: '使用后 Agent 连接上限 +1，Agent 请求额度提升一档（最多计 3 张），并把所有额外连接延期 7 天；Agent 连接总数最多 10 条，到期时间最长为 28 天后。',
   },
   owned: (count: number) => `拥有 ${count}`,
   /** 道具数量旁：其中元宝买的张数（换季保留） */

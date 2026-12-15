@@ -157,7 +157,7 @@ const REQUEST_GET_STATE: RequestOpDoc = {
   title: '查询当前城池状态',
   preAuth: false,
   summary:
-    '返回一座城（缺省主城，即账号创建最早的城；v24 起可传 cityId 查分城）的资源、人口、仓储上限、按类型统计的已建建筑、当前小时产量、建造 / 征兵队列、进行中行军与占领野地（v12）；响应另附 cities：账号全部城池的坐标、名称与等级（主城在前，占领 NPC 城池后出现分城）以及 branch 分城名额。读取时服务端会先把离线累积的产量与人口结算进状态，返回值即权威现状。v24（AISLG-58）起每座分城可独立建造、征兵、出征（城池类协议带 cityId），各城资源 / 人口 / 仓储 / 军队独立结算。',
+    '返回一座城（缺省主城，即账号创建最早的城；v24 起可传 cityId 查分城）的资源、人口、仓储上限、按类型统计的已建建筑、当前小时产量、建造 / 征兵队列、进行中行军与占领野地（v12）；响应另附 cities：账号全部城池的坐标、名称与等级（主城在前，占领城池后出现分城）以及 branch 分城名额。v143（AISLG-316）起响应还附 fixedCities：本季最多 50 座固定城与当前归属（无主时 ownerId / ownerName 为 null，本人持有另给 mine）。读取时服务端会先把离线累积的产量与人口结算进状态，返回值即权威现状。v24（AISLG-58）起每座分城可独立建造、征兵、出征（城池类协议带 cityId），各城资源 / 人口 / 仓储 / 军队独立结算。',
   requestFields: [],
   dataFields: [
     { name: 'city.id', type: 'string', desc: '城池 UUID。' },
@@ -184,7 +184,7 @@ const REQUEST_GET_STATE: RequestOpDoc = {
     { name: 'city.armyFoodUsePerHour', type: 'number', desc: '全军小时耗粮（v14 新增，实际值 × 全局时间缩放，与产出同幅）：城内驻军 1 倍 + 行军中/野地驻军 2 倍（单兵耗粮见各兵种 foodUse）。production.food 为毛产量，净粮 = production.food − 本值，可为负；结算把粮食扣到 0 为止、不记负债；**v34（AISLG-107）起断粮不再只是停止增长**：粮食为 0 且净产量为负时，每小时（缩放后）城内驻军每兵种减 10%（见 city.starveAt / city.mutinyNextAt 与 PUSH_STARVATION_STATE）。' },
     { name: 'city.wounded / city.captives / city.deserters', type: 'object', desc: '伤兵营 / 俘虏营 / 逃兵营（v85 新增，AISLG-212）：各 = { troops 按兵种合计, earliestExpireAt 最早一批的过期时刻（ISO 8601，池子为空为 null；过期行读取时已过滤，到期即视为消失）}。伤兵 = 玩家一方每场世界地图战斗各兵种损失 × 20%，俘虏 = 胜方从败方损失抓的 10%（仅基础七兵种），逃兵 = 断粮哗变每小时减掉的 10%；三池不吃粮、不参战、不能被掠夺。处置用 RESTORE_TROOPS（治疗 / 招降 / 劝回）与 RELEASE_TROOPS（放弃 / 释放，仅 wounded / captive）。' },
     { name: 'city.inBattle', type: 'boolean', desc: '是否有敌情（v84，AISLG-209）：本城或其名下野地正有行军在途指向（来袭 / 运输 / 占领 / 侦察），或有未结的 NPC 来袭。为 true 时 DISBAND_TROOPS 返回 CITY_IN_BATTLE（与放弃分城的判定同口径），客户端据此置灰遣散按钮。' },
-    { name: 'city.starveAt', type: 'string | null', desc: '预计断粮时间（v34，AISLG-107；ISO 8601）：按当前粮食与净产量（粮毛产量 production.food − armyFoodUsePerHour）推算，已断粮 = 当前时刻，净产量不为负（不会断粮）为 null。距断粮不足 1 小时（缩放后）推送一次预警。' },
+    { name: 'city.starveAt', type: 'string | null', desc: '预计断粮时间（v34，AISLG-107；ISO 8601）：按当前粮食与净产量（粮毛产量 production.food − armyFoodUsePerHour）推算，已断粮 = 当前时刻，净产量不为负（不会断粮）为 null。距断粮不足 1 小时（缩放后）推送一次预警。大兵团跨城补粮优先从富余城池用 MARCH task=transport 派辎重车（supply_wagon，负重 5000 = 民夫 10 倍，行军速度 1.0 与民夫持平），运输到达即时入账且不钳仓库上限。' },
     { name: 'city.mutinyNextAt', type: 'string | null', desc: '下一次断粮哗变时刻（v34）：已断粮（粮食 0 且净产量为负）时有值——到点本城城内驻军每个兵种减 10%（向上取整、至少 1 个，在外部队不受影响、不强制召回；v85 AISLG-212 起减少的进本城逃兵营 city.deserters，断粮结束后可 50% 劝回）；否则 null。'  },
     { name: 'city.timeScale', type: 'number', desc: '当前部署的全局时间缩放（v20 新增，AISLG-38）：文档时长基准 ÷ 本值 = 实际耗时（钳 1 秒）、速率基准 × 本值。客户端需本地折算时长（如掠夺冷却剩余）时用本值，不要按文档数值硬算。' },
     { name: 'city.truceUntil', type: 'string | null', desc: '主城免战截止（v22 新增，AISLG-40）：主城被 NPC 袭击攻破后写入，免战期内（2 × 袭击基准间隔，随 timeScale 缩放）该主城不再进入袭击目标池；从未被攻破为 null。到期自动回到目标池，无事件通知——Agent 规划重建时可据此判断安全窗口。v38（AISLG-122）起被玩家攻破 / 被抢后同样写入（4 小时基准随缩放），玩家与 NPC 共用。' },
@@ -209,8 +209,9 @@ const REQUEST_GET_STATE: RequestOpDoc = {
     ...INGOT_STATE_FIELDS,
     ...MOVE_CITY_STATE_FIELDS,
     { name: 'cities', type: 'array', desc: 'v12 新增：账号全部城池 { id, name, level, x, y, isMain, title 城池称号, nobility 爵位 }，主城在前；v24 起 level = 各城官府等级。未占领 NPC 城池时只有主城一座。' },
-    { name: 'branch', type: 'object', desc: 'v24 新增（AISLG-58）：分城名额 { count 现有分城数（不含主城）, limit 上限 = floor(主城官府等级 ÷ 2)（v57 由 ÷3 放宽）, minGovernment 占领 NPC 城所需的主城官府最低等级（3）, famousCount 现有名城数（v111 新增，AISLG-259）, famousLimit 同时可占名城数上限（v111：恒为 1） }。名城（AISLG-56）同样计入分城数。' },
-    { name: 'capitalSwap', type: 'object', desc: 'v82 新增（AISLG-205，设为主城）：{ cooldownUntil 设为主城的冷却截止（ISO 8601，冷却未结束才有值，否则 null）, underAttack 本账号任一城或野地正有他人玩家的掠夺 / 占领出征在途, blocked 逐分城的不可设原因 { [cityId]: FAMOUS_CITY_NOT_CAPITAL / CAPITAL_SWAP_DURABILITY_LOW / BRANCH_LIMIT_EXCEEDED }（未列出的分城可设） }。供前端置灰，权威判定仍在 SET_CAPITAL。' },
+    { name: 'branch', type: 'object', desc: 'v24 新增（AISLG-58）：分城现状 { count 现有分城数（不含主城）, limit 分城数量上限（v143，AISLG-316 起取消官府等级决定的上限，恒为 -1 = 无限）, minGovernment 占领 NPC 城所需的主城官府最低等级（3）, famousCount 现有旧名城数（v111 新增，AISLG-259）, famousLimit 同时可占旧名城数上限（v111：恒为 1；固定城不计入） }。旧名城（AISLG-56）同样计入分城数；固定城只按当前持有数统计，不另设上限。' },
+    { name: 'fixedCities', type: 'array', desc: 'v143 新增（AISLG-316）：本季最多 50 座固定城，按固定编号 id 升序。每项 = { id（1..50 固定编号，跨季不变）, name（历史城名，不能改名）, tier（A / S / SS / SSS，仅供玩法设计）, x / y（固定坐标，不会迁移）, ownerId（当前城主账号 id；无主为 null）, ownerName（当前城主昵称；无主为 null）, mine（当前登录账号是否持有这座城） }。归属按当前所有者实时计算，同一座城反复易主不会重复累计；玩家主城不计入。固定城无主时由 NPC 驻守，地图上是 NPC 城；被占领后是玩家城，可被其他玩家夺取（旗帜与归属随当前城主立即更新）。' },
+    { name: 'capitalSwap', type: 'object', desc: 'v82 新增（AISLG-205，设为主城）：{ cooldownUntil 设为主城的冷却截止（ISO 8601，冷却未结束才有值，否则 null）, underAttack 本账号任一城或野地正有他人玩家的掠夺 / 占领出征在途, blocked 逐分城的不可设原因 { [cityId]: FIXED_CITY_NOT_CAPITAL / FAMOUS_CITY_NOT_CAPITAL / CAPITAL_SWAP_DURABILITY_LOW }（v143 起不再有分城数量上限；未列出的分城可设） }。供前端置灰，权威判定仍在 SET_CAPITAL。' },
     { name: 'city.storage', type: 'object', desc: '储量上限（v7 新增，v8 规则确认；v22 AISLG-41 随全局缩放）：{ gold, food, wood, stone, iron }；四资源各自 = （10000 + 对应资源**建筑产量**（各生产建筑等级 × 每级速率之和，**不含**无建筑的 100/h 基础产量）× 100）× timeScale，金币 = 100 万 × timeScale——上限与产出同幅缩放，填满时长不受缩放影响：四资源恒为基准 100 小时；金币随官府等级与金矿占领加成变化（仅有官府产金时 = 10000 ÷ 官府等级 小时，官府 Lv4 时才是 2500 小时），请用 storage[k] ÷ production[k] 现算。达到上限后停止对应生产；已有超限存量不扣减。仓库不改变储量上限（v21 起防掠夺保护消费方已接入：NPC 袭击主城攻破后可掠量 = max(0, 存量 − 保护额)，保护量 4000×等级、四资源固定均分各 1000×等级；金币不受仓库保护，但 NPC 单次最多抢走存量的 5%（v41 AISLG-125）、玩家互掠为存量的 10%）。' },
     { name: 'city.queue', type: 'array', desc: '建造队列（v4 新增）：第 1 项为在建（status=building，dueAt 非空），其余为排队（status=queued，dueAt 为 null），按入队顺序；已取消的条目不在其中（CANCEL_BUILD 取消）。' },
     {

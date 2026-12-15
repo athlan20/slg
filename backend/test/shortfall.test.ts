@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setTimeScaleCache } from '../common/src/time-scale';
 import { insufficientPopulationDetail, insufficientResourcesDetail } from '../api/src/handlers-city';
+import { NO_CITY_EXPANSION } from '../common/src/city-economy';
 import type { CitySnapshot } from '../api/src/views';
 
 // 速率 / 增速含全局缩放（默认 50）：测试按未加速基准断言
@@ -21,6 +22,7 @@ const SNAP = {
   army: { porter: 0, militia: 0, scout: 0, pikeman: 0, swordsman: 0, archer: 0, cavalry: 0 },
   armyFoodUsePerHour: 0,
   queue: [], recruitQueue: [], marches: [], territory: [],
+  expansion: NO_CITY_EXPANSION,
 } as unknown as CitySnapshot;
 
 test('insufficientResourcesDetail：只列缺口资源，ETA = 最大缺口 ÷ 净产量（含人口增速缩放的量级）', () => {

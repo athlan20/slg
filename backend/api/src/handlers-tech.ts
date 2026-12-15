@@ -30,6 +30,7 @@ import { loadActiveResearch, loadTechLevels, researchView, type TechResearchRow 
 import { loadActiveDecree } from '../../common/src/luoyang-db';
 import { DECREE_EFFECTS } from '../../common/src/luoyang';
 import { respondError, respondOk } from './frames';
+import { readPoolOf } from './pool-config';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
 import { loadCityState, lockCitySnapshot } from './views';
@@ -88,8 +89,9 @@ export async function handleGetTechs(
   seq: number | undefined,
 ): Promise<void> {
   const accountId = conn.accountId as string;
-  const cityId = await mainCityId(ctx.pool, accountId);
-  const client = await ctx.pool.connect();
+  const pool = readPoolOf(ctx);
+  const cityId = await mainCityId(pool, accountId);
+  const client = await pool.connect();
   try {
     const academy = cityId ? (await loadBuildingLevels(client, cityId)).academy : 0;
     const levels = await loadTechLevels(client, accountId);

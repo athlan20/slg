@@ -13,6 +13,7 @@ import { honorTitleOf, loadHonorTitles } from '../../common/src/honor-title';
 import { nobilityName } from '../../common/src/nobility';
 import { getFogEnabled } from '../../common/src/fog-config';
 import { readString, respondError, respondOk } from './frames';
+import { readPoolOf } from './pool-config';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
 
@@ -46,7 +47,8 @@ export async function handleGetLeaderboard(
     await respondAllianceLeaderboard(ctx, conn, op, seq);
     return;
   }
-  const latest = await ctx.pool.query(
+  const pool = readPoolOf(ctx);
+  const latest = await pool.query(
     `SELECT max(computed_at) AS computed_at FROM leaderboard_snapshots WHERE kind = $1`,
     [kind],
   );
@@ -56,7 +58,7 @@ export async function handleGetLeaderboard(
     respondOk(ctx.registry, conn, op, seq, { kind, updatedAt: new Date().toISOString(), entries: [], me: null });
     return;
   }
-  const rows = await ctx.pool.query(
+  const rows = await pool.query(
     `SELECT s.rank, s.account_id, s.username, s.city_name, s.value, s.agent_model, a.nobility
      FROM leaderboard_snapshots s
      LEFT JOIN accounts a ON a.id = s.account_id
@@ -65,7 +67,7 @@ export async function handleGetLeaderboard(
     [kind, computedAt],
   );
   // v119（AISLG-271）：展示称号与冠军标记（一次查出榜上全部账号的荣誉后挑选）
-  const titles = await loadHonorTitles(ctx.pool, rows.rows.map((row) => String(row.account_id)));
+  const titles = await loadHonorTitles(pool, rows.rows.map((row) => String(row.account_id)));
   const entries = (rows.rows as Array<{ rank: number; account_id: string; username: string; city_name: string; value: string | number; agent_model: string | null; nobility: number | null }>).map(
     (row) => {
       const honor = honorTitleOf(titles, row.account_id);
@@ -102,7 +104,8 @@ async function respondAllianceLeaderboard(
   op: number,
   seq: number | undefined,
 ): Promise<void> {
-  const latest = await ctx.pool.query(`SELECT max(computed_at) AS computed_at FROM alliance_leaderboard_snapshots`);
+  const pool = readPoolOf(ctx);
+  const latest = await pool.query(`SELECT max(computed_at) AS computed_at FROM alliance_leaderboard_snapshots`);
   const computedAt = latest.rows[0]?.computed_at as Date | null;
   if (!computedAt) {
     respondOk(ctx.registry, conn, op, seq, {
@@ -114,7 +117,7 @@ async function respondAllianceLeaderboard(
     });
     return;
   }
-  const rows = await ctx.pool.query(
+  const rows = await pool.query(
     `SELECT rank, alliance_id, name, leader_id, leader_name, member_count, value
      FROM alliance_leaderboard_snapshots
      WHERE computed_at = $1
@@ -138,7 +141,7 @@ async function respondAllianceLeaderboard(
     value: Number(row.value),
   }));
   // 我所在联盟的名次从同一份快照里取（快照存全量名次，与玩家榜的「我的名次」同理）
-  const membership = await getMembership(ctx.pool, conn.accountId as string);
+  const membership = await getMembership(pool, conn.accountId as string);
   const mine = membership ? ranked.find((entry) => entry.allianceId === membership.allianceId) : undefined;
   respondOk(ctx.registry, conn, op, seq, {
     kind: 'alliance' as const,
@@ -156,7 +159,8 @@ async function respondModelLeaderboard(
   op: number,
   seq: number | undefined,
 ): Promise<void> {
-  const latest = await ctx.pool.query(`SELECT max(computed_at) AS computed_at FROM leaderboard_model_snapshots`);
+  const pool = readPoolOf(ctx);
+  const latest = await pool.query(`SELECT max(computed_at) AS computed_at FROM leaderboard_model_snapshots`);
   const computedAt = latest.rows[0]?.computed_at as Date | null;
   if (!computedAt) {
     respondOk(ctx.registry, conn, op, seq, {
@@ -168,7 +172,7 @@ async function respondModelLeaderboard(
     });
     return;
   }
-  const rows = await ctx.pool.query(
+  const rows = await pool.query(
     `SELECT rank, model_id, model_label, players, top_avg_value, top_player_username, top_player_value
      FROM leaderboard_model_snapshots
      WHERE computed_at = $1

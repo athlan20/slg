@@ -18,7 +18,7 @@ export function marchBonusPercent(techs: Partial<TechLevels> | undefined): numbe
 /** 每格行军秒数（未加速基准）：镜像 world.ts 的 DEFAULT_MARCH_SECONDS_PER_TILE */
 export const MARCH_SECONDS_PER_TILE = 15;
 
-/** 行军速度系数：镜像 battle-engine.ts 的 TROOP_STATS.marchSpeed（斥候 ×2、轻骑兵 ×1.5、其余 ×1，占位） */
+/** 行军速度系数：镜像 battle-engine.ts 的 TROOP_STATS.marchSpeed（斥候 ×2、轻骑兵 ×1.5、铁骑兵 ×1.2、床弩/冲车 ×0.6、辎重车与步兵等 ×1，占位） */
 export const TROOP_MARCH_SPEED: Record<TroopKind, number> = {
   porter: 1,
   militia: 1,
@@ -28,7 +28,7 @@ export const TROOP_MARCH_SPEED: Record<TroopKind, number> = {
   archer: 1,
   cavalry: 1.5,
   iron_cavalry: 1.2,
-  supply_wagon: 0.7,
+  supply_wagon: 1,
   ballista: 0.6,
   siege_ram: 0.6,
   yulin_guard: 1,

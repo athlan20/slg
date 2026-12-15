@@ -385,6 +385,8 @@ export type ErrorCode =
   | 'TERRITORY_LIMIT'
   | 'GOVERNMENT_TOO_LOW'
   | 'BRANCH_LIMIT'
+  /** 普通随机 NPC 城不能再转分城（AISLG-316）：只能掠夺，仅固定城可占领 */
+  | 'NPC_CITY_NOT_OCCUPIABLE'
   | 'TARGET_LEVEL_TOO_HIGH'
   | 'OUTER_NOT_CLEARED'
   | 'CARGO_OVER_CAPACITY'
@@ -480,10 +482,14 @@ export type ErrorCode =
   | 'ARMY_OUTSIDE'
   | 'WILDERNESS_GARRISONED'
   | 'FAMOUS_CITY_NOT_CAPITAL'
+  /** 固定城不能设为主城（AISLG-316）：保留历史名称与编号，必须保持可被占领 */
+  | 'FIXED_CITY_NOT_CAPITAL'
   | 'CAPITAL_SWAP_COOLDOWN'
   | 'CAPITAL_SWAP_UNDER_ATTACK'
   | 'CAPITAL_SWAP_DURABILITY_LOW'
   | 'BRANCH_LIMIT_EXCEEDED'
+  /** 固定城不能改名（AISLG-316）：保留历史名称与编号 */
+  | 'FIXED_CITY_RENAME'
   | 'ARENA_NOT_JOINED'
   | 'ARENA_TARGET_INVALID'
   | 'ARENA_NO_CHALLENGES'
@@ -531,7 +537,9 @@ export type ErrorCode =
   | 'CODE_EXHAUSTED'
   /** 兑换码：输错次数太多（v109；响应附 retryAfterSeconds，期间所有兑换都被拒） */
   | 'CODE_RATE_LIMITED'
-  /** 城池迁移（v91，AISLG-220）：名城不能迁 / 本城有部队在外 / 盟友驻军 / 战乱 / 目标格不合法 / 太近 / 无空地 / 抢先占格 / 出征限制 */
+  /** 城池迁移（v91，AISLG-220）：固定城 / 名城不能迁、本城有部队在外 / 盟友驻军 / 战乱 / 目标格不合法 / 太近 / 无空地 / 抢先占格 / 出征限制
+   *  （MOVE_CITY_FIXED 为 v143 AISLG-316 新增） */
+  | 'MOVE_CITY_FIXED'
   | 'MOVE_CITY_FAMOUS'
   | 'MOVE_CITY_ARMY_OUTSIDE'
   | 'MOVE_CITY_HAS_ALLY_FORCE'
@@ -561,6 +569,8 @@ export * from './protocol-topup';
 export * from './protocol-redeem';
 export * from './protocol-move-city';
 export * from './protocol-faction';
+// 固定城池（AISLG-316）：GET_STATE 的 fixedCities 视图
+export * from './protocol-fixed-cities';
 
 export interface Resources {
   gold: number;
@@ -910,7 +920,7 @@ export const TROOP_INFO: Record<
   iron_cavalry: { cost: { gold: 600, wood: 100, food: 200, stone: 0, iron: 300 }, population: 3, unitSeconds: 60, barracksLevel: 11, foodUse: 30, carry: 100 },
   supply_wagon: { cost: { gold: 200, wood: 300, food: 60, stone: 0, iron: 40 }, population: 6, unitSeconds: 30, barracksLevel: 3, foodUse: 10, carry: 5000 },
   ballista: { cost: { gold: 350, wood: 300, food: 80, stone: 0, iron: 120 }, population: 3, unitSeconds: 45, barracksLevel: 7, foodUse: 8, carry: 0 },
-  siege_ram: { cost: { gold: 400, wood: 400, food: 80, stone: 100, iron: 100 }, population: 5, unitSeconds: 60, barracksLevel: 8, foodUse: 10, carry: 0 },
+  siege_ram: { cost: { gold: 400, wood: 400, food: 80, stone: 100, iron: 100 }, population: 5, unitSeconds: 35, barracksLevel: 8, foodUse: 10, carry: 0 },
   yulin_guard: { cost: { gold: 360, wood: 120, food: 240, stone: 0, iron: 160 }, population: 2, unitSeconds: 38, barracksLevel: 7, foodUse: 9, carry: 80 },
   danyang_soldier: { cost: { gold: 360, wood: 120, food: 240, stone: 0, iron: 160 }, population: 2, unitSeconds: 38, barracksLevel: 7, foodUse: 9, carry: 80 },
   baimao_soldier: { cost: { gold: 300, wood: 160, food: 200, stone: 0, iron: 100 }, population: 2, unitSeconds: 30, barracksLevel: 6, foodUse: 8, carry: 60 },
@@ -1163,8 +1173,10 @@ export interface SetCapitalResponseData {
   branchLimit: number;
 }
 
-/** 逐分城的不可设为主城原因（GET_STATE 的 capitalSwap.blocked） */
-export type CapitalSwapBlockCode = 'FAMOUS_CITY_NOT_CAPITAL' | 'CAPITAL_SWAP_DURABILITY_LOW' | 'BRANCH_LIMIT_EXCEEDED';
+/** 逐分城的不可设为主城原因（GET_STATE 的 capitalSwap.blocked）。
+ *  AISLG-316：固定城给出 FIXED_CITY_NOT_CAPITAL；取消分城数量上限后服务端不再返回 BRANCH_LIMIT_EXCEEDED，
+ *  该取值仅为兼容旧服务端保留，界面不再处理。 */
+export type CapitalSwapBlockCode = 'FIXED_CITY_NOT_CAPITAL' | 'FAMOUS_CITY_NOT_CAPITAL' | 'CAPITAL_SWAP_DURABILITY_LOW' | 'BRANCH_LIMIT_EXCEEDED';
 
 /** GET_STATE 响应的 capitalSwap（v82，AISLG-205）：冷却截止（未结束才有值）、来袭状态与逐分城不可设原因 */
 export interface CapitalSwapView {

@@ -25,8 +25,10 @@ import {
   type WorldTileSeed,
 } from '../common/src/world';
 import { productionPerHour } from '../common/src/production';
+import { FIXED_CITIES } from '../common/src/fixed-cities';
 import { territoryDisplayRates } from '../common/src/wilderness-reserve';
 
+import { TROOP_STATS } from '../common/src/battle-engine';
 import { setTimeScaleCache } from '../common/src/time-scale';
 
 // 本文件断言未加速基准值（AISLG-38 全局缩放语义由 time-scale.test.ts 专测）
@@ -64,7 +66,8 @@ test('世界生成确定性：同种子两次生成完全一致，规模与 NPC 
   const hashFirst = worldHash(tiles);
 
   const npcCities = tiles.filter((tile) => tile.kind === 'npc_city');
-  assert.equal(npcCities.length, NPC_CITY_COUNT, 'NPC 城池为有限存量');
+  // v136（AISLG-316）：随机 NPC 城 + 50 座固定城（固定城也在生成时预留并落成 NPC 城）
+  assert.equal(npcCities.length, NPC_CITY_COUNT + FIXED_CITIES.length, 'NPC 城池为有限存量 + 固定城');
   for (const city of npcCities) {
     assert.ok(city.npc, 'NPC 城池带驻防与库存快照');
     assert.ok(city.level >= 1 && city.level <= 3, 'NPC 城池等级 1..3');
@@ -127,6 +130,9 @@ test('行军时长 = Chebyshev 距离 × 每格秒数 ÷ 编队最慢兵种速�
   assert.equal(marchTravelSeconds(0, 0, 10, 0, { scout: 5 }), Math.ceil((10 * perTile) / 2));
   assert.equal(marchTravelSeconds(0, 0, 10, 0, { scout: 5, porter: 1 }), 10 * perTile, '混编按最慢兵种');
   assert.equal(marchTravelSeconds(0, 0, 10, 0, { cavalry: 9 }), Math.ceil((10 * perTile) / 1.5), '纯骑兵 ×1.5');
+  assert.equal(TROOP_STATS.supply_wagon.marchSpeed, 1, '辎重车行军速度系数为 1');
+  assert.equal(marchTravelSeconds(0, 0, 10, 0, { supply_wagon: 5 }), 10 * perTile, '纯辎重车按基准速度 1（与民夫持平）');
+  assert.equal(marchTravelSeconds(0, 0, 10, 0, { supply_wagon: 5, pikeman: 20, swordsman: 10 }), 10 * perTile, '辎重车 + 护送步兵不被 0.7 拖慢');
 });
 
 test('地图窗口与坐标钳制', () => {

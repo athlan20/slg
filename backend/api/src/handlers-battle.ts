@@ -24,7 +24,9 @@ import { breakNewbieProtection } from './pvp';
 import { readIntInRange, respondError, respondOk } from './frames';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
-import { deployCountOf, loadCityState, lockCitySnapshot, marchView, type MarchRow } from './views';
+import { loadCityState, marchView, type MarchRow } from './views';
+import { lockCityForMarch } from './march-city-lock';
+import { readPoolOf } from './pool-config';
 import { canDeployMore } from '../../common/src/building-effects';
 import { checkHeroMarchable } from './handlers-hero';
 import { cannotAttack } from '../../common/src/alliance-db';
@@ -83,7 +85,7 @@ export async function handleScout(
   try {
     await client.query('BEGIN');
     // 锁序与出征一致（cities → world_tiles）
-    const snap = await lockCitySnapshot(client, accountId);
+    const snap = await lockCityForMarch(client, accountId);
     if (!snap) {
       await client.query('ROLLBACK');
       respondError(ctx.registry, conn, op, seq, 'INTERNAL');
@@ -94,7 +96,7 @@ export async function handleScout(
       respondError(ctx.registry, conn, op, seq, 'INTERNAL');
       return;
     }
-    if (!canDeployMore(deployCountOf(snap), snap.levels.parade_ground, snap.levels.government)) {
+    if (!canDeployMore(snap.deployCount, snap.levels.parade_ground, snap.levels.government)) {
       // v30（AISLG-80）：侦察同样占一支在外部队
       await client.query('ROLLBACK');
       const cityState = await loadCityState(ctx.pool, accountId);
@@ -102,8 +104,8 @@ export async function handleScout(
       return;
     }
     // v86（AISLG-211）：中了十面埋伏的城连斥候也派不出去（与 MARCH 同一道拦截）
-    const ambushNowRes = await client.query(`SELECT now() AS now`);
-    const ambushLeft = await cityDispatchBlockedSeconds(client, snap.cityId, ambushNowRes.rows[0].now as Date);
+    const scoutNow = snap.dbNow;
+    const ambushLeft = await cityDispatchBlockedSeconds(client, snap.cityId, scoutNow);
     if (ambushLeft !== null) {
       await client.query('ROLLBACK');
       respondError(ctx.registry, conn, op, seq, 'CITY_AMBUSHED', { retryAfterSeconds: ambushLeft });
@@ -129,7 +131,6 @@ export async function handleScout(
     }
     const tileRes = await client.query(`SELECT * FROM world_tiles WHERE x = $1 AND y = $2 FOR UPDATE`, [x, y]);
     const tile = (tileRes.rows[0] ?? null) as TileRow | null;
-    const scoutNow = ambushNowRes.rows[0].now as Date;
     const moveLock = await loadMoveAttackLock(client, snap.cityId, scoutNow);
     const visibility = await cellVisibility(client, accountId, x, y, scoutNow);
     const lockDenied = moveLock && tile && !(await isMoveLockOwnTile(client, accountId, tile)) &&
@@ -314,7 +315,7 @@ export async function handleGetBattleReports(
   const rawBefore = data?.beforeId;
   const beforeId =
     typeof rawBefore === 'number' && Number.isInteger(rawBefore) && rawBefore > 0 ? rawBefore : undefined;
-  const reports = await listBattleReports(ctx.pool, conn.accountId as string, { limit, beforeId });
+  const reports = await listBattleReports(readPoolOf(ctx), conn.accountId as string, { limit, beforeId });
   respondOk(ctx.registry, conn, op, seq, { reports });
 }
 

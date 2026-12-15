@@ -80,8 +80,8 @@ describe('玩家攻城减伤的 Worker 路径（需 TEST_DATABASE_URL）', { ski
 
   test('侦察与两方的掠夺、征服战报和引擎开战破墙取值一致', async () => {
     for (const [x, purpose, kind, wall, afterRam] of [
-      [101, 'plunder', 'pvp_raid', 55.5, 33.3],
-      [102, 'occupy', 'pvp_conquest', 69, 41.4],
+      [101, 'plunder', 'pvp_raid', 55.5, 11.1],
+      [102, 'occupy', 'pvp_conquest', 69, 13.8],
     ] as const) {
       await arrive('scout', x);
       assert.equal((await loadScoutIntel(pool, attacker, x, 100))?.wallDefensePercent, wall);

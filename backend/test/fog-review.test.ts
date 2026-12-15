@@ -340,6 +340,46 @@ describe('战争迷雾复核修复（需 TEST_DATABASE_URL）', { skip: dbUrl ? 
     assert.deepEqual(npcTile, (await send(A, Op.GET_TILE, npc)).res.data?.tile);
   });
 
+  test('迷雾外已探索的野地与玩家城：已侦察返回快照驻军与 scout，未侦察仍为 0 与 unknown', async () => {
+    const scoutedWild = { x: 776, y: 700 };
+    const scoutedCity = { x: 777, y: 700 };
+    const unscoutedWild = { x: 778, y: 700 };
+    const unscoutedCity = { x: 775, y: 701 };
+    const positions = [scoutedWild, scoutedCity, unscoutedWild, unscoutedCity];
+    const scoutedAt = '2026-12-14T08:30:00.000Z';
+    await tile(775, 700, { kind: 'wilderness', owner: cityA });
+    await tile(scoutedWild.x, scoutedWild.y, { kind: 'wilderness', level: 3 });
+    await tile(scoutedCity.x, scoutedCity.y, { kind: 'city', level: 0, owner: cityC });
+    await tile(unscoutedWild.x, unscoutedWild.y, { kind: 'wilderness', level: 2 });
+    await tile(unscoutedCity.x, unscoutedCity.y, { kind: 'city', level: 0, owner: cityD });
+    await send(A, Op.GET_TILES, { positions, detail: true });
+    await tile(775, 700, { kind: 'wilderness' });
+    await pool.query(
+      `INSERT INTO scout_intel (account_id, x, y, detail, scouted_at)
+       VALUES ($1, $2, $3, '{"garrison":{"militia":18,"archer":7},"detail":"exact"}'::jsonb, $6),
+              ($1, $4, $5, '{"garrison":{"pikeman":15,"cavalry":10},"detail":"exact"}'::jsonb, $6)`,
+      [A, scoutedWild.x, scoutedWild.y, scoutedCity.x, scoutedCity.y, scoutedAt],
+    );
+    const { res } = await send(A, Op.GET_TILES, { positions, detail: true });
+    const tiles = res.data?.tiles as TileDetailView[];
+    assert.deepEqual(tiles.map((t) => [t.fog, t.kind, t.garrison]), [
+      ['explored', 'wilderness', 25],
+      ['explored', 'city', 25],
+      ['explored', 'wilderness', 0],
+      ['explored', 'city', 0],
+    ]);
+    assert.equal(tiles[0].garrisonDetail.militia, 18);
+    assert.equal(tiles[1].garrisonDetail.cavalry, 10);
+    assert.deepEqual(res.data?.visibility, [
+      { ...scoutedWild, status: 'explored', hasTile: true, seenAt: tiles[0].seenAt, scoutedAt, garrisonSource: 'scout' },
+      { ...scoutedCity, status: 'explored', hasTile: true, seenAt: tiles[1].seenAt, scoutedAt, garrisonSource: 'scout' },
+      { ...unscoutedWild, status: 'explored', hasTile: true, seenAt: tiles[2].seenAt, scoutedAt: null, garrisonSource: 'unknown' },
+      { ...unscoutedCity, status: 'explored', hasTile: true, seenAt: tiles[3].seenAt, scoutedAt: null, garrisonSource: 'unknown' },
+    ]);
+    const summary = await send(A, Op.GET_TILES, { positions, detail: false });
+    assert.deepEqual((summary.res.data?.tiles as TileDetailView[]).map((t) => t.garrison), [25, 25, 0, 0]);
+  });
+
   // ---- 6. 小地图：已探索的城以快照为准 ----
 
   test('小地图：上次看到的玩家城迁走后，点位仍按快照显示', async () => {

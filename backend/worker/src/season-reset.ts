@@ -11,6 +11,7 @@ import { seasonLengthDays } from '../../common/src/season-seed';
 import { generateWorldTiles, WORLD_SEED, WORLD_SIZE } from '../../common/src/world';
 import { insertWorldTiles } from '../../common/src/world-db';
 import { ensureFamousCities } from '../../common/src/famous-city-db';
+import { ensureFixedCities } from '../../common/src/fixed-cities-db';
 import { ensureFactions } from '../../common/src/faction-db';
 import { getFactionEnabled } from '../../common/src/faction-config';
 import { alignFactionStartedAtForSeason } from '../../common/src/faction-start';
@@ -147,6 +148,15 @@ export async function runSeasonReset(pool: pg.Pool, options: SeasonResetOptions 
       await insertWorldTiles(client, generateWorldTiles(seed));
       // 整表重灌后立即收集统计信息：否则新图刚上线的前几分钟查询计划按空表估算（同事务内 ANALYZE 合法）
       await client.query(`ANALYZE world_tiles`);
+      // 固定城池（v143，AISLG-316）：fixed_cities 已随 RESET_TABLES 清空，这里按新图重新登记全部 50 座；
+      // 必须放在名城 / 势力 / 野外名将 / 遗迹与玩家出生之前（新图生成时已预留这 50 格，故必然 50/50 落位）
+      const fixed = await ensureFixedCities(client);
+      if (fixed.skipped.length > 0) {
+        console.warn(
+          `season reset: ${fixed.skipped.length} fixed cities skipped: ` +
+            fixed.skipped.map((skip) => `${skip.id} ${skip.name} (${skip.reason})`).join(', '),
+        );
+      }
       await ensureFamousCities(client);
       // 五方势力（v99，AISLG-239）：开关打开时按新世界重新放老巢并吞下开季 25 格（factions 已随 RESET_TABLES 清空）
       await ensureFactions(client);
