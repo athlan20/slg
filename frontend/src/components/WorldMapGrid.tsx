@@ -9,12 +9,12 @@
 
 import { WorldSiteMarker } from './map/WorldSiteMarker';
 import { WatchtowerMarker } from './map/WatchtowerMarker';
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
-import type { AllianceMarkView, TileView, WorldMapResponseData } from '../api/protocol';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import type { AllianceMarkView, FixedCityView, TileView, WorldMapResponseData } from '../api/protocol';
 import { useCopy } from '../i18n/bundle';
-import { tName } from '../i18n/names';
 import { useMapZoomGestures, type ZoomHandler } from '../state/useMapZoomGestures';
 import { zoomStep } from '../state/mapZoom';
+import { indexFixedCities } from '../state/fixedCities';
 import { WorldTileBadges } from './WorldTileBadges';
 import { TERRITORY_FILL_CLASS } from './map/TerritoryOverlay';
 import { TileYield } from './map/YieldLayer';
@@ -22,9 +22,10 @@ import { FogCell } from './map/FogCell';
 import type { TerritoryCell } from './map/territoryBorders';
 import type { YieldInfo } from './map/yieldTable';
 import { FactionLairMark, FactionTint } from './map/FactionCellMark';
+import { CityCellContent } from './map/CityCellContent';
 import type { FactionKey } from '../api/protocol-faction';
-import { AllianceMarkBadge, CityMark, TERRAIN_CLASS, TerrainIcon, levelTone } from './worldMapMarks';
-import { NPC_TIER_CLASS, WorldMapTooltip, citySide, npcTierLabel, tileAria, type TileTip } from './worldMapTip';
+import { AllianceMarkBadge, TERRAIN_CLASS, TerrainIcon, levelTone } from './worldMapMarks';
+import { WorldMapTooltip, tileAria, type TileTip } from './worldMapTip';
 
 interface WorldMapGridProps {
   win: WorldMapResponseData;
@@ -50,6 +51,8 @@ interface WorldMapGridProps {
   layers?: { yt: boolean };
   /** 本盟地图标记（AISLG-184 / F2）：键 "x,y" → 标记（已过期的不传） */
   marks?: Map<string, AllianceMarkView>;
+  /** 本季固定城池（AISLG-316）：按坐标查得到的那一格画城主旗；缺省即没有固定城（旧服务端） */
+  fixedCities?: FixedCityView[];
   /** 领地色块（AISLG-216）：键 "x,y" → 关系色；关掉领地图层时不传（只剩三角旗） */
   territoryCells?: Map<string, TerritoryCell>;
   /** 产出图层（AISLG-216）：键 "x,y" → 产量与储量；关掉产出图层时不传 */
@@ -98,11 +101,12 @@ const ARROW_DELTA: Record<string, [number, number]> = {
 
 export function WorldMapGrid({
   win, selected, accountId, onSelect, onPan, onPanTo, panStep, territoryClusters, movingMarks, onZoom, zoomSize, layers, marks,
-  territoryCells, yieldMap, showYieldNumber = true, overlay, factionCells, factionLairs,
+  fixedCities, territoryCells, yieldMap, showYieldNumber = true, overlay, factionCells, factionLairs,
 }: WorldMapGridProps) {
   const copy = useCopy();
-  const { TILE_KIND_LABEL } = copy;
   const showYt = layers?.yt ?? true;
+  // 固定城池（AISLG-316）：整窗口只建一次坐标索引，逐格查（50 条不逐格遍历）
+  const fixedByCoord = useMemo(() => indexFixedCities(fixedCities ?? []), [fixedCities]);
   const [tip, setTip] = useState<TileTip | null>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
   // 滚轮 / 双指捏合缩放（AISLG-103）；捏合期间拖曳让路
@@ -242,7 +246,7 @@ export function WorldMapGrid({
     }
   }, [win]);
 
-  const showTip = (tile: TileView, isOwn: boolean, el: HTMLElement) => {
+  const showTip = (tile: TileView, isOwn: boolean, el: HTMLElement, fixed: FixedCityView | null) => {
     const viewport = viewportRef.current;
     if (!viewport) {
       return;
@@ -253,6 +257,7 @@ export function WorldMapGrid({
     setTip({
       tile,
       isOwn,
+      fixed,
       mark: marks?.get(`${tile.x},${tile.y}`) ?? null,
       style: {
         ...(rightHalf
@@ -362,6 +367,7 @@ export function WorldMapGrid({
                 );
               }
               const isOwn = tile.owner !== null && tile.owner.accountId === accountId;
+              const fixed = fixedByCoord.get(`${x},${y}`) ?? null;
               const isSelected = selected !== null && selected.x === x && selected.y === y;
               // 冠军外观（v119，AISLG-271）：有冠军称号的账号的**主城**格加金色描边（分城不描；迷雾下没有 owner，自然不画）
               const championCity = tile.kind === 'city' && tile.owner !== null && tile.owner.champion && tile.owner.mainCity;
@@ -394,12 +400,12 @@ export function WorldMapGrid({
                   data-x={x}
                   data-y={y}
                   tabIndex={tile === tabTarget ? 0 : -1}
-                  aria-label={tileAria(tile, isOwn)}
+                  aria-label={tileAria(tile, isOwn, fixed)}
                   aria-pressed={isSelected}
                   onClick={() => selectCell(x, y)}
                   onKeyDown={(e) => onTileKey(e, tile)}
-                  onMouseEnter={(e) => showTip(tile, isOwn, e.currentTarget)}
-                  onFocus={(e) => showTip(tile, isOwn, e.currentTarget)}
+                  onMouseEnter={(e) => showTip(tile, isOwn, e.currentTarget, fixed)}
+                  onFocus={(e) => showTip(tile, isOwn, e.currentTarget, fixed)}
                   onBlur={hideTip}
                   className={`group relative grid cursor-pointer place-items-center overflow-hidden rounded transition-[filter,box-shadow] duration-100 hover:brightness-125 focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-1 ${
                     TERRAIN_CLASS[tile.terrain] ?? TERRAIN_CLASS.plain
@@ -411,26 +417,7 @@ export function WorldMapGrid({
                   {factionKey ? <FactionTint factionKey={factionKey} /> : null}
                   {territory ? <span role="世界地图视野-领地色块" aria-hidden="true" className={`pointer-events-none absolute inset-0 ${TERRITORY_FILL_CLASS[territory.relation]}`} /> : null}
                   {isCity ? (
-                    <>
-                      <CityMark side={citySide(tile, isOwn)} className="w-[42%] text-[clamp(9px,2.2cqw,18px)]" />
-                      {tile.kind === 'npc_city' && tile.npcStockTier ? (
-                        <span
-                          role="世界地图视野-NPC库存档位"
-                          className={`absolute left-[6%] top-[4%] font-mono text-[clamp(8px,1.25cqw,12px)] leading-none ${NPC_TIER_CLASS[tile.npcStockTier]}`}
-                          title={npcTierLabel(tile.npcStockTier)}
-                        >
-                          {tile.npcStockTier === 'rich' ? '◆' : tile.npcStockTier === 'normal' ? '◇' : tile.npcStockTier === 'low' ? '·' : '×'}
-                        </span>
-                      ) : null}
-                      <span
-                        role="世界地图视野-城名"
-                        className={`absolute inset-x-0.5 bottom-[4%] truncate @max-lg:hidden text-center text-[clamp(8px,1.25cqw,12px)] leading-tight ${
-                          tile.kind === 'npc_city' ? 'text-gold' : isOwn ? 'font-semibold text-accent' : ally ? 'font-semibold text-st-online' : hostile ? 'font-semibold text-st-error' : 'text-warn'
-                        }`}
-                      >
-                        {tile.kind === 'npc_city' ? (tile.famous ? tName(tile.famous.name) : `NPC Lv${tile.level}`) : (tile.owner ? tName(tile.owner.cityName) : TILE_KIND_LABEL.city)}
-                      </span>
-                    </>
+                    <CityCellContent tile={tile} isOwn={isOwn} ally={ally} hostile={hostile} fixed={fixed} accountId={accountId} />
                   ) : (
                     <>
                       <TerrainIcon terrain={tile.terrain} className="w-[40%]" />

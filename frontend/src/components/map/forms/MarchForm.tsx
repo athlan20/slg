@@ -18,7 +18,7 @@ export type MarchAct = 'plunder' | 'occupy' | 'clear' | 'reinforce' | 'transfer'
 export function MarchForm({ ctx, act }: { ctx: TargetCtx; act: MarchAct }) {
   const copy = useCopy();
   const { COPY, CITY_COPY, DEFENSE_COPY, PLUNDER_DAILY_COPY } = copy;
-  const { world, city, x, y, detail, origin, branch, plunderDaily, hero, troops, setTroops, busy, run } = ctx;
+  const { world, city, x, y, detail, origin, fixed, plunderDaily, hero, troops, setTroops, busy, run } = ctx;
   const deployBlocked = useDeployBlockedText(DEFENSE_COPY.deploy.full);
   const total = troopTotal(troops);
   const isNpc = detail?.kind === 'npc_city';
@@ -35,8 +35,6 @@ export function MarchForm({ ctx, act }: { ctx: TargetCtx; act: MarchAct }) {
   const enemyBranch = enemyCity && detail?.durability != null;
   const enemyWild = detail?.kind === 'wilderness' && detail.owner !== null && act === 'occupy';
   const withHero = act === 'plunder' || act === 'occupy' || act === 'clear';
-  // 分城名额已满：占领 NPC 城 / 他人分城都要占一个名额，发起前就拦住并说明（上限 0 时是等级不足，交给服务端报官府门槛）
-  const branchFull = act === 'occupy' && (isNpc || enemyBranch) && branch !== null && branch.limit > 0 && branch.count >= branch.limit;
 
   // 行军时长预估（AISLG-72）：驿站（v30 AISLG-83）只在调兵到自己另一座城时再加每级 +10%
   const eta = useMemo(() => {
@@ -63,7 +61,9 @@ export function MarchForm({ ctx, act }: { ctx: TargetCtx; act: MarchAct }) {
           : COPY.worldMap.taskPlunderHint
         : act === 'occupy'
           ? isNpc
-            ? CITY_COPY.worldMap.taskOccupyNpcHint(BRANCH_MIN_GOVERNMENT)
+            ? fixed
+              ? copy.EXTRA_MAP.fixedCity.occupyHint(BRANCH_MIN_GOVERNMENT)
+              : CITY_COPY.famous.hintKeeper
             : COPY.worldMap.taskOccupyHint(city.levels.government ?? 0, city.territory.length)
           : act === 'reinforce'
             ? COPY.worldMap.attackHintOwn
@@ -129,7 +129,6 @@ export function MarchForm({ ctx, act }: { ctx: TargetCtx; act: MarchAct }) {
         busy={busy}
         disabledReason={
           deployBlocked ??
-          (branchFull && branch ? CITY_COPY.worldMap.branchFullHint(branch.count, branch.limit) : null) ??
           (total <= 0 ? COPY.worldMap.troopPickHint : null)
         }
         onClick={() => void submit()}

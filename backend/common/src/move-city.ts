@@ -1,6 +1,7 @@
 // 城池迁移（AISLG-220，v91）的纯规则：迁城方式与道具、距离、拦截判定、出征限制时长、旧格去向。
 // 数据库读写在 move-city-db.ts，事务与协议分发在 api/src/handlers-move-city.ts，本文件不碰数据库。
-// 判定顺序即提示优先级：名城 → 军队在外 → 盟友驻军 → 战乱中（对齐老游戏 changeCityPosition 的五条中前四条与战乱）。
+// 判定顺序即提示优先级：固定城 → 旧名城 → 军队在外 → 盟友驻军 → 战乱中
+//（v143 AISLG-316 新增固定城；固定城保留历史名称与编号，坐标本季不可移动）。
 
 import { LEVEL_WEIGHTS, WILDERNESS_LEVEL_MAX } from './world';
 import { FAMOUS_CITY_LEVEL } from './famous-city';
@@ -56,6 +57,7 @@ export function moveTooClose(distances: readonly number[]): boolean {
 
 /** 迁城拦截的错误码子集（前四条规则；目标格与令的错误码在 handler 里判） */
 export type MoveCityDenialCode =
+  | 'MOVE_CITY_FIXED'
   | 'MOVE_CITY_FAMOUS'
   | 'MOVE_CITY_ARMY_OUTSIDE'
   | 'MOVE_CITY_HAS_ALLY_FORCE'
@@ -63,6 +65,8 @@ export type MoveCityDenialCode =
 
 /** 城池迁移前置条件的事实（由 move-city-db 读取） */
 export interface MoveCityFacts {
+  /** 固定城（v143，AISLG-316）：名称 / 编号 / 坐标固定，不能迁 */
+  fixed?: boolean;
   /** 名城（cities.famous_name 非空） */
   famous: boolean;
   /** 本城发出的行军（marching，含出征 / 返程 / 运输 / 调兵）加上本城派去别人城里的协防 的条数 */
@@ -82,6 +86,9 @@ export interface MoveCityDenial {
 /** 全部不满足的前置条件（GET_STATE 逐城给出，按判定顺序） */
 export function moveCityDenials(facts: MoveCityFacts): MoveCityDenial[] {
   const out: MoveCityDenial[] = [];
+  if (facts.fixed === true) {
+    out.push({ code: 'MOVE_CITY_FIXED' });
+  }
   if (facts.famous) {
     out.push({ code: 'MOVE_CITY_FAMOUS' });
   }

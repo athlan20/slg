@@ -454,7 +454,9 @@ export const ErrorCode = {
   TERRITORY_LIMIT: 'TERRITORY_LIMIT',
   /** 占领 NPC 城需要主城官府 ≥ 3 级（v24，AISLG-58） */
   GOVERNMENT_TOO_LOW: 'GOVERNMENT_TOO_LOW',
-  /** 分城数已达上限 = floor(主城官府等级 ÷ 2)（v24，AISLG-58；v57 由 ÷3 放宽；到达结算同样复核） */
+  /** 普通随机 NPC 城不能再转分城（v143，AISLG-316）：只能掠夺，固定城与旧名城仍可占领 */
+  NPC_CITY_NOT_OCCUPIABLE: 'NPC_CITY_NOT_OCCUPIABLE',
+  /** 分城数已达上限（v24，AISLG-58；v57 由 ÷3 放宽；v143 AISLG-316 起取消上限，保留错误码仅作兼容，不再返回） */
   BRANCH_LIMIT: 'BRANCH_LIMIT',
   /** 目标 NPC 城等级高于出发城的官府等级（v24，AISLG-58） */
   TARGET_LEVEL_TOO_HIGH: 'TARGET_LEVEL_TOO_HIGH',
@@ -476,6 +478,8 @@ export const ErrorCode = {
   ARMY_OUTSIDE: 'ARMY_OUTSIDE',
   /** 放弃分城被拒：名下野地里仍有驻军，需先召回（v57，AISLG-153） */
   WILDERNESS_GARRISONED: 'WILDERNESS_GARRISONED',
+  /** 设为主城被拒：固定城不能设为主城（v143，AISLG-316；固定城坐标 / 名称固定，必须保持可被占领） */
+  FIXED_CITY_NOT_CAPITAL: 'FIXED_CITY_NOT_CAPITAL',
   /** 设为主城被拒：名城不能设为主城（v82，AISLG-205；名城永远可被占领，不能当主城） */
   FAMOUS_CITY_NOT_CAPITAL: 'FAMOUS_CITY_NOT_CAPITAL',
   /** 设为主城被拒：本账号上次设为主城后的 24 小时冷却未结束（v82；响应附 retryAfterSeconds） */
@@ -484,8 +488,10 @@ export const ErrorCode = {
   CAPITAL_SWAP_UNDER_ATTACK: 'CAPITAL_SWAP_UNDER_ATTACK',
   /** 设为主城被拒：目标分城城防值未满 100（v82，AISLG-205） */
   CAPITAL_SWAP_DURABILITY_LOW: 'CAPITAL_SWAP_DURABILITY_LOW',
-  /** 设为主城被拒：换完后分城数超过新主城官府等级 ÷ 2 的上限（v82；响应附 limit 与 branchCount） */
+  /** 设为主城被拒：换完后分城数超过新主城官府等级 ÷ 2 的上限（v82；v143 AISLG-316 起取消上限，保留错误码仅作兼容，不再返回） */
   BRANCH_LIMIT_EXCEEDED: 'BRANCH_LIMIT_EXCEEDED',
+  /** 固定城不能改名（v143，AISLG-316）：保留历史名称与编号 */
+  FIXED_CITY_RENAME: 'FIXED_CITY_RENAME',
   /** 运输货物总量超过所派编队的负重（v26，AISLG-79） */
   CARGO_OVER_CAPACITY: 'CARGO_OVER_CAPACITY',
   /** 该科技已满级（v27，AISLG-77） */
@@ -794,6 +800,8 @@ export const ErrorCode = {
   ITEM_NOT_USABLE: 'ITEM_NOT_USABLE',
   /** 幕僚令已满额且到期时刻已到 28 天上限（v126，AISLG-291；v127 改义）：不消耗、不改动（附 maxDays / remainSeconds / agentSlotUntil / agentSlotCount） */
   ADVISOR_ORDER_MAX_DURATION: 'ADVISOR_ORDER_MAX_DURATION',
+  /** 迁城：固定城不能迁（v143，AISLG-316）：固定城保留历史名称与编号，坐标不可移动 */
+  MOVE_CITY_FIXED: 'MOVE_CITY_FIXED',
   /** 迁城：名城不能迁（v91，AISLG-220） */
   MOVE_CITY_FAMOUS: 'MOVE_CITY_FAMOUS',
   /** 迁城：本城有军队在外（出征 / 返程 / 运输 / 调兵行军，或派去别人城里的协防）（v91；附 count） */

@@ -89,12 +89,12 @@ export interface SetCapitalResponseData {
   formerCapitalId: string;
   /** ISO 8601；冷却期内再次设为主城返回 CAPITAL_SWAP_COOLDOWN */
   cooldownUntil: string;
-  /** 换完后的分城上限 = floor(新主城官府等级 ÷ 2) */
+  /** 换完后的分城上限（v143，AISLG-316 起取消上限：恒为 -1 = 无限） */
   branchLimit: number;
 }
 
 /** 设为主城被拒的错误码子集（GET_STATE 的 capitalSwap.blocked 按城给出，前端据此置灰） */
-export type CapitalSwapBlockCode = 'FAMOUS_CITY_NOT_CAPITAL' | 'CAPITAL_SWAP_DURABILITY_LOW' | 'BRANCH_LIMIT_EXCEEDED';
+export type CapitalSwapBlockCode = 'FIXED_CITY_NOT_CAPITAL' | 'FAMOUS_CITY_NOT_CAPITAL' | 'CAPITAL_SWAP_DURABILITY_LOW' | 'BRANCH_LIMIT_EXCEEDED';
 
 /** GET_STATE 响应的 capitalSwap（v82，AISLG-205）：设为主城的账号级状态与逐城不可设原因 */
 export interface CapitalSwapView {

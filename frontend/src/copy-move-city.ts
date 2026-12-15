@@ -13,6 +13,7 @@ export const MOVE_CITY_COPY = {
   have: (name: string, count: number) => `${name}：你有 ${count} 张`,
   blockedTitle: '暂时不能迁：',
   reasons: {
+    MOVE_CITY_FIXED: '固定城池保留历史名称与编号，不能迁移',
     MOVE_CITY_FAMOUS: '名城不能迁移',
     MOVE_CITY_ARMY_OUTSIDE: '本城有部队在外',
     MOVE_CITY_HAS_ALLY_FORCE: '盟友正在协防本城',
@@ -43,6 +44,7 @@ export const MOVE_CITY_COPY = {
   fallback: '迁城失败，请稍后再试',
   errors: {
     INVALID_PARAMS: '参数不正确，请刷新后再试',
+    MOVE_CITY_FIXED: '固定城池保留历史名称与编号，不能迁移',
     MOVE_CITY_FAMOUS: '名城不能迁移',
     MOVE_CITY_ARMY_OUTSIDE: '本城有部队在外，请等部队回城后再迁',
     MOVE_CITY_HAS_ALLY_FORCE: '盟友正在协防本城，请对方召回后再迁',

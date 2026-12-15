@@ -12,6 +12,7 @@ import { ensureWorld } from '../common/src/world-db';
 import { seedArenaNpcs } from '../common/src/arena-db';
 import { ARENA_NPC_COUNT } from '../common/src/arena';
 import { FAMOUS_CITY_NAMES } from '../common/src/famous-city';
+import { FIXED_CITY_COUNT } from '../common/src/fixed-cities';
 import { WILD_FAMOUS_NAMES } from '../common/src/hero-wild';
 import { generateWorldTiles, WORLD_SIZE } from '../common/src/world';
 import { RESET_TABLES } from '../common/src/season-tables';
@@ -197,11 +198,13 @@ describe('换季重置端到端（需 TEST_DATABASE_URL）', { skip: dbUrl ? fal
     assert.equal(await getMaintenance(pool), null, '维护态已清除');
   });
 
-  test('重置表全部清空，仅世界、名城、野外名将、竞技场 NPC 按新种子重建', async () => {
+  test('重置表全部清空，仅世界、固定城、名城、野外名将、竞技场 NPC 按新种子重建', async () => {
     const counts = await resetTableCounts(pool);
     const expected: Record<string, number> = {
       world_tiles: WORLD_SIZE * WORLD_SIZE,
       famous_cities: FAMOUS_CITY_NAMES.length,
+      // 固定城池（v136，AISLG-316）：换季清空后按静态配置重新登记全部 50 座
+      fixed_cities: FIXED_CITY_COUNT,
       arena_entries: ARENA_NPC_COUNT,
       // 遗迹（v93，AISLG-227）：换季事务内按新世界重新生成 200 处
       fog_relics: 200,

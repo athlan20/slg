@@ -129,6 +129,8 @@ describe('指定坐标迁城后的 PvE（AISLG-314 / AISLG-315）', { skip: !dbU
         [x, { ...npcSnapshot(1), garrison: {} }],
       );
     }
+    // v143（AISLG-316）：普通随机 NPC 城不能再转分城；105 是固定城，仍可占领，用来验证锁内 PvE 照常。
+    await pool.query(`INSERT INTO fixed_cities (id, name, tier, x, y) VALUES (9001, '测试固定城', 'A', 105, 100)`);
 
     const plunder = marchOf(await march(from, 101, 100));
     const occupy = marchOf(await march(from, 102, 100, 'occupy'));
