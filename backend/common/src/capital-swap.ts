@@ -1,10 +1,11 @@
 // 设为主城（v82，AISLG-205）：分城与当前主城对调身份的规则判定（纯函数，API 与 GET_STATE 共用）。
 // - 主城 = 账号名下 created_at 最早的城（约 45 处判定）；对调时把目标分城的 created_at 改成
 //   「账号名下最小 created_at 减 1 秒」，所有主城判定自动生效，本文件不关心存储细节；
-// - 冷却 24 小时（按全局时间缩放换算，不随官府等级变）；新号第一次不受冷却（无 capital_swaps 行）。
-// 判定顺序即提示优先级：名城 → 冷却 → 被攻击 → 城防未满 → 分城数超新上限。
+// - 冷却 24 小时（按全局时间缩放换算，不随官府等级变）；新号第一次不受冷却（无 capital_swaps 行）；
+// - v143（AISLG-316）：固定城不能设为主城（坐标 / 名字固定，必须保持可被占领）；
+//   同时取消分城数量上限校验，branchLimit 恒为 -1（无限）。
+// 判定顺序即提示优先级：固定城 → 名城 → 冷却 → 被攻击 → 城防未满。
 
-import { branchCityLimit } from './branch-city';
 import { DURABILITY_MAX } from './protection';
 import { scaledMs } from './time-scale';
 
@@ -12,6 +13,7 @@ import { scaledMs } from './time-scale';
 export const CAPITAL_SWAP_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
 export type CapitalSwapDenialCode =
+  | 'FIXED_CITY_NOT_CAPITAL'
   | 'FAMOUS_CITY_NOT_CAPITAL'
   | 'CAPITAL_SWAP_COOLDOWN'
   | 'CAPITAL_SWAP_UNDER_ATTACK'
@@ -25,6 +27,8 @@ export interface CapitalSwapDenial {
 }
 
 export interface CapitalSwapCheck {
+  /** 目标分城是否为固定城（v143，AISLG-316） */
+  fixed?: boolean;
   /** 目标分城是否名城（cities.famous_name 非空） */
   famous: boolean;
   /** 本账号冷却截止时刻；从未设为主城为 null */
@@ -33,9 +37,9 @@ export interface CapitalSwapCheck {
   underAttack: boolean;
   /** 目标城城防值（已惰性结算；未满即拒绝） */
   durability: number;
-  /** 分城数（总城数 − 1）；对调身份前后不变 */
+  /** 分城数（总城数 − 1）；v143 起不再参与判定，保留参数仅给旧视图调用方兼容 */
   branchCount: number;
-  /** 新主城（目标城）的官府等级，决定换完后的分城上限 */
+  /** 新主城（目标城）的官府等级；v143 起不再决定上限，保留参数仅给旧调用方兼容 */
   newMainGovernment: number;
   now: Date;
 }
@@ -47,6 +51,9 @@ export function capitalCooldownFrom(now: Date): Date {
 
 /** 设为主城的资格判定；通过返回 null，否则返回首个不满足的规则 */
 export function capitalSwapDenial(check: CapitalSwapCheck): CapitalSwapDenial | null {
+  if (check.fixed === true) {
+    return { code: 'FIXED_CITY_NOT_CAPITAL' };
+  }
   if (check.famous) {
     return { code: 'FAMOUS_CITY_NOT_CAPITAL' };
   }
@@ -60,9 +67,6 @@ export function capitalSwapDenial(check: CapitalSwapCheck): CapitalSwapDenial | 
   if (check.durability < DURABILITY_MAX) {
     return { code: 'CAPITAL_SWAP_DURABILITY_LOW' };
   }
-  const limit = branchCityLimit(check.newMainGovernment);
-  if (check.branchCount > limit) {
-    return { code: 'BRANCH_LIMIT_EXCEEDED', data: { limit, branchCount: check.branchCount } };
-  }
+  // v143（AISLG-316）：分城数量上限取消，不再返回 BRANCH_LIMIT_EXCEEDED
   return null;
 }

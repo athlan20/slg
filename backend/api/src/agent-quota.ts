@@ -1,4 +1,4 @@
-// 幕僚令提升 Agent 请求额度（AISLG-318，v143）：生效中的幕僚令张数（最多计 3 张，与本账号在线的
+// 幕僚令提升 Agent 请求额度（AISLG-318，v144）：生效中的幕僚令张数（最多计 3 张，与本账号在线的
 // Agent 连接数无关）决定 Agent 的限速配额，数值见 common/src/rate-limit-config.ts 的 agentRateLimitQuota。
 // 限速判定在每个请求上，不能逐请求查库：这里缓存 accounts 的 agent_slot_count / agent_slot_until，
 // 生效判定仍按请求时刻算（到期当刻就回基础额度），缓存只影响「看到新的加成」的时机——

@@ -1,4 +1,4 @@
-// 幕僚令提升 Agent 请求额度（AISLG-318，v143）：生效中的幕僚令张数（最多计 3 张）决定 Agent 的
+// 幕僚令提升 Agent 请求额度（AISLG-318，v144）：生效中的幕僚令张数（最多计 3 张）决定 Agent 的
 // 每分钟限速额度——GET_STATE / GET_WORLD_MAP 各 +200、GET_TILE +600、合计 +1000；与本账号在线的
 // Agent 连接数无关，使用成功立即生效、到期当刻回到基础额度。降额后历史用量超过新上限时照常拒绝，
 // retryAfterMs 等到队列降到新上限以下所需的那一笔过期。DB 部分需要 TEST_DATABASE_URL。

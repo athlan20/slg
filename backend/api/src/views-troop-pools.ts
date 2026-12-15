@@ -52,6 +52,7 @@ async function starveAtOf(
   const territory = await loadTerritory(client, city.id);
   const guard = await loadCityGuard(client, city.id);
   const bonusPercent = await loadProductionBonusPercent(client, city.id);
+  // AISLG-317：断粮只看粮食，粮食完全排除在固定分城的扩张折扣之外，这里不传折扣乘数（= 1）。
   const rates = productionPerHour(
     levels,
     territoryDisplayRates(territory),

@@ -41,7 +41,7 @@ export const ITEMS_STATE_FIELDS: FieldDoc[] = [
     type: 'string | null',
     desc: `（v126，AISLG-291）幕僚令生效到的时刻（ISO 时间）：此前账号的额外 Agent 连接名额有效，所有额外连接共用这个到期时刻；null = 未生效或已过期。与 GET_ITEMS 的 agentSlotUntil 同口径。`,
   },
-  { name: 'agentSlotCount', type: 'number', desc: '（v127，AISLG-292；v143）幕僚令生效中的额外 Agent 连接条数（未生效为 0）。其中前 3 张同时提升 Agent 请求额度（见「按账号限速」）。与 GET_ITEMS 的 agentSlotCount 同口径。' },
+  { name: 'agentSlotCount', type: 'number', desc: '（v127，AISLG-292；v144）幕僚令生效中的额外 Agent 连接条数（未生效为 0）。其中前 3 张同时提升 Agent 请求额度（见「按账号限速」）。与 GET_ITEMS 的 agentSlotCount 同口径。' },
   { name: 'agentConnLimit', type: 'number', desc: '（v127）账号当前的 Agent 连接上限 = 基础上限（默认 3）+ agentSlotCount。' },
 ];
 
@@ -59,7 +59,7 @@ export const REQUEST_GET_ITEMS: RequestOpDoc = {
     { name: 'gift', type: 'number', desc: '礼金余额（见 GET_STATE 的 gift）。' },
     { name: 'ingot', type: 'number', desc: '元宝余额（v108；见 GET_STATE 的 ingot，永久保留、换季不清零）。' },
     { name: 'agentSlotUntil', type: 'string | null', desc: '（v126）幕僚令生效到的时刻（ISO 时间，所有额外连接共用）；null = 未生效或已过期。' },
-    { name: 'agentSlotCount', type: 'number', desc: '（v127，AISLG-292；v143）幕僚令生效中的额外 Agent 连接条数；未生效为 0。前 3 张同时提升 Agent 请求额度。' },
+    { name: 'agentSlotCount', type: 'number', desc: '（v127，AISLG-292；v144）幕僚令生效中的额外 Agent 连接条数；未生效为 0。前 3 张同时提升 Agent 请求额度。' },
     { name: 'agentConnLimit', type: 'number', desc: '（v127）账号当前的 Agent 连接上限 = 基础上限（默认 3）+ agentSlotCount。' },
   ],
   errors: [],
@@ -176,7 +176,7 @@ export const REQUEST_USE_ITEM: RequestOpDoc = {
   name: 'USE_ITEM',
   title: '使用道具（目前只有幕僚令；v126，AISLG-291）',
   preAuth: false,
-  summary: `使用 1 张背包里的道具。目前只支持 advisor_order（幕僚令）：账号的额外 Agent 连接名额 +1（见 LOGIN 的 Agent 连接上限说明），同时把**所有**额外连接的到期时刻延后 ${ADVISOR_DAYS} 天（真实时间，不随游戏时间缩放）。规则（v127，AISLG-292）：所有额外连接共用一个到期时刻，到期一起失效；已过期（或没有）时先视为额外 0 条、到期时刻 = 现在；之后额外条数 = min(原条数 + 1, ${AGENT_CONN_TOTAL_MAX} − 基础上限)，到期时刻 = min(原到期时刻 + ${ADVISOR_DAYS} 天, 现在 + ${ADVISOR_MAX_DAYS} 天)——Agent 连接总数最多 ${AGENT_CONN_TOTAL_MAX} 条，到期时间最长为使用时刻起 ${ADVISOR_MAX_DAYS} 天。若额外条数已满且到期时刻已到上限（条数不变、到期时刻延长不足 1 分钟）则拒绝（ADVISOR_ORDER_MAX_DURATION，不消耗）；只有到期时刻或只有条数变化时照常使用。校验顺序：itemId 缺失或不是字符串 → INVALID_PARAMS → itemId 不是 advisor_order（含未知 id）→ ITEM_NOT_USABLE → 背包里没有 → INSUFFICIENT_ITEM → 无变化 → ADVISOR_ORDER_MAX_DURATION。全部在一个事务里，失败都不消耗。到期后若在线 Agent 数超过上限，服务端在 1 分钟内关掉登录最早的那条（close code 4004，同 v124，不要自动重连）。成功后向该账号其他在线连接推送 PUSH_ACCOUNT_STATE（reason = items_changed，带 agentSlotUntil / agentSlotCount / agentConnLimit）。玩家与 Agent 都可以使用。v143（AISLG-318）：生效中的幕僚令还提升 Agent 的每分钟请求额度——第 1～3 张每张加 GET_STATE ${AGENT_QUOTA_PER_ORDER.perOp[10]} / GET_WORLD_MAP ${AGENT_QUOTA_PER_ORDER.perOp[30]} / GET_TILE ${AGENT_QUOTA_PER_ORDER.perOp[31]}、合计 +${AGENT_QUOTA_PER_ORDER.total}（基础 ${RATE_LIMIT_QUOTAS.agent.total} → ${RATE_LIMIT_QUOTAS.agent.total + AGENT_QUOTA_PER_ORDER.total} / ${RATE_LIMIT_QUOTAS.agent.total + 2 * AGENT_QUOTA_PER_ORDER.total} / ${RATE_LIMIT_QUOTAS.agent.total + 3 * AGENT_QUOTA_PER_ORDER.total}），第 ${ADVISOR_QUOTA_MAX + 1} 张起只加连接名额；最多计 ${ADVISOR_QUOTA_MAX} 张，与在线 Agent 连接数无关。使用成功后在线 Agent 的下一次请求就按新额度判定，到期当刻回到基础值，额度变化不清空滑动窗口。`,
+  summary: `使用 1 张背包里的道具。目前只支持 advisor_order（幕僚令）：账号的额外 Agent 连接名额 +1（见 LOGIN 的 Agent 连接上限说明），同时把**所有**额外连接的到期时刻延后 ${ADVISOR_DAYS} 天（真实时间，不随游戏时间缩放）。规则（v127，AISLG-292）：所有额外连接共用一个到期时刻，到期一起失效；已过期（或没有）时先视为额外 0 条、到期时刻 = 现在；之后额外条数 = min(原条数 + 1, ${AGENT_CONN_TOTAL_MAX} − 基础上限)，到期时刻 = min(原到期时刻 + ${ADVISOR_DAYS} 天, 现在 + ${ADVISOR_MAX_DAYS} 天)——Agent 连接总数最多 ${AGENT_CONN_TOTAL_MAX} 条，到期时间最长为使用时刻起 ${ADVISOR_MAX_DAYS} 天。若额外条数已满且到期时刻已到上限（条数不变、到期时刻延长不足 1 分钟）则拒绝（ADVISOR_ORDER_MAX_DURATION，不消耗）；只有到期时刻或只有条数变化时照常使用。校验顺序：itemId 缺失或不是字符串 → INVALID_PARAMS → itemId 不是 advisor_order（含未知 id）→ ITEM_NOT_USABLE → 背包里没有 → INSUFFICIENT_ITEM → 无变化 → ADVISOR_ORDER_MAX_DURATION。全部在一个事务里，失败都不消耗。到期后若在线 Agent 数超过上限，服务端在 1 分钟内关掉登录最早的那条（close code 4004，同 v124，不要自动重连）。成功后向该账号其他在线连接推送 PUSH_ACCOUNT_STATE（reason = items_changed，带 agentSlotUntil / agentSlotCount / agentConnLimit）。玩家与 Agent 都可以使用。v144（AISLG-318）：生效中的幕僚令还提升 Agent 的每分钟请求额度——第 1～3 张每张加 GET_STATE ${AGENT_QUOTA_PER_ORDER.perOp[10]} / GET_WORLD_MAP ${AGENT_QUOTA_PER_ORDER.perOp[30]} / GET_TILE ${AGENT_QUOTA_PER_ORDER.perOp[31]}、合计 +${AGENT_QUOTA_PER_ORDER.total}（基础 ${RATE_LIMIT_QUOTAS.agent.total} → ${RATE_LIMIT_QUOTAS.agent.total + AGENT_QUOTA_PER_ORDER.total} / ${RATE_LIMIT_QUOTAS.agent.total + 2 * AGENT_QUOTA_PER_ORDER.total} / ${RATE_LIMIT_QUOTAS.agent.total + 3 * AGENT_QUOTA_PER_ORDER.total}），第 ${ADVISOR_QUOTA_MAX + 1} 张起只加连接名额；最多计 ${ADVISOR_QUOTA_MAX} 张，与在线 Agent 连接数无关。使用成功后在线 Agent 的下一次请求就按新额度判定，到期当刻回到基础值，额度变化不清空滑动窗口。`,
   requestFields: [{ name: 'itemId', type: 'string', desc: '必填。目前只能是 advisor_order。' }],
   dataFields: [
     { name: 'itemId', type: 'string', desc: '使用的道具 id。' },

@@ -61,7 +61,7 @@ export const REQUEST_RENAME_CITY: RequestOpDoc = {
   name: 'RENAME_CITY',
   title: '城池改名',
   preAuth: false,
-  summary: '为一座城池改名（v7；缺省主城，v24 起可传 cityId 给分城改名）。名称去掉首尾空白后须为 1..24 字符，允许中英文与数字。',
+  summary: '为一座城池改名（v7；缺省主城，v24 起可传 cityId 给分城改名）。名称去掉首尾空白后须为 1..24 字符，允许中英文与数字。v143（AISLG-316）起固定城保留历史名称与编号，不能改名（返回 FIXED_CITY_RENAME）。',
   requestFields: [
     { name: 'name', type: 'string', desc: '必填。新城池名（trim 后 1..24 字符）；缺失、为空或超长返回 INVALID_PARAMS。' },
   ],
@@ -69,7 +69,7 @@ export const REQUEST_RENAME_CITY: RequestOpDoc = {
     { name: 'cityId', type: 'string', desc: '改名的城池 UUID。' },
     { name: 'name', type: 'string', desc: '新城池名（等于请求的 name 去首尾空白）。' },
   ],
-  errors: ['INVALID_PARAMS'],
+  errors: ['INVALID_PARAMS', 'FIXED_CITY_RENAME'],
   examples: [
     {
       caption: '改名成功',
@@ -85,7 +85,7 @@ export const REQUEST_RENAME_CITY: RequestOpDoc = {
     },
   ],
   agentNote:
-    '改名写入事件流（city_renamed），同账号其他在线连接收到 PUSH_CITY_STATE（city_renamed）推送。改名是覆盖式操作，不保留历史名称。',
+    '改名写入事件流（city_renamed），同账号其他在线连接收到 PUSH_CITY_STATE（city_renamed）推送。改名是覆盖式操作，不保留历史名称。固定城例外：历史名称与编号固定，改名返回 FIXED_CITY_RENAME，不改任何数据。',
 };
 
 export const REQUEST_DISCARD_CITY: RequestOpDoc = {
@@ -94,7 +94,7 @@ export const REQUEST_DISCARD_CITY: RequestOpDoc = {
   title: '放弃分城',
   preAuth: false,
   summary:
-    '主动放弃一座分城（v57，AISLG-153）：分城转回 NPC 城池，腾出分城名额；主城不可放弃。城内资源、驻军、建筑与建造 / 征兵 / 研究队列作废（不返还），城守武将解除任命、武将本身保留；名下野地转为无主；地块回到同级 NPC 城池（名城恢复为未攻破的名城）。放弃后本账号冷却 = 放弃时的官府等级 天（按时间缩放，占位），冷却内不能再占回该城（占领时返回 DISCARD_COOLDOWN）。发起前须满足：该城没有部队在外（行军 / 返程 / 运输 / 侦察）、该城与其名下野地没有正在途中的行军、没有未结的 NPC 来袭、名下野地无驻军（先用 RECALL_MARCH 召回）。放弃不可撤销，必须显式携带 confirm=true 防误触。',
+    '主动放弃一座分城（v57，AISLG-153）：分城转回 NPC 城池；主城不可放弃。城内资源、驻军、建筑与建造 / 征兵 / 研究队列作废（不返还），城守武将解除任命、武将本身保留；名下野地转为无主；地块回到同级 NPC 城池（固定城原地恢复为固定 NPC 城，编号 / 名字 / 坐标不变；旧名城恢复为未攻破的名城）。v143（AISLG-316）起分城数量无上限，放弃不再是为了腾名额。放弃后本账号冷却 = 放弃时的官府等级 天（按时间缩放，占位），冷却内不能再占回该城（占领时返回 DISCARD_COOLDOWN）。发起前须满足：该城没有部队在外（行军 / 返程 / 运输 / 侦察）、该城与其名下野地没有正在途中的行军、没有未结的 NPC 来袭、名下野地无驻军（先用 RECALL_MARCH 召回）。放弃不可撤销，必须显式携带 confirm=true 防误触。',
   requestFields: [
     { name: 'cityId', type: 'string', desc: '必填。要放弃的分城 UUID（GET_STATE 的 cities[].id，且 isMain 为 false）。缺失返回 INVALID_PARAMS；主城返回 DISCARD_MAIN_CITY。' },
     { name: 'confirm', type: 'boolean', desc: '必填，必须为 true；缺失或不为 true 返回 INVALID_PARAMS。' },
@@ -127,7 +127,7 @@ export const REQUEST_DISCARD_CITY: RequestOpDoc = {
     },
   ],
   agentNote:
-    '放弃前先 GET_STATE：确认目标 cities[] 中 isMain 为 false，并确认没有在途行军。放弃成功后 GET_STATE 的 cities / branch（count 减一）即时反映；同账号其他在线连接收到 PUSH_CITY_STATE（reason=city_discarded）推送，事件流新增 city_discarded。腾出的名额可以去占其他 NPC 城（但不能占回刚放弃的这一座，直到冷却结束）。',
+    '放弃前先 GET_STATE：确认目标 cities[] 中 isMain 为 false，并确认没有在途行军。放弃成功后 GET_STATE 的 cities / branch（count 减一）与 fixedCities（该城 ownerId 变回 null，mine 变 false）即时反映；同账号其他在线连接收到 PUSH_CITY_STATE（reason=city_discarded）推送，事件流新增 city_discarded。分城数量无上限，放弃只影响当前持有数；冷却结束前不能占回刚放弃的这一座。',
 };
 
 export const REQUEST_SET_CAPITAL: RequestOpDoc = {
@@ -136,7 +136,7 @@ export const REQUEST_SET_CAPITAL: RequestOpDoc = {
   title: '设为主城',
   preAuth: false,
   summary:
-    '把一座分城与当前主城对调身份（v82，AISLG-205）：被选中的分城成为主城，原主城变为分城。两座城的建筑、资源、驻军、武将、队列、坐标与名字原样保留，只换身份。主城的全部特殊待遇（永不被占领、官府等级决定分城上限、竞技场 / 将星塔金币、任务、剧本战场报名、酒馆候选、联盟与排行榜显示的主城）随身份走。换完后原主城立刻变为可被占领的分城（城防值从 100 满值开始计，没有额外免战），新主城没有城防值（永不被占领，仍可被掠夺）。发起前须满足：目标是本账号的普通分城（非名城）、不是当前主城；本账号距上次设为主城已满 24 小时（冷却按全局时间缩放换算，新号第一次不受限制）；本账号任一城或任一块野地没有他人玩家的出征正奔向（掠夺 / 占领）；目标城城防值已满 100；换完后分城数不超过新主城的分城上限 = floor(新主城官府等级 ÷ 2)。没有资源消耗。必须显式携带 confirm=true 防误触。',
+    '把一座分城与当前主城对调身份（v82，AISLG-205）：被选中的分城成为主城，原主城变为分城。两座城的建筑、资源、驻军、武将、队列、坐标与名字原样保留，只换身份。主城的全部特殊待遇（永不被占领、竞技场 / 将星塔金币、任务、剧本战场报名、酒馆候选、联盟与排行榜显示的主城）随身份走。换完后原主城立刻变为可被占领的分城（城防值从 100 满值开始计，没有额外免战），新主城没有城防值（永不被占领，仍可被掠夺）。发起前须满足：目标是本账号的普通分城（非固定城、非旧名城）、不是当前主城；本账号距上次设为主城已满 24 小时（冷却按全局时间缩放换算，新号第一次不受限制）；本账号任一城或任一块野地没有他人玩家的出征正奔向（掠夺 / 占领）；目标城城防值已满 100。v143（AISLG-316）起不再校验分城数量上限。没有资源消耗。必须显式携带 confirm=true 防误触。',
   requestFields: [
     { name: 'cityId', type: 'string', desc: '必填。要设为主城的分城 UUID（GET_STATE 的 cities[].id，且 isMain 为 false）。缺失或不属于本账号返回 INVALID_PARAMS；指向当前主城也返回 INVALID_PARAMS（已是主城）。' },
     { name: 'confirm', type: 'boolean', desc: '必填，必须为 true；缺失或不为 true 返回 INVALID_PARAMS。' },
@@ -145,19 +145,19 @@ export const REQUEST_SET_CAPITAL: RequestOpDoc = {
     { name: 'capitalId', type: 'string', desc: '新主城（即请求的 cityId）。' },
     { name: 'formerCapitalId', type: 'string', desc: '原主城（已变为分城）。' },
     { name: 'cooldownUntil', type: 'string', desc: 'ISO 8601：下次可再次设为主城的时刻；之前返回 CAPITAL_SWAP_COOLDOWN。' },
-    { name: 'branchLimit', type: 'number', desc: '换完后的分城上限 = floor(新主城官府等级 ÷ 2)；换完后分城数（总城数 − 1，不变）不超过它。' },
+    { name: 'branchLimit', type: 'number', desc: 'v143（AISLG-316）起分城数量无上限：恒为 -1（无限）。' },
   ],
   errors: [
     'INVALID_PARAMS',
+    'FIXED_CITY_NOT_CAPITAL',
     'FAMOUS_CITY_NOT_CAPITAL',
     'CAPITAL_SWAP_COOLDOWN',
     'CAPITAL_SWAP_UNDER_ATTACK',
     'CAPITAL_SWAP_DURABILITY_LOW',
-    'BRANCH_LIMIT_EXCEEDED',
   ],
   examples: [
     {
-      caption: '设为主城成功（原主城 CITY_ID 变为分城，新主城 0b7e5c1a-… 官府 6 级，分城上限 3）',
+      caption: '设为主城成功（原主城 CITY_ID 变为分城，新主城 0b7e5c1a-… 官府 6 级；分城数量无上限，branchLimit 为 -1）',
       request: { op: Op.SET_CAPITAL, seq: 1, data: { cityId: '0b7e5c1a-3d2f-4e8a-9c61-2f4a8d9e1b07', confirm: true } },
       responses: [
         {
@@ -168,7 +168,7 @@ export const REQUEST_SET_CAPITAL: RequestOpDoc = {
             capitalId: '0b7e5c1a-3d2f-4e8a-9c61-2f4a8d9e1b07',
             formerCapitalId: CITY_ID,
             cooldownUntil: '2026-10-29T08:00:00.000Z',
-            branchLimit: 3,
+            branchLimit: -1,
           },
         },
       ],
@@ -188,7 +188,7 @@ export const REQUEST_SET_CAPITAL: RequestOpDoc = {
     },
   ],
   agentNote:
-    '发起前先 GET_STATE：读 capitalSwap（cooldownUntil 未空表示冷却中；underAttack 为真表示正在被来袭；blocked[cityId] 给出该分城不可设的原因：FAMOUS_CITY_NOT_CAPITAL / CAPITAL_SWAP_DURABILITY_LOW / BRANCH_LIMIT_EXCEEDED），再对照 branch 与目标城的 level（新上限 = level ÷ 2）。成功后 GET_STATE 的 cities[] 中 isMain 对调、主城排第一。同账号其他在线连接收到 PUSH_CITY_STATE（reason=capital_changed，cityId 为新主城，formerCapitalId 为原主城）推送，事件流新增 capital_changed。设为主城是对调而非拆分，不占也不退任何资源；但它会改变「主城」相关的一切判定，向玩家说明时要讲清原主城从此可以被占领。',
+    '发起前先 GET_STATE：读 capitalSwap（cooldownUntil 未空表示冷却中；underAttack 为真表示正在被来袭；blocked[cityId] 给出该分城不可设的原因：FIXED_CITY_NOT_CAPITAL / FAMOUS_CITY_NOT_CAPITAL / CAPITAL_SWAP_DURABILITY_LOW）。v143 起 branch.limit 恒为 -1，不需要再看分城数。成功后 GET_STATE 的 cities[] 中 isMain 对调、主城排第一。同账号其他在线连接收到 PUSH_CITY_STATE（reason=capital_changed，cityId 为新主城，formerCapitalId 为原主城）推送，事件流新增 capital_changed。设为主城是对调而非拆分，不占也不退任何资源；但它会改变「主城」相关的一切判定，向玩家说明时要讲清原主城从此可以被占领。',
 };
 
 /** 重置完成后的城池视图示例（即开号初始状态；数值引用 rules.ts / shared 常量） */

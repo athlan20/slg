@@ -228,7 +228,8 @@ function upgradeChainPlan(
  * 产量随后续建造 / 领地变化而变时，以最新失败响应为准。
  */
 export function insufficientResourcesDetail(cost: Resources, snap: CitySnapshot): { shortfall: Partial<Resources>; retryAfterSeconds: number | null } {
-  const rates = productionPerHour(snap.levels, territoryDisplayRates(snap.territory), snap.productionBonusPercent, snap.techs);
+  // AISLG-317：净产量与 CityView / 结算同口径（固定分城折扣只作用于非粮）
+  const rates = productionPerHour(snap.levels, territoryDisplayRates(snap.territory), snap.productionBonusPercent, snap.techs, 0, snap.expansion.multiplier);
   const netRates: Resources = {
     gold: rates.gold,
     wood: rates.wood,
@@ -258,7 +259,7 @@ export function insufficientResourcesDetail(cost: Resources, snap: CitySnapshot)
  */
 export function insufficientPopulationDetail(populationCost: number, snap: CitySnapshot): { shortfall: number; retryAfterSeconds: number | null } {
   const missing = populationCost - snap.population;
-  const growth = populationGrowthPerHour(snap.levels.house);
+  const growth = populationGrowthPerHour(snap.levels.house) * snap.expansion.multiplier;
   return {
     shortfall: Math.max(0, missing),
     retryAfterSeconds: growth > 0 ? Math.ceil((missing / growth) * 3600) : null,

@@ -101,25 +101,25 @@ test('占领资格：已有 1 座名城 → FAMOUS_LIMIT；没名城但该城封
     null,
     '封禁到期即失效',
   );
-  // 既有名城又在封禁里时先报名额（提示优先级由 checkOccupyNpcCity 决定）
+  // 既有名城又在封禁里时先报已占名城（提示优先级由 checkOccupyNpcCity 决定）
   assert.equal(
     checkFamousTenure({ famousOwned: 1, bannedUntil: new Date(now.getTime() + HOUR) }, now),
     'FAMOUS_LIMIT',
   );
 });
 
-test('占领资格合并：名城校验排在官府门槛之后、分城名额之前；非名城不受影响', () => {
+test('占领资格合并：旧名城校验排在官府门槛之后、普通 NPC 不可占之后；非名城不受影响', () => {
   const now = new Date('2026-10-01T00:00:00Z');
-  const base = { mainGovernment: 3, fromGovernment: 3, branchCount: 0, targetLevel: 3, now };
+  const base = { mainGovernment: 3, fromGovernment: 3, targetLevel: 3, now };
   assert.equal(checkOccupyNpcCity(base), null, '不传 famous = 旧行为');
   assert.equal(
     checkOccupyNpcCity({ ...base, famous: { famousOwned: 1, bannedUntil: null } }),
     'FAMOUS_LIMIT',
   );
   assert.equal(
-    checkOccupyNpcCity({ ...base, famous: { famousOwned: 1, bannedUntil: null }, branchCount: 1 }),
+    checkOccupyNpcCity({ ...base, famous: { famousOwned: 1, bannedUntil: null }, occupiable: true }),
     'FAMOUS_LIMIT',
-    '名额与分城名额同时满时先报名城',
+    '旧名城已占时先报名城',
   );
   assert.equal(
     checkOccupyNpcCity({ ...base, mainGovernment: 2, fromGovernment: 2, famous: { famousOwned: 1, bannedUntil: null } }),

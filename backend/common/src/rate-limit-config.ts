@@ -1,5 +1,5 @@
 // 按账号的高频查询限速配额（v128 引入，v129 全部放大 3 倍，v134 配合 5 倍出征队列调整配额，
-// v143 幕僚令提升 Agent 额度）。API 内存滑动窗口按这些数值判断，协议文档（通用规则、RATE_LIMITED
+// v144 幕僚令提升 Agent 额度）。API 内存滑动窗口按这些数值判断，协议文档（通用规则、RATE_LIMITED
 // 错误码）也引用这里，保证文档与实现一致。
 
 import { ADVISOR_QUOTA_MAX } from './items';
@@ -83,7 +83,7 @@ export function rateLimitDocText(): string[] {
   const p = RATE_LIMIT_QUOTAS.player;
   const totalAt = (orders: number): number => agentRateLimitQuota(orders).total;
   return [
-    `按账号限速（v128 引入，v134 / v143 调整配额）：同一账号所有连接合并计数，Agent 连接与网页连接分开计，采用精确 ${RATE_LIMIT_WINDOW_MS / 1000} 秒滑动时间窗口（按服务端接收时间记账，非固定分钟窗口或令牌桶）。` +
+    `按账号限速（v128 引入，v134 / v144 调整配额）：同一账号所有连接合并计数，Agent 连接与网页连接分开计，采用精确 ${RATE_LIMIT_WINDOW_MS / 1000} 秒滑动时间窗口（按服务端接收时间记账，非固定分钟窗口或令牌桶）。` +
     `窗口只看最近 ${RATE_LIMIT_WINDOW_MS / 1000} 秒，每放行一次请求记一笔，满 ${RATE_LIMIT_WINDOW_MS / 1000} 秒的那一笔自动失效，到期逐笔释放，不做整窗口重置。`,
     `Agent 基础额度（没有生效中的幕僚令）每分钟：GET_STATE（op 10）${a.perOp[10]} 次、GET_WORLD_MAP（op 30）${a.perOp[30]} 次、GET_TILE（op 31）${a.perOp[31]} 次，全部协议合计 ${a.total} 次。` +
     `每张生效中的幕僚令（advisor_order）再给 Agent 加 GET_STATE ${o.perOp[10]} / GET_WORLD_MAP ${o.perOp[30]} / GET_TILE ${o.perOp[31]} 次、合计 +${o.total} 次，最多计 ${ADVISOR_QUOTA_MAX} 张（第 ${ADVISOR_QUOTA_MAX + 1} 张起只加 Agent 连接名额，不再加请求额度）：` +
