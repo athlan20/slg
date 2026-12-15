@@ -12,12 +12,13 @@ import { Card } from '../ui/Card';
 import { PagedList } from '../ui/PagedList';
 
 interface FixedCityPanelProps {
+  onPick?: () => void;
   cities: FixedCityView[];
   /** 当前账号 id：mine 字段缺省时按 ownerId 判定本方持有 */
   accountId: string | null;
 }
 
-export function FixedCityPanel({ cities, accountId }: FixedCityPanelProps) {
+export function FixedCityPanel({ cities, accountId, onPick }: FixedCityPanelProps) {
   const { EXTRA_MAP } = useCopy();
   const F = EXTRA_MAP.fixedCity;
   const jumpToMap = useMapJump();
@@ -44,7 +45,7 @@ export function FixedCityPanel({ cities, accountId }: FixedCityPanelProps) {
               type="button"
               role={`固定城面板-行-${city.name}`}
               title={F.rowHint(tName(city.name), city.x, city.y)}
-              onClick={() => jumpToMap(city.x, city.y)}
+              onClick={() => { onPick?.(); jumpToMap(city.x, city.y); }}
               className="grid w-full cursor-pointer grid-cols-[auto_auto_1fr_auto] items-baseline gap-x-2 rounded px-1 py-[2px] text-left text-[12px] hover:bg-accent-soft"
             >
               <span role="固定城面板-编号" className="font-mono text-[11px] text-faint">

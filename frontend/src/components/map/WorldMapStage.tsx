@@ -341,7 +341,7 @@ export function WorldMapStage({
         <div role="世界地图视图-固定城池区" className="pointer-events-none absolute bottom-3 right-3.5 flex flex-col items-end gap-1">
           {fixedOpen ? (
             <div className="pointer-events-auto flex h-[min(320px,55vh)] w-[260px] max-w-[calc(100vw-28px)] flex-col">
-              <FixedCityPanel cities={fixedCities} accountId={accountId} />
+              <FixedCityPanel onPick={() => setFixedOpen(false)} cities={fixedCities} accountId={accountId} />
             </div>
           ) : null}
           <button
