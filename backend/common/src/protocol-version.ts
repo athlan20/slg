@@ -1238,5 +1238,9 @@
  *   一、TROOP_STATS.supply_wagon.marchSpeed 从 0.7 上调为 1（与民夫 / 步兵持平），辎重车不再拖慢跨城运粮与混编护送行军。
  *   二、在二期兵种定位、MARCH 运输说明与断粮处理文档中明确补充跨城补粮引导：大兵团跨城补粮优先使用辎重车
  *   （supply_wagon，负重 5000 = 民夫 10 倍，行军速度 1.0 与民夫持平，运输到达即时入账且不钳仓库上限）。
+ * v148（探索榜同探索度改为按先达到时刻排序，AISLG-325；只改排序规则与文档，不增删协议号 / 字段 / 错误码）：
+ *   GET_LEADERBOARD 的 exploration 探索榜数值降序不变，同探索度（含 100%）不再按昵称字典序，改为最近一次
+ *   真正新增探索区块的时刻（fog_explored.reached_at）先者在前；新增列 fog_explored.reached_at（只加列，存量回填：
+ *   优先最后一次 exploration_report 事件时刻，无事件回落 updated_at）；没有新探索区块的后续行军不再刷新该时刻。
  */
-export const PROTOCOL_VERSION = 147;
+export const PROTOCOL_VERSION = 148;

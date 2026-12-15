@@ -5,6 +5,7 @@
 //   按兵种战力系数（TROOP_POWER）合计——与文档「兵种与战斗属性」的战力同源；
 // - 领地数量：占领的野地数；
 // - 战功榜（v129，AISLG-302）：accounts.pvp_merit 本赛季累计战功，同分先达到者在前，0 不上榜；
+// - 探索榜（v148，AISLG-325）：fog_explored.reached_at（最近一次真正新增探索区块的时刻），同探索度先达到者在前；
 // - 累计掠夺量：掠夺入账的四资源合计（accounts.plunder_total，记在账号上——
 //   玩家与 Agent 打出的成绩算同一账号）。
 // Agent 在线状态不在快照里（Worker 不知道连接）：API 查询时按当前连接实时标注。
@@ -44,7 +45,7 @@ interface LeaderboardRow {
   value: number;
   /** Agent 自报模型原文（v50；null = 从未声明），随快照回填 */
   agent_model: string | null;
-  /** 同分时的先后（毫秒时间戳，小者在前；v129 战功榜用「达到当前战功的时刻」，其余榜不填） */
+  /** 同分时的先后（毫秒时间戳，小者在前；战功榜用「达到当前战功的时刻」、探索榜用 reached_at，其余榜不填） */
   tie_at?: number;
 }
 
@@ -249,16 +250,18 @@ async function computeModelRows(client: pg.PoolClient, powerRows: readonly Leade
 
 /**
  * 探索榜（v93，AISLG-227）：已探索区块数（数值口径与前端百分比 ÷ 100 一致）；只算迷雾开启时的账号。
- * 没有主城的账号不上榜（与其他个人榜一致）。
+ * 没有主城的账号不上榜（与其他个人榜一致）。v148（AISLG-325）：同探索度按先达到者在前
+ * （tie_at 取 reached_at，旧行无值时回落 updated_at）。
  */
 async function computeExplorationRows(client: pg.PoolClient): Promise<LeaderboardRow[]> {
   const res = await client.query(
-    `SELECT fe.account_id, fe.bits, a.username, a.agent_model,
+    `SELECT fe.account_id, fe.bits, COALESCE(fe.reached_at, fe.updated_at) AS reached_at,
+            a.username, a.agent_model,
             (SELECT c.name FROM cities c WHERE c.account_id = a.id ORDER BY c.created_at LIMIT 1) AS city_name
      FROM fog_explored fe
      JOIN accounts a ON a.id = fe.account_id`,
   );
-  return (res.rows as Array<{ account_id: string; bits: Uint8Array; username: string; agent_model: string | null; city_name: string | null }>)
+  return (res.rows as Array<{ account_id: string; bits: Uint8Array; reached_at: Date; username: string; agent_model: string | null; city_name: string | null }>)
     .filter((row) => row.city_name !== null)
     .map((row) => ({
       account_id: row.account_id,
@@ -266,6 +269,7 @@ async function computeExplorationRows(client: pg.PoolClient): Promise<Leaderboar
       city_name: row.city_name as string,
       value: exploredChunkCount(fogBitsFrom(row.bits)),
       agent_model: row.agent_model,
+      tie_at: row.reached_at.getTime(),
     }))
     .filter((row) => row.value > 0);
 }

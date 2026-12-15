@@ -7,8 +7,12 @@ export const FOG_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS fog_explored (
   account_id uuid PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
   bits bytea NOT NULL,
-  updated_at timestamptz NOT NULL DEFAULT now()
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  -- v148（AISLG-325）：最近一次真正新增探索区块的时刻（探索榜同探索度先达到者在前）
+  reached_at timestamptz
 );
+-- AISLG-325：存量库补列，向后兼容（回填在 db.ts 的 migrateDataOnce）
+ALTER TABLE fog_explored ADD COLUMN IF NOT EXISTS reached_at timestamptz;
 CREATE TABLE IF NOT EXISTS fog_seen (
   account_id uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
   x integer NOT NULL,
