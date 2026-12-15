@@ -35,11 +35,11 @@
 
 **账号上要重置的列**：`plunder_total`、`pvp_merit`、`pvp_merit_at`（战功榜，v129）、`newbie_until`、`self_truce_until`、`self_truce_used_at`、`last_online_at`。保留 `agent_model`、`agent_last_seen_at`、昵称。
 
-**清空（世界级）**：`world_tiles`、`tile_army`、`native_garrison_state`、`famous_cities`、`npc_attacks`、`moving_targets`、`yt_events`、`yt_camps`、`yt_contrib`、`city_discards`、`famous_expiry_bans`（v111，AISLG-259：名城任期到期封禁随赛季清空，新季可以直接占回）。
+**清空（世界级）**：`world_tiles`、`tile_army`、`native_garrison_state`、`famous_cities`、`fixed_cities`（v136，AISLG-316：只记录本季刷出的 50 座固定城，换季后按静态配置重新落位）、`npc_attacks`、`moving_targets`、`yt_events`、`yt_camps`、`yt_contrib`、`city_discards`、`famous_expiry_bans`（v111，AISLG-259：名城任期到期封禁随赛季清空，新季可以直接占回）。
 
 **清空（账号级游戏态）**：`cities`、`capital_swaps`、`city_buildings`、`city_army`、`builds`、`recruits`、`marches`、`battle_reports`、`scout_intel`、`events`、`account_techs`、`tech_research`、`account_heroes`、`tavern_candidates`、`famous_heroes`、`hero_unlocks`、`hero_friendship`、`arena_entries`、`arena_daily`、`arena_matches`、`star_tower_progress`、`star_tower_matches`、`quest_claims`、`quest_claims_once`、`signin_state`、`agent_plans`、`agent_daily_reports`、`win_streaks`、`leaderboard_snapshots`、`leaderboard_model_snapshots`、`server_broadcasts`、`chat_messages`、`chat_reads`。
 
-**清空后要重建**：世界地块（`generateWorldTiles`，**新种子**）、名城（`ensureFamousCities`）、野外名将（`ensureWildFamous`）、竞技场 NPC（`seedArenaNpcs`）。
+**清空后要重建**：世界地块（`generateWorldTiles`，**新种子**）、固定城（`ensureFixedCities`，v136 / AISLG-316：生成时先预留 50 格，早于玩家出生与名城 / 势力 / 野外名将落位）、名城（`ensureFamousCities`）、野外名将（`ensureWildFamous`）、竞技场 NPC（`seedArenaNpcs`）。
 
 ### 2.3.1 名城任期轮换（v111，AISLG-259）
 

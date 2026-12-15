@@ -4,6 +4,13 @@
 // 校准后仍为占位的数值：野地等级分布、NPC 城池存量与驻防、行军速度。调整入口只在本文件。
 
 import type { FamousCityState } from './famous-city';
+import {
+  FIXED_CITIES,
+  assertFixedCityConfig,
+  fixedCityLevel,
+  fixedCityMarker,
+  type FixedCityMarker,
+} from './fixed-cities';
 import type { FactionKey } from './protocol-faction';
 import {
   RESOURCE_KEYS,
@@ -244,6 +251,9 @@ export interface NpcCitySnapshot {
   /** v101（AISLG-241）：这座城是被势力吞下的玩家分城（建筑 / 库存原样保留，不乘 1.5）。
    *  势力灭亡时按它决定「除回 1.5」还是「原样变回普通 NPC 城」 */
   fromPlayer?: boolean;
+  /** 固定城池（v136，AISLG-316）：本格是全服 50 座固定城之一时记其编号 / 城名 / 分级。
+   *  带此标记的地块不走旧名城的占领限制（不带 famous），也不会被旧名城挑选 / 势力吞城改主。 */
+  fixed?: FixedCityMarker;
 }
 
 /** 普通 NPC 城的初始快照（满编守军、初始库存与建筑）；放弃分城后地块按它回归 */
@@ -326,8 +336,13 @@ export interface WorldTileSeed {
  * 生成整张世界（纯函数、按种子可复现；缺省 WORLD_SEED 即第 1 季的地图，换季时传入新赛季的种子，AISLG-134）：每格先定地形，再按间距与出生区
  * 保护放置 NPC 城池（平原/草原上），其余为带等级的野地。城池地块（kind='city'）
  * 不在生成产物里——玩家主城与分城在注册 / 占领时逐格转换（见 claimCityTile）。
+ *
+ * v136（AISLG-316）固定城池：50 座固定城的坐标先于随机 NPC 城预留——地形强制为平原（可驻城），
+ * 并作为既有 NPC 城参与最小间距判定，因此任何地图种子都能保证这 50 座全部落位、坐标不随种子变化。
+ * 固定城地块是 kind='npc_city' 的 NPC 城（等级按分级映射），快照上带 fixed 标记。
  */
 export function generateWorldTiles(seed: number = WORLD_SEED): WorldTileSeed[] {
+  assertFixedCityConfig(WORLD_SIZE);
   rand = mulberry32(seed);
   const terrainPool: TerrainKind[] = [];
   for (const terrain of TERRAIN_KINDS) {
@@ -358,6 +373,18 @@ export function generateWorldTiles(seed: number = WORLD_SEED): WorldTileSeed[] {
     terrains.push(row);
   }
 
+  // 固定城池（AISLG-316）：先预留坐标——地形强制平原、并作为「既有 NPC 城」参与下面的最小间距判定，
+  // 保证 50 座固定城在任何种子下全部落位，随机 NPC 城与出生区都不会挤到它们身上。
+  const fixedByPos = new Map<string, (typeof FIXED_CITIES)[number]>();
+  for (const def of FIXED_CITIES) {
+    if (def.x < 0 || def.y < 0 || def.x >= WORLD_SIZE || def.y >= WORLD_SIZE) {
+      continue;
+    }
+    fixedByPos.set(`${def.x},${def.y}`, def);
+    terrains[def.y][def.x] = 'plain';
+  }
+  const fixedPositions = [...fixedByPos.values()];
+
   // NPC 城池摆放：随机尝试，满足与既有 NPC 城池的间距和出生区保护才落位
   const center = Math.floor(WORLD_SIZE / 2);
   const npcAt: Array<{ x: number; y: number; level: number }> = [];
@@ -373,6 +400,9 @@ export function generateWorldTiles(seed: number = WORLD_SEED): WorldTileSeed[] {
     if (Math.max(Math.abs(x - center), Math.abs(y - center)) < NPC_CITY_CENTER_GAP) {
       continue;
     }
+    if (fixedPositions.some((fixed) => Math.max(Math.abs(fixed.x - x), Math.abs(fixed.y - y)) < NPC_CITY_MIN_GAP)) {
+      continue;
+    }
     if (npcAt.some((npc) => Math.max(Math.abs(npc.x - x), Math.abs(npc.y - y)) < NPC_CITY_MIN_GAP)) {
       continue;
     }
@@ -383,6 +413,19 @@ export function generateWorldTiles(seed: number = WORLD_SEED): WorldTileSeed[] {
   const tiles: WorldTileSeed[] = [];
   for (let y = 0; y < WORLD_SIZE; y += 1) {
     for (let x = 0; x < WORLD_SIZE; x += 1) {
+      const fixed = fixedByPos.get(`${x},${y}`);
+      if (fixed) {
+        const level = fixedCityLevel(fixed.tier);
+        tiles.push({
+          x,
+          y,
+          terrain: 'plain',
+          kind: 'npc_city',
+          level,
+          npc: { ...npcSnapshot(level), fixed: fixedCityMarker(fixed) },
+        });
+        continue;
+      }
       const npc = npcByPos.get(`${x},${y}`);
       if (npc) {
         tiles.push({ x, y, terrain: terrains[y][x], kind: 'npc_city', level: npc.level, npc: npcSnapshot(npc.level) });

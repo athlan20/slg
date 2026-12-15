@@ -17,6 +17,10 @@ async function stampFamous(client: pg.PoolClient, x: number, y: number, name: st
   if (!row.npc || row.npc.famous) {
     return;
   }
+  // 固定城（v136，AISLG-316）不充当旧名城：本季两条体系并存，固定城自己不走名城限制
+  if (row.npc.fixed) {
+    return;
+  }
   const npc: NpcCitySnapshot = {
     ...row.npc,
     garrison: famousGarrisons(row.level).keeper,
@@ -43,9 +47,11 @@ export async function ensureFamousCities(client: pg.PoolClient): Promise<number>
     }
     const anchor = anchors[index];
     const pick = await client.query(
-      `SELECT x, y FROM world_tiles
-       WHERE kind = 'npc_city' AND level = $3 AND npc IS NOT NULL AND npc->'famous' IS NULL
-       ORDER BY GREATEST(ABS(x - $1), ABS(y - $2)), x, y LIMIT 1`,
+      `SELECT wt.x, wt.y FROM world_tiles wt
+       WHERE wt.kind = 'npc_city' AND wt.level = $3 AND wt.npc IS NOT NULL AND wt.npc->'famous' IS NULL
+         AND wt.npc->'fixed' IS NULL
+         AND NOT EXISTS (SELECT 1 FROM fixed_cities f WHERE f.x = wt.x AND f.y = wt.y)
+       ORDER BY GREATEST(ABS(wt.x - $1), ABS(wt.y - $2)), wt.x, wt.y LIMIT 1`,
       [anchor.x, anchor.y, FAMOUS_CITY_LEVEL],
     );
     if (!pick.rowCount) {
