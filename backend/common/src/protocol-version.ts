@@ -1215,5 +1215,6 @@
  * v140（AISLG-310）：GET_TILES 详情模式新增逐点 visibility，区分实时、已探索与不可见，说明快照、侦察时间与驻军来源。
  * v141（AISLG-314）：指定坐标迁城期间允许普通 PvE，出发与到达复核。MOVE_CITY_ATTACK_LOCK 附截止时刻。
  * v142（AISLG-315）：指定坐标迁城期间可攻打和侦察存续的五方势力老巢，可截击 NPC 运粮商队和流寇。
+ * v143（AISLG-320）：冲车破墙改按攻方存活总人口占比计算（每占 1% 降墙 8%、上限 80%，每回合按存活人口重算），冲车征募基准时长由 60 秒缩短为 35 秒。
  */
-export const PROTOCOL_VERSION = 142;
+export const PROTOCOL_VERSION = 143;
