@@ -73,6 +73,7 @@ async function evaluateCity(client: pg.PoolClient, cityId: string): Promise<Eval
   const territory = await loadTerritory(client, cityId);
   const techs = await loadTechLevels(client, city.account_id);
   const guard = await loadCityGuard(client, cityId);
+  // AISLG-317：断粮只看粮食，粮食完全排除在固定分城的扩张折扣之外，这里不传折扣乘数（= 1）。
   const rates = productionPerHour(
     levels, territoryDisplayRates(territory), await loadProductionBonusPercent(client, cityId), techs,
     guard ? guardProductionPercent(guard.wit) : 0,

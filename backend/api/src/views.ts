@@ -66,6 +66,7 @@ import { FAMOUS_PRODUCTION_BONUS_PERCENT } from '../../common/src/famous-city';
 import { readCargo } from '../../common/src/transport';
 import { cityInBattle } from '../../common/src/city-battle';
 import { projectStarvation } from '../../common/src/starvation';
+import { loadCityExpansion, type CityExpansion } from '../../common/src/city-economy';
 import { deployLimit, isGovernmentCapped, towerStats } from '../../common/src/building-effects';
 import { famousEffectView, famousTowerPercent, famousWallExtraPercent } from '../../common/src/famous-effects';
 import { constructionReductionPercent, defenseExtraPercent, repairPercent, type TechLevels } from '../../common/src/tech';
@@ -282,6 +283,8 @@ export interface CitySnapshot {
   troopPools: Record<TroopPoolKind, TroopPoolView>;
   /** 生效中的计谋效果（v86，AISLG-211）：欺敌 / 十面埋伏 / 趁火打劫 */
   stratagems: CityStratagemView;
+  /** AISLG-317：固定分城的扩张折扣（非粮产出 / 人口乘数；主城与存量普通分城恒为 1） */
+  expansion: CityExpansion;
 }
 
 /** 在已开启的事务内锁定城池行并结算生产；调用方负责 BEGIN / COMMIT */
@@ -318,6 +321,8 @@ export async function lockCitySnapshot(
   const armyFoodUsePerHour = await loadArmyFoodUsePerHour(client, row.id);
   // v36（AISLG-115）：城守（产量加成 + 守城加成的数据源）
   const guard = await loadCityGuard(client, row.id);
+  // AISLG-317：固定分城折扣（展示与结算同一个出口，粮食不受影响）
+  const expansion = await loadCityExpansion(client, row.id);
   const settled = await settleCityProduction(
     client,
     row,
@@ -417,6 +422,7 @@ export async function lockCitySnapshot(
     marches: marchRes.rows as MarchRow[],
     territory,
     facilities,
+    expansion,
   };
 }
 
@@ -434,6 +440,7 @@ export function toCityView(snap: CitySnapshot): CityView {
   const records = cityBuildingRecords(snap.levels, isMainCity);
   const production = productionPerHour(
     snap.levels, territoryDisplayRates(snap.territory), snap.productionBonusPercent + snap.luoyangBonusPercent, snap.techs, snap.guardProductionPercent,
+    snap.expansion.multiplier,
   );
   const roundedProduction = {} as Record<ProducedResource, number>;
   for (const key of Object.keys(production) as Array<keyof typeof production>) {
@@ -462,7 +469,8 @@ export function toCityView(snap: CitySnapshot): CityView {
     population: {
       current: snap.population,
       cap: popCap(snap.levels.house),
-      growthPerHour: populationGrowthPerHour(snap.levels.house),
+      // AISLG-317：固定分城的人口增长与非粮同幅递减（上限不打折）
+      growthPerHour: populationGrowthPerHour(snap.levels.house) * snap.expansion.multiplier,
     },
     storage: storageCaps(snap.levels, snap.techs),
     army: { ...snap.army },

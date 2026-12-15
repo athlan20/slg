@@ -33,6 +33,7 @@ export async function loadMoveCityFacts(q: Queryable, accountId: string, cityId:
   const res = await q.query(
     `SELECT c.famous_name, c.x, c.y, c.origin_level, c.move_lock_until, now() AS db_now,
             (SELECT id FROM cities WHERE account_id = $1 ORDER BY created_at LIMIT 1) = c.id AS is_main,
+            EXISTS (SELECT 1 FROM fixed_cities f WHERE f.x = c.x AND f.y = c.y) AS fixed,
             ((SELECT count(*) FROM marches WHERE from_city_id = c.id AND status = 'marching')
              + (SELECT count(*) FROM city_assist WHERE from_city_id = c.id))::int AS army_outside,
             (SELECT count(*) FROM city_assist WHERE city_id = c.id AND account_id <> $1)::int AS ally_force
@@ -43,11 +44,12 @@ export async function loadMoveCityFacts(q: Queryable, accountId: string, cityId:
     return null;
   }
   const row = res.rows[0] as {
-    famous_name: string | null; x: number | null; y: number | null; origin_level: number | null;
+    famous_name: string | null; x: number | null; y: number | null; origin_level: number | null; fixed: boolean;
     move_lock_until: Date | null; db_now: Date; is_main: boolean; army_outside: number; ally_force: number;
   };
   const dbNow = row.db_now;
   return {
+    fixed: row.fixed,
     famous: row.famous_name !== null,
     armyOutside: row.army_outside,
     allyForce: row.ally_force,

@@ -193,7 +193,6 @@ export const TOPBAR_EN = {
   capitalLine1: (next: string, former: string) => `${next} becomes the capital, and ${former} becomes a branch city.`,
   capitalLine2: 'The capital cannot be occupied, only plundered; the former capital, now a branch city, can be occupied by others.',
   capitalLine3: (at: string) => `No further swap is allowed within 24 hours of setting a capital (next swap available after ${at}).`,
-  capitalLine4: (from: number, to: number, count: number) => `The branch quota changes from ${from} to ${to} (new capital's Government level ÷ 2); you currently have ${count} branch cities.`,
   capitalTime: (iso: string) =>
     new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Shanghai', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
       .format(new Date(iso)),
@@ -202,10 +201,11 @@ export const TOPBAR_EN = {
   capitalBusy: 'Setting…',
   capitalFallback: 'Failed to set the capital, please try again later',
   capitalBlockedFamous: 'A famous city cannot be the capital (famous cities can always be occupied, so they can only be branch cities).',
+  capitalBlockedFixed:
+    'Fixed Cities keep their historical name and number, so they cannot become the capital (they must stay occupiable and can only be branch cities).',
   capitalBlockedCooldown: (at: string) => `No further swap is allowed within 24 hours of setting a capital; available again after ${at}.`,
   capitalBlockedAttack: 'Another player has troops heading to your cities or wilderness; set the capital after the attack ends.',
   capitalBlockedDurability: 'This branch city’s durability is below 100; a damaged city cannot become the capital. Try again once it recovers.',
-  capitalBlockedLimit: (limit: number, count: number) => `After the swap you would have ${count} branch cities, above the new capital's limit of ${limit} (Government level ÷ 2). Upgrade that city's Government or abandon a branch city first.`,
   capitalNoCapital: 'The selected city is already the capital.',
   renameBusy: 'Renaming…',
   self: 'You',

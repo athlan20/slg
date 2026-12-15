@@ -13,6 +13,7 @@ import { respondError, respondOk } from './frames';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
 import { baseAgentConnLimit } from './agent-conn-limit';
+import { rememberAgentSlot } from './agent-quota';
 import { pushItemsState } from './handlers-items';
 
 const ADVISOR_ORDER = 'advisor_order' as const;
@@ -80,6 +81,8 @@ export async function handleUseItem(
   if (!result) {
     return;
   }
+  // AISLG-318：额度缓存立刻按新状态算，在线 Agent 下一次请求即按新额度判定（不查库）
+  rememberAgentSlot(accountId, result.agentSlotCount, new Date(result.agentSlotUntil));
   respondOk(ctx.registry, conn, op, seq, result as unknown as Record<string, unknown>);
   await pushItemsState(ctx, accountId, conn);
 }

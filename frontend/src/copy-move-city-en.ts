@@ -13,6 +13,7 @@ export const MOVE_CITY_COPY_EN = {
   have: (name: string, count: number) => `${name}: you have ${count}`,
   blockedTitle: 'Cannot move right now:',
   reasons: {
+    MOVE_CITY_FIXED: 'Fixed Cities keep their historical name and number and cannot be moved',
     MOVE_CITY_FAMOUS: 'Famous cities cannot be moved',
     MOVE_CITY_ARMY_OUTSIDE: 'Troops from this city are out',
     MOVE_CITY_HAS_ALLY_FORCE: 'An ally is garrisoning this city',
@@ -43,6 +44,7 @@ export const MOVE_CITY_COPY_EN = {
   fallback: 'Move failed, please try again later',
   errors: {
     INVALID_PARAMS: 'Invalid request, please refresh and try again',
+    MOVE_CITY_FIXED: 'Fixed Cities keep their historical name and number and cannot be moved',
     MOVE_CITY_FAMOUS: 'Famous cities cannot be moved',
     MOVE_CITY_ARMY_OUTSIDE: 'Troops from this city are out. Wait until they return.',
     MOVE_CITY_HAS_ALLY_FORCE: 'An ally is garrisoning this city. Ask them to recall first.',

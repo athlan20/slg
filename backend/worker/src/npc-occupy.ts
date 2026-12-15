@@ -27,6 +27,7 @@ import { loadNobilityIndex } from '../../common/src/nobility-db';
 import { refreshLuoyangHolder } from '../../common/src/luoyang-db';
 import { DURABILITY_MAX } from '../../common/src/protection';
 import { loadBranchStanding, loadDiscardCooldownActive } from '../../common/src/branch-city-db';
+import { loadFixedCityAt } from '../../common/src/fixed-city-db';
 import { loadBuildingLevels } from '../../common/src/production';
 import { INITIAL_POPULATION } from '../../common/src/rules';
 import { recordWinStreak, type ServerBroadcastCreated } from '../../common/src/server-broadcast';
@@ -113,8 +114,11 @@ export async function resolveNpcOccupyArrival(
     await abortMarchToReturn(client, march, troops, settled, notifies);
     return;
   }
-  if (npc.famous && famousStage(npc.famous, new Date()) === 'outer') {
-    // 名城外围阶段：占领出征先清外围（发起时服务端已拒绝，此处兜底外围在途恢复的情形）
+  // v143（AISLG-316）：固定城优先——固定城不走旧名城的两阶段 / 任期 / 爵位限制。
+  const fixed = await loadFixedCityAt(client, tile.x, tile.y);
+  const famous = fixed ? undefined : npc.famous;
+  if (famous && famousStage(famous, new Date()) === 'outer') {
+    // 旧名城外围阶段：占领出征先清外围（发起时服务端已拒绝，此处兜底外围在途恢复的情形）
     await resolveFamousOuterArrival(client, march, troops, tile, settled, notifies);
     return;
   }
@@ -139,7 +143,7 @@ export async function resolveNpcOccupyArrival(
   }
   const reportId = await saveBattleReport(
     client, march.account_id, 'attacker', result.attackerWon,
-    'npc_city', tile.x, tile.y, result, attackerName, `NPC 城池 Lv${tile.level}`, wall, notifies, hero?.report ?? null,
+    'npc_city', tile.x, tile.y, result, attackerName, fixed ? fixed.name : `NPC 城池 Lv${tile.level}`, wall, notifies, hero?.report ?? null,
     null, null, null, occupyCasualties,
   );
   const heroSettle = await settleMarchHero(client, march, result, notifies);
@@ -175,21 +179,23 @@ export async function resolveNpcOccupyArrival(
   // 到达复核分城资格（发起后主城官府 / 分城数可能变化）
   // v76（AISLG-197）：名城还要求「大夫」及以上爵位（发起后可能已升爵 / 降级）
   const nobilityDenial =
-    npc.famous !== undefined && (await loadNobilityIndex(client, march.account_id)) < FAMOUS_CITY_NOBILITY_INDEX
+    famous !== undefined && (await loadNobilityIndex(client, march.account_id)) < FAMOUS_CITY_NOBILITY_INDEX
       ? 'NOBILITY_TOO_LOW'
       : null;
   const standing = await loadBranchStanding(client, march.account_id);
   const fromLevels = await loadBuildingLevels(client, march.from_city_id);
-  // v111（AISLG-259）：名城另核「每账号最多 1 座」与「到期封禁 48 小时」（发起后可能已占 / 刚被封）
-  const famousTenure = npc.famous
-    ? await loadFamousTenureState(client, march.account_id, npc.famous.name, new Date())
-    : undefined;
+  // v111（AISLG-259）：旧名城另核「每账号最多 1 座」与「到期封禁 48 小时」（发起后可能已占 / 刚被封）
+  const famousTenure =
+    famous !== undefined ? await loadFamousTenureState(client, march.account_id, famous.name, new Date()) : undefined;
+  // v143（AISLG-316）：普通随机 NPC 城不再能转分城（只能掠夺）；固定城可占且不受旧名城限制。
+  const ordinary = fixed === null;
   const denial =
+    (ordinary ? 'NPC_CITY_NOT_OCCUPIABLE' : null) ??
     nobilityDenial ??
     checkOccupyNpcCity({
       mainGovernment: standing.mainGovernment,
       fromGovernment: fromLevels.government,
-      branchCount: standing.branchCount,
+      occupiable: !ordinary,
       targetLevel: tile.level,
       discardCooldown: await loadDiscardCooldownActive(client, march.account_id, tile.x, tile.y),
       famous: famousTenure,
@@ -209,8 +215,10 @@ export async function resolveNpcOccupyArrival(
     return;
   }
 
-  const cityName = npc.famous?.name ?? `分城(${tile.x},${tile.y})`;
-  const newCityId = await convertNpcCityToBranch(client, march.account_id, tile, npc, result.attacker.survivors, cityName, notifies);
+  const cityName = fixed?.name ?? npc.famous?.name ?? `分城(${tile.x},${tile.y})`;
+  // 固定城即使坐标上叠了旧名城快照，也不继承 famous_name / 任期 / 名将奖励
+  const npcForCity = fixed ? { ...npc, famous: undefined } : npc;
+  const newCityId = await convertNpcCityToBranch(client, march.account_id, tile, npcForCity, result.attacker.survivors, cityName, notifies);
   // v79（AISLG-200）：占领洛阳后刷新洛阳之主
   await refreshLuoyangHolder(client);
   await completeMarchEvent(client, march, 'battle_won', { ...base, occupied: true, cityId: newCityId });

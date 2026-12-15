@@ -201,7 +201,6 @@ const TOPBAR = {
   capitalLine1: (next: string, former: string) => `${next} 将成为主城，${former} 将变为分城。`,
   capitalLine2: '主城不会被占领，只会被掠夺；变为分城的原主城之后可以被他人占领。',
   capitalLine3: (at: string) => `设为主城后 24 小时内不能再次更换（可更换时间：${at} 之后）。`,
-  capitalLine4: (from: number, to: number, count: number) => `分城数上限将由 ${from} 变为 ${to}（按新主城官府等级 ÷ 2），当前分城数 ${count}。`,
   capitalTime: (iso: string) => {
     // 北京时间的「X月X日 HH:mm」，与其它定时提示口径一致
     const parts = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date(iso));
@@ -213,10 +212,10 @@ const TOPBAR = {
   capitalBusy: '设置中…',
   capitalFallback: '设为主城失败，请稍后重试',
   capitalBlockedFamous: '名城不能设为主城（名城永远可被占领，只能是分城）。',
+  capitalBlockedFixed: '固定城池保留历史名称与编号，不能设为主城（固定城永远可被占领，只能是分城）。',
   capitalBlockedCooldown: (at: string) => `设为主城后 24 小时内不能再次更换，${at} 后可更换。`,
   capitalBlockedAttack: '有他人玩家的出征正奔向你的城或野地，等来袭结束后再设为主城。',
   capitalBlockedDurability: '该分城城防值未满 100，被打残的城不能设为主城，等城防回满后再试。',
-  capitalBlockedLimit: (limit: number, count: number) => `换完后分城数 ${count} 将超过新主城的上限 ${limit}（官府 ÷ 2）。先升级该城官府，或放弃一座分城。`,
   capitalNoCapital: '当前选中的已是主城。',
   renameBusy: '改名中…',
   self: '本人',
@@ -853,6 +852,7 @@ const ERRORS = {
   },
   rename: {
     invalidParams: '名称去掉首尾空白后需为 1..24 字符',
+    fixedCity: '固定城池保留历史名称与编号，不能改名',
     fallback: '改名失败',
   },
   reset: {
