@@ -8,21 +8,15 @@ export const CITY_COPY = {
     mainTag: '主城',
     tabTitle: (name: string, level: number, x: number | null, y: number | null) =>
       `${name} · 城池 Lv.${level}${x !== null && y !== null ? ` · (${x},${y})` : ''}`,
-    branchQuota: (count: number, limit: number) => `分城 ${count}/${limit}`,
-    branchLocked: (minGovernment: number) => `主城官府 ${minGovernment} 级起可占领 NPC 城变分城`,
     switching: '切换中…',
     /** 行内「定位」：地图居中到该城并选中，不切换当前城池（AISLG-203） */
     locate: '定位',
   },
-  /** 出征任务：占领 NPC 城（变分城） */
+  /** 出征任务：占领固定城 / 旧名城（变分城） */
   worldMap: {
     attackHintNpc:
-      '掠夺：战胜按幸存部队负重携走库存（含金币，库存不再生）；占领：打赢后该城变成你的分城，接收其建筑与剩余库存。建议先侦察',
-    taskOccupyNpcHint: (minGovernment: number) =>
-      `变成分城需：主城官府 ≥ ${minGovernment} 级、分城未满、目标城等级 ≤ 出发城官府等级；不满足时会被拒绝并说明原因`,
+      '掠夺：战胜按幸存部队负重携走库存（含金币，库存不再生），不改归属。建议先侦察',
     confirmOccupyNpc: '占领为分城',
-    branchQuotaRow: (count: number, limit: number) => `分城名额 现有 ${count} / 上限 ${limit}（名城也占名额）`,
-    branchFullHint: (count: number, limit: number) => `分城名额已满（${count} / ${limit}）：升级主城官府可增加名额，或先放弃一座分城`,
   },
   /** 自有城池间运输（v26 AISLG-79） */
   transport: {
@@ -91,8 +85,7 @@ export const CITY_COPY = {
     promoted: (actor: string, name: string) => `${actor} 晋爵为${name}`,
   },
   errors: {
-    governmentTooLow: '占领 NPC 城需要主城官府达到指定等级（见分城名额提示）',
-    branchLimit: '分城名额已满（上限 = 主城官府等级 ÷ 2，向下取整，名城也计入；升级主城官府或放弃一座分城可腾出名额）',
+    governmentTooLow: '占领固定城或名城需要主城官府达到指定等级（见占领提示）',
     outerNotCleared: '名城外围驻军尚未清空，请先出征清理外围（掠夺），外围清空后限时内可攻城守并占领',
     transportInsufficient: '出发城的资源不足以运送这批货物（已按最新库存刷新）',
     targetLevelTooHigh: '目标 NPC 城等级高于出发城的官府等级，只能占领不高于出发城官府等级的城',

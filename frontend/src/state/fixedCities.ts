@@ -1,0 +1,117 @@
+// 固定城池（AISLG-316）的前端取数规则：把 GET_STATE 的 fixedCities 规整成视图模型，并给出地图 / 详情 / 列表要用的派生值。
+//  - normalizeFixedCities：接口字段缺省、脏数据、重复编号 / 坐标都按「能用就用，不能用就跳过」处理；
+//  - fixedCityAt / indexFixedCities：按坐标查本季固定城（地图格与选中详情共用）；
+//  - isOwnFixedCity / mineFixedCityCount：本人持有数（mine 缺省时退化为 ownerId === 本账号，如 11/50）；
+//  - canOccupyNpc：普通 NPC 城只能掠夺（AISLG-317 保留随机 NPC 城供掠夺），只有固定城与旧名城可以占领；
+//  - ownerHue：城主旗帜色相，按账号 id 稳定散列，同一座城反复易主不改变「谁是什么颜色」。
+// 这里只放纯函数（不依赖 React / DOM），单测见 state/fixedCities.test.mjs。
+
+import type { FixedCityTier, FixedCityView } from '../api/protocol';
+
+/** 本季固定城总数（配置表固定 50 座；接口给多少就按多少显示，不拿这个常量裁剪） */
+export const FIXED_CITY_TOTAL = 50;
+
+const TIER_SET: ReadonlySet<string> = new Set<FixedCityTier>(['A', 'S', 'SS', 'SSS']);
+
+/** 非负整数坐标；缺失 / 越界返回 null */
+function asCoord(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
+}
+
+/** 非空字符串；缺失 / 空串 / 纯空白返回 null */
+function asText(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() !== '' ? value : null;
+}
+
+/**
+ * 规整 GET_STATE 的 fixedCities（字段可能缺省或来自旧服务端）：
+ * 编号 / 坐标必须有效，编号与坐标各自去重；城名缺失用 `#编号` 兜底；等级缺失按 A；归属缺失按 NPC 驻守。
+ * 按编号升序，方便列表与人读对照（编号跨季不变）。
+ */
+export function normalizeFixedCities(raw: unknown): FixedCityView[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const out: FixedCityView[] = [];
+  const seenIds = new Set<number>();
+  const seenCoords = new Set<string>();
+  for (const item of raw) {
+    if (item === null || typeof item !== 'object') {
+      continue;
+    }
+    const row = item as Record<string, unknown>;
+    const id = typeof row.id === 'number' && Number.isInteger(row.id) && row.id > 0 ? row.id : null;
+    const x = asCoord(row.x);
+    const y = asCoord(row.y);
+    if (id === null || x === null || y === null) {
+      continue;
+    }
+    const coordKey = `${x},${y}`;
+    if (seenIds.has(id) || seenCoords.has(coordKey)) {
+      continue;
+    }
+    seenIds.add(id);
+    seenCoords.add(coordKey);
+    const ownerId = asText(row.ownerId);
+    out.push({
+      id,
+      name: asText(row.name) ?? `#${id}`,
+      tier: typeof row.tier === 'string' && TIER_SET.has(row.tier) ? (row.tier as FixedCityTier) : 'A',
+      x,
+      y,
+      ownerId,
+      // 有名字没归属是脏数据：按无主处理，免得详情写成「NPC 驻守」却又显示某人的名字
+      ownerName: ownerId === null ? null : asText(row.ownerName),
+      mine: row.mine === true,
+    });
+  }
+  out.sort((a, b) => a.id - b.id);
+  return out;
+}
+
+/** 按坐标建索引（键 `${x},${y}`）：地图窗口里每格查一次，避免逐格遍历 50 条 */
+export function indexFixedCities(cities: readonly FixedCityView[]): Map<string, FixedCityView> {
+  const map = new Map<string, FixedCityView>();
+  for (const city of cities) {
+    map.set(`${city.x},${city.y}`, city);
+  }
+  return map;
+}
+
+/** 某格上的固定城；没有（普通野地 / 随机 NPC 城 / 玩家城）返回 null */
+export function fixedCityAt(cities: readonly FixedCityView[], x: number, y: number): FixedCityView | null {
+  return cities.find((city) => city.x === x && city.y === y) ?? null;
+}
+
+/** 这座固定城是否由本账号持有：接口的 mine 优先，缺省时按 ownerId 兜底（本人账号 id 未知则只能信 mine） */
+export function isOwnFixedCity(city: FixedCityView, accountId: string | null): boolean {
+  return city.mine || (accountId !== null && city.ownerId === accountId);
+}
+
+/** 本人持有的固定城数量（不计主城；同一座城反复易主只按当前归属算一次） */
+export function mineFixedCityCount(cities: readonly FixedCityView[], accountId: string | null): number {
+  return cities.reduce((sum, city) => (isOwnFixedCity(city, accountId) ? sum + 1 : sum), 0);
+}
+
+/**
+ * 普通 NPC 城能否「占领」成自己的城：
+ * 只有本季固定城与保留的旧名城可以；其余随机 NPC 城只能掠夺（AISLG-317 保留它们作为掠夺目标）。
+ * 非 NPC 地块（野地 / 玩家城）不走这条判定。
+ */
+export function canOccupyNpc(kind: string, famous: boolean, fixed: FixedCityView | null): boolean {
+  return kind === 'npc_city' && (fixed !== null || famous);
+}
+
+/** 城主旗帜色相（0..359）：同一个账号在任何固定城上都是同一个颜色；无主 / 未给出账号 id 返回 null */
+export function ownerHue(ownerId: string | null): number | null {
+  if (ownerId === null || ownerId === '') {
+    return null;
+  }
+  // FNV-1a 32 位：账号 id 稳定、实现只依赖字符码，跨设备 / 刷新后旗帜颜色不变
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < ownerId.length; index += 1) {
+    hash ^= ownerId.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0) % 360;
+}

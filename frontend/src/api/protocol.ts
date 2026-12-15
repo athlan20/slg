@@ -385,6 +385,8 @@ export type ErrorCode =
   | 'TERRITORY_LIMIT'
   | 'GOVERNMENT_TOO_LOW'
   | 'BRANCH_LIMIT'
+  /** 普通随机 NPC 城不能再转分城（AISLG-316）：只能掠夺，固定城与旧名城仍可占领 */
+  | 'NPC_CITY_NOT_OCCUPIABLE'
   | 'TARGET_LEVEL_TOO_HIGH'
   | 'OUTER_NOT_CLEARED'
   | 'CARGO_OVER_CAPACITY'
@@ -480,10 +482,14 @@ export type ErrorCode =
   | 'ARMY_OUTSIDE'
   | 'WILDERNESS_GARRISONED'
   | 'FAMOUS_CITY_NOT_CAPITAL'
+  /** 固定城不能设为主城（AISLG-316）：保留历史名称与编号，必须保持可被占领 */
+  | 'FIXED_CITY_NOT_CAPITAL'
   | 'CAPITAL_SWAP_COOLDOWN'
   | 'CAPITAL_SWAP_UNDER_ATTACK'
   | 'CAPITAL_SWAP_DURABILITY_LOW'
   | 'BRANCH_LIMIT_EXCEEDED'
+  /** 固定城不能改名（AISLG-316）：保留历史名称与编号 */
+  | 'FIXED_CITY_RENAME'
   | 'ARENA_NOT_JOINED'
   | 'ARENA_TARGET_INVALID'
   | 'ARENA_NO_CHALLENGES'
@@ -531,7 +537,9 @@ export type ErrorCode =
   | 'CODE_EXHAUSTED'
   /** 兑换码：输错次数太多（v109；响应附 retryAfterSeconds，期间所有兑换都被拒） */
   | 'CODE_RATE_LIMITED'
-  /** 城池迁移（v91，AISLG-220）：名城不能迁 / 本城有部队在外 / 盟友驻军 / 战乱 / 目标格不合法 / 太近 / 无空地 / 抢先占格 / 出征限制 */
+  /** 城池迁移（v91，AISLG-220）：固定城 / 名城不能迁、本城有部队在外 / 盟友驻军 / 战乱 / 目标格不合法 / 太近 / 无空地 / 抢先占格 / 出征限制
+   *  （MOVE_CITY_FIXED 为 v143 AISLG-316 新增） */
+  | 'MOVE_CITY_FIXED'
   | 'MOVE_CITY_FAMOUS'
   | 'MOVE_CITY_ARMY_OUTSIDE'
   | 'MOVE_CITY_HAS_ALLY_FORCE'
@@ -561,6 +569,8 @@ export * from './protocol-topup';
 export * from './protocol-redeem';
 export * from './protocol-move-city';
 export * from './protocol-faction';
+// 固定城池（AISLG-316）：GET_STATE 的 fixedCities 视图
+export * from './protocol-fixed-cities';
 
 export interface Resources {
   gold: number;
@@ -1163,8 +1173,10 @@ export interface SetCapitalResponseData {
   branchLimit: number;
 }
 
-/** 逐分城的不可设为主城原因（GET_STATE 的 capitalSwap.blocked） */
-export type CapitalSwapBlockCode = 'FAMOUS_CITY_NOT_CAPITAL' | 'CAPITAL_SWAP_DURABILITY_LOW' | 'BRANCH_LIMIT_EXCEEDED';
+/** 逐分城的不可设为主城原因（GET_STATE 的 capitalSwap.blocked）。
+ *  AISLG-316：固定城给出 FIXED_CITY_NOT_CAPITAL；取消分城数量上限后服务端不再返回 BRANCH_LIMIT_EXCEEDED，
+ *  该取值仅为兼容旧服务端保留，界面不再处理。 */
+export type CapitalSwapBlockCode = 'FIXED_CITY_NOT_CAPITAL' | 'FAMOUS_CITY_NOT_CAPITAL' | 'CAPITAL_SWAP_DURABILITY_LOW' | 'BRANCH_LIMIT_EXCEEDED';
 
 /** GET_STATE 响应的 capitalSwap（v82，AISLG-205）：冷却截止（未结束才有值）、来袭状态与逐分城不可设原因 */
 export interface CapitalSwapView {
