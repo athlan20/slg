@@ -3,6 +3,7 @@
 // - 发起指令的直接结果回给发送连接；同账号其他在线连接收到推送；
 // - 城池操作的校验在事务内加行锁后按最新状态重新校验（玩家 / Agent 同时提交按先后生效）。
 
+import { readPoolOf } from './pool-config';
 import { tilePositions } from '../../common/src/batch-tiles';
 import { handleGetTiles } from './handlers-tiles';
 import { recordQuotaDecision, recordRequest } from './request-stats';
@@ -127,6 +128,8 @@ import { maintenanceActive } from './maintenance-gate';
 
 export interface HandlerContext {
   pool: pg.Pool;
+  /** 高频只读查询独立连接池（AISLG-319）；单测不传时回退到 pool */
+  readPool?: pg.Pool;
   registry: ConnectionRegistry;
   /** 微信扫码登录服务（v43；单元测试可不提供，此时相关协议返回 WX_UNAVAILABLE） */
   wx?: WxService;
@@ -836,7 +839,7 @@ async function handleGetEvents(
     respondError(ctx.registry, conn, op, seq, 'INVALID_PARAMS');
     return;
   }
-  const rows = await listEvents(ctx.pool, conn.accountId as string, {
+  const rows = await listEvents(readPoolOf(ctx), conn.accountId as string, {
     limit,
     beforeId,
     sinceId,
