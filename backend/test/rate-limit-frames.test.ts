@@ -5,9 +5,18 @@ import assert from 'node:assert/strict';
 import { handleMessage, type HandlerContext } from '../api/src/handlers';
 import { setMaintenanceCacheForTest } from '../api/src/maintenance-gate';
 import { rateLimiter } from '../api/src/rate-limit';
+import { rememberAgentSlot } from '../api/src/agent-quota';
 import type { ConnInfo } from '../api/src/connections';
 import { Op, type ResponseFrame } from '../common/src/protocol';
 import { RATE_LIMIT_QUOTAS } from '../common/src/rate-limit-config';
+
+/**
+ * AISLG-318：预填幕僚令额度缓存（幕僚令张数 0 = 基础额度），否则首条请求会起一次后台读库，
+ * 本文件的假池不提供 accounts 查询，且并发用例按 pool.query 次数安排阻塞。
+ */
+const seedQuota = (accountId: string | null): void => {
+  if (accountId) rememberAgentSlot(accountId, 0, null);
+};
 
 test('同一连接并发请求乱序完成，快照仍对应本次扣减，登录不计数', async () => {
   const frames: ResponseFrame[] = [];
@@ -22,6 +31,7 @@ test('同一连接并发请求乱序完成，快照仍对应本次扣减，登�
     registry: { send(_: ConnInfo, frame: ResponseFrame) { frames.push(frame); } },
   } as unknown as HandlerContext;
   const conn = { accountId: 'quota-events', role: 'agent', connectedAt: new Date() } as ConnInfo;
+  seedQuota(conn.accountId);
   setMaintenanceCacheForTest(false);
   const request = (seq: number, op: number) => handleMessage(ctx, conn, JSON.stringify({ op, seq }));
   const first = request(1, Op.GET_EVENTS);
@@ -44,6 +54,7 @@ test('多连接共享地图配额，业务失败仍计数，被拒保留等待�
     registry: { send(_: ConnInfo, frame: ResponseFrame) { frames.push(frame); } },
   } as unknown as HandlerContext;
   const conn = { accountId: 'quota-map', role: 'agent' } as ConnInfo;
+  seedQuota(conn.accountId);
   const limit = RATE_LIMIT_QUOTAS.agent.perOp[Op.GET_WORLD_MAP];
   setMaintenanceCacheForTest(true);
   for (let seq = 0; seq <= limit; seq++) {
@@ -63,6 +74,7 @@ test('多连接共享地图配额，业务失败仍计数，被拒保留等待�
 test('Agent 地图统计排除网页、其他操作、登录前请求和关闭诊断期间的请求', async () => {
   const ctx = { pool: {}, registry: { send() {} } } as unknown as HandlerContext;
   const conn = { accountId: 'map-stats', role: 'agent' } as ConnInfo;
+  seedQuota(conn.accountId);
   const map = JSON.stringify({ op: Op.GET_WORLD_MAP });
   setMaintenanceCacheForTest(true);
   const lines = await captureConsole(() => withEnv({ DIAG_LOG: '1' }, async () => {
@@ -90,6 +102,7 @@ test('配额诊断按五组记录实际扣费，批量按一个请求计，拒�
     registry: { send(_: ConnInfo, response: ResponseFrame) { frame = response; } },
   } as unknown as HandlerContext;
   const conn = { accountId: 'quota-groups-private', role: 'agent' } as ConnInfo;
+  seedQuota(conn.accountId);
   const points = Array.from({ length: 32 }, (_, x) => ({ x, y: x }));
   const detail = { detail: true, positions: [points[0], points[1], points[0]] };
   const request = (op: Op, data?: object) => handleMessage(ctx, conn, JSON.stringify({ op, data }));

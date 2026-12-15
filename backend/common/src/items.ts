@@ -58,8 +58,8 @@ export const ITEM_DEFS: ItemDef[] = [
     id: 'advisor_order',
     name: '幕僚令',
     nameEn: 'Advisor Order',
-    desc: '使用后 Agent 连接上限 +1，并把所有额外连接延期 7 天；Agent 连接总数最多 10 条，到期时间最长为 28 天后。',
-    descEn: 'On use, the Agent connection limit +1 and all extra connections are extended by 7 days; at most 10 Agent connections in total, and the expiry is at most 28 days from now.',
+    desc: '使用后 Agent 连接上限 +1，Agent 请求额度提升一档（最多计 3 张），并把所有额外连接延期 7 天；Agent 连接总数最多 10 条，到期时间最长为 28 天后。',
+    descEn: 'On use, the Agent connection limit +1, the Agent request quota goes up one step (at most 3 orders count), and all extra connections are extended by 7 days; at most 10 Agent connections in total, and the expiry is at most 28 days from now.',
     kind: 'order',
     shopPrice: 100,
     ingotPrice: 100,
@@ -75,6 +75,8 @@ export const ADVISOR_ORDER_MAX_REMAIN_MS = 28 * 24 * 3600_000;
 export const ADVISOR_ORDER_NOOP_TOLERANCE_MS = 60_000;
 /** 每账号 Agent 连接总数（基础上限 + 额外名额）的封顶（AISLG-292） */
 export const AGENT_CONN_TOTAL_MAX = 10;
+/** 计入 Agent 请求额度的幕僚令张数上限（AISLG-318）：第 4 张起只加连接名额 */
+export const ADVISOR_QUOTA_MAX = 3;
 
 /** 基础上限为 base 时，幕僚令最多能加的额外条数 */
 export function advisorExtraMax(base: number): number {
@@ -87,6 +89,17 @@ export function effectiveExtraSlots(count: number, until: Date | null, now: Date
     return 0;
   }
   return Math.min(Math.max(0, Math.floor(count)), advisorExtraMax(base));
+}
+
+/**
+ * 生效中且计入 Agent 请求额度的幕僚令张数（AISLG-318）：到期时刻晚于 now 才算，最多 ADVISOR_QUOTA_MAX 张。
+ * 与本账号实际在线的 Agent 连接数无关；额度表见 rate-limit-config.ts 的 agentRateLimitQuota。
+ */
+export function advisorQuotaOrders(count: number, until: Date | null, now: Date): number {
+  if (!until || until.getTime() <= now.getTime()) {
+    return 0;
+  }
+  return Math.min(Math.max(0, Math.floor(count)), ADVISOR_QUOTA_MAX);
 }
 
 /**
