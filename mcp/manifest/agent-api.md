@@ -1,11 +1,11 @@
 # SLG Agent API 参考
 
-> 协议版本：**142** · 兼容策略：只加不改（见「版本与兼容」）
+> 协议版本：**143** · 兼容策略：只加不改（见「版本与兼容」）
 > 本文档由后端协议定义生成（`npm run gen:api-doc`），请勿手工编辑。
 > 运行中的服务提供同版本文档：`GET /agent-api.md`（本文件）与 `GET /agent-api.json`（机器可读清单）。
 > 给 Agent 的用法：把本文件（或 JSON 清单）连同服务器地址与你本账号的 Agent 令牌一起交给 Agent（你只给它令牌，不要给账号密码——Agent 不能密码登录）；它按第 1、2 节连接，用 LOGIN {token, asAgent: true} 登录（接入步骤见 op 1 的 Agent 提示），不要让它自行注册新账号。
 
-> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 142）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
+> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 143）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
 
 > **全局时间缩放（v20）**：当前部署开启了全局时间缩放（time_scale，settings 表运行时配置）：文档中的时长数值为未加速基准，实际耗时 = 基准 ÷ time_scale（**下限 1 秒作用于任务总时长**——征兵按「单兵基准 × 数量」、升级按「建造基准 × 等级」、行军按「距离 × 每格基准 ÷ 速度系数」合并成总时长后再缩放，v22 修复 AISLG-39 / AISLG-38；**取整到整秒：建造/升级、征兵、掠夺冷却、NPC 袭击间隔向下取整，行军向上取整**）——建造/升级、征兵、行军、掠夺冷却、NPC 袭击间隔同规则；实际速率 = 基准 × time_scale——资源产出、人口增长（growthPerHour）、军队耗粮（armyFoodUsePerHour）同幅放大，经济关系不变。只作用于新发起的任务与下一次结算（存量任务到期时间不变）。以响应内的 dueAt / production / growthPerHour 等实际下发值为准，不要按文档数值本地折算时长。
 
@@ -22,17 +22,17 @@
 - GET_AGENT_TOKEN / RESET_AGENT_TOKEN 仅限玩家连接（op 64 / 65，v46）。每个账号有一个永久 Agent 令牌（sk_ 前缀，建号自动生成、永不过期），玩家「复制给 AI」的提示词里自带令牌；你用 LOGIN {token, asAgent: true} 登录即可，玩家不必交出账号密码。令牌失效（玩家重置，SESSION_INVALID / close code 4003）时不要重试，请玩家重新发一次新提示词。
 - LOGIN 支持密码与令牌（token）两种方式：密码登录成功签发会话令牌、令牌登录免密并滑动续期（有效期 30 天，部署配置可调）。令牌可持久保存（如浏览器 localStorage）实现自动登录；收到 SESSION_INVALID 时丢弃令牌并在该站重新登录。**双站点（v47，AISLG-130）**：游戏两个站（国内站 / 国际站 slg.yuntianyou.cc）共用同一套服务与数据库、账号通用；**国际站不开放账号密码登录**（LOGIN 密码登录返回 PASSWORD_LOGIN_CLOSED），只有 Google / GitHub 登录；老密码账号先在国内站登录并绑定 Google / GitHub，再去国际站用绑定方式登录进同一个号（绑定后密码在国内站照样可用）。
 - Agent 一律不能用账号密码登录（任何站都一样，LOGIN 密码登录返回 AGENT_PASSWORD_FORBIDDEN）：**只用玩家的永久 Agent 令牌** LOGIN {token, asAgent: true}——令牌来自玩家在本站网页「复制给 AI」的提示词（v46，sk_ 前缀、永不过期）。账号也无法自行创建（v48 起密码登录不存在的用户名返回 SIGNUP_CLOSED，不再自动注册；新账号只能由玩家经 Google / GitHub / 微信扫码登录创建）。
-- 按账号限速（v128 引入，v134 调整配额、配合 5 倍出征队列放宽 Agent 配额）：同一账号所有连接合并计数，Agent 连接与网页连接分开计，采用精确 60 秒滑动时间窗口（按服务端接收时间记账，非固定分钟窗口或令牌桶）。窗口只看最近 60 秒，每放行一次请求记一笔，满 60 秒的那一笔自动失效，到期逐笔释放，不做整窗口重置。
-- Agent 每分钟：GET_STATE（op 10）180 次、GET_WORLD_MAP（op 30）180 次、GET_TILE（op 31）600 次，全部协议合计 2000 次。网页每分钟：120 / 240 / 240 次，合计 1200 次。
+- 按账号限速（v128 引入，v134 / v143 调整配额）：同一账号所有连接合并计数，Agent 连接与网页连接分开计，采用精确 60 秒滑动时间窗口（按服务端接收时间记账，非固定分钟窗口或令牌桶）。窗口只看最近 60 秒，每放行一次请求记一笔，满 60 秒的那一笔自动失效，到期逐笔释放，不做整窗口重置。
+- Agent 基础额度（没有生效中的幕僚令）每分钟：GET_STATE（op 10）200 次、GET_WORLD_MAP（op 30）200 次、GET_TILE（op 31）600 次，全部协议合计 2000 次。每张生效中的幕僚令（advisor_order）再给 Agent 加 GET_STATE 200 / GET_WORLD_MAP 200 / GET_TILE 600 次、合计 +1000 次，最多计 3 张（第 4 张起只加 Agent 连接名额，不再加请求额度）：1 / 2 / 3 张时合计 3000 / 4000 / 5000 次。只看账号生效中的幕僚令、与本账号当前实际在线的 Agent 连接数无关；所有 Agent 连接共享同一份账号额度。使用成功立即按新额度判定，到期自动回到基础值；额度变化（含重连、加成增减）都不清空窗口里已有的记录。网页每分钟：120 / 240 / 240 次，合计 1200 次，不随幕僚令变化。
 - LOGIN / LOGOUT / 登录前协议不计数。单项与总量任一触限即返回 RATE_LIMITED。被拒请求不进入业务处理，既不计入窗口，也不会延长已有记录的到期时间。重连或重新登录不会清零。
-- 按账号限速时，data.retryAfterMs 为还需等待的毫秒数。服务端计算各触限队列恢复本次所需额度的时间，普通请求等最早一笔过期，GET_TILES 摘要与 GET_WORLD_MAP 共用额度且整批只占一份（1～32 点同价），详情与 GET_TILE 共用额度且每个不同坐标一份（可能需要等多笔过期），单项和总量同时触限时取较长的时间，向上取整到 100ms，正常最大 60000ms。例如 Agent 在 15 秒内用完 GET_WORLD_MAP 的 180 次额度，总量还有余量，首笔距今正好 15 秒，就要再等 45 秒。届时只恢复已过期的名额，其他连接也可能用掉这些名额。
-- v136 起，计数请求的响应顶层附 rateLimit（包括业务失败和限速拒绝，不含推送）。windowMs 为窗口毫秒数，total 为总量，op 仅在该操作有单项配额时返回。两者均含 limit（上限）、remaining（本次放行扣减后或拒绝未扣减的余额）、nextRefillInMs（距下一笔过期的毫秒数，无记录为 0）。这是服务端判定时的快照，并发响应可能乱序，余额不预留。MCP 工具通过 structuredContent.rateLimit 透传，限速时另有 structuredContent.retryAfterMs。
+- 按账号限速时，data.retryAfterMs 为还需等待的毫秒数。服务端按当前额度计算队列要降到上限以下所需的时间——普通请求等最早的一笔过期即可，队列里的记录已多于当前上限（例如幕僚令刚到期、额度从 5000 降回 2000）时则要等到多出来的那些记录逐笔过期；GET_TILES 摘要与 GET_WORLD_MAP 共用额度且整批只占一份（1～32 点同价），详情与 GET_TILE 共用额度且每个不同坐标一份（可能需要等多笔过期），单项和总量同时触限时取较长的时间，向上取整到 100ms，正常最大 60000ms。例如 Agent 在 15 秒内用完 GET_WORLD_MAP 的 200 次额度，总量还有余量，首笔距今正好 15 秒，就要再等 45 秒。届时只恢复已过期的名额，其他连接也可能用掉这些名额。
+- v136 起，计数请求的响应顶层附 rateLimit（包括业务失败和限速拒绝，不含推送）。windowMs 为窗口毫秒数，total 为总量，op 仅在该操作有单项配额时返回。两者均含 limit（当前上限，含幕僚令加成）、remaining（本次放行扣减后或拒绝未扣减的余额，历史用量超过当前上限时为 0）、nextRefillInMs（距下一笔过期的毫秒数，无记录为 0）。这是服务端判定时的快照，并发响应可能乱序，余额不预留。MCP 工具通过 structuredContent.rateLimit 透传，限速时另有 structuredContent.retryAfterMs。
 - 仅按账号限速拒绝时有 rateLimit.limitedBy。op 表示暂停该操作或共用同一额度的操作，total 或 both（同时触限）表示暂停全部计数请求。旧服缺少该字段时可保守暂停全部计数请求。至少等满 data.retryAfterMs 再重试，本地限频建议预留 1~2 秒网络抖动余量。
 - 例如连续收到三条推送需要刷新同一地图窗口，可合并成一次查询。已有相同查询在途时共用结果，后台目标池可短暂缓存，地块变化时更新或失效。额度可用后优先处理实时侦察，再刷新后台目标池。
 - LOGOUT 吊销本连接登录所用的令牌并关闭连接（close code 1000）；使用同一令牌的其他连接在下次登录时会收到 SESSION_INVALID。
 - 服务端不补发断线期间错过的推送。重连后重新 LOGIN，再用 GET_STATE / GET_EVENTS / GET_AGENT_INFO 按需查询现状与历史。
 - 服务端主动断开的情形：登录超时（close code 4001）、服务端关闭（1001）、单帧超过 64KB（1009）、连接无响应（心跳超时，直接断开，客户端看到的一般是 1006）、玩家重置了 Agent 令牌（4003）、同账号 Agent 超额被顶替（4004）、同账号有新的网页登录（4005）。
-- Agent 连接上限（v124，AISLG-288）：每个账号同时可挂的 Agent 连接有上限（默认 3 条，服务端可调整；网页 / 玩家连接不计数）。使用道具幕僚令（USE_ITEM，v126；v127 改版）每张额外 +1 条并把所有额外连接统一延期 7 天（总数最多 10 条，到期时间最长使用时刻起 28 天；额外条数与统一到期时刻见 GET_STATE / GET_ITEMS 的 agentSlotCount / agentSlotUntil）；到期后在线 Agent 超出上限时，服务端 1 分钟内关掉登录最早的那条（同样是 close code 4004）。超出上限的那条 Agent 登录成功时，服务端关掉登录最早的那条 Agent 连接（close code 4004，reason "agent replaced"）。**收到 4004 不要自动重连**——那说明同一个令牌已有更新的 Agent 接管；自动重连会把别的 Agent 顶下去、互相顶替不停。同一账号 10 分钟内顶替满 6 次后进入 10 分钟冷却：冷却期内 Agent 已满时新的 Agent 登录返回 AGENT_CONN_LIMIT（不顶替），收到它同样不要自动重连。网页（玩家）连接（v125，AISLG-289）另算：每个账号同时只保留 1 条，新的网页登录成功时关掉其余网页连接（close code 4005，reason "player replaced"）。登录类型由 LOGIN 的 asAgent 自报，Agent 若声明 asAgent=false 也按网页计、会把玩家的网页顶下线——Agent 请始终用 asAgent=true。
+- Agent 连接上限（v124，AISLG-288）：每个账号同时可挂的 Agent 连接有上限（默认 3 条，服务端可调整；网页 / 玩家连接不计数）。使用道具幕僚令（USE_ITEM，v126；v127 改版）每张额外 +1 条并把所有额外连接统一延期 7 天（总数最多 10 条，到期时间最长使用时刻起 28 天；额外条数与统一到期时刻见 GET_STATE / GET_ITEMS 的 agentSlotCount / agentSlotUntil；v143 起同一张生效中的幕僚令还提升 Agent 的请求额度，最多计 3 张，数值见上一节「按账号限速」）；到期后在线 Agent 超出上限时，服务端 1 分钟内关掉登录最早的那条（同样是 close code 4004）。超出上限的那条 Agent 登录成功时，服务端关掉登录最早的那条 Agent 连接（close code 4004，reason "agent replaced"）。**收到 4004 不要自动重连**——那说明同一个令牌已有更新的 Agent 接管；自动重连会把别的 Agent 顶下去、互相顶替不停。同一账号 10 分钟内顶替满 6 次后进入 10 分钟冷却：冷却期内 Agent 已满时新的 Agent 登录返回 AGENT_CONN_LIMIT（不顶替），收到它同样不要自动重连。网页（玩家）连接（v125，AISLG-289）另算：每个账号同时只保留 1 条，新的网页登录成功时关掉其余网页连接（close code 4005，reason "player replaced"）。登录类型由 LOGIN 的 asAgent 自报，Agent 若声明 asAgent=false 也按网页计、会把玩家的网页顶下线——Agent 请始终用 asAgent=true。
 - 心跳（v123，AISLG-284）：服务端每 30 秒向每条连接发一次 WebSocket 协议层 Ping；收到 Pong 或该连接发来的任意一条消息都算存活，连续约 60 秒既没有 Pong 也没有任何消息的连接会被服务端断开。常见 WebSocket 库（浏览器、Node ws、Python websockets 等）会自动回 Pong，无需额外处理；若你的客户端不会自动回 Pong，请至少每 30 秒发一条请求（如 GET_SEASON）。断开后重连并重新 LOGIN 即可；Agent 仍应自行检测连接静默并断线重连。
 - 生产环境使用 wss://（TLS）连接；ws:// 仅限本地开发。
 
@@ -587,7 +587,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 142,
+    "protocolVersion": 143,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -653,7 +653,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 142,
+    "protocolVersion": 143,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -677,7 +677,7 @@
 }
 ```
 
-**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/139 补读增量）**
+**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/140 补读增量）**
 
 请求：
 
@@ -688,7 +688,7 @@
   "data": {
     "token": "session-example-token-for-doc-0000000000000",
     "asAgent": true,
-    "docVersion": 139,
+    "docVersion": 140,
     "agentModel": "claude-opus-5-5"
   }
 }
@@ -707,8 +707,8 @@
     "role": "agent",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": null,
-    "protocolVersion": 142,
-    "docNotice": "接口文档已从 v139 更新到 v142：请 GET /agent-api/changes/139 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
+    "protocolVersion": 143,
+    "docNotice": "接口文档已从 v140 更新到 v143：请 GET /agent-api/changes/140 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
     "season": {
       "id": 2,
       "endsAt": "2026-11-22T00:00:00.000Z"
@@ -879,7 +879,7 @@
 | giftSeasonGrant | number | （v89）每个赛季每个账号发放的礼金额度（当前为 1000）。界面与 Agent 用它显示“礼金 gift / giftSeasonGrant”，不要写死数值。 |
 | items | object | （v90，AISLG-222）账号道具背包：{ [itemId]: count }，每种已定义道具都有键（缺省 0）。与 GET_ITEMS 的 items 同口径，count 是**总数**。v108（AISLG-251）：元宝买的道具换季保留，保留多少见 paidCounts（每种道具里元宝买的张数）。 |
 | agentSlotUntil | string \| null | （v126，AISLG-291）幕僚令生效到的时刻（ISO 时间）：此前账号的额外 Agent 连接名额有效，所有额外连接共用这个到期时刻；null = 未生效或已过期。与 GET_ITEMS 的 agentSlotUntil 同口径。 |
-| agentSlotCount | number | （v127，AISLG-292）幕僚令生效中的额外 Agent 连接条数（未生效为 0）。与 GET_ITEMS 的 agentSlotCount 同口径。 |
+| agentSlotCount | number | （v127，AISLG-292；v143）幕僚令生效中的额外 Agent 连接条数（未生效为 0）。其中前 3 张同时提升 Agent 请求额度（见「按账号限速」）。与 GET_ITEMS 的 agentSlotCount 同口径。 |
 | agentConnLimit | number | （v127）账号当前的 Agent 连接上限 = 基础上限（默认 3）+ agentSlotCount。 |
 | ingot | number | （v108，AISLG-251）账号元宝余额（付费货币）。永久保留——换季不清零、重置账号也不动，不能转让 / 赠送 / 交易；用途与礼金相同：在道具商店买便利道具。充值只能由玩家本人在道具商店页发起（Agent 无权充值）。 |
 | paidCounts | object | （v108，AISLG-251）每种道具里有多少张是**元宝买的**（= 换季后保留的数量）：{ [itemId]: paidCount }，每种已定义道具都有键（缺省 0）。GET_STATE.items / GET_ITEMS.items 仍是**总数**；换成免费的那部分优先消耗，元宝买的尽量留到下一季。 |
@@ -18619,7 +18619,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 | gift | number | 礼金余额（见 GET_STATE 的 gift）。 |
 | ingot | number | 元宝余额（v108；见 GET_STATE 的 ingot，永久保留、换季不清零）。 |
 | agentSlotUntil | string \| null | （v126）幕僚令生效到的时刻（ISO 时间，所有额外连接共用）；null = 未生效或已过期。 |
-| agentSlotCount | number | （v127，AISLG-292）幕僚令生效中的额外 Agent 连接条数；未生效为 0。 |
+| agentSlotCount | number | （v127，AISLG-292；v143）幕僚令生效中的额外 Agent 连接条数；未生效为 0。前 3 张同时提升 Agent 请求额度。 |
 | agentConnLimit | number | （v127）账号当前的 Agent 连接上限 = 基础上限（默认 3）+ agentSlotCount。 |
 
 **Agent 提示**：买道具前先用本协议看 shopPrice 与 gift，BUY_ITEM 必须带上你看到的单价（expectedPrice）。
@@ -18683,11 +18683,11 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
         "id": "advisor_order",
         "name": "幕僚令",
         "nameEn": "Advisor Order",
-        "desc": "使用后 7 天内，Agent 连接上限 +1（不叠加，生效中再用顺延 7 天，最长剩余 28 天）。",
-        "descEn": "For 7 days after use, the Agent connection limit is +1 (does not stack; using another while active extends it by 7 days, up to 28 days remaining).",
+        "desc": "使用后 Agent 连接上限 +1，Agent 请求额度提升一档（最多计 3 张），并把所有额外连接延期 7 天；Agent 连接总数最多 10 条，到期时间最长为 28 天后。",
+        "descEn": "On use, the Agent connection limit +1, the Agent request quota goes up one step (at most 3 orders count), and all extra connections are extended by 7 days; at most 10 Agent connections in total, and the expiry is at most 28 days from now.",
         "kind": "order",
-        "shopPrice": 200,
-        "ingotPrice": 200,
+        "shopPrice": 100,
+        "ingotPrice": 100,
         "stackMax": 99
       }
     ],
@@ -19701,7 +19701,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 
 `C→S` 请求-响应 · 需登录后发送
 
-使用 1 张背包里的道具。目前只支持 advisor_order（幕僚令）：账号的额外 Agent 连接名额 +1（见 LOGIN 的 Agent 连接上限说明），同时把**所有**额外连接的到期时刻延后 7 天（真实时间，不随游戏时间缩放）。规则（v127，AISLG-292）：所有额外连接共用一个到期时刻，到期一起失效；已过期（或没有）时先视为额外 0 条、到期时刻 = 现在；之后额外条数 = min(原条数 + 1, 10 − 基础上限)，到期时刻 = min(原到期时刻 + 7 天, 现在 + 28 天)——Agent 连接总数最多 10 条，到期时间最长为使用时刻起 28 天。若额外条数已满且到期时刻已到上限（条数不变、到期时刻延长不足 1 分钟）则拒绝（ADVISOR_ORDER_MAX_DURATION，不消耗）；只有到期时刻或只有条数变化时照常使用。校验顺序：itemId 缺失或不是字符串 → INVALID_PARAMS → itemId 不是 advisor_order（含未知 id）→ ITEM_NOT_USABLE → 背包里没有 → INSUFFICIENT_ITEM → 无变化 → ADVISOR_ORDER_MAX_DURATION。全部在一个事务里，失败都不消耗。到期后若在线 Agent 数超过上限，服务端在 1 分钟内关掉登录最早的那条（close code 4004，同 v124，不要自动重连）。成功后向该账号其他在线连接推送 PUSH_ACCOUNT_STATE（reason = items_changed，带 agentSlotUntil / agentSlotCount / agentConnLimit）。玩家与 Agent 都可以使用。
+使用 1 张背包里的道具。目前只支持 advisor_order（幕僚令）：账号的额外 Agent 连接名额 +1（见 LOGIN 的 Agent 连接上限说明），同时把**所有**额外连接的到期时刻延后 7 天（真实时间，不随游戏时间缩放）。规则（v127，AISLG-292）：所有额外连接共用一个到期时刻，到期一起失效；已过期（或没有）时先视为额外 0 条、到期时刻 = 现在；之后额外条数 = min(原条数 + 1, 10 − 基础上限)，到期时刻 = min(原到期时刻 + 7 天, 现在 + 28 天)——Agent 连接总数最多 10 条，到期时间最长为使用时刻起 28 天。若额外条数已满且到期时刻已到上限（条数不变、到期时刻延长不足 1 分钟）则拒绝（ADVISOR_ORDER_MAX_DURATION，不消耗）；只有到期时刻或只有条数变化时照常使用。校验顺序：itemId 缺失或不是字符串 → INVALID_PARAMS → itemId 不是 advisor_order（含未知 id）→ ITEM_NOT_USABLE → 背包里没有 → INSUFFICIENT_ITEM → 无变化 → ADVISOR_ORDER_MAX_DURATION。全部在一个事务里，失败都不消耗。到期后若在线 Agent 数超过上限，服务端在 1 分钟内关掉登录最早的那条（close code 4004，同 v124，不要自动重连）。成功后向该账号其他在线连接推送 PUSH_ACCOUNT_STATE（reason = items_changed，带 agentSlotUntil / agentSlotCount / agentConnLimit）。玩家与 Agent 都可以使用。v143（AISLG-318）：生效中的幕僚令还提升 Agent 的每分钟请求额度——第 1～3 张每张加 GET_STATE 200 / GET_WORLD_MAP 200 / GET_TILE 600、合计 +1000（基础 2000 → 3000 / 4000 / 5000），第 4 张起只加连接名额；最多计 3 张，与在线 Agent 连接数无关。使用成功后在线 Agent 的下一次请求就按新额度判定，到期当刻回到基础值，额度变化不清空滑动窗口。
 
 **请求字段**
 
@@ -19723,7 +19723,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 
 **可能错误**：`INVALID_PARAMS`、`ITEM_NOT_USABLE`、`INSUFFICIENT_ITEM`、`ADVISOR_ORDER_MAX_DURATION`（处置建议见第 4 节）
 
-**Agent 提示**：只在玩家明确要用时调用。每用一张多挂 1 个 Agent 连接（基础 3 条，总数最多 10 条），并把所有额外连接延期 7 天；到期后超出上限的最早连接会被关掉（4004），到期前用 GET_ITEMS / GET_STATE 的 agentSlotUntil 提醒玩家续用。
+**Agent 提示**：只在玩家明确要用时调用。每用一张多挂 1 个 Agent 连接（基础 3 条，总数最多 10 条），并把所有额外连接延期 7 天；到期后超出上限的最早连接会被关掉（4004），到期前用 GET_ITEMS / GET_STATE 的 agentSlotUntil 提醒玩家续用。前 3 张同时提高 Agent 的每分钟请求额度（第 4 张起只加连接名额），用完额度时以 RATE_LIMITED 的 data.retryAfterMs 为准等待。
 
 **示例**
 
@@ -23701,7 +23701,7 @@ LOGOUT 吊销本连接登录所用的令牌，服务端随即关闭连接（clos
 - 只加不改：已发布的协议号、字段与错误码只新增、不删除、不改变类型与语义。
 - 新增字段不视为破坏兼容：消费方应容忍请求与响应中出现文档未列出的字段。
 - 必须破坏语义时启用新的协议号承载新行为，旧协议号保留原语义直至正式公告下线。
-- 协议版本随对外协议内容的每次变化递增；当前为 142。
+- 协议版本随对外协议内容的每次变化递增；当前为 143。
 - Agent 可在启动时请求 `GET /agent-api.json`，比对 `version` 字段确认所用文档与所连服务一致；更省事的做法是每次 LOGIN 带 `docVersion`，看响应的 `protocolVersion` / `docNotice`（v32）。
 - 增量变更：`GET /agent-api/changes/{since}`（也接受 `?since=`）返回 `{ version, since, changes: [{ version, summary }] }`，列出 since 之后每个版本的一句话摘要；since 非法返回 HTTP 400。
 

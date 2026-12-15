@@ -1215,5 +1215,15 @@
  * v140（AISLG-310）：GET_TILES 详情模式新增逐点 visibility，区分实时、已探索与不可见，说明快照、侦察时间与驻军来源。
  * v141（AISLG-314）：指定坐标迁城期间允许普通 PvE，出发与到达复核。MOVE_CITY_ATTACK_LOCK 附截止时刻。
  * v142（AISLG-315）：指定坐标迁城期间可攻打和侦察存续的五方势力老巢，可截击 NPC 运粮商队和流寇。
+ * v143（幕僚令提升 Agent 请求额度，AISLG-318；只改数值与文档，不增删协议号 / 字段 / 错误码）：
+ *   一、Agent 基础额度（没有生效中的幕僚令）GET_STATE 与 GET_WORLD_MAP 由每分钟 180 上调到 200，
+ *   GET_TILE 600、全部协议合计 2000 不变；网页额度不变。
+ *   二、生效中的幕僚令（advisor_order）每张再给 Agent 加 GET_STATE 200 / GET_WORLD_MAP 200 / GET_TILE 600、
+ *   合计 +1000，最多计 3 张（第 4 张起只加 Agent 连接名额，不再加请求额度）。只看账号生效中的幕僚令，
+ *   与在线 Agent 连接数无关；1 / 2 / 3 张时合计 3000 / 4000 / 5000（GET_STATE 与 GET_WORLD_MAP
+ *   400 / 600 / 800，GET_TILE 1200 / 1800 / 2400）。既有生效中的权益同样适用。
+ *   三、使用成功立即按新额度判定，到期当刻自动回到基础值；额度变化（含重连）不清空滑动窗口已有的记录。
+ *   降额后历史用量高于新上限时照常拒绝，data.retryAfterMs 等到队列降到新上限以下所需的那一笔过期；
+ *   rateLimit 的 limit 为当前（含加成）上限，剩余额度不足为 0。
  */
-export const PROTOCOL_VERSION = 142;
+export const PROTOCOL_VERSION = 143;

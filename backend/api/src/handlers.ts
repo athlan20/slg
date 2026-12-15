@@ -8,6 +8,8 @@ import { handleGetTiles } from './handlers-tiles';
 import { recordQuotaDecision, recordRequest } from './request-stats';
 import { runTimed } from './request-timing';
 import { ensureRateLimitSweeper, rateLimiter, type RateLimitDecision } from './rate-limit';
+import { agentQuotaOrders } from './agent-quota';
+import { agentRateLimitQuota } from '../../common/src/rate-limit-config';
 import pg from 'pg';
 import {
   Op,
@@ -194,7 +196,10 @@ export async function handleMessage(ctx: HandlerContext, conn: ConnInfo, raw: st
     ensureRateLimitSweeper();
     const role = conn.role === 'agent' ? 'agent' : 'player';
     const detail = data?.detail === true;
-    decision = rateLimiter.check(conn.accountId, role, op, points?.length, detail);
+    // AISLG-318：幕僚令（最多计 3 张）提升 Agent 额度；缓存读取，不在这里查库
+    const bonusOrders = role === 'agent' ? agentQuotaOrders(ctx.pool, conn.accountId) : 0;
+    const quota = bonusOrders > 0 ? agentRateLimitQuota(bonusOrders) : undefined;
+    decision = rateLimiter.check(conn.accountId, role, op, points?.length, detail, quota);
     recordQuotaDecision(role, op, detail, decision);
   }
   return requestRateLimit.run(decision?.rateLimit, async () => {
