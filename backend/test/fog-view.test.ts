@@ -220,6 +220,7 @@ describe('战争迷雾的地图裁剪（需 TEST_DATABASE_URL）', { skip: dbUrl
     assert.equal(out.kind, 'ok');
     if (out.kind === 'ok') {
       assert.equal(out.detail.fog, 'explored');
+      assert.equal(out.detail.garrison, 7, '侦察快照的驻军总数照旧可看');
       assert.equal(out.detail.garrisonDetail.militia, 7, '侦察快照的驻军照旧可看');
       assert.ok(out.detail.scoutedAt, '带侦察时间');
     }

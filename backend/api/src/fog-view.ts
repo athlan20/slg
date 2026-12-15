@@ -175,7 +175,7 @@ function rangedGarrison(intel: IntelRow | undefined): IntelRow['garrisonTotal'] 
   return intel && intel.detail !== null && intel.detail !== 'exact' ? intel.garrisonTotal : null;
 }
 
-/** 侦察快照里 NPC 城的驻军总数（与实时视图口径一致：粗略侦察取范围中值） */
+/** 侦察快照里的驻军总数（与实时视图口径一致：粗略侦察取范围中值） */
 function intelGarrisonTotal(intel: IntelRow | undefined): number {
   const range = rangedGarrison(intel);
   if (range) return Math.round((range.min + range.max) / 2);
@@ -229,7 +229,7 @@ function shownKindOf(facts: TileFacts, seen: SeenRow | undefined): { kind: TileK
 
 /**
  * 已探索地块的视图（白名单）：每个字段都显式给出，动态字段为 null / 0。
- * garrison：NPC 城仅取侦察快照的驻军总数；其余为 0。
+ * garrison：存在侦察快照时取侦察快照的驻军总数；无侦察快照为 0。
  */
 export function exploredTileView(
   facts: TileFacts,
@@ -248,7 +248,7 @@ export function exploredTileView(
     kind: shown.kind,
     level: shown.level,
     owner: seen && seen.ownerAccountId ? seenOwnerView(seen, relations.get(seen.ownerAccountId)) : null,
-    garrison: npc ? intelGarrisonTotal(intel) : 0,
+    garrison: intel ? intelGarrisonTotal(intel) : 0,
     npcStockTier: null,
     famous: famousName ? famousStaticView(famousName) : null,
     // 名城任期与到期封禁（v111，AISLG-259）：都是动态信息，已探索但不在视野内时不给
@@ -460,7 +460,7 @@ async function visibleDetails(req: FogRequest, details: TileDetailView[]): Promi
       const record = intel.get(key);
       const shown = exploredTileView(facts, seen.get(key), relations, famousAt, record);
       const detail = exploredDetail(shown, facts.terrain, record, seen.get(key), tile.wildFamousIntel);
-      const garrisonSource = shown.kind === 'npc_city' && (record?.garrison || rangedGarrison(record)) ? 'scout' : 'unknown';
+      const garrisonSource = record && (record.garrison || rangedGarrison(record)) ? 'scout' : 'unknown';
       out.push({ tile: detail, status: 'explored', garrisonSource });
     }
   }

@@ -9,6 +9,7 @@ import { type OverviewRow } from './fog-overview';
 import { fogOverviewWithSites } from './fog-site-overview';
 import { WORLD_SIZE } from '../../common/src/world';
 import { respondOk } from './frames';
+import { readPoolOf } from './pool-config';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
 
@@ -19,8 +20,9 @@ export async function handleGetMapOverview(
   seq: number | undefined,
 ): Promise<void> {
   const accountId = (conn.accountId as string | null) ?? null;
+  const pool = readPoolOf(ctx);
   // 条件与 world_tiles 的局部索引（idx_world_tiles_city_kind）保持一致，避免扫描百万野地格
-  const res = await ctx.pool.query(
+  const res = await pool.query(
     `SELECT wt.x, wt.y, wt.kind, (wt.npc -> 'famous') IS NOT NULL AS famous, wt.owner_city_id, c.account_id AS owner_account_id,
             (am_me.alliance_id IS NOT NULL AND am_me.alliance_id = am_o.alliance_id AND c.account_id <> $1) AS owner_is_ally,
             CASE
@@ -44,7 +46,7 @@ export async function handleGetMapOverview(
   const rows = res.rows as OverviewRow[];
   // v92（AISLG-224）：开启战争迷雾时按探索状态裁剪（同时维护探索位图）；关闭时与原来完全一致
   if (accountId !== null && getFogEnabled()) {
-    const fog = await withFogRequest(ctx.pool, accountId, (req) =>
+    const fog = await withFogRequest(pool, accountId, (req) =>
       req.enabled ? fogOverviewWithSites(req, rows) : Promise.resolve(null),
     );
     if (fog) {
