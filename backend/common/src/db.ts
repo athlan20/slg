@@ -899,6 +899,16 @@ async function migrateDataOnce(client: pg.PoolClient): Promise<void> {
       await client.query(`UPDATE marches SET fog_recorded_at = now() WHERE resolved_at IS NOT NULL AND fog_recorded_at IS NULL`);
       await client.query(`INSERT INTO settings (key, value) VALUES ('fog_backfill_v92', '{"done": true}'::jsonb)`);
     }
+    // v148（AISLG-325）：探索榜同探索度改为按先达到时刻排序——给存量 fog_explored 回填 reached_at（仅 NULL 行，幂等）：
+    // 优先取最后一次真正新增区块的 exploration_report 事件时刻，无事件（如开局即 100% 或只有城池视野）回落 updated_at。
+    await client.query(
+      `UPDATE fog_explored fe
+       SET reached_at = COALESCE(
+         (SELECT max(e.created_at) FROM events e WHERE e.account_id = fe.account_id AND e.type = 'exploration_report'),
+         fe.updated_at
+       )
+       WHERE fe.reached_at IS NULL`,
+    );
     // v121（AISLG-273）：老巢整体调弱——本季现存老巢的两个战力锚点按新公式重算并直接覆盖（唯一一次允许下调），
     // 当前营残血按新旧满编比例换算；已灭亡的老巢不动。settings 标记防重复，幂等。
     await migrateFactionLairAnchors(client);

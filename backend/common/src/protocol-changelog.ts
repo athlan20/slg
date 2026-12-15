@@ -158,6 +158,7 @@ export const PROTOCOL_CHANGELOG: readonly ProtocolChange[] = [
   { version: 145, summary: '冲车数值调整（AISLG-320，不改接口结构）：攻城战冲车破墙由按攻方存活兵数占比改为按攻方存活总人口占比（冲车单兵 5 人口，每占总人口 1% 使城墙减伤相对降低 8%、最多降 80%，每回合按存活人口重算）；冲车单兵征募基准时长由 60 秒缩短为 35 秒。' },
   { version: 146, summary: '侦察到达推送直带情报（AISLG-321，只加不改）：斥候到达目标格时，PUSH_MARCH_STATE（reason=march_arrived 且 march.purpose=scout）新增可选字段 data.intel，直接附带完整侦察快照（与 scout_intel 及 march_completed 事件 detail.intel 同形态），避免高频发兵账号在事件列表里捞不到侦察结果；非侦察行军推送形态不变。' },
   { version: 147, summary: '辎重车行军速度提升并加强跨城运粮文档引导（AISLG-324，只改数值与文档，不增删协议号 / 字段 / 错误码）：TROOP_STATS.supply_wagon.marchSpeed 从 0.7 提升至 1（与民夫 / 步兵持平），避免跨城运粮及步兵护送编队被拖慢；同步在二期兵种定位、MARCH 运输与断粮引导文档补充大兵团跨城补粮优先使用辎重车（supply_wagon，负重 5000 = 民夫 10 倍，行军速度 1.0 与民夫持平，运输到达即时入账且不钳仓库上限）。' },
+  { version: 148, summary: '探索榜同探索度改为按先达到时刻排序（AISLG-325，只改排序规则与文档，不增删协议号 / 字段 / 错误码）：GET_LEADERBOARD 的 exploration 榜数值降序不变，同探索度（含 100%）不再按昵称字典序，改为最近一次真正新增探索区块的时刻（fog_explored.reached_at）先者在前；存量按最后一次 exploration_report 事件时刻回填，无事件回落 updated_at；没有新探索区块的后续行军不再刷新该时刻。' },
 ];
 
 /** 增量变更的 HTTP 路径（与 /agent-api.md 同域名；since 为调用方手上文档的版本号） */
