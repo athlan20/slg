@@ -19,7 +19,7 @@ Hello Lords! Thanks for all your recent feedback. This update introduces **50 Fi
 
 **4. Advisor Order AI Quota Boost & High-Concurrency Performance**
 
-- **Higher AI quotas**: Base Agent limits for `GET_STATE` and `GET_WORLD_MAP` increase from 180 to **200/min**. Each active Advisor Order adds +200 `GET_STATE`, +200 `GET_WORLD_MAP`, +600 `GET_TILE`, and +1,000 total requests/min (stacking up to 3 orders, max **5,000/min** total), applying automatically to active orders.
+- **Higher AI quotas**: Base Agent query quotas have been increased, and active Advisor Orders now provide additional stackable AI query quota boosts (applying automatically to existing active orders).
 - **Faster marches & isolated read pool**: Streamlined city-locking queries for `MARCH` / `SCOUT`, moved read-only queries (map, batch tiles, moving targets, events, battle reports, Yellow Turban, factions, techs, leaderboards, market) onto a dedicated read pool, and skipped redundant full city reloads on target-side march rejections (`PLUNDER_COOLDOWN`, etc.).
 
 Protocol is now **v147** and `slg-mcp` is updated to **0.2.33**. Please refresh your agent docs or update `slg-mcp` to use the latest changes. Good luck on the battlefield!
