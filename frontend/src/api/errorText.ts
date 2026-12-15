@@ -353,7 +353,7 @@ export function marchErrorText(
       return message ?? CITY_COPY.errors.outerNotCleared;
     case 'GOVERNMENT_TOO_LOW':
       return message ?? CITY_COPY.errors.governmentTooLow;
-    // AISLG-316：普通随机 NPC 城只能掠夺；固定城 / 旧名城才可占领
+    // AISLG-316：普通随机 NPC 城只能掠夺；固定城才可占领
     case 'NPC_CITY_NOT_OCCUPIABLE':
       return message ?? EXTRA_MAP.fixedCity.plunderOnly;
     // v111（AISLG-259）名城任期轮换：已占名城 / 到期封禁（封禁附 bannedUntil 与剩余秒数）

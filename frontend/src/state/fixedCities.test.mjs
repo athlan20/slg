@@ -1,6 +1,6 @@
 // 固定城池（AISLG-316）前端规则的单元测试（纯函数 / 不连库、不连网）。
 // 覆盖：接口字段缺省与脏数据的规整、按坐标定位、本人持有数（mine 缺省时按 ownerId 兜底）、
-// 普通 NPC 城只能掠夺（固定城 / 旧名城才可占领）、城主旗帜色相稳定。
+// 普通 NPC 城只能掠夺（固定城才可占领）、城主旗帜色相稳定。
 // Node 原生去除类型直接跑 .ts（见 package.json 的 test 脚本 src/state/*.test.mjs）。
 
 import test from 'node:test';
@@ -78,10 +78,10 @@ test('isOwnFixedCity / mineFixedCityCount：mine 优先，缺省时按 ownerId �
   assert.equal(FIXED_CITY_TOTAL, 50);
 });
 
-test('canOccupyNpc：普通 NPC 城只能掠夺；固定城与旧名城可以占领', () => {
+test('canOccupyNpc：普通 NPC 城只能掠夺；只有固定城可以占领', () => {
   const fixed = normalizeFixedCities([row()])[0];
   assert.equal(canOccupyNpc('npc_city', false, fixed), true, '固定城可占领');
-  assert.equal(canOccupyNpc('npc_city', true, null), true, '旧名城保留占领');
+  assert.equal(canOccupyNpc('npc_city', true, null), false, '旧名城不再新增分城');
   assert.equal(canOccupyNpc('npc_city', false, null), false, '随机 NPC 城只能掠夺');
   assert.equal(canOccupyNpc('wilderness', false, null), false);
 });

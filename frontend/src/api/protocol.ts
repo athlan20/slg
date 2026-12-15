@@ -385,7 +385,7 @@ export type ErrorCode =
   | 'TERRITORY_LIMIT'
   | 'GOVERNMENT_TOO_LOW'
   | 'BRANCH_LIMIT'
-  /** 普通随机 NPC 城不能再转分城（AISLG-316）：只能掠夺，固定城与旧名城仍可占领 */
+  /** 普通随机 NPC 城不能再转分城（AISLG-316）：只能掠夺，仅固定城可占领 */
   | 'NPC_CITY_NOT_OCCUPIABLE'
   | 'TARGET_LEVEL_TOO_HIGH'
   | 'OUTER_NOT_CLEARED'

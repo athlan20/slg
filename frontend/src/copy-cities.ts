@@ -12,7 +12,7 @@ export const CITY_COPY = {
     /** 行内「定位」：地图居中到该城并选中，不切换当前城池（AISLG-203） */
     locate: '定位',
   },
-  /** 出征任务：占领固定城 / 旧名城（变分城） */
+  /** 出征任务：占领固定城（变分城） */
   worldMap: {
     attackHintNpc:
       '掠夺：战胜按幸存部队负重携走库存（含金币，库存不再生），不改归属。建议先侦察',
@@ -41,7 +41,7 @@ export const CITY_COPY = {
   },
   /** 名城（v24 AISLG-56）：地图图标 / 悬浮提示 / 详情 */
   famous: {
-    legend: '名城（分两阶段攻打，占领独享加成）',
+    legend: '名城（分两阶段攻打，存量名城保留任期）',
     stageOuter: '外围阶段：先清外围驻军',
     stageKeeper: '城守阶段：外围已清，可攻城守并占领',
     stageUnknown: '阶段未知：进入视野后可见',
@@ -85,8 +85,8 @@ export const CITY_COPY = {
     promoted: (actor: string, name: string) => `${actor} 晋爵为${name}`,
   },
   errors: {
-    governmentTooLow: '占领固定城或名城需要主城官府达到指定等级（见占领提示）',
-    outerNotCleared: '名城外围驻军尚未清空，请先出征清理外围（掠夺），外围清空后限时内可攻城守并占领',
+    governmentTooLow: '占领固定城需要主城官府达到指定等级（见占领提示）',
+    outerNotCleared: '名城外围驻军尚未清空，请先出征清理外围（掠夺），外围清空后限时内可攻城守',
     transportInsufficient: '出发城的资源不足以运送这批货物（已按最新库存刷新）',
     targetLevelTooHigh: '目标 NPC 城等级高于出发城的官府等级，只能占领不高于出发城官府等级的城',
   },

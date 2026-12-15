@@ -137,7 +137,7 @@ export function TargetPanel() {
       acts.push('intercept');
     }
     if (detail.kind === 'npc_city') {
-      // 固定城池 / 旧名城可占领；其余随机 NPC 城只能掠夺与侦察（AISLG-316）
+      // 固定城池可占领；其余随机 NPC 城只能掠夺与侦察（AISLG-316）
       acts.push('plunder', ...(npcOccupiable ? (['occupy'] as const) : []), 'scout');
     } else if (detail.faction?.isLair) {
       // 老巢（AISLG-241）：只能进攻和侦察，废墟什么都不能做
@@ -316,7 +316,7 @@ export function TargetPanel() {
                 {ALLIANCE_COPY.ally.blocked}
               </p>
             ) : null}
-            {/* 普通 NPC 城（AISLG-316）：不再是分城来源，只能掠夺；固定城 / 旧名城另见占领页签 */}
+            {/* 普通 NPC 城（AISLG-316）：不再是分城来源，只能掠夺；固定城另见占领页签 */}
             {plunderOnly ? (
               <p role="选中详情-普通NPC提示" className="text-[12px] leading-relaxed text-dim">
                 {copy.EXTRA_MAP.fixedCity.plunderOnly}

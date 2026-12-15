@@ -14,7 +14,7 @@ export const CITY_COPY_EN = {
     switching: 'Switching…',
     locate: 'Locate',
   },
-  /** 出征任务：占领固定城 / 旧名城（变分城） */
+  /** 出征任务：占领固定城（变分城） */
   worldMap: {
     attackHintNpc:
       'Plunder: on victory, surviving troops carry off the stockpile by load (gold included; stockpiles do not ' +
@@ -102,7 +102,7 @@ export const CITY_COPY_EN = {
   },
   errors: {
     governmentTooLow:
-      'Occupying a Fixed City or famous city requires the Main City Government Hall at the specified level (see the occupy hint)',
+      'Occupying a Fixed City requires the Main City Government Hall at the specified level (see the occupy hint)',
     outerNotCleared:
       'The outer-ring garrison of this Famous City is not cleared yet — march out and clear the outer ring first ' +
       '(Plunder); once cleared, you can attack the keeper and occupy within the time limit',
