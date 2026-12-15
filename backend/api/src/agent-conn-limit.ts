@@ -14,6 +14,7 @@ import type pg from 'pg';
 import type { ConnInfo, ConnectionRegistry } from './connections';
 import { loadAgentSlot } from '../../common/src/advisor-order-db';
 import { effectiveExtraSlots } from '../../common/src/items';
+import { rememberAgentSlot, sweepAgentQuotaCache } from './agent-quota';
 
 /** 库中无记录 / 读取失败时的基础上限 */
 export const DEFAULT_AGENT_CONN_MAX = 3;
@@ -62,6 +63,8 @@ export function setAgentConnLimitCache(max: number | null): void {
 export async function extraAgentConnSlots(pool: pg.Pool, accountId: string, base?: number): Promise<number> {
   const baseLimit = base ?? (await baseAgentConnLimit(pool));
   const slot = await loadAgentSlot(pool, accountId);
+  // AISLG-318：请求额度与连接名额读同一行（agent_slot_count / agent_slot_until），顺手写入额度缓存，不再查一次
+  rememberAgentSlot(accountId, slot.count, slot.until);
   return effectiveExtraSlots(slot.count, slot.until, new Date(), baseLimit);
 }
 
@@ -115,9 +118,10 @@ export async function kickExpiredExtraAgents(pool: pg.Pool, registry: Connection
   return kicked;
 }
 
-/** 启动到期检查定时器（unref；失败只记日志，下个周期再来） */
+/** 启动到期检查定时器（unref；失败只记日志，下个周期再来）。同一周期顺带回收额度缓存 */
 export function startExtraSlotSweeper(pool: pg.Pool, registry: ConnectionRegistry, intervalMs = EXTRA_SLOT_SWEEP_MS): NodeJS.Timeout {
   const timer = setInterval(() => {
+    sweepAgentQuotaCache();
     kickExpiredExtraAgents(pool, registry).catch((err: Error) => {
       console.warn(`slg-api extra agent slot sweep failed: ${err.message}`);
     });

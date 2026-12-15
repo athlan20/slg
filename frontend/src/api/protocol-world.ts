@@ -416,9 +416,9 @@ export interface CityRefView {
 
 /** GET_STATE 响应的 branch：分城名额（v24，AISLG-58） */
 export interface BranchInfoView {
-  /** 现有分城数（不含主城） */
+  /** 现有分城数（不含主城；固定城算作持有者的分城） */
   count: number;
-  /** 分城上限 = floor(主城官府等级 ÷ 2)（v57 由 ÷3 放宽） */
+  /** 分城上限：AISLG-316 起不再随主城官府等级变化，-1 表示无上限（字段缺省同样按无上限处理） */
   limit: number;
   /** 占领 NPC 城所需的主城官府最低等级 */
   minGovernment: number;
@@ -526,7 +526,7 @@ export interface MarchStatePushData {
   /** march_time_changed=到达时刻被计谋改写（v86，AISLG-211：金蝉脱壳 / 八门金锁），march 为改后的行军 */
   reason: 'march_started' | 'march_arrived' | 'march_returned' | 'march_time_changed';
   march: MarchView;
-  /** v143（AISLG-321）：仅侦察行军到达（reason='march_arrived' 且 march.purpose='scout'）时附带完整侦察快照 */
+  /** v145（AISLG-321）：仅侦察行军到达（reason='march_arrived' 且 march.purpose='scout'）时附带完整侦察快照 */
   intel?: ScoutIntel;
 }
 

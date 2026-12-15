@@ -43,7 +43,8 @@ export async function loadCapitalSwapView(q: pg.Pool | pg.PoolClient, accountId:
 
   const cityRes = await q.query(
     `SELECT c.id, c.famous_name, c.durability, c.durability_settled_at, c.truce_until,
-            COALESCE(${effectiveLevelSql('g.level', "'government'", 'c.famous_name')}, 0)::int AS government
+            COALESCE(${effectiveLevelSql('g.level', "'government'", 'c.famous_name')}, 0)::int AS government,
+            EXISTS (SELECT 1 FROM fixed_cities f WHERE f.x = c.x AND f.y = c.y) AS fixed
      FROM cities c LEFT JOIN city_buildings g ON g.city_id = c.id AND g.kind = 'government'
      WHERE c.account_id = $1
      ORDER BY c.created_at`,
@@ -56,12 +57,14 @@ export async function loadCapitalSwapView(q: pg.Pool | pg.PoolClient, accountId:
     durability_settled_at: Date | null;
     truce_until: Date | null;
     government: number;
+    fixed: boolean;
   }>;
   const techs = await loadTechLevels(q, accountId);
   const blocked: Record<string, CapitalSwapBlockCode> = {};
   // rows[0] 是主城，不参与；分城逐个判定（冷却 / 来袭为账号级，此处传空）
   for (const row of rows.slice(1)) {
     const denial = capitalSwapDenial({
+      fixed: row.fixed,
       famous: row.famous_name !== null,
       cooldownUntil: null,
       underAttack: false,

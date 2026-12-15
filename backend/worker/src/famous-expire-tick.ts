@@ -23,6 +23,8 @@ import { refreshLuoyangHolder } from '../../common/src/luoyang-db';
 import { npcSnapshot, type NpcCitySnapshot } from '../../common/src/world';
 import { troopsEnterCity, type TileNotify } from './tick-shared';
 import { detachCityFromOwner } from './city-detach';
+import { isFixedCityTile } from '../../common/src/city-economy';
+import { settleExpansionBeforeOwnershipChange } from '../../common/src/city-economy-settle';
 
 /** 检查间隔（毫秒，真实时间）：提醒 / 到期晚 5 秒无感，与洛阳窗口同口径 */
 export const FAMOUS_TENURE_TICK_MS = 5_000;
@@ -149,7 +151,7 @@ async function processExpiries(pool: pg.Pool): Promise<number> {
 async function expireFamousCity(client: pg.PoolClient, cityId: string, notifies: TileNotify[]): Promise<boolean> {
   // 锁序：cities → world_tiles（与出征 / 换主一致）
   const cityRes = await client.query(
-    `SELECT c.id, c.account_id, c.name, c.famous_name, c.famous_expires_at, a.username, now() AS now
+    `SELECT c.id, c.account_id, c.name, c.famous_name, c.famous_expires_at, a.username, now() AS now, c.x, c.y
      FROM cities c JOIN accounts a ON a.id = c.account_id
      WHERE c.id = $1 AND c.famous_name IS NOT NULL AND c.famous_expires_at IS NOT NULL AND c.famous_expires_at <= now()
      FOR UPDATE OF c`,
@@ -160,8 +162,13 @@ async function expireFamousCity(client: pg.PoolClient, cityId: string, notifies:
   }
   const city = cityRes.rows[0] as {
     id: string; account_id: string; name: string; famous_name: string; famous_expires_at: Date;
-    username: string; now: Date;
+    username: string; now: Date; x: number | null; y: number | null;
   };
+  // AISLG-317：掉掉的若是本季固定城（通常不是，名城另有规则），原主人剩余固定分城会少打
+  // 一层折扣；在拆城前先按旧折扣结算到此刻，避免新折扣追溯作用到旧区间。
+  if (await isFixedCityTile(client, city.x, city.y)) {
+    await settleExpansionBeforeOwnershipChange(client, [city.account_id]);
+  }
   const tileRes = await client.query(
     `SELECT x, y, level FROM world_tiles WHERE kind = 'city' AND owner_city_id = $1 FOR UPDATE`,
     [cityId],

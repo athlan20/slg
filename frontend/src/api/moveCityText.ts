@@ -9,6 +9,7 @@ export function moveCityErrorText(code: ErrorCode | undefined, message: string |
   const { MOVE_CITY_COPY } = getCopy();
   const { errors } = MOVE_CITY_COPY;
   switch (code) {
+    case 'MOVE_CITY_FIXED':
     case 'MOVE_CITY_FAMOUS':
     case 'MOVE_CITY_ARMY_OUTSIDE':
     case 'MOVE_CITY_HAS_ALLY_FORCE':

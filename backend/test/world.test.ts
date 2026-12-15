@@ -25,6 +25,7 @@ import {
   type WorldTileSeed,
 } from '../common/src/world';
 import { productionPerHour } from '../common/src/production';
+import { FIXED_CITIES } from '../common/src/fixed-cities';
 import { territoryDisplayRates } from '../common/src/wilderness-reserve';
 
 import { setTimeScaleCache } from '../common/src/time-scale';
@@ -64,7 +65,8 @@ test('世界生成确定性：同种子两次生成完全一致，规模与 NPC 
   const hashFirst = worldHash(tiles);
 
   const npcCities = tiles.filter((tile) => tile.kind === 'npc_city');
-  assert.equal(npcCities.length, NPC_CITY_COUNT, 'NPC 城池为有限存量');
+  // v136（AISLG-316）：随机 NPC 城 + 50 座固定城（固定城也在生成时预留并落成 NPC 城）
+  assert.equal(npcCities.length, NPC_CITY_COUNT + FIXED_CITIES.length, 'NPC 城池为有限存量 + 固定城');
   for (const city of npcCities) {
     assert.ok(city.npc, 'NPC 城池带驻防与库存快照');
     assert.ok(city.level >= 1 && city.level <= 3, 'NPC 城池等级 1..3');

@@ -196,20 +196,15 @@ describe('城被势力吞下（需 TEST_DATABASE_URL）', { skip: dbUrl ? false 
       createdAt: new Date(Date.now() - 5 * 24 * HOUR),
     });
     for (const accountId of [fx.defenderId, otherId]) {
-      const eligibility = await fx.pool.query(
-        `SELECT count(*)::int AS n FROM cities WHERE account_id = $1 AND id <> $2`,
-        [accountId, fx.defenderMainId],
-      );
       assert.equal(
         checkOccupyNpcCity({
           mainGovernment: 6,
           fromGovernment: 6,
-          branchCount: eligibility.rows[0].n as number,
           targetLevel: tileRow.level,
           discardCooldown: await loadDiscardCooldownActive(fx.pool, accountId, NANMAN.lair.x + 8, NANMAN.lair.y + 8),
         }),
         null,
-        `账号 ${accountId} 可以立刻占下这座城（名额、门槛、冷却都放行）`,
+        `账号 ${accountId} 可以立刻占下这座城（门槛、冷却都放行）`,
       );
     }
   });

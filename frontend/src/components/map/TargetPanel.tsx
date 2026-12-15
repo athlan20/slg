@@ -10,6 +10,7 @@ import { DeployContext } from '../../state/deployContext';
 import { useGame } from '../../state/GameContext';
 import { useHeroPick } from '../../state/heroContext';
 import { interceptCandidates } from '../../state/interceptPlan';
+import { canOccupyNpc, fixedCityAt, isOwnFixedCity, mineFixedCityCount } from '../../state/fixedCities';
 import { useNow } from '../../state/useNow';
 import { tName } from '../../i18n/names';
 import { formatClock, formatDurationText } from '../../api/format';
@@ -80,6 +81,7 @@ export function TargetPanel() {
   const { session, marchOrigin } = useGame();
   const { world, city } = session;
   const branch = session.cityList.branch;
+  const fixedCities = session.cityList.fixedCities;
   const plunderDaily = session.cityList.plunderDaily;
   const hero = useHeroPick();
   const selected = world.selected;
@@ -111,6 +113,13 @@ export function TargetPanel() {
   const unknownCell = detailRaw === null && inWindow && win !== null && !win.tiles.some((tile) => tile.x === x && tile.y === y);
   const detail = detailRaw ?? (unknownCell ? unknownDetailAt(x, y) : null);
   const isOwn = detail !== null && detail.owner !== null && detail.owner.accountId === accountId;
+  // 固定城池（AISLG-316）：本格是不是本季 50 座之一；普通随机 NPC 城只能掠夺
+  const fixed = fixedCityAt(fixedCities, x, y);
+  const fixedOwn = fixed !== null && isOwnFixedCity(fixed, accountId);
+  const fixedHolding = fixedCities.length > 0 ? { mine: mineFixedCityCount(fixedCities, accountId), total: fixedCities.length } : null;
+  // 旧名城（AISLG-259）仍可占领；随机 NPC 城只能掠夺（AISLG-317 保留它们作为掠夺目标）
+  const npcOccupiable = detail !== null && canOccupyNpc(detail.kind, detail.famous !== null, fixed);
+  const plunderOnly = detail?.kind === 'npc_city' && !npcOccupiable;
   // 迁城选点（v91）：只有无归属、无营地的空野地才能迁入
   const isEmptyWilderness = !unknownCell && detail !== null && detail.x === x && detail.y === y && detail.kind === 'wilderness' && !detail.faction?.isLair && detail.owner === null && detail.camp === null;
   const isOwnCity = detail?.kind === 'city' && isOwn;
@@ -128,7 +137,8 @@ export function TargetPanel() {
       acts.push('intercept');
     }
     if (detail.kind === 'npc_city') {
-      acts.push('plunder', 'occupy', 'scout');
+      // 固定城池可占领；其余随机 NPC 城只能掠夺与侦察（AISLG-316）
+      acts.push('plunder', ...(npcOccupiable ? (['occupy'] as const) : []), 'scout');
     } else if (detail.faction?.isLair) {
       // 老巢（AISLG-241）：只能进攻和侦察，废墟什么都不能做
       if (!detail.faction.destroyed) {
@@ -174,8 +184,9 @@ export function TargetPanel() {
   // v86（AISLG-211）：本城中了十面埋伏时派不出兵（服务端返回 CITY_AMBUSHED，这里先置灰并显示剩余）
   const ambushLeft = remainingSeconds(city.stratagems?.ambushedUntil ?? null, now);
   // v111（AISLG-259）：名城任期轮换——已有名城（每账号 1 座）与到期封禁都在占城前提示（权威判定在服务端）
+  // AISLG-316：固定城不走旧名城限制，不弹「已占名城」提示
   const famousLimitHint =
-    detail !== null && detail.kind !== 'wilderness' && branch !== null && branch.famousCount >= branch.famousLimit
+    detail !== null && detail.kind !== 'wilderness' && fixed === null && branch !== null && branch.famousCount >= branch.famousLimit
       ? CITY_COPY.famous.tenureLimitRow(branch.famousCount, branch.famousLimit)
       : null;
   const famousBannedUntil =
@@ -191,6 +202,7 @@ export function TargetPanel() {
     detail,
     origin: marchOrigin,
     branch,
+    fixed,
     plunderDaily,
     hero,
     now,
@@ -230,6 +242,9 @@ export function TargetPanel() {
           detail={detail}
           origin={marchOrigin}
           branch={branch}
+          fixed={fixed}
+          fixedOwn={fixedOwn}
+          fixedHolding={fixedHolding}
           now={now}
           mover={candidates[0]?.target.kind ?? null}
           isOwnCity={isOwnCity}
@@ -299,6 +314,12 @@ export function TargetPanel() {
             {blockedNow ? (
               <p role="选中详情-盟友提示" className="text-[12px] leading-relaxed text-st-online">
                 {ALLIANCE_COPY.ally.blocked}
+              </p>
+            ) : null}
+            {/* 普通 NPC 城（AISLG-316）：不再是分城来源，只能掠夺；固定城另见占领页签 */}
+            {plunderOnly ? (
+              <p role="选中详情-普通NPC提示" className="text-[12px] leading-relaxed text-dim">
+                {copy.EXTRA_MAP.fixedCity.plunderOnly}
               </p>
             ) : null}
             {detail?.kind === 'city' && allyBlocked && detail.owner && !detail.owner.canAssist ? (

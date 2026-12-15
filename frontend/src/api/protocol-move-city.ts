@@ -47,7 +47,7 @@ export interface MoveCityPreviewData {
 export interface MoveCityView {
   cities: Array<{
     cityId: string;
-    reasons: Array<'MOVE_CITY_FAMOUS' | 'MOVE_CITY_ARMY_OUTSIDE' | 'MOVE_CITY_HAS_ALLY_FORCE' | 'MOVE_CITY_IN_BATTLE'>;
+    reasons: Array<'MOVE_CITY_FIXED' | 'MOVE_CITY_FAMOUS' | 'MOVE_CITY_ARMY_OUTSIDE' | 'MOVE_CITY_HAS_ALLY_FORCE' | 'MOVE_CITY_IN_BATTLE'>;
     moveLockUntil?: string;
   }>;
   items: {

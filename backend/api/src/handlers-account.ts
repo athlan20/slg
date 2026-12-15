@@ -13,6 +13,8 @@ import type { ConnInfo } from './connections';
 import { loadCityState, lockCitySnapshot } from './views';
 import { CITY_NAME_MAX } from './handlers-city';
 import { destroyFacilitiesOfCity } from '../../common/src/facility-db';
+import { loadFixedCityByCityId } from '../../common/src/fixed-city-db';
+import { loadOwnedFixedCities, restoreFixedCityNpc } from '../../common/src/fixed-city-db';
 
 /** 昵称长度上限（v52）：与 LOGIN 密码分支的用户名同限（1..32）——昵称就是账号 username */
 export const NICKNAME_MAX = 32;
@@ -133,6 +135,12 @@ export async function handleRenameCity(
       respondError(ctx.registry, conn, op, seq, 'INTERNAL');
       return;
     }
+    // v143（AISLG-316）：固定城保留历史名称与编号，不能改名
+    if (await loadFixedCityByCityId(client, snap.cityId)) {
+      await client.query('ROLLBACK');
+      respondError(ctx.registry, conn, op, seq, 'FIXED_CITY_RENAME');
+      return;
+    }
     await client.query(`UPDATE cities SET name = $2 WHERE id = $1`, [snap.cityId, name]);
     await insertEvent(client, {
       accountId,
@@ -231,6 +239,9 @@ export async function handleResetAccount(
       }
       firstCityId = cityRes.rows[0].id as string;
       const cityIds = cityRes.rows.map((row: { id: string }) => row.id);
+      // v143（AISLG-316）：名下固定城重置后要原地恢复为 NPC 城（不能变成空野地、也不能删除
+      // fixed_cities 行）；在删除城池行之前先记下坐标与来源等级。
+      const fixedCities = await loadOwnedFixedCities(client, accountId, firstCityId);
       // 世界数据（v12）：占领的野地清驻军并回到无主；分城地块转回无主野地
       // （NPC 城池有限存量，被占后不复活）；随后删除分城行，主城与地块保留
       await client.query(
@@ -251,6 +262,10 @@ export async function handleResetAccount(
         [cityIds, firstCityId],
       );
       await client.query(`DELETE FROM cities WHERE account_id = $1 AND id <> $2`, [accountId, firstCityId]);
+      // 固定城地块恢复为 NPC 城（保留编号 / 名字 / 坐标；归属与旗帜清除）
+      for (const fixed of fixedCities) {
+        await restoreFixedCityNpc(client, fixed.x, fixed.y);
+      }
       await client.query(
         `DELETE FROM city_buildings WHERE city_id = ANY($1::uuid[])`,
         [cityIds],
