@@ -25,5 +25,5 @@ export const PUSH_STARVATION_STATE: PushOpDoc = {
     { op: Op.PUSH_STARVATION_STATE, push: true, data: { reason: 'warning', cityId: CITY_ID, cityName: '主城', starveAt: new Date(START_MS + 1_800_000).toISOString(), foodNetPerHour: -420 } },
     { op: Op.PUSH_STARVATION_STATE, push: true, data: { reason: 'mutiny', cityId: CITY_ID, cityName: '主城', losses: { militia: 5, archer: 1 }, total: 6, nextAt: new Date(START_MS + 3_600_000).toISOString() } },
   ],
-  agentNote: '收到 warning 应立刻止损：粮只能靠产量补（建造 / 升级农田、占领产粮野地），或降低耗粮——让在外部队回城（在外部队按 ×2 计耗粮）、减少驻军。mutiny 说明已经损兵，粮食恢复前每小时继续减。离线前务必检查 CityView.starveAt：离线一晚断粮会损失过半兵力（10%/小时，约 6.6 小时减半）。',
+  agentNote: '收到 warning 应立刻止损：除靠产量补（建造 / 升级农田、占领产粮野地）或降低耗粮（让在外部队回城，在外部队按 ×2 计耗粮；或减少驻军）外，若另有富余粮食的自有城池，优先从富余城用 MARCH task=transport 派辎重车（supply_wagon，负重 5000 = 民夫 10 倍，行军速度 1.0 与民夫持平）跨城补粮救急，运输到达即时入账且不钳仓库上限。mutiny 说明已经损兵，粮食恢复前每小时继续减。离线前务必检查 CityView.starveAt：离线一晚断粮会损失过半兵力（10%/小时，约 6.6 小时减半）。',
 };

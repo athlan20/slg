@@ -142,7 +142,7 @@ export const DEFENSE_COPY_EN = {
     archer: 'Ranged damage dealer with range 70; fragile. Deals −20% damage to Swordsmen.',
     cavalry: 'Fastest in battle — crosses Archer range in one round, the dedicated anti-ranged unit; countered by Spearmen (takes −20% damage).',
     iron_cavalry: 'Late-game heavy mainstay: 2400 HP, 620 attack, 420 defense; expensive with heavy Food upkeep (30/h); countered by Spearmen.',
-    supply_wagon: 'Pure logistics with load 5000 (10× a Porter): almost no combat power and must be escorted by combat troops; transports / hauls loot back. March speed 0.7.',
+    supply_wagon: 'Pure logistics with load 5000 (10× a Porter): almost no combat power and must be escorted by combat troops; march speed 1 (same as Porter), ideal for cross-city grain transport and hauling loot back.',
     ballista: 'Ranged engine with range 95 that can fire from outside Archer range, countering Archer formations; fragile and slow (march 0.6) and needs melee cover; cannot hit Arrow Towers. Deals −20% damage to Swordsmen.',
     siege_ram: "Slowest march (0.6) and 0 load; only works in siege battles: for every 1% of the attacker's surviving troops, the defender's wall damage reduction drops by a further 8% (up to 80%); in wilderness and other battles it is just a tough, low-attack unit.",
     yulin_guard: 'Famous City exclusive heavy infantry (Luoyang): about 1.5× a Swordsman’s stats, tougher with higher defense; costs 2× and uses 2 population. Recruitable only in a branch city of Luoyang (Barracks Lv7).',
