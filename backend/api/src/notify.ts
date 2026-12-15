@@ -6,7 +6,8 @@
 import pg from 'pg';
 import { NOTIFY_CHANNEL, readDbConfig } from '../../common/src/db';
 import { Op } from '../../common/src/protocol';
-import { loadBattleReport } from '../../common/src/battle-db';
+import { loadBattleReport, loadScoutIntel } from '../../common/src/battle-db';
+import type { ScoutIntel } from '../../common/src/protocol-battle';
 import { defenseCap } from '../../common/src/city-defense';
 import { defenseCraftView, loadCityDefenses, loadDefenseCraft } from '../../common/src/city-defense-db';
 import type { ConnectionRegistry } from './connections';
@@ -350,7 +351,9 @@ export class CompletionNotifier {
         [marchId],
       );
       if (res.rowCount) {
-        this.pushMarchRow(accountId, res.rows[0] as MarchRow);
+        const row = res.rows[0] as MarchRow;
+        const intel = await this.loadScoutIntelForMarch(accountId, row);
+        this.pushMarchRow(accountId, row, intel);
       }
     } catch (err) {
       console.error('push resolved march failed:', err instanceof Error ? err.message : err);
@@ -416,7 +419,19 @@ export class CompletionNotifier {
   private readonly marchPushedKeys = new Map<string, true>();
   private static readonly MARCH_PUSH_KEY_CAP = 1024;
 
-  private pushMarchRow(accountId: string, row: MarchRow): void {
+  private async loadScoutIntelForMarch(accountId: string, row: MarchRow): Promise<ScoutIntel | null> {
+    if (row.purpose !== 'scout' || row.status !== 'arrived') {
+      return null;
+    }
+    try {
+      return await loadScoutIntel(this.pool, accountId, row.x, row.y);
+    } catch (err) {
+      console.error('load scout intel for march push failed:', err instanceof Error ? err.message : err);
+      return null;
+    }
+  }
+
+  private pushMarchRow(accountId: string, row: MarchRow, intel: ScoutIntel | null = null): void {
     const key = `${row.id}:${row.resolved_at ? row.resolved_at.getTime() : ''}`;
     if (this.marchPushedKeys.has(key)) {
       this.marchPushedKeys.delete(key);
@@ -432,7 +447,11 @@ export class CompletionNotifier {
     this.registry.broadcast(accountId, {
       op: Op.PUSH_MARCH_STATE,
       push: true,
-      data: { reason: this.marchPushReason(row), march: marchView(row) },
+      data: {
+        reason: this.marchPushReason(row),
+        march: marchView(row),
+        ...(intel ? { intel } : {}),
+      },
     });
   }
 
@@ -578,7 +597,8 @@ export class CompletionNotifier {
         [this.marchWatermark, POLL_BATCH],
       );
       for (const row of res.rows) {
-        this.pushMarchRow(row.account_id, row);
+        const intel = await this.loadScoutIntelForMarch(row.account_id, row);
+        this.pushMarchRow(row.account_id, row, intel);
         this.marchWatermark = row.resolved_at_text;
       }
       again = res.rows.length === POLL_BATCH || this.pollAgain;
