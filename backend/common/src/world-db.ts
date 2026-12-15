@@ -180,6 +180,7 @@ async function wipeWorldForRebuild(client: pg.PoolClient): Promise<void> {
   await client.query(`DELETE FROM famous_cities`);
   // 固定城登记跟世界坐标走：世界重建后由 ensureFixedCities 按静态配置重新落位（v136，AISLG-316）
   await client.query(`DELETE FROM fixed_cities`);
+  await client.query(`DELETE FROM fixed_city_skips`);
   await client.query(`UPDATE cities SET x = NULL, y = NULL`);
 }
 

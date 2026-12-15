@@ -234,7 +234,7 @@ describe('固定城池落位与换季（需 TEST_DATABASE_URL）', { skip: dbUrl
     const lair = configOf(5); // 势力老巢 → 跳过
     const hero = configOf(6); // 在野名将 → 跳过
     const famous = configOf(7); // 旧名城 → 跳过（本季兼容旧名城）
-    const faction = configOf(8); // 势力吞下的 NPC 城 → 跳过
+    const faction = configOf(8); // 势力 NPC 城 → 原地补标识
 
     await pool.query(
       `UPDATE cities SET x = $2, y = $3 WHERE id = $1`,
@@ -269,9 +269,13 @@ describe('固定城池落位与换季（需 TEST_DATABASE_URL）', { skip: dbUrl
       [faction.x, faction.y],
     );
 
+    const prior = (await tileAt(faction.x, faction.y)).npc;
     const result = await ensureFixedCities(pool);
+    const {fixed: marker, ...snapshot} = (await tileAt(faction.x, faction.y)).npc;
+    assert.equal(marker.id, faction.id);
+    assert.deepEqual(snapshot, prior);
     assert.equal(result.placed, 1, '无主野地就地上位');
-    assert.equal(result.adopted, FIXED_CITY_COUNT - 1 - 6, '普通 NPC 城原地改造成固定城');
+    assert.equal(result.adopted, FIXED_CITY_COUNT - 1 - 5, '普通 NPC 城原地改造成固定城');
     assert.equal(result.kept, 0);
     const skipped = new Map(result.skipped.map((skip) => [skip.id, skip.reason]));
     assert.deepEqual(skipped, new Map([
@@ -280,10 +284,9 @@ describe('固定城池落位与换季（需 TEST_DATABASE_URL）', { skip: dbUrl
       [lair.id, 'faction-lair'],
       [hero.id, 'wild-hero'],
       [famous.id, 'famous-city'],
-      [faction.id, 'faction-city'],
     ]));
     const list = await rows();
-    assert.equal(list.length, FIXED_CITY_COUNT - 6);
+    assert.equal(list.length, FIXED_CITY_COUNT - 5);
     assert.ok(!list.some((row) => row.id === playerCity.id), '跳过的城本季不登记');
 
     // 就地上位的两座：坐标不变、按分级重建 NPC 快照
@@ -307,10 +310,12 @@ describe('固定城池落位与换季（需 TEST_DATABASE_URL）', { skip: dbUrl
     assert.equal((await tileAt(faction.x, faction.y)).npc.faction, 'liangzhou');
 
     // 再跑一次：不重复刷，结果稳定
+    await pool.query("UPDATE world_tiles SET owner_city_id=NULL WHERE x=$1 AND y=$2", [occupied.x, occupied.y]);
     const again = await ensureFixedCities(pool);
-    assert.equal(again.kept, FIXED_CITY_COUNT - 6);
+    assert.equal((await tileAt(occupied.x, occupied.y)).kind, 'wilderness', '冲突消失也等到下季再补刷');
+    assert.equal(again.kept, FIXED_CITY_COUNT - 5);
     assert.equal(again.placed + again.adopted + again.healed, 0);
-    assert.equal(again.skipped.length, 6);
+    assert.equal(again.skipped.length, 5);
 
     // 生命周期把固定城恢复成 NPC 城时会重建快照（丢 fixed 标记）：重启只补标记，不动守军与归属
     await pool.query(`UPDATE world_tiles SET npc = npc - 'fixed' WHERE x = $1 AND y = $2`, [adopt.x, adopt.y]);
@@ -321,7 +326,7 @@ describe('固定城池落位与换季（需 TEST_DATABASE_URL）', { skip: dbUrl
   test('换季：先补齐 50 座固定城再安排出生，归属与旧城全部清空、坐标与编号不变', async () => {
     // 换季前：登记表只有上一段补刷出的 44 座（少 6 座），旧世界里还有玩家的城
     const beforeReset = await rows();
-    assert.equal(beforeReset.length, FIXED_CITY_COUNT - 6);
+    assert.equal(beforeReset.length, FIXED_CITY_COUNT - 5);
     await pool.query(`UPDATE seasons SET end_at = now() - interval '1 minute' WHERE status = 'active'`);
     const outcome = await runSeasonReset(pool);
     assert.equal(outcome.status, 'reset');
