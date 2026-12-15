@@ -423,3 +423,38 @@ test('withSideStats：maxRange / rangedUnits 直接给出远程威胁，不被�
   assert.equal(empty.rangedUnits, 0);
   assert.equal(empty.avgRange, 0);
 });
+
+test('冲车破墙（AISLG-320）：按存活人口占比计算，且每回合按存活人口重算', () => {
+  // 1) 混编高人口兵种：10 铁骑（30 人口）+ 65 刀盾（65 人口）+ 1 冲车（5 人口）= 100 人口，冲车人口占 5% → 70% 墙降至 42%
+  const mixed = simulateBattle(
+    { iron_cavalry: 10, swordsman: 65, siege_ram: 1 },
+    { swordsman: 100 },
+    { siege: true, wallDefensePercent: 70, rng: normalRng, maxRounds: 1 },
+  );
+  assert.deepEqual(mixed.wallBreak, { from: 70, to: 42 });
+
+  // 2) 5 人口冲车 vs 1 人口刀盾：90 刀盾 + 2 冲车（约 2.17% 数量）即可占 10% 人口，触发满额 80% 破墙（70% → 14%）
+  const full = simulateBattle(
+    { swordsman: 90, siege_ram: 2 },
+    { swordsman: 100 },
+    { siege: true, wallDefensePercent: 70, rng: normalRng, maxRounds: 1 },
+  );
+  assert.deepEqual(full.wallBreak, { from: 70, to: 14 });
+
+  // 3) 每回合按存活人口重算：95 弓箭（95 人口）+ 1 冲车（5 人口）攻 1000 刀盾（70% 墙 + 1 件擂石）
+  //    第 4~11 回合冲车存活，墙减伤为 42%；第 11 回合末冲车贴墙被擂石击毁，第 12 回合重算恢复为 70%
+  const perRound = simulateBattle(
+    { archer: 95, siege_ram: 1 },
+    { swordsman: 1000 },
+    { siege: true, wallDefensePercent: 70, defenses: { boulder: 1 }, rng: normalRng, maxRounds: 12 },
+  );
+  assert.deepEqual(perRound.wallBreak, { from: 70, to: 42 });
+  assert.equal(perRound.attacker.survivors.archer, 95);
+  assert.equal(perRound.attacker.survivors.siege_ram, 0);
+  const dmgWithRam = perRound.roundLog[10].attackerDamage; // 第 11 回合（42% 墙）
+  const dmgNoRam = perRound.roundLog[11].attackerDamage; // 第 12 回合（70% 墙）
+  assert.ok(dmgWithRam > 0 && dmgNoRam > 0);
+  const ratio = dmgNoRam / dmgWithRam;
+  const expectedRatio = (1 - 0.7) / (1 - 0.42);
+  assert.ok(Math.abs(ratio - expectedRatio) < 0.002, `第 12 回合伤害比例 ${ratio.toFixed(4)} ≈ ${expectedRatio.toFixed(4)}`);
+});

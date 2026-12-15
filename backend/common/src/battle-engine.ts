@@ -25,7 +25,7 @@
 // 三处以引擎结果为准（v15 前幸存者凭空消失的记账缺口见评审记录）。
 
 import { TROOP_KINDS, type ArmyCounts, type TroopKind } from './protocol';
-import { CAVALRY_KINDS, counterMultiplier, ramAdjustedWall } from './troop-counter';
+import { CAVALRY_KINDS, TROOP_POPULATION, counterMultiplier, ramAdjustedWall } from './troop-counter';
 import {
   DEFENSE_INFO,
   INFANTRY_KINDS,
@@ -452,14 +452,25 @@ export function simulateBattle(
     defenseUsed[kind].killed += killed;
     return { damage: used * per, killed };
   };
-  /** 当前回合有效城墙减伤：冲车（v32）每回合按攻方存活冲车占比重新计算 */
+  /** 当前回合有效城墙减伤：冲车（v32；v143 按存活人口占比）每回合按攻方存活冲车人口占比重新计算 */
   const currentWall = (): number => {
     if (!siege || wall <= 0) {
       return wall;
     }
-    const alive = attStacks.reduce((sum, s) => sum + Math.max(0, s.count), 0);
-    const rams = attStacks.filter((s) => s.kind === 'siege_ram').reduce((sum, s) => sum + Math.max(0, s.count), 0);
-    return alive > 0 ? ramAdjustedWall(wall, rams / alive) : wall;
+    let alivePop = 0;
+    let ramPop = 0;
+    for (const s of attStacks) {
+      const count = Math.max(0, s.count);
+      if (count <= 0) {
+        continue;
+      }
+      const pop = count * TROOP_POPULATION[s.kind];
+      alivePop += pop;
+      if (s.kind === 'siege_ram') {
+        ramPop += pop;
+      }
+    }
+    return alivePop > 0 ? ramAdjustedWall(wall, ramPop / alivePop) : wall;
   };
   outer: while (round < maxRounds) {
     round += 1;
