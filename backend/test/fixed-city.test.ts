@@ -188,6 +188,9 @@ describe('固定城（需 TEST_DATABASE_URL）', { skip: dbUrl ? false : '未设
       const ordinaryOccupy = await resolveMarchTarget(client, accountA, mainA, ordinaryTile, 'occupy', 5, new Date());
       assert.equal(ordinaryOccupy.purpose, null);
       assert.equal(ordinaryOccupy.reason, 'NPC_CITY_NOT_OCCUPIABLE');
+      const legacy = { ...ordinaryTile, npc: { ...ordinaryTile.npc, famous: newFamousState('官渡', 3) } };
+      const legacyOccupy = await resolveMarchTarget(client, accountA, mainA, legacy, 'occupy', 5, new Date());
+      assert.equal(legacyOccupy.reason, 'NPC_CITY_NOT_OCCUPIABLE', '旧名城也不能新增为第 51 座分城');
       const ordinaryPlunder = await resolveMarchTarget(client, accountA, mainA, ordinaryTile, 'plunder', 5, new Date());
       assert.equal(ordinaryPlunder.purpose, 'plunder', '普通 NPC 城仍可掠夺');
       await client.query('COMMIT');

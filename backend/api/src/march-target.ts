@@ -15,9 +15,7 @@ import type { NpcCitySnapshot } from '../../common/src/world';
 import type { TileRow } from '../../common/src/world-db';
 import { checkOccupyNpcCity, type OccupyCityDenial } from '../../common/src/branch-city';
 import { famousStage } from '../../common/src/famous-city';
-import { FAMOUS_CITY_NOBILITY_INDEX } from '../../common/src/nobility';
 import { isLuoyangName, luoyangWindowOpen, nextLuoyangOpen } from '../../common/src/luoyang';
-import { loadNobilityIndex } from '../../common/src/nobility-db';
 import { loadBuildingLevels } from '../../common/src/production';
 import { loadBranchStanding, loadDiscardCooldownActive } from '../../common/src/branch-city-db';
 import { loadFamousTenureState } from '../../common/src/famous-tenure-db';
@@ -267,49 +265,25 @@ export async function resolveMarchTarget(
     // v24（AISLG-58）：占领 NPC 城变分城——主城官府 ≥ 3、目标等级 ≤ 出发城官府等级；
     // 到达时 Worker 在锁内复核。占领不受掠夺冷却限制。
     // v143（AISLG-316）：普通随机 NPC 城不再能转分城（只能掠夺）；本季固定城可占领，
-    // 且不走旧名城限制（每账号 1 座 / 任期 / 封禁 / 爵位门槛）；旧名城保留原两阶段规则。
+    // 且不走旧名城限制（每账号 1 座 / 任期 / 封禁 / 爵位门槛）；旧名城的两阶段掠夺保留。
     const fixed = await loadFixedCityAt(client, tile.x, tile.y);
     const famous = fixed ? undefined : (tile.npc as NpcCitySnapshot).famous;
-    const occupiable = fixed !== null || famous !== undefined;
+    const occupiable = fixed !== null;
     const outerStage = famous !== undefined && famousStage(famous, dbNow) === 'outer';
     if (task === 'occupy' && !occupiable) {
       return { purpose: null, reason: 'NPC_CITY_NOT_OCCUPIABLE' };
     }
-    if (task === 'occupy' && outerStage) {
-      return { purpose: null, reason: 'OUTER_NOT_CLEARED' };
-    }
     if (task === 'occupy') {
-      // v76（AISLG-197）：旧名城需要「大夫」及以上爵位；固定城 / 攻打外围 / 掠夺不受限
-      if (famous !== undefined) {
-        const current = await loadNobilityIndex(client, accountId);
-        if (current < FAMOUS_CITY_NOBILITY_INDEX) {
-          return { purpose: null, reason: 'NOBILITY_TOO_LOW', nobility: { required: FAMOUS_CITY_NOBILITY_INDEX, current } };
-        }
-      }
       const standing = await loadBranchStanding(client, accountId);
-      // v111（AISLG-259）：旧名城另受「每账号最多 1 座」与「到期封禁 48 小时」限制（到达时 Worker 复核）
-      const famousTenure =
-        famous !== undefined
-          ? await loadFamousTenureState(client, accountId, famous.name, dbNow)
-          : undefined;
       const denial = checkOccupyNpcCity({
         mainGovernment: standing.mainGovernment,
         fromGovernment: governmentLevel,
         occupiable,
         targetLevel: tile.level,
         discardCooldown: await loadDiscardCooldownActive(client, accountId, tile.x, tile.y),
-        famous: famousTenure,
         now: dbNow,
       });
-      if (!denial) {
-        return { purpose: 'occupy' };
-      }
-      return {
-        purpose: null,
-        reason: denial,
-        // 封禁中给客户端封禁截止，便于提示「到某时再来占」
-        ...(denial === 'FAMOUS_BANNED' && famousTenure?.bannedUntil ? { bannedUntil: famousTenure.bannedUntil } : {}),
-      };
+      return denial ? { purpose: null, reason: denial } : { purpose: 'occupy' };
     }
     if (!outerStage && inPlunderCooldown(tile.plundered_at, dbNow)) {
       return { purpose: null, reason: 'PLUNDER_COOLDOWN' };

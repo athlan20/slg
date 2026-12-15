@@ -1219,7 +1219,7 @@
  *   fixedCities（{ id, name, tier, x, y, ownerId, ownerName, mine }，无主 ownerId / ownerName 为 null），
  *   branch.limit 恒为 -1（无限）；取消官府等级决定的分城数量上限，BRANCH_LIMIT / BRANCH_LIMIT_EXCEEDED
  *   停用。普通随机 NPC 城不能再转分城（新错误码 NPC_CITY_NOT_OCCUPIABLE，仍可掠夺）；固定城可占领，
- *   且不走旧名城限制（每账号 1 座 / 任期 / 封禁 / 爵位门槛），旧名城规则保留。固定城不能设为主城
+ *   且不走旧名城限制（每账号 1 座 / 任期 / 封禁 / 爵位门槛），旧名城不再开放新增占领，已有名城保留原任期。固定城不能设为主城
  *   （FIXED_CITY_NOT_CAPITAL）、不能改名（FIXED_CITY_RENAME）、不能迁移（MOVE_CITY_FIXED）；放弃、
  *   账号重置或 NPC 收回后原地恢复 NPC 城，编号 / 名字 / 坐标不变。归属按当前城主实时统计，反复易主不累计。
  */

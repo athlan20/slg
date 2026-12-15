@@ -188,7 +188,7 @@ export async function resolveNpcOccupyArrival(
   const famousTenure =
     famous !== undefined ? await loadFamousTenureState(client, march.account_id, famous.name, new Date()) : undefined;
   // v143（AISLG-316）：普通随机 NPC 城不再能转分城（只能掠夺）；固定城可占且不受旧名城限制。
-  const ordinary = fixed === null && famous === undefined;
+  const ordinary = fixed === null;
   const denial =
     (ordinary ? 'NPC_CITY_NOT_OCCUPIABLE' : null) ??
     nobilityDenial ??
