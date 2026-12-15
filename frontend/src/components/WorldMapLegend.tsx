@@ -58,6 +58,13 @@ export function WorldMapLegend() {
           <CityMark side="famous" className="w-3.5 text-[9px]" />
           {CITY_COPY.famous.legend}
         </li>
+        {/* 固定城池（AISLG-316）：右上角旗，旗色与旗上字表示城主 */}
+        <li className={itemCls}>
+          <span role="世界地图图例-固定城池" className="text-[11px] font-semibold text-gold">
+            ⚑
+          </span>
+          {EXTRA_MAP.fixedCity.legend}
+        </li>
         <li className={itemCls}>
           <span className="font-mono text-[10px] font-semibold text-gold">10</span>
           {COPY.worldMap.legendLevel}

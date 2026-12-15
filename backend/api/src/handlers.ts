@@ -9,6 +9,8 @@ import { handleGetTiles } from './handlers-tiles';
 import { recordQuotaDecision, recordRequest } from './request-stats';
 import { runTimed } from './request-timing';
 import { ensureRateLimitSweeper, rateLimiter, type RateLimitDecision } from './rate-limit';
+import { agentQuotaOrders } from './agent-quota';
+import { agentRateLimitQuota } from '../../common/src/rate-limit-config';
 import pg from 'pg';
 import {
   Op,
@@ -118,7 +120,8 @@ import { handleCreateTopup } from './handlers-topup';
 import { handleMoveCity } from './handlers-move-city';
 import { loadMoveCityView } from '../../common/src/move-city-db';
 import { SEASON_GIFT } from '../../common/src/gift';
-import { BRANCH_MIN_GOVERNMENT, branchCityLimit } from '../../common/src/branch-city';
+import { BRANCH_MIN_GOVERNMENT, BRANCH_LIMIT_UNLIMITED } from '../../common/src/branch-city';
+import { loadFixedCities } from '../../common/src/fixed-city-db';
 import { FAMOUS_CITY_LIMIT } from '../../common/src/famous-tenure';
 import { handleGetSeason, handleGetHallOfFame, respondMaintenance } from './handlers-season';
 import { maintenanceActive } from './maintenance-gate';
@@ -197,7 +200,10 @@ export async function handleMessage(ctx: HandlerContext, conn: ConnInfo, raw: st
     ensureRateLimitSweeper();
     const role = conn.role === 'agent' ? 'agent' : 'player';
     const detail = data?.detail === true;
-    decision = rateLimiter.check(conn.accountId, role, op, points?.length, detail);
+    // AISLG-318：幕僚令（最多计 3 张）提升 Agent 额度；缓存读取，不在这里查库
+    const bonusOrders = role === 'agent' ? agentQuotaOrders(ctx.pool, conn.accountId) : 0;
+    const quota = bonusOrders > 0 ? agentRateLimitQuota(bonusOrders) : undefined;
+    decision = rateLimiter.check(conn.accountId, role, op, points?.length, detail, quota);
     recordQuotaDecision(role, op, detail, decision);
   }
   return requestRateLimit.run(decision?.rateLimit, async () => {
@@ -776,10 +782,10 @@ async function handleGetState(
     title: cityTitle(row.level, index === 0),
     nobility: city?.nobility ?? { index: 0, name: '平民' },
   }));
-  const mainGovernment = cities[0]?.level ?? 0;
   const branch = {
     count: Math.max(0, cities.length - 1),
-    limit: branchCityLimit(mainGovernment),
+    // v143（AISLG-316）：取消分城数量上限，-1 = 无限
+    limit: BRANCH_LIMIT_UNLIMITED,
     minGovernment: BRANCH_MIN_GOVERNMENT,
     // v111（AISLG-259）：名城任期轮换——现有名城数与同时可占上限（前端据此在出征前提示「已占名城」）
     famousCount: citiesRes.rows.filter((row: { famous_name: string | null }) => row.famous_name !== null).length,
@@ -800,10 +806,13 @@ async function handleGetState(
   const moveCity = await loadMoveCityView(ctx.pool, accountId, items);
   // v118 / v122（AISLG-270 / AISLG-275）：今日掠夺次数（野地与 NPC 城合计）与下一次的收益倍数（超门槛递减）
   const plunderDaily = await loadPlunderDaily(ctx.pool, accountId, new Date());
+  // v143（AISLG-316）：本季 50 座固定城与当前归属（无主时 ownerId / ownerName 为 null；本人另有 mine）
+  const fixedCities = await loadFixedCities(ctx.pool, accountId);
   respondOk(ctx.registry, conn, op, seq, {
     city,
     cities,
     branch,
+    fixedCities,
     capitalSwap,
     plunderDaily,
     gift,

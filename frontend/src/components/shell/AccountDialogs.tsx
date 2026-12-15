@@ -135,17 +135,17 @@ function SetCapitalDialog({
   const target = cityList.cities.find((item) => item.id === cityId) ?? null;
   const former = cityList.cities.find((item) => item.isMain) ?? null;
   const swap = cityList.capitalSwap;
-  const oldLimit = cityList.branch?.limit ?? 0;
-  const branchCount = cityList.branch?.count ?? 0;
-  const newLimit = target ? Math.floor(target.level / 2) : 0;
   const coolingUntil = swap?.cooldownUntil && Date.parse(swap.cooldownUntil) > Date.now() ? swap.cooldownUntil : null;
-  // 不可设原因，顺序与服务端一致：名城 → 冷却 → 来袭 → 城防未满 → 分城数超新上限
+  // 不可设原因，顺序与服务端一致：固定城 → 名城 → 冷却 → 来袭 → 城防未满
+  // （AISLG-316 取消分城数量上限，服务端不再返回 BRANCH_LIMIT_EXCEEDED）
   const blockedCode = target && swap ? swap.blocked[target.id] : undefined;
   let reason: string | null = null;
   if (target === null) {
     reason = COPY.topbar.capitalFallback;
   } else if (target.isMain) {
     reason = COPY.topbar.capitalNoCapital;
+  } else if (blockedCode === 'FIXED_CITY_NOT_CAPITAL') {
+    reason = COPY.topbar.capitalBlockedFixed;
   } else if (blockedCode === 'FAMOUS_CITY_NOT_CAPITAL') {
     reason = COPY.topbar.capitalBlockedFamous;
   } else if (coolingUntil) {
@@ -154,8 +154,6 @@ function SetCapitalDialog({
     reason = COPY.topbar.capitalBlockedAttack;
   } else if (blockedCode === 'CAPITAL_SWAP_DURABILITY_LOW') {
     reason = COPY.topbar.capitalBlockedDurability;
-  } else if (blockedCode === 'BRANCH_LIMIT_EXCEEDED') {
-    reason = COPY.topbar.capitalBlockedLimit(newLimit, branchCount);
   }
 
   async function submit() {
@@ -179,7 +177,6 @@ function SetCapitalDialog({
           <p className="text-[13px] text-dim">{COPY.topbar.capitalLine1(tName(target.name), tName(former.name))}</p>
           <p className="text-[13px] text-dim">{COPY.topbar.capitalLine2}</p>
           <p className="text-[13px] text-dim">{COPY.topbar.capitalLine3(COPY.topbar.capitalTime(nextAt))}</p>
-          <p className="text-[13px] text-dim">{COPY.topbar.capitalLine4(oldLimit, newLimit, branchCount)}</p>
         </>
       ) : null}
       {reason ? (

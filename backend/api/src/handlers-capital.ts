@@ -8,13 +8,16 @@ import pg from 'pg';
 import { EventType, Op, type ErrorCode, type InitiatorRole } from '../../common/src/protocol';
 import { insertEvent } from '../../common/src/events';
 import { loadBuildingLevels } from '../../common/src/production';
-import { branchCityLimit } from '../../common/src/branch-city';
+import { BRANCH_LIMIT_UNLIMITED } from '../../common/src/branch-city';
+import { loadFixedCityByCityId } from '../../common/src/fixed-city-db';
 import { DURABILITY_MAX, settleDurability } from '../../common/src/protection';
 import { repairPercent } from '../../common/src/tech';
 import { loadTechLevels } from '../../common/src/tech-db';
 import { capitalCooldownFrom, capitalSwapDenial } from '../../common/src/capital-swap';
 import { loadIncomingAttack } from '../../common/src/capital-swap-db';
 import { cancelMainOnlyBuildsForSwap, clearTavernCandidates, swapMainOnlyBuildings } from '../../common/src/main-only-db';
+import { loadAccountFixedCities } from '../../common/src/city-economy';
+import { settleExpansionBeforeOwnershipChange } from '../../common/src/city-economy-settle';
 import { currentCityId } from './city-scope';
 import { respondError, respondOk } from './frames';
 import type { HandlerContext } from './handlers';
@@ -99,6 +102,13 @@ async function setCapitalTx(client: pg.PoolClient, accountId: string, targetId: 
     return { ok: false, code: 'INVALID_PARAMS' };
   }
 
+  // AISLG-317：对调身份会改变「哪座城算主城」，固定分城的扩张折扣基数随之变化。
+  // 全部城池行已按 id 升序锁好，这里先把固定分城结算到此刻（旧折扣覆盖旧区间），
+  // 否则新主城及剩余固定分城会追溯增产。
+  if ((await loadAccountFixedCities(client, accountId)).some((city) => city.id === targetId)) {
+    await settleExpansionBeforeOwnershipChange(client, [accountId]);
+  }
+
   const targetRes = await client.query(
     `SELECT famous_name, durability, durability_settled_at, truce_until, now() AS db_now
      FROM cities WHERE id = $1`,
@@ -116,9 +126,11 @@ async function setCapitalTx(client: pg.PoolClient, accountId: string, targetId: 
   const cooldownUntil = (cooldownRes.rows[0] as { until: Date } | undefined)?.until ?? null;
   const underAttack = await loadIncomingAttack(client, accountId);
   const levels = await loadBuildingLevels(client, targetId);
+  const fixed = (await loadFixedCityByCityId(client, targetId)) !== null;
   const techs = await loadTechLevels(client, accountId);
 
   const denial = capitalSwapDenial({
+    fixed,
     famous: target.famous_name !== null,
     cooldownUntil,
     underAttack,
@@ -158,6 +170,6 @@ async function setCapitalTx(client: pg.PoolClient, accountId: string, targetId: 
     capitalId: targetId,
     formerCapitalId: mainId,
     cooldownUntil: nextCooldown,
-    branchLimit: branchCityLimit(levels.government),
+    branchLimit: BRANCH_LIMIT_UNLIMITED,
   };
 }

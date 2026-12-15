@@ -149,6 +149,8 @@ export function renameErrorText(code: ErrorCode | undefined, message: string | u
   switch (code) {
     case 'INVALID_PARAMS':
       return COPY.errors.rename.invalidParams;
+    case 'FIXED_CITY_RENAME':
+      return COPY.errors.rename.fixedCity;
     default:
       return message ?? COPY.errors.rename.fallback;
   }
@@ -298,7 +300,7 @@ export function marchErrorText(
   message: string | undefined,
   data?: Record<string, unknown>,
 ): string {
-  const { COPY, CITY_COPY, DEFENSE_COPY, HERO_COPY, EXTRA_STATE } = getCopy();
+  const { COPY, CITY_COPY, DEFENSE_COPY, HERO_COPY, EXTRA_STATE, EXTRA_MAP } = getCopy();
   switch (code) {
     case 'MOVE_CITY_ATTACK_LOCK':
       return moveCityErrorText(code, message, data);
@@ -351,8 +353,9 @@ export function marchErrorText(
       return message ?? CITY_COPY.errors.outerNotCleared;
     case 'GOVERNMENT_TOO_LOW':
       return message ?? CITY_COPY.errors.governmentTooLow;
-    case 'BRANCH_LIMIT':
-      return message ?? CITY_COPY.errors.branchLimit;
+    // AISLG-316：普通随机 NPC 城只能掠夺；固定城才可占领
+    case 'NPC_CITY_NOT_OCCUPIABLE':
+      return message ?? EXTRA_MAP.fixedCity.plunderOnly;
     // v111（AISLG-259）名城任期轮换：已占名城 / 到期封禁（封禁附 bannedUntil 与剩余秒数）
     case 'FAMOUS_LIMIT':
       return message ?? CITY_COPY.famous.unbannedRow;

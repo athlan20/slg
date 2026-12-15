@@ -5,6 +5,7 @@
 
 import pg from 'pg';
 import { ensureFamousCities } from './famous-city-db';
+import { ensureFixedCities } from './fixed-cities-db';
 import { ensureFactions } from './faction-db';
 import { getFactionEnabled } from './faction-config';
 import { saveFactionStartedAt } from './faction-start';
@@ -71,6 +72,21 @@ export async function ensureWorld(pool: pg.Pool): Promise<void> {
           await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
         }
       }
+    }
+    // 固定城池（v143，AISLG-316）：50 座。新图在 generateWorldTiles 里已预留地块，这里写本季的登记行；
+    // 本次上线时存量地图没有固定城，在这里补刷——与玩家城 / 名城 / 势力 / 遗迹冲突的跳过本季（不挪、不覆盖、不另找坐标）。
+    // 必须在下面城池落位（claimCityTile）与名城挑选之前：玩家的主城 / 分城不会再落到这些格子上。
+    const fixed = await ensureFixedCities(client);
+    if (fixed.placed + fixed.adopted + fixed.healed > 0) {
+      console.log(
+        `ensureWorld: fixed cities placed ${fixed.placed}, adopted ${fixed.adopted}, healed ${fixed.healed}, kept ${fixed.kept}`,
+      );
+    }
+    if (fixed.skipped.length > 0) {
+      console.warn(
+        `ensureWorld: ${fixed.skipped.length} fixed cities skipped this season: ` +
+          fixed.skipped.map((skip) => `${skip.id} ${skip.name} (${skip.reason})`).join(', '),
+      );
     }
     // 名城升格（v24 AISLG-56）：8 座，幂等；世界重建后登记已清空，会重新挑选
     const famousCreated = await ensureFamousCities(client);
@@ -162,6 +178,9 @@ async function wipeWorldForRebuild(client: pg.PoolClient): Promise<void> {
   await client.query(`DELETE FROM tile_army`);
   await client.query(`DELETE FROM world_tiles`);
   await client.query(`DELETE FROM famous_cities`);
+  // 固定城登记跟世界坐标走：世界重建后由 ensureFixedCities 按静态配置重新落位（v143，AISLG-316）
+  await client.query(`DELETE FROM fixed_cities`);
+  await client.query(`DELETE FROM fixed_city_skips`);
   await client.query(`UPDATE cities SET x = NULL, y = NULL`);
 }
 

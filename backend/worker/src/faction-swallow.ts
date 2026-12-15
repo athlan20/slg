@@ -27,6 +27,8 @@ import { cancelSiegesForCity } from '../../common/src/faction-siege-db';
 import { moveNpcLevelOf } from '../../common/src/move-city';
 import { insertServerBroadcast } from '../../common/src/server-broadcast';
 import { factionBannerOf } from '../../common/src/faction';
+import { isFixedCityTile } from '../../common/src/city-economy';
+import { settleExpansionBeforeOwnershipChange } from '../../common/src/city-economy-settle';
 import type { NpcCitySnapshot } from '../../common/src/world';
 import type { FactionKey } from '../../common/src/protocol-faction';
 
@@ -90,6 +92,11 @@ export async function swallowFactionCity(
     [accountId, args.cityId],
   );
   const mainCityId = (mainRes.rows[0] as { id: string } | undefined)?.id ?? null;
+  // AISLG-317：被吞的若是本季固定城，原主人剩下的固定分城会少打一层非粮 / 人口折扣；
+  // 先按旧折扣把它们结算到此刻，避免新折扣追溯作用到旧区间（追溯增产）。
+  if (await isFixedCityTile(client, city.x, city.y)) {
+    await settleExpansionBeforeOwnershipChange(client, [ownerAccountId]);
+  }
   const naming = await loadCityNaming(client, args.cityId);
 
   // 建筑与等级留在城里：建筑等级写进 NPC 快照，地块等级回到这座分城的来源等级（占城门槛用）

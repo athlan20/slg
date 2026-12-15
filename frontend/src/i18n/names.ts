@@ -53,6 +53,61 @@ const CITY_NAME_EN: Record<string, string> = {
   邺城: 'Ye',
 };
 
+/** 固定城池名（AISLG-316，GET_STATE 的 fixedCities 下发同名中文）：按通行拼音转写，
+ *  与旧名城重合的 7 座与 CITY_NAME_EN 保持一致；同一座城反复易主 / 换季都不变。 */
+const FIXED_CITY_NAME_EN: Record<string, string> = {
+  襄平: 'Xiangping',
+  蓟城: 'Jicheng',
+  南皮: 'Nanpi',
+  邺城: 'Ye',
+  晋阳: 'Jinyang',
+  平原: 'Pingyuan',
+  临淄: 'Linzi',
+  剧县: 'Juxian',
+  濮阳: 'Puyang',
+  下邳: 'Xiapi',
+  洛阳: 'Luoyang',
+  许昌: 'Xuchang',
+  陈留: 'Chenliu',
+  谯城: 'Qiaocheng',
+  小沛: 'Xiaopei',
+  彭城: 'Pengcheng',
+  平舆: 'Pingyu',
+  宛城: 'Wancheng',
+  新野: 'Xinye',
+  弘农: 'Hongnong',
+  长安: "Chang'an",
+  临泾: 'Linjing',
+  冀城: 'Jixian',
+  姑臧: 'Guzang',
+  南郑: 'Nanzheng',
+  上庸: 'Shangyong',
+  梓潼: 'Zitong',
+  成都: 'Chengdu',
+  江州: 'Jiangzhou',
+  味县: 'Weixian',
+  永安: "Yong'an",
+  夷陵: 'Yiling',
+  襄阳: 'Xiangyang',
+  江陵: 'Jiangling',
+  夏口: 'Xiakou',
+  临沅: 'Linyuan',
+  临湘: 'Linxiang',
+  泉陵: 'Quanling',
+  广信: 'Guangxin',
+  番禺: 'Panyu',
+  寿春: 'Shouchun',
+  合肥: 'Hefei',
+  广陵: 'Guangling',
+  建业: 'Jianye',
+  京口: 'Jingkou',
+  吴县: 'Wuxian',
+  山阴: 'Shanyin',
+  柴桑: 'Chaisang',
+  南昌: 'Nanchang',
+  武昌: 'Wuchang',
+};
+
 /** 移动目标 label（MOVING_KIND_INFO.label） */
 const MOVING_LABEL_EN: Record<string, string> = {
   运粮商队: 'Grain Caravan',
@@ -203,6 +258,7 @@ export function tName(text: string): string {
   return (
     HERO_NAME_EN[text] ??
     CITY_NAME_EN[text] ??
+    FIXED_CITY_NAME_EN[text] ??
     MOVING_LABEL_EN[text] ??
     YT_LABEL_EN[text] ??
     SERVER_LABEL_EN[text] ??

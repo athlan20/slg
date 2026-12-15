@@ -1,5 +1,6 @@
 // 按账号的高频查询限速（AISLG-295）：纯内存滑动窗口，单进程部署。
-// 同一账号的所有连接合并计数；Agent 与网页分开计。配额见 common/src/rate-limit-config.ts。
+// 同一账号的所有连接合并计数；Agent 与网页分开计。配额见 common/src/rate-limit-config.ts；
+// Agent 的配额按账号生效中的幕僚令张数动态计算（AISLG-318），由调用方在 check 的 quota 参数传入。
 
 import { Op } from '../../common/src/protocol';
 import {
@@ -80,8 +81,15 @@ export class RateLimiter {
 
   constructor(private readonly now: () => number = Date.now) {}
 
-  /** 判断并（放行时）计数一次请求。被拒的请求不计入窗口 */
-  check(accountId: string, role: RateLimitRole, op: number, pointCount = 1, detail = false): RateLimitDecision {
+  /** 判断并（放行时）计数一次请求。被拒的请求不计入窗口。quota 缺省取该角色的基础配额 */
+  check(
+    accountId: string,
+    role: RateLimitRole,
+    op: number,
+    pointCount = 1,
+    detail = false,
+    quota: RateLimitQuota = RATE_LIMIT_QUOTAS[role],
+  ): RateLimitDecision {
     const now = this.now();
     const cutoff = now - RATE_LIMIT_WINDOW_MS;
     const key = `${accountId}:${role}`;
@@ -91,7 +99,6 @@ export class RateLimiter {
       this.buckets.set(key, bucket);
     }
     bucket.lastSeen = now;
-    const quota = RATE_LIMIT_QUOTAS[role];
     prune(bucket.total, cutoff);
     // 摘要共用地图队列、整批只占一份（v139，1～32 点同价，玩家与 Agent 相同）；
     // 详情共用单格队列、按去重坐标数逐格扣。无效批次与普通无效请求一样计一份。
@@ -110,13 +117,15 @@ export class RateLimiter {
     // 当前余额可能非零但不足整批。需要等到缺少的最后一份过期才能重试。
     const deficit = opList && opLimit !== undefined ? opList.length + cost - opLimit : 0;
     const opExceeded = deficit > 0;
-    const totalExceeded = bucket.total.length >= quota.total;
+    // 总量每批只占一份；队列里已多于当前上限（幕僚令到期降额）时要等多出来的那些过期
+    const totalDeficit = bucket.total.length + 1 - quota.total;
+    const totalExceeded = totalDeficit > 0;
     let retry = 0;
     if (opExceeded && opList !== undefined) {
-      retry = Math.max(retry, opList[deficit - 1] + RATE_LIMIT_WINDOW_MS - now);
+      retry = Math.max(retry, opList[Math.min(deficit, opList.length) - 1] + RATE_LIMIT_WINDOW_MS - now);
     }
     if (totalExceeded) {
-      retry = Math.max(retry, bucket.total[0] + RATE_LIMIT_WINDOW_MS - now);
+      retry = Math.max(retry, bucket.total[Math.min(totalDeficit, bucket.total.length) - 1] + RATE_LIMIT_WINDOW_MS - now);
     }
     if (retry > 0) {
       const limitedBy = opExceeded && totalExceeded ? 'both' : opExceeded ? 'op' : 'total';
