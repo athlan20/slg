@@ -37,7 +37,9 @@ import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
 import { loadFogTileDetail, loadFogWindow, withFogRequest } from './fog-view';
 import { loadVisibleMarches } from './fog-enemy-marches';
-import { deployCountOf, loadCityState, lockCitySnapshot, marchView, type MarchRow } from './views';
+import { loadCityState, marchView, type MarchRow } from './views';
+import { lockCityForMarch } from './march-city-lock';
+import { readPoolOf } from './pool-config';
 import { canDeployMore, stationPercent } from '../../common/src/building-effects';
 import { famousMarchPercent } from '../../common/src/famous-effects';
 import { checkHeroMarchable } from './handlers-hero';
@@ -54,12 +56,6 @@ import { getFogEnabled } from '../../common/src/fog-config';
 import { moveAttackAllowed } from './move-city-march';
 import { cityDispatchBlockedSeconds } from './stratagem-target';
 import { loadMoveAttackLock } from '../../common/src/move-city-db';
-
-/** 事务内取数据库 now（十面埋伏等判定的统一时钟） */
-async function dbNowOf(client: pg.PoolClient): Promise<Date> {
-  const res = await client.query(`SELECT now() AS now`);
-  return res.rows[0].now as Date;
-}
 
 /**
  * 窗口式地图查询的窗口解析（GET_WORLD_MAP / GET_VISIBLE_MARCHES 共用）：
@@ -96,9 +92,10 @@ export async function handleGetWorldMap(
   seq: number | undefined,
   data: Record<string, unknown> | undefined,
 ): Promise<void> {
-  const window = await resolveMapWindow(ctx.pool, conn.accountId as string, data);
+  const pool = readPoolOf(ctx);
+  const window = await resolveMapWindow(pool, conn.accountId as string, data);
   // v92（AISLG-224）：战争迷雾裁剪（开关关闭时原样返回，fog = visible）
-  const tiles = await loadFogWindow(ctx.pool, conn.accountId as string, window.x, window.y, window.w, window.h);
+  const tiles = await loadFogWindow(pool, conn.accountId as string, window.x, window.y, window.w, window.h);
   respondOk(ctx.registry, conn, op, seq, {
     size: WORLD_SIZE,
     x: window.x,
@@ -128,8 +125,9 @@ export async function handleGetVisibleMarches(
     respondOk(ctx.registry, conn, op, seq, { serverTime: new Date().toISOString(), marches: [] });
     return;
   }
-  const window = await resolveMapWindow(ctx.pool, accountId, data);
-  const payload = await withFogRequest(ctx.pool, accountId, async (req) => {
+  const pool = readPoolOf(ctx);
+  const window = await resolveMapWindow(pool, accountId, data);
+  const payload = await withFogRequest(pool, accountId, async (req) => {
     const marches = await loadVisibleMarches(req.client, {
       accountId,
       sources: req.sources,
@@ -156,7 +154,7 @@ export async function handleGetTile(
     return;
   }
   // v92（AISLG-224）：未探索的格返回 TILE_UNEXPLORED（不泄露任何地块信息）
-  const result = await loadFogTileDetail(ctx.pool, conn.accountId as string, x as number, y as number);
+  const result = await loadFogTileDetail(readPoolOf(ctx), conn.accountId as string, x as number, y as number);
   if (result.kind === 'missing') {
     respondError(ctx.registry, conn, op, seq, 'INVALID_PARAMS');
     return;
@@ -188,7 +186,7 @@ export async function handleMarch(
   try {
     await client.query('BEGIN');
     // 锁序：cities → world_tiles（与 Worker 一致，避免死锁环）
-    const snap = await lockCitySnapshot(client, accountId);
+    const snap = await lockCityForMarch(client, accountId);
     if (!snap) {
       await client.query('ROLLBACK');
       respondError(ctx.registry, conn, op, seq, 'INTERNAL');
@@ -200,8 +198,9 @@ export async function handleMarch(
       respondError(ctx.registry, conn, op, seq, 'INTERNAL');
       return;
     }
+    const dbNow = snap.dbNow;
     // v86（AISLG-211）：中了十面埋伏的城不能派出任何部队（出征 / 调兵 / 运输 / 侦察 / 协防；召回不受影响）
-    const ambushLeft = await cityDispatchBlockedSeconds(client, snap.cityId, await dbNowOf(client));
+    const ambushLeft = await cityDispatchBlockedSeconds(client, snap.cityId, dbNow);
     if (ambushLeft !== null) {
       await client.query('ROLLBACK');
       respondError(ctx.registry, conn, op, seq, 'CITY_AMBUSHED', { retryAfterSeconds: ambushLeft });
@@ -209,7 +208,7 @@ export async function handleMarch(
     }
     // v30（AISLG-80）：本城在外部队数已达校场等级 → 拒绝新的出征（已在外的不受影响）
     // v117（AISLG-269）：上限 = max(1, min(校场等级, 官府等级))，v130（AISLG-297）：扩大 5 倍（保底 5 支）
-    if (!canDeployMore(deployCountOf(snap), snap.levels.parade_ground, snap.levels.government)) {
+    if (!canDeployMore(snap.deployCount, snap.levels.parade_ground, snap.levels.government)) {
       await client.query('ROLLBACK');
       const cityState = await loadCityState(ctx.pool, accountId);
       respondError(ctx.registry, conn, op, seq, 'DEPLOY_LIMIT', cityState ? { city: cityState } : undefined);
@@ -218,8 +217,6 @@ export async function handleMarch(
     // 截击的坐标只用于校验移动路线，不读取该格的归属。
     const tileRes = targetId ? null : await client.query(`SELECT * FROM world_tiles WHERE x = $1 AND y = $2 FOR UPDATE`, [x, y]);
     const tile = (tileRes?.rows[0] ?? null) as TileRow | null;
-    const nowRes = await client.query(`SELECT now() AS now`);
-    const dbNow = nowRes.rows[0].now as Date;
     const moveLock = await loadMoveAttackLock(client, snap.cityId, dbNow);
     const fogEligible = !targetId && blindEligibleTask(task) && inWorld(x, y);
     if (getFogEnabled()) {

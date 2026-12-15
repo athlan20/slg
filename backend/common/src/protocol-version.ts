@@ -1232,6 +1232,7 @@
  *   三、使用成功立即按新额度判定，到期当刻自动回到基础值；额度变化（含重连）不清空滑动窗口已有的记录。
  *   降额后历史用量高于新上限时照常拒绝，data.retryAfterMs 等到队列降到新上限以下所需的那一笔过期；
  *   rateLimit 的 limit 为当前（含加成）上限，剩余额度不足为 0。
- * v145（AISLG-321）：侦察行军到达时的 PUSH_MARCH_STATE（reason=march_arrived、purpose=scout）直接附带完整侦察快照 intel。
+ * v145（AISLG-320）：冲车破墙改按攻方存活总人口占比计算（每占 1% 降墙 8%、上限 80%，每回合按存活人口重算），冲车征募基准时长由 60 秒缩短为 35 秒。
+ * v146（AISLG-321）：侦察行军到达时的 PUSH_MARCH_STATE（reason=march_arrived、purpose=scout）直接附带完整侦察快照 intel。
  */
-export const PROTOCOL_VERSION = 145;
+export const PROTOCOL_VERSION = 146;

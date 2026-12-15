@@ -460,7 +460,7 @@ export const PUSH_MARCH_STATE: PushOpDoc = {
   dataFields: [
     { name: 'reason', type: "'march_started' | 'march_arrived' | 'march_returned' | 'march_time_changed'", desc: '触发本次推送的状态变化。' },
     { name: 'march', type: 'object', desc: '行军视图，字段与 MARCH 响应相同；arrived/returned 时 resolvedAt 非空。' },
-    { name: 'intel', type: 'object', desc: '可选（v145，AISLG-321）：仅侦察行军到达（reason=march_arrived 且 march.purpose=scout）时直接附带完整侦察快照，形态与 march_completed（outcome=scouted）事件的 detail.intel 一致。' },
+    { name: 'intel', type: 'object', desc: '可选（v146，AISLG-321）：仅侦察行军到达（reason=march_arrived 且 march.purpose=scout）时直接附带完整侦察快照，形态与 march_completed（outcome=scouted）事件的 detail.intel 一致。' },
   ],
   examples: [
     { op: Op.PUSH_MARCH_STATE, push: true, data: { reason: 'march_started', march: MARCH_VIEW } },
