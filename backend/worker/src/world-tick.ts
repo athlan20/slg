@@ -58,7 +58,7 @@ import { degradeDefenses, loadCityDefenses } from '../../common/src/city-defense
 import { famousWallExtraPercent } from '../../common/src/famous-effects';
 import { loadBuildingLevels } from '../../common/src/production';
 import { applyScoutDeception, withDeceptionMark } from './scout-deception';
-import { settleConquestTargets, settlePvpTarget, settleTransportTarget } from './world-tick-targets';
+import { settleAttackExpansionTargets, settleConquestTargets, settlePvpTarget, settleTransportTarget } from './world-tick-targets';
 import { settleReturn } from './return-settle';
 import { isMoveLockOwnTile, isMoveLockPveTarget } from '../../common/src/move-city-db';
 import { claimRelicOnArrival } from './fog-relic-claim';
@@ -124,6 +124,9 @@ export async function processDueMarches(pool: pg.Pool): Promise<number> {
         await settlePvpTarget(client, march);
       }
       if (march.purpose === 'occupy' && !march.move_locked_pve && !march.fog_denied) {
+        // AISLG-317：目标地块是本季固定城时，占下它会加深攻方的非粮 / 人口折扣——
+        // 在地块加锁前先把攻方名下其余固定分城结算到到达时刻（锁序 cities → world_tiles）
+        await settleAttackExpansionTargets(client, march);
         // v40（AISLG-124）：占领目标是他人分城时，目标城与守方主城先于地块加锁并结算
         // （换主要把野地驻军 / 在外部队收回守方主城；锁序 出发城 → 目标城 → 守方主城 → 地块）
         await settleConquestTargets(client, march);

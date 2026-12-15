@@ -148,6 +148,7 @@ export async function handleRestoreTroops(
         snap.productionBonusPercent + snap.luoyangBonusPercent,
         snap.techs,
         snap.guardProductionPercent,
+        snap.expansion.multiplier,
       );
       const armyUsePerHour = await loadArmyFoodUsePerHour(client, snap.cityId, snap.techs);
       const projection = projectStarvation(snap.resources.food, rates.food - armyUsePerHour, Date.now());
@@ -191,6 +192,7 @@ export async function handleRestoreTroops(
       snap.productionBonusPercent + snap.luoyangBonusPercent,
       snap.techs,
       snap.guardProductionPercent,
+      snap.expansion.multiplier,
     );
     const afterFood = afterResources.food;
     if (projectStarvation(afterFood, rates.food - armyUsePerHour, Date.now()).starveAtMs === null) {

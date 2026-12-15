@@ -22,6 +22,8 @@ import { respondError, respondOk } from './frames';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
 import { lockCitySnapshot } from './views';
+import { isFixedCityTile } from '../../common/src/city-economy';
+import { settleExpansionBeforeOwnershipChange } from '../../common/src/city-economy-settle';
 import { returnAssistsForCity } from '../../common/src/city-assist-db';
 import { destroyFacilitiesOfCity } from '../../common/src/facility-db';
 import { cancelSiegesForCity } from '../../common/src/faction-siege-db';
@@ -102,6 +104,12 @@ async function discardCityTx(client: pg.PoolClient, accountId: string, cityId: s
   );
   if ((mainRes.rows[0] as { id: string } | undefined)?.id === cityId) {
     return { ok: false, code: 'DISCARD_MAIN_CITY' };
+  }
+
+  // AISLG-317：放弃本季固定城会减轻账号的非粮 / 人口折扣。在地块加锁前先把其余固定分城
+  // 结算到此刻（旧折扣覆盖旧区间），否则新折扣会追溯作用到放弃前的旧区间。
+  if (await isFixedCityTile(client, snap.x, snap.y)) {
+    await settleExpansionBeforeOwnershipChange(client, [accountId]);
   }
 
   const tileRes = await client.query(
