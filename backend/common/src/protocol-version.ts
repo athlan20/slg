@@ -1215,5 +1215,12 @@
  * v140（AISLG-310）：GET_TILES 详情模式新增逐点 visibility，区分实时、已探索与不可见，说明快照、侦察时间与驻军来源。
  * v141（AISLG-314）：指定坐标迁城期间允许普通 PvE，出发与到达复核。MOVE_CITY_ATTACK_LOCK 附截止时刻。
  * v142（AISLG-315）：指定坐标迁城期间可攻打和侦察存续的五方势力老巢，可截击 NPC 运粮商队和流寇。
+ * v143（AISLG-316 固定城）：全服 50 座固定城（固定编号 / 历史城名 / 坐标 / 分级）上线；GET_STATE 新增
+ *   fixedCities（{ id, name, tier, x, y, ownerId, ownerName, mine }，无主 ownerId / ownerName 为 null），
+ *   branch.limit 恒为 -1（无限）；取消官府等级决定的分城数量上限，BRANCH_LIMIT / BRANCH_LIMIT_EXCEEDED
+ *   停用。普通随机 NPC 城不能再转分城（新错误码 NPC_CITY_NOT_OCCUPIABLE，仍可掠夺）；固定城可占领，
+ *   且不走旧名城限制（每账号 1 座 / 任期 / 封禁 / 爵位门槛），旧名城不再开放新增占领，已有名城保留原任期。固定城不能设为主城
+ *   （FIXED_CITY_NOT_CAPITAL）、不能改名（FIXED_CITY_RENAME）、不能迁移（MOVE_CITY_FIXED）；放弃、
+ *   账号重置或 NPC 收回后原地恢复 NPC 城，编号 / 名字 / 坐标不变。归属按当前城主实时统计，反复易主不累计。
  */
-export const PROTOCOL_VERSION = 142;
+export const PROTOCOL_VERSION = 143;

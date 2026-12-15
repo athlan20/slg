@@ -66,7 +66,7 @@ export const REQUEST_GET_LUOYANG: RequestOpDoc = {
       responses: [{ op: Op.GET_LUOYANG, seq: 70, ok: true, data: STATUS }],
     },
   ],
-  agentNote: '窗口外不要对洛阳发起掠夺 / 占领 / 侦察（LUOYANG_CLOSED）。窗口内洛阳无被动免战、城防不回涨；攻方要有空分城名额。洛阳之主盟员可享受 +5% 产量，盟主每 7 天可发政令。',
+  agentNote: '窗口外不要对洛阳发起掠夺 / 占领 / 侦察（LUOYANG_CLOSED）。窗口内洛阳无被动免战、城防不回涨；v143（AISLG-316）起攻方不再受分城数量上限限制。洛阳之主盟员可享受 +5% 产量，盟主每 7 天可发政令。',
 };
 
 export const REQUEST_PUBLISH_DECREE: RequestOpDoc = {

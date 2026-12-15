@@ -4,12 +4,13 @@
 
 import { useState } from 'react';
 import { formatClock, formatDurationText } from '../../api/format';
-import { TROOP_KINDS, type BranchInfoView, type CityView, type TileDetailView } from '../../api/protocol';
+import { TROOP_KINDS, type BranchInfoView, type CityView, type FixedCityView, type TileDetailView } from '../../api/protocol';
 import { getCopy, useCopy } from '../../i18n/bundle';
 import { tName } from '../../i18n/names';
 import { useScoutReportModal } from '../../state/scoutReportModal';
 import type { WorldSession } from '../../state/worldSession';
 import { FamousCityNote } from '../FamousCityNote';
+import { FixedCityNote } from './FixedCityNote';
 import { WorldSiteNote } from './WorldSiteNote';
 import { TargetCloseButton } from './TargetCloseButton';
 import { relativeAgo } from '../ScoutReportModal';
@@ -26,8 +27,14 @@ interface TargetHeaderProps {
   y: number;
   detail: TileDetailView | null;
   origin: { x: number; y: number } | null;
-  /** 账号分城名额；占领 NPC 城 / 他人分城时在摘要里显示 */
+  /** 账号分城名额；旧名城上限（famousCount / famousLimit）在摘要里显示 */
   branch: BranchInfoView | null;
+  /** 本格若是固定城池（AISLG-316）：城名 / 等级 / 城主以它为准 */
+  fixed: FixedCityView | null;
+  /** 是否由本账号持有该固定城（mine 缺省时由调用方按 ownerId 判定） */
+  fixedOwn: boolean;
+  /** 本人持有数 / 本季固定城总数（如 11/50）；未拉到列表时为 null */
+  fixedHolding: { mine: number; total: number } | null;
   now: number;
   /** 经过此格的移动目标种类（标题图标用）；无为 null */
   mover: 'caravan' | 'bandit' | null;
@@ -36,7 +43,7 @@ interface TargetHeaderProps {
   onClose: () => void;
 }
 
-function iconOf(detail: TileDetailView, mover: 'caravan' | 'bandit' | null, isOwnCity: boolean): string {
+function iconOf(detail: TileDetailView, mover: 'caravan' | 'bandit' | null, isOwnCity: boolean, fixed: FixedCityView | null): string {
   // 非组件辅助：体内取当前语言文案包（模块顶层严禁取）
   const { TERRAIN_LABEL, EXTRA_MAP } = getCopy();
   const glyphs = EXTRA_MAP.tileGlyphs;
@@ -50,12 +57,13 @@ function iconOf(detail: TileDetailView, mover: 'caravan' | 'bandit' | null, isOw
     return isOwnCity ? glyphs.city : glyphs.enemy;
   }
   if (detail.kind === 'npc_city') {
-    return detail.famous ? glyphs.famous : 'N';
+    // 固定城池（AISLG-316）：旗形图标，与随机 NPC 城的 N 区分开
+    return fixed ? '⚑' : detail.famous ? glyphs.famous : 'N';
   }
   return (TERRAIN_LABEL[detail.terrain] ?? glyphs.wild).slice(0, 1);
 }
 
-export function TargetHeader({ world, city, x, y, detail, origin, branch, now, mover, isOwnCity, onClose }: TargetHeaderProps) {
+export function TargetHeader({ world, city, x, y, detail, origin, branch, fixed, fixedOwn, fixedHolding, now, mover, isOwnCity, onClose }: TargetHeaderProps) {
   const copy = useCopy();
   const { COPY, CITY_COPY, RESOURCE_LABEL, TERRAIN_LABEL, TILE_KIND_LABEL, TARGET_COPY, TECH_COPY, HERO_COPY, ALLIANCE_COPY, TROOP_LABEL } = copy;
   const { openScoutReport } = useScoutReportModal();
@@ -81,7 +89,9 @@ export function TargetHeader({ world, city, x, y, detail, origin, branch, now, m
 
   /** 老巢地块（AISLG-241）：底层是一块野地，但不能按野地展示 */
   const lair = detail?.faction?.isLair ? detail.faction : null;
-  const name = !detail
+  const name = fixed
+    ? tName(fixed.name)
+    : !detail
     ? TARGET_COPY.detailTitle(x, y)
     : lair
       ? tileFactionText(detail)
@@ -125,7 +135,7 @@ export function TargetHeader({ world, city, x, y, detail, origin, branch, now, m
     <div role="选中详情-头部" className="flex shrink-0 flex-col gap-1.5">
       <div role="选中详情-标题" className="flex items-center gap-2.5">
         <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[5px] border border-line bg-panel-2 font-semibold">
-          {detail ? iconOf(detail, mover, isOwnCity) : '…'}
+          {detail ? iconOf(detail, mover, isOwnCity, fixed) : '…'}
         </span>
         <span className="min-w-0 flex-1 leading-tight">
           <b className="block truncate text-[14.5px]" title={name}>
@@ -147,6 +157,8 @@ export function TargetHeader({ world, city, x, y, detail, origin, branch, now, m
         </div>
       ) : null}
 
+      {/* 固定城池（AISLG-316）：等级 / 当前城主 / 本人持有数（如 11/50），直接从 GET_STATE 的列表取 */}
+      {fixed ? <FixedCityNote fixed={fixed} own={fixedOwn} holding={fixedHolding} /> : null}
       {detail === null ? (
         <p className="text-[12px] text-faint">{TARGET_COPY.loading}</p>
       ) : (
@@ -179,7 +191,7 @@ export function TargetHeader({ world, city, x, y, detail, origin, branch, now, m
                 {copy.EXTRA_MAP.hillVision.detail}
               </p>
             ) : null}
-            {detail.kind !== 'npc_city' && !lair ? (
+            {detail.kind !== 'npc_city' && !fixed && !lair ? (
               <p className="flex min-w-0 items-baseline gap-1 text-dim" title={detail.owner ? `${detail.owner.username} · ${tName(detail.owner.cityName)}` : undefined}>
                 <span className="min-w-0 truncate">{detail.owner ? COPY.worldMap.ownerRow(`${detail.owner.username} · ${tName(detail.owner.cityName)}`) : COPY.worldMap.ownerNone}</span>
                 {/* v119（AISLG-271）：占领者的展示称号（迷雾下看不到占领者时后端不给，这里自然不显示） */}
@@ -201,13 +213,8 @@ export function TargetHeader({ world, city, x, y, detail, origin, branch, now, m
                 {ALLIANCE_COPY.ally.tag}
               </p>
             ) : null}
-            {branch && !isOwnCity && (detail.kind === 'npc_city' || (detail.kind === 'city' && detail.durability != null)) ? (
-              <p role="世界地图详情区-分城名额" className="truncate text-dim" title={CITY_COPY.worldMap.branchQuotaRow(branch.count, branch.limit)}>
-                {CITY_COPY.worldMap.branchQuotaRow(branch.count, branch.limit)}
-              </p>
-            ) : null}
-            {/* 名城名额（v111，AISLG-259）：本账号已占 1 座时，与分城名额提示合并提示不能再占新的名城 */}
-            {famousFull && !isOwnCity && detail.kind !== 'wilderness' ? (
+            {/* 名城名额（v111，AISLG-259）：本账号已占 1 座时提示不能再占新的名城；固定城（AISLG-316）不走旧名城限制 */}
+            {famousFull && !isOwnCity && fixed === null && detail.kind !== 'wilderness' ? (
               <p role="世界地图详情区-名城名额" className="truncate text-warn" title={CITY_COPY.famous.unbannedRow}>
                 {CITY_COPY.famous.tenureLimitRow(branch?.famousCount ?? 1, branch?.famousLimit ?? 1)}
               </p>

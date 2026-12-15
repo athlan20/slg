@@ -22,7 +22,7 @@ interface CityMenuProps {
 export function CityMenu({ cityList, onChoose, onLocate, className, style }: CityMenuProps) {
   const copy = useCopy();
   const { CITY_COPY, NAV_COPY } = copy;
-  const { cities, activeCityId, branch } = cityList;
+  const { cities, activeCityId } = cityList;
   const jumpToMap = useMapJump();
   return (
     <div
@@ -71,11 +71,6 @@ export function CityMenu({ cityList, onChoose, onLocate, className, style }: Cit
           </div>
         );
       })}
-      {branch ? (
-        <p role="城池下拉-分城名额" title={CITY_COPY.switcher.branchLocked(branch.minGovernment)} className="border-t border-line-soft px-2.5 pt-1 text-[11px] text-faint">
-          {CITY_COPY.switcher.branchQuota(branch.count, branch.limit)}
-        </p>
-      ) : null}
     </div>
   );
 }

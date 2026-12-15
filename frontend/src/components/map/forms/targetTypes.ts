@@ -1,6 +1,6 @@
 // 地图页右侧「选中目标」面板里各表单共享的上下文（从 TargetPanel 传下来，避免逐个表单重复传一长串参数）。
 
-import type { BranchInfoView, CityView, PlunderDailyView, TileDetailView, TroopKind } from '../../../api/protocol';
+import type { BranchInfoView, CityView, FixedCityView, PlunderDailyView, TileDetailView, TroopKind } from '../../../api/protocol';
 import type { HeroPickState } from '../../../state/heroContext';
 import type { WorldSession } from '../../../state/worldSession';
 
@@ -15,8 +15,10 @@ export interface TargetCtx {
   detail: TileDetailView | null;
   /** 出发城坐标（AISLG-72）；未分配为 null（不给时长预估） */
   origin: { x: number; y: number } | null;
-  /** 账号分城名额（占领 NPC 城 / 他人分城都要占名额）；未获取为 null */
+  /** 账号分城名额（旧名城上限 / 官府门槛仍用；AISLG-316 起分城数量不再受它限制）；未获取为 null */
   branch: BranchInfoView | null;
+  /** 选中的格是本季固定城池时给出（AISLG-316）；普通 NPC / 野地为 null */
+  fixed: FixedCityView | null;
   /** 今日掠夺次数（野地与 NPC 城合计）与下一次的收益倍数（v118 / v122）；未获取为 null */
   plunderDaily: PlunderDailyView | null;
   hero: HeroPickState | null;
