@@ -164,7 +164,7 @@ describe('固定城扩张经济（需 TEST_DATABASE_URL）', { skip: dbUrl ? fal
     let fixed = await loadCityExpansion(pool, fixedId);
     assert.equal(fixed.isFixedBranch, true);
     assert.equal(fixed.totalWeight, 0.6, '前 3 等效城内不衰减');
-    assert.equal(fixed.multiplier, 1);
+    assert.equal(fixed.multiplier, 0.6);
 
     // 再补 5 座 S 档固定分城：等效城数 6 × 0.6 = 3.6
     for (let index = 0; index < 5; index += 1) {
@@ -174,7 +174,7 @@ describe('固定城扩张经济（需 TEST_DATABASE_URL）', { skip: dbUrl ? fal
     }
     fixed = await loadCityExpansion(pool, fixedId);
     assert.equal(fixed.totalWeight, 3.6);
-    assert.equal(fixed.multiplier, expansionDecayMultiplier(3.6));
+    assert.equal(fixed.multiplier, 0.6 * expansionDecayMultiplier(3.6));
     assert.equal((await loadCityExpansion(pool, mainId)).multiplier, 1, '主城不参与分城递减');
     assert.equal((await loadCityExpansion(pool, legacy)).multiplier, 1, '存量普通分城不参与递减');
     assert.equal((await loadAccountFixedCities(pool, accountId)).length, 6);
@@ -218,7 +218,7 @@ describe('固定城扩张经济（需 TEST_DATABASE_URL）', { skip: dbUrl ? fal
     for (const [tier, weight] of tiers) {
       await pool.query(`UPDATE fixed_cities SET tier = $2 WHERE x = (SELECT x FROM cities WHERE id = $1)`, [scenario.targetId, tier]);
       const summary = await productionSummary(scenario.targetId);
-      assert.equal(summary.multiplier, expansionDecayMultiplier(weight), `${tier} 档的乘数按等效城数走`);
+      assert.equal(summary.multiplier, ({A:0.4,S:0.6,SS:0.8}[tier] ?? 1) * expansionDecayMultiplier(weight), `${tier} 档的乘数按等效城数走`);
       foods.push(summary.food);
       woods.push(summary.wood);
     }
@@ -316,7 +316,7 @@ describe('固定城扩张经济（需 TEST_DATABASE_URL）', { skip: dbUrl ? fal
     const watched = ids[0];
     const before = await loadCityExpansion(pool, watched);
     assert.equal(before.totalWeight, 3, '5 座 S 档正好 3 等效城（不衰减）');
-    assert.equal(before.multiplier, 1);
+    assert.equal(before.multiplier, 0.6);
 
     const client = await pool.connect();
     try {
@@ -324,7 +324,7 @@ describe('固定城扩张经济（需 TEST_DATABASE_URL）', { skip: dbUrl ? fal
       const settled = await settleExpansionBeforeOwnershipChange(client, [accountId], t1);
       assert.deepEqual(settled.sort(), [...ids].sort(), '变更前把该账号全部固定分城结算到变更时刻');
       const hour1 = (await pool.query(`SELECT wood, food FROM cities WHERE id = $1`, [watched])).rows[0] as { wood: number; food: number };
-      const fullRates = productionPerHour(await levelsOf(watched), undefined, 0, {}, 0, 1);
+      const fullRates = productionPerHour(await levelsOf(watched), undefined, 0, {}, 0, 0.6);
       assert.equal(hour1.wood, fullRates.wood, '旧一小时按旧折扣（全额）入账，没有追溯扣减');
       assert.equal(hour1.food, fullRates.food);
 
@@ -336,7 +336,7 @@ describe('固定城扩张经济（需 TEST_DATABASE_URL）', { skip: dbUrl ? fal
       await pool.query(`UPDATE cities SET settled_at = $2 WHERE id = $1`, [sixth, t1]);
       const after = await loadCityExpansion(pool, watched);
       assert.equal(after.totalWeight, 3.6);
-      assert.equal(after.multiplier, expansionDecayMultiplier(3.6));
+      assert.equal(after.multiplier, 0.6 * expansionDecayMultiplier(3.6));
 
       const t2 = new Date(t1.getTime() + HOUR_MS);
       await settleExpansionBeforeOwnershipChange(client, [accountId], t2);
@@ -383,11 +383,11 @@ describe('固定城扩张经济（需 TEST_DATABASE_URL）', { skip: dbUrl ? fal
       await client.query(`DELETE FROM cities WHERE id = $1`, [ids[5]]);
       const after = await loadCityExpansion(client, watched);
       assert.equal(after.totalWeight, 3);
-      assert.equal(after.multiplier, 1, '失城后回到前 3 等效城，折扣解除');
+      assert.equal(after.multiplier, 0.6, '失城后回到前 3 等效城，折扣解除');
       const t2 = new Date(t1.getTime() + HOUR_MS);
       await settleExpansionBeforeOwnershipChange(client, [accountId], t2);
       const hour2 = (await client.query(`SELECT wood FROM cities WHERE id = $1`, [watched])).rows[0] as { wood: number };
-      const full = productionPerHour(await levelsOf(watched), undefined, 0, {}, 0, 1);
+      const full = productionPerHour(await levelsOf(watched), undefined, 0, {}, 0, 0.6);
       assert.equal(hour2.wood - hour1.wood, full.wood, '新一小时按新折扣（全额）入账');
       assert.ok(hour2.wood < 2 * full.wood, '旧折扣没有被追溯撤销（不追溯增产）');
     } finally {

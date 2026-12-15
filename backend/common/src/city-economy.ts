@@ -5,7 +5,7 @@
 // 农田、城内基础产粮、所属野地的持续产粮与驻军采粮都不受持城数量与固定城等级折扣影响，
 // 农耕科技 / 城守 / 野地储量等因素照常叠加。征兵速度、仓储上限、城防也不打折。
 //
-// 折扣口径（等效产能加权，2026-12 试算后定稿，https://.../AISLG-317）：
+// 折扣口径（等效产能加权，AISLG-317 本季试运行参数）：
 // - 每个档位对应一个基础非粮 / 人口系数：A 0.4、S 0.6、SS 0.8、SSS 1；
 // - 账号名下固定分城的系数合计为「等效城数」W（主城不计、非固定分城不计、存量普通分城不计）；
 // - W ≤ 3 不衰减；W > 3 时账号名下每座固定分城统一乘 1 / (1 + 0.1 × (W − 3))；
@@ -194,14 +194,15 @@ export async function loadCityExpansion(q: pg.Pool | pg.PoolClient, cityId: stri
   }
   const row = res.rows[0] as { account_id: string; x: number | null; y: number | null; main_city_id: string | null };
   const fixedCities = await loadAccountFixedCities(q, row.account_id);
-  const isFixedBranch = row.main_city_id !== cityId && fixedCities.some((city) => city.id === cityId);
+  const fixed = fixedCities.find((city) => city.id === cityId);
+  const isFixedBranch = row.main_city_id !== cityId && !!fixed;
   const totalWeight = expansionTotalWeight(fixedCities.map((city) => city.tier));
   return {
     accountId: row.account_id,
     mainCityId: row.main_city_id,
     isFixedBranch,
     totalWeight,
-    multiplier: isFixedBranch ? expansionDecayMultiplier(totalWeight) : 1,
+    multiplier: isFixedBranch ? (fixedCityTierWeight(fixed?.tier) || 1) * expansionDecayMultiplier(totalWeight) : 1,
   };
 }
 
