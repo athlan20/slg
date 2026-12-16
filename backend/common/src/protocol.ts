@@ -42,6 +42,8 @@ export const Op = {
   GET_TILE: 31,
   /** 同 GET_WORLD_MAP 视野的离散坐标批量查询（v137，AISLG-307） */
   GET_TILES: 160,
+  /** C→S 查询账号内多城经营状态（v149，AISLG-328；可选 cityIds 1..100，缺省返回全部城） */
+  GET_CITIES_STATE: 161,
   /** C→S 从主城出征（data.x/y 目标 + data.troops 按兵种数量；v16 新增可选 data.task plunder/occupy，缺省 plunder；目标为本账号分城时为调兵） */
   MARCH: 32,
   /** C→S 撤回占领野地的驻军（data.x + data.y；v12，撤回即放弃占领） */
@@ -1165,6 +1167,8 @@ export {
   isLeaderboardKind,
 } from './protocol-server';
 export type {
+  GetStateRequestData,
+  GetStateCityOnlyResponseData,
   BuildRequestData,
   UpgradeRequestData,
   BuildResponseData,
@@ -1541,6 +1545,13 @@ export type {
   MoveCityOldTile,
   CityMovedPushMeta,
 } from './protocol-move-city';
+// 多城经营状态批量查询（v149，AISLG-328）：GET_CITIES_STATE（op 161）
+export type {
+  GetCitiesStateRequestData,
+  CitiesStateAccountView,
+  CityOperatingStateView,
+  GetCitiesStateResponseData,
+} from './protocol-cities-state';
 // 五方势力（v99，AISLG-239）：势力标识、地块上的势力归属与 GET_FACTIONS 响应
 export { FACTION_KEYS, isFactionKey } from './protocol-faction';
 export type {

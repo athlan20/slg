@@ -1,0 +1,323 @@
+// GET_CITIES_STATE（op 161，v149，AISLG-328）的数据读取：一个事务内按确定性顺序锁城，
+// 其余全部关联数据用 city_id = ANY($1) 的集合查询取回（不逐城查询、不开多个事务）。
+// 归属校验在锁城查询中与 account_id 一起过滤；指定城任一缺失 / 不属于本账号即整批拒绝。
+
+import type pg from 'pg';
+import { TROOP_KINDS, type ArmyCounts, type BuildingKind, type TroopKind } from '../../common/src/protocol';
+import { emptyBuildingLevels, type BuildingLevels } from '../../common/src/production';
+import { effectiveBuildingLevel } from '../../common/src/rules';
+import { loadTechLevels } from '../../common/src/tech-db';
+import type { TechLevels } from '../../common/src/tech';
+import { expansionTotalWeight, loadAccountFixedCities } from '../../common/src/city-economy';
+import type { TerritoryRow } from '../../common/src/world';
+import type { CitiesStateSelection } from '../../common/src/batch-cities';
+import type { RecruitRow, BuildRow, MarchRow } from './views';
+
+export interface BatchCityRow {
+  id: string;
+  name: string;
+  level: number;
+  x: number | null;
+  y: number | null;
+  gold: number;
+  wood: number;
+  food: number;
+  stone: number;
+  iron: number;
+  settled_at: Date;
+  gold_rem: number;
+  food_rem: number;
+  wood_rem: number;
+  stone_rem: number;
+  iron_rem: number;
+  population: number;
+  population_rem: number;
+  truce_until: Date | null;
+  famous_name: string | null;
+  famous_expires_at: Date | null;
+  mutiny_next_at: Date | null;
+  durability: number | null;
+  durability_settled_at: Date | null;
+  created_at: Date;
+  guard_hero_id: string | null;
+  db_now: Date;
+}
+
+export interface BatchAccountRow {
+  newbie_until: Date | null;
+  self_truce_until: Date | null;
+  self_truce_used_at: Date | null;
+  nobility: number;
+  luoyang_holder: boolean;
+  main_city_id: string | null;
+}
+
+export interface BatchGuardRow {
+  city_id: string;
+  id: string;
+  name: string;
+  famous: boolean;
+  lead: number;
+  force: number;
+  wit: number;
+  level: number;
+}
+
+export interface RawCitiesData {
+  account: BatchAccountRow;
+  techs: TechLevels;
+  mainCityId: string;
+  fixedById: Map<string, string>;
+  expansionWeight: number;
+  rows: BatchCityRow[];
+  levelsByCity: Map<string, BuildingLevels>;
+  territoryByCity: Map<string, TerritoryRow[]>;
+  guardByCity: Map<string, BatchGuardRow>;
+  armyByCity: Map<string, ArmyCounts>;
+  tileArmyByCity: Map<string, Partial<Record<TroopKind, number>>>;
+  marchesByFrom: Map<string, MarchRow[]>;
+  assistsByCity: Map<string, Array<{ city_id: string; troops: Partial<Record<TroopKind, number>> | null }>>;
+  buildsByCity: Map<string, BuildRow[]>;
+  recruitsByCity: Map<string, RecruitRow[]>;
+  inBattle: Set<string>;
+  nowDate: Date;
+}
+
+export type RawCitiesLoadResult =
+  | { kind: 'ok'; data: RawCitiesData }
+  | { kind: 'invalid' }
+  | { kind: 'internal' };
+
+const CITY_COLUMNS = `id, name, level, x, y, gold, wood, food, stone, iron,
+  settled_at, gold_rem, food_rem, wood_rem, stone_rem, iron_rem,
+  population, population_rem, truce_until, famous_name, famous_expires_at, mutiny_next_at,
+  durability, durability_settled_at, created_at, guard_hero_id, now() AS db_now`;
+
+function fullArmy(): ArmyCounts {
+  const army = {} as ArmyCounts;
+  for (const kind of TROOP_KINDS) {
+    army[kind] = 0;
+  }
+  return army;
+}
+
+function groupByCity<T extends { city_id: string }>(rows: T[]): Map<string, T[]> {
+  const out = new Map<string, T[]>();
+  for (const row of rows) {
+    const bucket = out.get(row.city_id);
+    if (bucket) bucket.push(row);
+    else out.set(row.city_id, [row]);
+  }
+  return out;
+}
+
+function addTroops(target: Partial<Record<TroopKind, number>>, troops: Partial<Record<TroopKind, number>> | null | undefined): void {
+  for (const [troop, raw] of Object.entries(troops ?? {})) {
+    const count = Math.floor(Number(raw ?? 0));
+    if (count > 0) {
+      target[troop as TroopKind] = (target[troop as TroopKind] ?? 0) + count;
+    }
+  }
+}
+
+/**
+ * 在调用方事务内读取账号与所选城池的集合数据；调用方负责 BEGIN / COMMIT / ROLLBACK。
+ * 出错（含指定城含非本账号 / 不存在、账号无城池）时返回 invalid / internal，已由调用方回滚。
+ */
+export async function fetchRawCitiesData(
+  client: pg.PoolClient,
+  accountId: string,
+  selection: CitiesStateSelection,
+): Promise<RawCitiesLoadResult> {
+  const accountRes = await client.query(
+    `SELECT a.newbie_until, a.self_truce_until, a.self_truce_used_at, a.nobility,
+            COALESCE(al.luoyang_holder, false) AS luoyang_holder,
+            (SELECT c.id FROM cities c WHERE c.account_id = a.id ORDER BY c.created_at, c.id LIMIT 1) AS main_city_id
+     FROM accounts a
+     LEFT JOIN alliance_members am ON am.account_id = a.id
+     LEFT JOIN alliances al ON al.id = am.alliance_id
+     WHERE a.id = $1`,
+    [accountId],
+  );
+  if (!accountRes.rowCount) {
+    return { kind: 'internal' };
+  }
+  const account = accountRes.rows[0] as BatchAccountRow;
+  if (!account.main_city_id) {
+    return { kind: 'internal' };
+  }
+
+  // 锁序：只锁本次查询的城（全城 / 指定城），按 id 升序一次锁住，避免与其他批量操作交叉死锁。
+  const cityRes = selection.kind === 'all'
+    ? await client.query(`SELECT ${CITY_COLUMNS} FROM cities WHERE account_id = $1 ORDER BY id FOR UPDATE`, [accountId])
+    : await client.query(
+      `SELECT ${CITY_COLUMNS} FROM cities WHERE account_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR UPDATE`,
+      [accountId, selection.ids],
+    );
+  const rows = cityRes.rows as BatchCityRow[];
+  if (selection.kind === 'ids' && rows.length !== selection.ids.length) {
+    return { kind: 'invalid' };
+  }
+  if (rows.length === 0) {
+    return { kind: 'internal' };
+  }
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const orderedRows = selection.kind === 'all'
+    ? [...rows].sort((a, b) => a.created_at.getTime() - b.created_at.getTime() || a.id.localeCompare(b.id))
+    : selection.ids.map((id) => byId.get(id) as BatchCityRow);
+  const ids = orderedRows.map((row) => row.id);
+  const techs = await loadTechLevels(client, accountId);
+  const fixed = await loadAccountFixedCities(client, accountId);
+  const fixedById = new Map(fixed.map((row) => [row.id, row.tier]));
+  const expansionWeight = expansionTotalWeight(fixed.map((row) => row.tier));
+
+  // 同一个事务连接上顺序执行集合查询（不并发共用 client，避免 pg 驱动并发查询告警）
+  const buildingRes = await client.query(
+    `SELECT city_id, kind, level FROM city_buildings WHERE city_id = ANY($1::uuid[])`,
+    [ids],
+  );
+  const territoryRes = await client.query(
+    `SELECT wt.owner_city_id AS city_id, wt.x, wt.y, wt.terrain, wt.level, wt.reserve, wt.reserve_at,
+            COALESCE(ta.total, 0)::int AS garrison
+     FROM world_tiles wt
+     LEFT JOIN (
+       SELECT ta0.x, ta0.y, sum(ta0.count) AS total
+       FROM tile_army ta0 JOIN world_tiles wt0 ON wt0.x = ta0.x AND wt0.y = ta0.y
+       WHERE wt0.owner_city_id = ANY($1::uuid[])
+       GROUP BY ta0.x, ta0.y
+     ) ta ON ta.x = wt.x AND ta.y = wt.y
+     WHERE wt.owner_city_id = ANY($1::uuid[]) AND wt.kind = 'wilderness'
+     ORDER BY wt.owner_city_id, wt.y, wt.x`,
+    [ids],
+  );
+  const guardRes = await client.query(
+    `SELECT c.id AS city_id, h.id, h.name, h.famous, h.lead, h.force, h.wit, h.level
+     FROM cities c JOIN account_heroes h ON h.id = c.guard_hero_id
+     WHERE c.id = ANY($1::uuid[])`,
+    [ids],
+  );
+  const armyRes = await client.query(`SELECT city_id, troop, count FROM city_army WHERE city_id = ANY($1::uuid[])`, [ids]);
+  const tileArmyRes = await client.query(
+    `SELECT wt.owner_city_id AS city_id, ta.troop, ta.count
+     FROM tile_army ta JOIN world_tiles wt ON wt.x = ta.x AND wt.y = ta.y
+     WHERE wt.owner_city_id = ANY($1::uuid[])`,
+    [ids],
+  );
+  const marchRes = await client.query(
+    `SELECT * FROM marches
+     WHERE from_city_id = ANY($1::uuid[]) AND status = 'marching'
+     ORDER BY from_city_id, arrive_at, id`,
+    [ids],
+  );
+  const assistRes = await client.query(
+    `SELECT from_city_id AS city_id, troops FROM city_assist WHERE from_city_id = ANY($1::uuid[])`,
+    [ids],
+  );
+  const buildRes = await client.query(
+    `SELECT * FROM builds
+     WHERE city_id = ANY($1::uuid[]) AND status IN ('building', 'queued')
+     ORDER BY city_id, CASE WHEN status = 'building' THEN 0 ELSE 1 END, started_at, id`,
+    [ids],
+  );
+  const recruitRes = await client.query(
+    `SELECT * FROM recruits
+     WHERE city_id = ANY($1::uuid[]) AND status IN ('recruiting', 'queued')
+     ORDER BY city_id, CASE WHEN status = 'recruiting' THEN 0 ELSE 1 END, started_at, id`,
+    [ids],
+  );
+  const battleMarchRes = await client.query(
+    `SELECT DISTINCT wt.owner_city_id AS city_id
+     FROM marches m JOIN world_tiles wt ON wt.x = m.x AND wt.y = m.y
+     WHERE wt.owner_city_id = ANY($1::uuid[]) AND m.status = 'marching'`,
+    [ids],
+  );
+  const battleNpcRes = await client.query(
+    `SELECT DISTINCT target_city_id AS city_id
+     FROM npc_attacks WHERE target_city_id = ANY($1::uuid[]) AND resolved_at IS NULL`,
+    [ids],
+  );
+
+  const levelsByCity = new Map<string, BuildingLevels>();
+  const famousByCity = new Map(orderedRows.map((row) => [row.id, row.famous_name]));
+  for (const id of ids) {
+    levelsByCity.set(id, emptyBuildingLevels());
+  }
+  for (const row of buildingRes.rows as Array<{ city_id: string; kind: string; level: number }>) {
+    const levels = levelsByCity.get(row.city_id);
+    if (levels && (Object.keys(levels) as BuildingKind[]).includes(row.kind as BuildingKind)) {
+      levels[row.kind as BuildingKind] = effectiveBuildingLevel(
+        row.kind as BuildingKind,
+        row.level,
+        famousByCity.get(row.city_id) ?? null,
+      );
+    }
+  }
+
+  const territoryByCity = new Map<string, TerritoryRow[]>();
+  for (const row of territoryRes.rows as Array<TerritoryRow & { city_id: string }>) {
+    const { city_id: cityId, ...tile } = row;
+    const tileWithFamous: TerritoryRow = { ...tile, famous_name: famousByCity.get(cityId) ?? null };
+    const bucket = territoryByCity.get(cityId);
+    if (bucket) bucket.push(tileWithFamous);
+    else territoryByCity.set(cityId, [tileWithFamous]);
+  }
+
+  const guardByCity = new Map<string, BatchGuardRow>();
+  for (const row of guardRes.rows as BatchGuardRow[]) {
+    guardByCity.set(row.city_id, row);
+  }
+  const armyByCity = new Map<string, ArmyCounts>();
+  for (const id of ids) {
+    armyByCity.set(id, fullArmy());
+  }
+  for (const row of armyRes.rows as Array<{ city_id: string; troop: string; count: number }>) {
+    const army = armyByCity.get(row.city_id);
+    if (army && (row.troop in army)) {
+      army[row.troop as TroopKind] = Math.max(0, Number(row.count));
+    }
+  }
+  const tileArmyByCity = new Map<string, Partial<Record<TroopKind, number>>>();
+  for (const row of tileArmyRes.rows as Array<{ city_id: string; troop: TroopKind; count: number }>) {
+    const bucket = tileArmyByCity.get(row.city_id) ?? {};
+    addTroops(bucket, { [row.troop]: Number(row.count) } as Partial<Record<TroopKind, number>>);
+    tileArmyByCity.set(row.city_id, bucket);
+  }
+  const marchesByFrom = new Map<string, MarchRow[]>();
+  for (const row of marchRes.rows as MarchRow[]) {
+    const bucket = marchesByFrom.get(row.from_city_id);
+    if (bucket) bucket.push(row);
+    else marchesByFrom.set(row.from_city_id, [row]);
+  }
+  const assistsByCity = groupByCity(
+    assistRes.rows as Array<{ city_id: string; troops: Partial<Record<TroopKind, number>> | null }>,
+  );
+  const buildsByCity = groupByCity(buildRes.rows as Array<BuildRow & { city_id: string }>);
+  const recruitsByCity = groupByCity(recruitRes.rows as Array<RecruitRow & { city_id: string }>);
+  const inBattle = new Set<string>([
+    ...(battleMarchRes.rows as Array<{ city_id: string }>).map((row) => row.city_id),
+    ...(battleNpcRes.rows as Array<{ city_id: string }>).map((row) => row.city_id),
+  ]);
+
+  return {
+    kind: 'ok',
+    data: {
+      account,
+      techs,
+      mainCityId: account.main_city_id,
+      fixedById,
+      expansionWeight,
+      rows: orderedRows,
+      levelsByCity,
+      territoryByCity,
+      guardByCity,
+      armyByCity,
+      tileArmyByCity,
+      marchesByFrom,
+      assistsByCity,
+      buildsByCity,
+      recruitsByCity,
+      inBattle,
+      nowDate: rows[0].db_now,
+    },
+  };
+}

@@ -3,6 +3,7 @@
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { logLoginFailed } from './conn-diag';
+import { noteResponse } from './request-timing';
 import type { ConnInfo, ConnectionRegistry } from './connections';
 import type { ErrorCode as ErrorCodeType, ResponseFrame } from '../../common/src/protocol';
 
@@ -246,6 +247,7 @@ export const requestRateLimit = new AsyncLocalStorage<ResponseFrame['rateLimit']
 function sendResponse(registry: ConnectionRegistry, conn: ConnInfo, frame: ResponseFrame): void {
   const info = requestRateLimit.getStore();
   if (info) frame.rateLimit = info;
+  noteResponse(frame);
   registry.send(conn, frame);
 }
 

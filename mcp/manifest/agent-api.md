@@ -1,11 +1,11 @@
 # SLG Agent API 参考
 
-> 协议版本：**148** · 兼容策略：只加不改（见「版本与兼容」）
+> 协议版本：**150** · 兼容策略：只加不改（见「版本与兼容」）
 > 本文档由后端协议定义生成（`npm run gen:api-doc`），请勿手工编辑。
 > 运行中的服务提供同版本文档：`GET /agent-api.md`（本文件）与 `GET /agent-api.json`（机器可读清单）。
 > 给 Agent 的用法：把本文件（或 JSON 清单）连同服务器地址与你本账号的 Agent 令牌一起交给 Agent（你只给它令牌，不要给账号密码——Agent 不能密码登录）；它按第 1、2 节连接，用 LOGIN {token, asAgent: true} 登录（接入步骤见 op 1 的 Agent 提示），不要让它自行注册新账号。
 
-> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 148）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
+> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 150）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
 
 > **全局时间缩放（v20）**：当前部署开启了全局时间缩放（time_scale，settings 表运行时配置）：文档中的时长数值为未加速基准，实际耗时 = 基准 ÷ time_scale（**下限 1 秒作用于任务总时长**——征兵按「单兵基准 × 数量」、升级按「建造基准 × 等级」、行军按「距离 × 每格基准 ÷ 速度系数」合并成总时长后再缩放，v22 修复 AISLG-39 / AISLG-38；**取整到整秒：建造/升级、征兵、掠夺冷却、NPC 袭击间隔向下取整，行军向上取整**）——建造/升级、征兵、行军、掠夺冷却、NPC 袭击间隔同规则；实际速率 = 基准 × time_scale——资源产出、人口增长（growthPerHour）、军队耗粮（armyFoodUsePerHour）同幅放大，经济关系不变。只作用于新发起的任务与下一次结算（存量任务到期时间不变）。以响应内的 dueAt / production / growthPerHour 等实际下发值为准，不要按文档数值本地折算时长。
 
@@ -23,7 +23,7 @@
 - LOGIN 支持密码与令牌（token）两种方式：密码登录成功签发会话令牌、令牌登录免密并滑动续期（有效期 30 天，部署配置可调）。令牌可持久保存（如浏览器 localStorage）实现自动登录；收到 SESSION_INVALID 时丢弃令牌并在该站重新登录。**双站点（v47，AISLG-130）**：游戏两个站（国内站 / 国际站 slg.yuntianyou.cc）共用同一套服务与数据库、账号通用；**国际站不开放账号密码登录**（LOGIN 密码登录返回 PASSWORD_LOGIN_CLOSED），只有 Google / GitHub 登录；老密码账号先在国内站登录并绑定 Google / GitHub，再去国际站用绑定方式登录进同一个号（绑定后密码在国内站照样可用）。
 - Agent 一律不能用账号密码登录（任何站都一样，LOGIN 密码登录返回 AGENT_PASSWORD_FORBIDDEN）：**只用玩家的永久 Agent 令牌** LOGIN {token, asAgent: true}——令牌来自玩家在本站网页「复制给 AI」的提示词（v46，sk_ 前缀、永不过期）。账号也无法自行创建（v48 起密码登录不存在的用户名返回 SIGNUP_CLOSED，不再自动注册；新账号只能由玩家经 Google / GitHub / 微信扫码登录创建）。
 - 按账号限速（v128 引入，v134 / v144 调整配额）：同一账号所有连接合并计数，Agent 连接与网页连接分开计，采用精确 60 秒滑动时间窗口（按服务端接收时间记账，非固定分钟窗口或令牌桶）。窗口只看最近 60 秒，每放行一次请求记一笔，满 60 秒的那一笔自动失效，到期逐笔释放，不做整窗口重置。
-- Agent 基础额度（没有生效中的幕僚令）每分钟：GET_STATE（op 10）200 次、GET_WORLD_MAP（op 30）200 次、GET_TILE（op 31）600 次，全部协议合计 2000 次。每张生效中的幕僚令（advisor_order）再给 Agent 加 GET_STATE 200 / GET_WORLD_MAP 200 / GET_TILE 600 次、合计 +1000 次，最多计 3 张（第 4 张起只加 Agent 连接名额，不再加请求额度）：1 / 2 / 3 张时合计 3000 / 4000 / 5000 次。只看账号生效中的幕僚令、与本账号当前实际在线的 Agent 连接数无关；所有 Agent 连接共享同一份账号额度。使用成功立即按新额度判定，到期自动回到基础值；额度变化（含重连、加成增减）都不清空窗口里已有的记录。网页每分钟：120 / 240 / 240 次，合计 1200 次，不随幕僚令变化。
+- Agent 基础额度（没有生效中的幕僚令）每分钟：GET_STATE（op 10）200 次、GET_WORLD_MAP（op 30）200 次、GET_TILE（op 31）600 次，全部协议合计 2000 次。GET_CITIES_STATE（op 161，v149）整批与 GET_STATE 共用 op 10 这份状态额度，每批只占 1 份（不按城池数加倍，非法参数同样占 1 份，限流拒绝不扣费），rateLimit.op 显示的是共用额度。每张生效中的幕僚令（advisor_order）再给 Agent 加 GET_STATE 200 / GET_WORLD_MAP 200 / GET_TILE 600 次、合计 +1000 次，最多计 3 张（第 4 张起只加 Agent 连接名额，不再加请求额度）：1 / 2 / 3 张时合计 3000 / 4000 / 5000 次。只看账号生效中的幕僚令、与本账号当前实际在线的 Agent 连接数无关；所有 Agent 连接共享同一份账号额度。使用成功立即按新额度判定，到期自动回到基础值；额度变化（含重连、加成增减）都不清空窗口里已有的记录。网页每分钟：120 / 240 / 240 次，合计 1200 次，不随幕僚令变化。
 - LOGIN / LOGOUT / 登录前协议不计数。单项与总量任一触限即返回 RATE_LIMITED。被拒请求不进入业务处理，既不计入窗口，也不会延长已有记录的到期时间。重连或重新登录不会清零。
 - 按账号限速时，data.retryAfterMs 为还需等待的毫秒数。服务端按当前额度计算队列要降到上限以下所需的时间——普通请求等最早的一笔过期即可，队列里的记录已多于当前上限（例如幕僚令刚到期、额度从 5000 降回 2000）时则要等到多出来的那些记录逐笔过期；GET_TILES 摘要与 GET_WORLD_MAP 共用额度且整批只占一份（1～32 点同价），详情与 GET_TILE 共用额度且每个不同坐标一份（可能需要等多笔过期），单项和总量同时触限时取较长的时间，向上取整到 100ms，正常最大 60000ms。例如 Agent 在 15 秒内用完 GET_WORLD_MAP 的 200 次额度，总量还有余量，首笔距今正好 15 秒，就要再等 45 秒。届时只恢复已过期的名额，其他连接也可能用掉这些名额。
 - v136 起，计数请求的响应顶层附 rateLimit（包括业务失败和限速拒绝，不含推送）。windowMs 为窗口毫秒数，total 为总量，op 仅在该操作有单项配额时返回。两者均含 limit（当前上限，含幕僚令加成）、remaining（本次放行扣减后或拒绝未扣减的余额，历史用量超过当前上限时为 0）、nextRefillInMs（距下一笔过期的毫秒数，无记录为 0）。这是服务端判定时的快照，并发响应可能乱序，余额不预留。MCP 工具通过 structuredContent.rateLimit 透传，限速时另有 structuredContent.retryAfterMs。
@@ -587,7 +587,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 148,
+    "protocolVersion": 150,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -653,7 +653,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 148,
+    "protocolVersion": 150,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -677,7 +677,7 @@
 }
 ```
 
-**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/145 补读增量）**
+**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/147 补读增量）**
 
 请求：
 
@@ -688,7 +688,7 @@
   "data": {
     "token": "session-example-token-for-doc-0000000000000",
     "asAgent": true,
-    "docVersion": 145,
+    "docVersion": 147,
     "agentModel": "claude-opus-5-5"
   }
 }
@@ -707,8 +707,8 @@
     "role": "agent",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": null,
-    "protocolVersion": 148,
-    "docNotice": "接口文档已从 v145 更新到 v148：请 GET /agent-api/changes/145 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
+    "protocolVersion": 150,
+    "docNotice": "接口文档已从 v147 更新到 v150：请 GET /agent-api/changes/147 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
     "season": {
       "id": 2,
       "endsAt": "2026-11-22T00:00:00.000Z"
@@ -819,12 +819,13 @@
 
 `C→S` 请求-响应 · 需登录后发送
 
-返回一座城（缺省主城，即账号创建最早的城；v24 起可传 cityId 查分城）的资源、人口、仓储上限、按类型统计的已建建筑、当前小时产量、建造 / 征兵队列、进行中行军与占领野地（v12）；响应另附 cities：账号全部城池的坐标、名称与等级（主城在前，占领城池后出现分城）以及 branch 分城名额。v143（AISLG-316）起响应还附 fixedCities：本季最多 50 座固定城与当前归属（无主时 ownerId / ownerName 为 null，本人持有另给 mine）。读取时服务端会先把离线累积的产量与人口结算进状态，返回值即权威现状。v24（AISLG-58）起每座分城可独立建造、征兵、出征（城池类协议带 cityId），各城资源 / 人口 / 仓储 / 军队独立结算。
+返回一座城（缺省主城，即账号创建最早的城；v24 起可传 cityId 查分城）的资源、人口、仓储上限、按类型统计的已建建筑、当前小时产量、建造 / 征兵队列、进行中行军与占领野地（v12）；响应另附 cities：账号全部城池的坐标、名称与等级（主城在前，占领城池后出现分城）以及 branch 分城名额。v143（AISLG-316）起响应还附 fixedCities：本季最多 50 座固定城与当前归属（无主时 ownerId / ownerName 为 null，本人持有另给 mine）。读取时服务端会先把离线累积的产量与人口结算进状态，返回值即权威现状。v24（AISLG-58）起每座分城可独立建造、征兵、出征（城池类协议带 cityId），各城资源 / 人口 / 仓储 / 军队独立结算。v150（AISLG-329）新增可选请求字段 cityOnly：缺省 / false 保持完整响应与 cityId 语义不变；true 时只返回 city（单城各字段与完整模式的 city 同口径、结构一致，仍先结算本城产量与人口），不返回 cities / branch / fixedCities / capitalSwap / plunderDaily / gift / giftSeasonGrant / items / paidCounts / ingot / agentSlotUntil / agentSlotCount / agentConnLimit / moveCity，并跳过这些账号级公共查询（城池列表、设为主城、迁城条件、每日掠夺、礼金 / 背包 / 元宝、幕僚令、固定城归属）。连续查分城可传 cityId + cityOnly:true，复用上一次完整 GET_STATE 的账号级字段；刷新时机：首次登录 / 重连、换季或账号重置、城池增删 / 改主 / 改名 / 迁城、固定城易主、购买 / 消耗道具、礼金或元宝变动、幕僚令变动、准备发起 MOVE_CITY 或迁城前后、成功掠夺后或跨游戏日，以及收到 PUSH_ACCOUNT_STATE / PUSH_CITY_STATE 等提示时，再发一次完整 GET_STATE（或对应 GET_ITEMS / MOVE_CITY 预览）。本模式与批量查城接口互相独立，不新增 op。
 
 **请求字段**
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
+| cityOnly | boolean | 可选（v150，AISLG-329）。默认 false / 缺省返回完整响应；true 时只返回 data.city，跳过并省略账号级公共查询与字段（cities / branch / fixedCities / capitalSwap / plunderDaily / gift / giftSeasonGrant / items / paidCounts / ingot / agentSlotUntil / agentSlotCount / agentConnLimit / moveCity）。cityId 语义不变（缺省主城）。非布尔值返回 INVALID_PARAMS。可复用上一次完整 GET_STATE 的账号级字段；首次登录 / 重连、换季或账号重置、城池增删 / 改主 / 改名 / 迁城、固定城易主、背包 / 礼金 / 元宝 / 幕僚令变化、准备迁城或迁城前后、成功掠夺后或跨游戏日时，重新发一次完整 GET_STATE（或对应 GET_ITEMS / MOVE_CITY 预览）。 |
 | cityId | string | 可选（v24，AISLG-58）。要操作的城池 id（GET_STATE 响应的 cities[].id）；缺省 = 主城（账号创建最早的城），旧客户端不受影响。非本账号名下的城或格式不对返回 INVALID_PARAMS。每座城的资源 / 人口 / 仓储 / 建造与征兵队列 / 驻军各自独立；出征、侦察从该城出发、扣减该城驻军。取消类协议（CANCEL_BUILD / CANCEL_RECRUIT）按条目所属城池定位，无需传 cityId。与主城绑定、会忽略本字段的协议：GET_TECHS / RESEARCH_TECH / GET_HEROES（v87，AISLG-217：书院与酒馆只在主城建造，研究、招募与候选一律按主城判定；传了也不报错，结果与不传相同）。 |
 
 **响应 data 字段**
@@ -892,7 +893,7 @@
 | city.queue | array | 建造队列（v4 新增）：第 1 项为在建（status=building，dueAt 非空），其余为排队（status=queued，dueAt 为 null），按入队顺序；已取消的条目不在其中（CANCEL_BUILD 取消）。 |
 | city.building | object \| null | 兼容字段：当前在建建筑（= queue 中 status=building 的首项），无在建时为 null。 |
 
-**Agent 提示**：断线重连后先用它对齐本地状态；它不含历史事件（事件用 GET_EVENTS 查询）。资源与人口按时间累积，两次查询之间数值自然增长属正常；达到仓储上限后对应资源不再增长也属正常。解析城池建筑状态请只读 city.levels（city.buildings / city.farms 为 v3 遗留的 0/1 已建标记，已废弃）。两条要提前算进计划的规则（v118，AISLG-270；v130 AISLG-298 调整）：①掠夺按账号每日递减，野地与 NPC 城共用同一个计数——读 plunderDaily 的 count / lootPercent，前 1000 次全额、超过 1000 次后只剩两成（跨游戏日 resetAt 归零），靠无限刷野地或 NPC 城印钞不可持续；②打仗抢回来的资源装不下就作废——入账城每种资源最多补到 storage 上限（金币 100 万 × 缩放），满了再抢 wasted 等于白打，出兵前先看城里余量，该升级储存科技 / 花掉 / 运输分流就别硬抢。
+**Agent 提示**：分城连续查询用 cityId + cityOnly:true，只取本城状态、省去账号级公共查询与传输；账号级字段（cities / branch / fixedCities / capitalSwap / plunderDaily / gift / giftSeasonGrant / items / paidCounts / ingot / agentSlot* / moveCity）复用上一次完整 GET_STATE，并在首次登录 / 重连、换季 / 账号重置、城池增删 / 改主 / 改名 / 迁城、固定城易主、背包 / 礼金 / 元宝 / 幕僚令变动、迁城前或成功掠夺 / 跨日后重新拉完整 GET_STATE。断线重连后先用它对齐本地状态；它不含历史事件（事件用 GET_EVENTS 查询）。资源与人口按时间累积，两次查询之间数值自然增长属正常；达到仓储上限后对应资源不再增长也属正常。解析城池建筑状态请只读 city.levels（city.buildings / city.farms 为 v3 遗留的 0/1 已建标记，已废弃）。两条要提前算进计划的规则（v118，AISLG-270；v130 AISLG-298 调整）：①掠夺按账号每日递减，野地与 NPC 城共用同一个计数——读 plunderDaily 的 count / lootPercent，前 1000 次全额、超过 1000 次后只剩两成（跨游戏日 resetAt 归零），靠无限刷野地或 NPC 城印钞不可持续；②打仗抢回来的资源装不下就作废——入账城每种资源最多补到 storage 上限（金币 100 万 × 缩放），满了再抢 wasted 等于白打，出兵前先看城里余量，该升级储存科技 / 花掉 / 运输分流就别硬抢。
 
 **示例**
 
@@ -2120,6 +2121,463 @@
       "production": {
         "gold": 100,
         "food": 220,
+        "wood": 100,
+        "stone": 100,
+        "iron": 100
+      },
+      "population": {
+        "current": 50,
+        "cap": 50,
+        "growthPerHour": 0
+      },
+      "storage": {
+        "gold": 1000000,
+        "food": 10000,
+        "wood": 10000,
+        "stone": 10000,
+        "iron": 10000
+      },
+      "army": {
+        "porter": 0,
+        "militia": 0,
+        "scout": 0,
+        "pikeman": 0,
+        "swordsman": 0,
+        "archer": 0,
+        "cavalry": 0,
+        "iron_cavalry": 0,
+        "supply_wagon": 0,
+        "ballista": 0,
+        "siege_ram": 0,
+        "yulin_guard": 0,
+        "danyang_soldier": 0,
+        "baimao_soldier": 0,
+        "huwei_guard": 0,
+        "zhuge_crossbow": 0,
+        "xiandeng_warrior": 0,
+        "hubao_cavalry": 0,
+        "xiliang_cavalry": 0
+      },
+      "armyFoodUsePerHour": 0,
+      "wounded": {
+        "troops": {
+          "porter": 0,
+          "militia": 0,
+          "scout": 0,
+          "pikeman": 0,
+          "swordsman": 0,
+          "archer": 0,
+          "cavalry": 0,
+          "iron_cavalry": 0,
+          "supply_wagon": 0,
+          "ballista": 0,
+          "siege_ram": 0,
+          "yulin_guard": 0,
+          "danyang_soldier": 0,
+          "baimao_soldier": 0,
+          "huwei_guard": 0,
+          "zhuge_crossbow": 0,
+          "xiandeng_warrior": 0,
+          "hubao_cavalry": 0,
+          "xiliang_cavalry": 0
+        },
+        "earliestExpireAt": null
+      },
+      "captives": {
+        "troops": {
+          "porter": 0,
+          "militia": 0,
+          "scout": 0,
+          "pikeman": 0,
+          "swordsman": 0,
+          "archer": 0,
+          "cavalry": 0,
+          "iron_cavalry": 0,
+          "supply_wagon": 0,
+          "ballista": 0,
+          "siege_ram": 0,
+          "yulin_guard": 0,
+          "danyang_soldier": 0,
+          "baimao_soldier": 0,
+          "huwei_guard": 0,
+          "zhuge_crossbow": 0,
+          "xiandeng_warrior": 0,
+          "hubao_cavalry": 0,
+          "xiliang_cavalry": 0
+        },
+        "earliestExpireAt": null
+      },
+      "deserters": {
+        "troops": {
+          "porter": 0,
+          "militia": 0,
+          "scout": 0,
+          "pikeman": 0,
+          "swordsman": 0,
+          "archer": 0,
+          "cavalry": 0,
+          "iron_cavalry": 0,
+          "supply_wagon": 0,
+          "ballista": 0,
+          "siege_ram": 0,
+          "yulin_guard": 0,
+          "danyang_soldier": 0,
+          "baimao_soldier": 0,
+          "huwei_guard": 0,
+          "zhuge_crossbow": 0,
+          "xiandeng_warrior": 0,
+          "hubao_cavalry": 0,
+          "xiliang_cavalry": 0
+        },
+        "earliestExpireAt": null
+      },
+      "inBattle": false,
+      "stratagems": {
+        "deception": null,
+        "ambushedUntil": null,
+        "lootFireUntil": null,
+        "lootFirePercent": 0
+      },
+      "timeScale": 1,
+      "truceUntil": null,
+      "newbieUntil": null,
+      "shieldUntil": null,
+      "shieldNextAt": null,
+      "durability": null,
+      "famousName": null,
+      "famousExpiresAt": null,
+      "productionBonusPercent": 0,
+      "luoyangBonusPercent": 0,
+      "famousEffect": null,
+      "starveAt": null,
+      "mutinyNextAt": null,
+      "guard": null,
+      "deploy": {
+        "count": 0,
+        "limit": 5,
+        "paradeLevel": 0,
+        "governmentCapped": false
+      },
+      "tower": null,
+      "techs": {
+        "farming": 0,
+        "carrying": 0,
+        "marching": 0,
+        "storage": 0,
+        "scouting": 0,
+        "defense": 0,
+        "drill": 0,
+        "combat": 0,
+        "protection": 0,
+        "riding": 0,
+        "archery": 0,
+        "supply": 0,
+        "construction": 0,
+        "research": 0,
+        "looting": 0,
+        "repair": 0
+      },
+      "recruitQueue": [],
+      "defenses": {
+        "cap": 0,
+        "stock": {
+          "trap": 0,
+          "chevaux": 0,
+          "rolling_log": 0,
+          "boulder": 0
+        },
+        "total": 0,
+        "queue": []
+      },
+      "assistIn": [],
+      "assistOut": [],
+      "assistCap": 5,
+      "defenseBonus": 0,
+      "marches": [],
+      "territory": [],
+      "queue": [],
+      "building": null
+    }
+  }
+}
+```
+
+**仅单城模式（v150）：传 cityOnly:true，只返回 city，账号级公共字段全部省略**
+
+请求：
+
+```json
+{
+  "op": 10,
+  "seq": 5,
+  "data": {
+    "cityId": "c8a1f1de-3b2a-4c5d-8e9f-0a1b2c3d4e5f",
+    "cityOnly": true
+  }
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 10,
+  "seq": 5,
+  "ok": true,
+  "data": {
+    "city": {
+      "id": "c8a1f1de-3b2a-4c5d-8e9f-0a1b2c3d4e5f",
+      "name": "主城",
+      "level": 1,
+      "title": "城池",
+      "nobility": {
+        "index": 0,
+        "name": "平民"
+      },
+      "resources": {
+        "gold": 2000,
+        "wood": 2000,
+        "food": 2000,
+        "stone": 2000,
+        "iron": 2000
+      },
+      "buildings": {
+        "farm": 0,
+        "lumber_mill": 0,
+        "quarry": 0,
+        "iron_mine": 0,
+        "house": 0,
+        "government": 1,
+        "barracks": 0,
+        "warehouse": 0,
+        "wall": 0,
+        "academy": 0,
+        "parade_ground": 0,
+        "beacon": 0,
+        "post_station": 0,
+        "arrow_tower": 0,
+        "tavern": 0
+      },
+      "levels": {
+        "farm": 0,
+        "lumber_mill": 0,
+        "quarry": 0,
+        "iron_mine": 0,
+        "house": 0,
+        "government": 1,
+        "barracks": 0,
+        "warehouse": 0,
+        "wall": 0,
+        "academy": 0,
+        "parade_ground": 0,
+        "beacon": 0,
+        "post_station": 0,
+        "arrow_tower": 0,
+        "tavern": 0
+      },
+      "costs": {
+        "farm": {
+          "build": {
+            "gold": 100,
+            "wood": 50,
+            "food": 0,
+            "stone": 0,
+            "iron": 0
+          },
+          "upgrade": null,
+          "buildSeconds": 1,
+          "upgradeSeconds": null
+        },
+        "lumber_mill": {
+          "build": {
+            "gold": 120,
+            "wood": 40,
+            "food": 0,
+            "stone": 0,
+            "iron": 0
+          },
+          "upgrade": null,
+          "buildSeconds": 1,
+          "upgradeSeconds": null
+        },
+        "quarry": {
+          "build": {
+            "gold": 150,
+            "wood": 60,
+            "food": 0,
+            "stone": 0,
+            "iron": 0
+          },
+          "upgrade": null,
+          "buildSeconds": 1,
+          "upgradeSeconds": null
+        },
+        "iron_mine": {
+          "build": {
+            "gold": 200,
+            "wood": 80,
+            "food": 0,
+            "stone": 60,
+            "iron": 0
+          },
+          "upgrade": null,
+          "buildSeconds": 1,
+          "upgradeSeconds": null
+        },
+        "house": {
+          "build": {
+            "gold": 80,
+            "wood": 60,
+            "food": 0,
+            "stone": 0,
+            "iron": 0
+          },
+          "upgrade": null,
+          "buildSeconds": 1,
+          "upgradeSeconds": null
+        },
+        "government": {
+          "build": null,
+          "upgrade": {
+            "gold": 200,
+            "wood": 100,
+            "food": 0,
+            "stone": 50,
+            "iron": 0
+          },
+          "buildSeconds": null,
+          "upgradeSeconds": 1
+        },
+        "barracks": {
+          "build": {
+            "gold": 150,
+            "wood": 120,
+            "food": 0,
+            "stone": 30,
+            "iron": 0
+          },
+          "upgrade": null,
+          "buildSeconds": 1,
+          "upgradeSeconds": null
+        },
+        "warehouse": {
+          "build": {
+            "gold": 120,
+            "wood": 100,
+            "food": 0,
+            "stone": 30,
+            "iron": 0
+          },
+          "upgrade": null,
+          "buildSeconds": 1,
+          "upgradeSeconds": null
+        },
+        "wall": {
+          "build": {
+            "gold": 200,
+            "wood": 80,
+            "food": 0,
+            "stone": 50,
+            "iron": 0
+          },
+          "upgrade": null,
+          "buildSeconds": 1,
+          "upgradeSeconds": null
+        },
+        "academy": {
+          "build": {
+            "gold": 180,
+            "wood": 100,
+            "food": 0,
+            "stone": 50,
+            "iron": 0
+          },
+          "upgrade": null,
+          "buildSeconds": 1,
+          "upgradeSeconds": null
+        },
+        "parade_ground": {
+          "build": {
+            "gold": 160,
+            "wood": 100,
+            "food": 0,
+            "stone": 40,
+            "iron": 0
+          },
+          "upgrade": null,
+          "buildSeconds": 1,
+          "upgradeSeconds": null
+        },
+        "beacon": {
+          "build": {
+            "gold": 140,
+            "wood": 120,
+            "food": 0,
+            "stone": 60,
+            "iron": 0
+          },
+          "upgrade": null,
+          "buildSeconds": 1,
+          "upgradeSeconds": null
+        },
+        "post_station": {
+          "build": {
+            "gold": 150,
+            "wood": 110,
+            "food": 0,
+            "stone": 30,
+            "iron": 0
+          },
+          "upgrade": null,
+          "buildSeconds": 1,
+          "upgradeSeconds": null
+        },
+        "arrow_tower": {
+          "build": {
+            "gold": 220,
+            "wood": 100,
+            "food": 0,
+            "stone": 80,
+            "iron": 60
+          },
+          "upgrade": null,
+          "buildSeconds": 1,
+          "upgradeSeconds": null
+        },
+        "tavern": {
+          "build": {
+            "gold": 260,
+            "wood": 120,
+            "food": 0,
+            "stone": 60,
+            "iron": 40
+          },
+          "upgrade": null,
+          "buildSeconds": 1,
+          "upgradeSeconds": null
+        }
+      },
+      "levelMax": {
+        "farm": 20,
+        "lumber_mill": 20,
+        "quarry": 20,
+        "iron_mine": 20,
+        "house": 20,
+        "government": 20,
+        "barracks": 20,
+        "warehouse": 20,
+        "wall": 20,
+        "academy": 20,
+        "parade_ground": 20,
+        "beacon": 20,
+        "post_station": 20,
+        "arrow_tower": 20,
+        "tavern": 20
+      },
+      "farms": 0,
+      "production": {
+        "gold": 100,
+        "food": 100,
         "wood": 100,
         "stone": 100,
         "iron": 100
@@ -19980,6 +20438,527 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 }
 ```
 
+### op 161 · GET_CITIES_STATE — 批量查询账号内多城经营状态
+
+`C→S` 请求-响应 · 需登录后发送
+
+一次查询账号内多座城的经营状态（v149，AISLG-328）：data.cityIds 省略或 null 查账号全部城（主城在前、其余按创建时间）；显式传 cityIds 时查指定城（原始长度 1..100，按首次出现顺序去重、返回顺序与请求一致）。数组为空、超上限、非 UUID、含非本账号或不存在的城都整批返回 INVALID_PARAMS，不返回任何城池数据（防止越权与信息泄露）。
+
+响应 data = { account, cities }。account 为账号公共信息（爵位、科技、全局时间缩放、洛阳加成、新手保护 / 主动免战），整批只下发一次，不逐城重复；cities[] 每项只含经营所需字段：资源、建筑、产量、人口、仓储、驻军与耗粮、建造队列、征兵队列、出征队列、在外部队 / 上限、断粮预警（starveAt / mutinyNextAt）、敌情、城守、耐久等，字段名与语义均与 GET_STATE 的 city 同口径。不返回 territory / costs / levelMax / defenses / assistIn / assistOut / stratagems / 伤兵营三池，需要这些明细时按 cityId 调 GET_STATE 或 GET_TROOP_POOLS。
+
+读取与 GET_STATE 一样会先把离线累积的产量与人口结算进权威状态；服务端用集合查询并在一个事务内按确定性顺序锁定所选城池行，不逐城开事务。每批与 GET_STATE 共用 1 份 GET_STATE（op 10）单项额度并占 1 次账号总量（rateLimit.op 显示的是 GET_STATE 共用额度），非法参数同样占 1 份，限流拒绝不扣任何额度——不能通过本协议绕过 GET_STATE 配额。
+
+**请求字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| cityIds | string[] | 可选。要查询的城池 UUID 数组（GET_STATE 的 cities[].id），原始长度 1..100；按首次出现顺序去重，返回顺序与去重后的请求顺序一致。省略或 null 表示查询账号全部城（不受 100 限制，主城在前、其余按创建时间）；空数组、超长、非字符串 / 非 UUID、含非本账号或不存在的城整批返回 INVALID_PARAMS。 |
+
+**响应 data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| account | object | 账号级公共信息，整批只下发一次（不再逐城重复）。 |
+| account.nobility | object | 账号爵位 { index, name }，与 GET_STATE 的 city.nobility 同口径。 |
+| account.techs | object | 账号科技等级（全账号共享，已计入各城 production / storage），与 GET_STATE 的 city.techs 同口径。 |
+| account.timeScale | number | 全局时间缩放，与 GET_STATE 的 city.timeScale 同口径；客户端本地折算时长用本值。 |
+| account.luoyangBonusPercent | number | 洛阳之主联盟的全员产量加成（0 或 5），已计入各城 production，与 GET_STATE 的 city.luoyangBonusPercent 同口径。 |
+| account.newbieUntil | string \| null | 新手保护截止（ISO 8601；已出保为 null），与 GET_STATE 的 city.newbieUntil 同口径。 |
+| account.shieldUntil | string \| null | 主动免战截止（ISO 8601；未开启为 null），与 GET_STATE 的 city.shieldUntil 同口径。 |
+| account.shieldNextAt | string \| null | 下一次可开启主动免战的时刻（ISO 8601；当前可开启为 null），与 GET_STATE 的 city.shieldNextAt 同口径。 |
+| cities | array | 所选城池的经营状态。每项字段与 GET_STATE 的 city 同名同口径；省略的字段见 summary。 |
+| cities[].id / cities[].name / cities[].isMain / cities[].level / cities[].title / cities[].x / cities[].y | string / number / boolean | 城池标识、名称、是否主城（创建最早的城）、等级（= 官府等级）、称号与坐标，口径同 GET_STATE 的 cities[] / city。 |
+| cities[].famousName / cities[].famousExpiresAt / cities[].productionBonusPercent / cities[].famousEffect | string \| null / number / object \| null | 名城标记、任期到期时刻、独占产量加成百分数与名城独有效果，口径同 GET_STATE 的 city 同名字段。 |
+| cities[].resources / cities[].production / cities[].storage / cities[].population | object | 结算后的资源、当前小时产量、仓储上限与人口现状，口径同 GET_STATE 的 city 同名字段。 |
+| cities[].buildings / cities[].levels | object | 已建数量与各建筑等级（分城不含 tavern / academy），口径同 GET_STATE 的 city 同名字段。 |
+| cities[].army / cities[].armyFoodUsePerHour | object / number | 城内驻军按兵种统计与全军小时耗粮，口径同 GET_STATE 的 city 同名字段。 |
+| cities[].inBattle / cities[].deploy / cities[].truceUntil / cities[].durability / cities[].guard | boolean / object / string \| null / number \| null / object \| null | 敌情、在外部队数与上限、免战截止、分城城防值与城守，口径同 GET_STATE 的 city 同名字段。 |
+| cities[].starveAt / cities[].mutinyNextAt | string \| null | 断粮预警：预计断粮时间（已断粮 = 当前时刻；不会断粮为 null）与下一次哗变时刻（已断粮时有值），口径同 GET_STATE 的 city 同名字段。 |
+| cities[].queue / cities[].building / cities[].recruitQueue | array / object \| null / array | 建造队列、当前在建（兼容字段）与征兵队列（在造 / 征募中在前，其余排队），口径同 GET_STATE 的 city 同名字段。 |
+| cities[].marches | array | 本城进行中的出征 / 返程 / 运输等行军（status=marching），口径同 GET_STATE 的 city.marches。 |
+
+**可能错误**：`INVALID_PARAMS`、`RATE_LIMITED`（处置建议见第 4 节）
+
+**Agent 提示**：多城经营优先看这一条，不要对每座城轮询 GET_STATE。优先处理顺序建议：先找 starveAt 最早（已断粮为当前时刻，其次越早越紧急）或 mutinyNextAt 非空的城补粮 / 调兵；再看建造队列 queue 与征兵队列 recruitQueue 是否为空的闲置城安排建造 / 征兵（building / recruitQueue[0] 给出当前任务与 dueAt）。deploy.count 接近 limit 时注意在外部队上限，inBattle 为 true 时避免此时遣散 / 放弃。资金 / 道具 / 固定城归属 / 迁城 / 伤兵营等账号级数据不在这里，分别用 GET_STATE / GET_ITEMS / GET_TROOP_POOLS。每批与 GET_STATE 共用 1 份状态额度（整批 1 份），一次最多指定 100 座城；额度不足按 data.retryAfterMs 等待。
+
+**示例**
+
+**查询全部城：account 只下发一次，cities 含每座城的经营字段**
+
+请求：
+
+```json
+{
+  "op": 161,
+  "seq": 5,
+  "data": {}
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 161,
+  "seq": 5,
+  "ok": true,
+  "data": {
+    "account": {
+      "nobility": {
+        "index": 0,
+        "name": "平民"
+      },
+      "techs": {
+        "farming": 0,
+        "carrying": 0,
+        "marching": 0,
+        "storage": 0,
+        "scouting": 0,
+        "defense": 0,
+        "drill": 0,
+        "combat": 0,
+        "protection": 0,
+        "riding": 0,
+        "archery": 0,
+        "supply": 0,
+        "construction": 0,
+        "research": 0,
+        "looting": 0,
+        "repair": 0
+      },
+      "timeScale": 1,
+      "luoyangBonusPercent": 0,
+      "newbieUntil": null,
+      "shieldUntil": null,
+      "shieldNextAt": null
+    },
+    "cities": [
+      {
+        "id": "c8a1f1de-3b2a-4c5d-8e9f-0a1b2c3d4e5f",
+        "name": "主城",
+        "isMain": true,
+        "level": 1,
+        "title": "城池",
+        "x": 20,
+        "y": 20,
+        "famousName": null,
+        "famousExpiresAt": null,
+        "productionBonusPercent": 0,
+        "famousEffect": null,
+        "resources": {
+          "gold": 2000,
+          "wood": 2000,
+          "food": 2000,
+          "stone": 2000,
+          "iron": 2000
+        },
+        "buildings": {
+          "farm": 0,
+          "lumber_mill": 0,
+          "quarry": 0,
+          "iron_mine": 0,
+          "house": 0,
+          "government": 1,
+          "barracks": 0,
+          "warehouse": 0,
+          "wall": 0,
+          "academy": 0,
+          "parade_ground": 0,
+          "beacon": 0,
+          "post_station": 0,
+          "arrow_tower": 0,
+          "tavern": 0
+        },
+        "levels": {
+          "farm": 0,
+          "lumber_mill": 0,
+          "quarry": 0,
+          "iron_mine": 0,
+          "house": 0,
+          "government": 1,
+          "barracks": 0,
+          "warehouse": 0,
+          "wall": 0,
+          "academy": 0,
+          "parade_ground": 0,
+          "beacon": 0,
+          "post_station": 0,
+          "arrow_tower": 0,
+          "tavern": 0
+        },
+        "production": {
+          "gold": 100,
+          "food": 100,
+          "wood": 100,
+          "stone": 100,
+          "iron": 100
+        },
+        "population": {
+          "current": 50,
+          "cap": 50,
+          "growthPerHour": 0
+        },
+        "storage": {
+          "gold": 1000000,
+          "food": 10000,
+          "wood": 10000,
+          "stone": 10000,
+          "iron": 10000
+        },
+        "army": {
+          "porter": 0,
+          "militia": 0,
+          "scout": 0,
+          "pikeman": 0,
+          "swordsman": 0,
+          "archer": 0,
+          "cavalry": 0,
+          "iron_cavalry": 0,
+          "supply_wagon": 0,
+          "ballista": 0,
+          "siege_ram": 0,
+          "yulin_guard": 0,
+          "danyang_soldier": 0,
+          "baimao_soldier": 0,
+          "huwei_guard": 0,
+          "zhuge_crossbow": 0,
+          "xiandeng_warrior": 0,
+          "hubao_cavalry": 0,
+          "xiliang_cavalry": 0
+        },
+        "armyFoodUsePerHour": 0,
+        "inBattle": false,
+        "deploy": {
+          "count": 0,
+          "limit": 5,
+          "paradeLevel": 0,
+          "governmentCapped": false
+        },
+        "truceUntil": null,
+        "durability": null,
+        "starveAt": null,
+        "mutinyNextAt": null,
+        "queue": [],
+        "building": null,
+        "recruitQueue": [],
+        "marches": [],
+        "guard": null
+      }
+    ]
+  }
+}
+```
+
+**指定城池查询：按请求顺序返回所选城**
+
+请求：
+
+```json
+{
+  "op": 161,
+  "seq": 6,
+  "data": {
+    "cityIds": [
+      "f1b0c0de-0000-4000-8000-000000000002",
+      "c8a1f1de-3b2a-4c5d-8e9f-0a1b2c3d4e5f"
+    ]
+  }
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 161,
+  "seq": 6,
+  "ok": true,
+  "data": {
+    "account": {
+      "nobility": {
+        "index": 0,
+        "name": "平民"
+      },
+      "techs": {
+        "farming": 0,
+        "carrying": 0,
+        "marching": 0,
+        "storage": 0,
+        "scouting": 0,
+        "defense": 0,
+        "drill": 0,
+        "combat": 0,
+        "protection": 0,
+        "riding": 0,
+        "archery": 0,
+        "supply": 0,
+        "construction": 0,
+        "research": 0,
+        "looting": 0,
+        "repair": 0
+      },
+      "timeScale": 1,
+      "luoyangBonusPercent": 0,
+      "newbieUntil": null,
+      "shieldUntil": null,
+      "shieldNextAt": null
+    },
+    "cities": [
+      {
+        "id": "f1b0c0de-0000-4000-8000-000000000002",
+        "name": "分城甲",
+        "isMain": false,
+        "level": 1,
+        "title": "城池",
+        "x": 21,
+        "y": 20,
+        "famousName": null,
+        "famousExpiresAt": null,
+        "productionBonusPercent": 0,
+        "famousEffect": null,
+        "resources": {
+          "gold": 2000,
+          "wood": 2000,
+          "food": 2000,
+          "stone": 2000,
+          "iron": 2000
+        },
+        "buildings": {
+          "farm": 0,
+          "lumber_mill": 0,
+          "quarry": 0,
+          "iron_mine": 0,
+          "house": 0,
+          "government": 1,
+          "barracks": 0,
+          "warehouse": 0,
+          "wall": 0,
+          "academy": 0,
+          "parade_ground": 0,
+          "beacon": 0,
+          "post_station": 0,
+          "arrow_tower": 0,
+          "tavern": 0
+        },
+        "levels": {
+          "farm": 0,
+          "lumber_mill": 0,
+          "quarry": 0,
+          "iron_mine": 0,
+          "house": 0,
+          "government": 1,
+          "barracks": 0,
+          "warehouse": 0,
+          "wall": 0,
+          "academy": 0,
+          "parade_ground": 0,
+          "beacon": 0,
+          "post_station": 0,
+          "arrow_tower": 0,
+          "tavern": 0
+        },
+        "production": {
+          "gold": 100,
+          "food": 100,
+          "wood": 100,
+          "stone": 100,
+          "iron": 100
+        },
+        "population": {
+          "current": 50,
+          "cap": 50,
+          "growthPerHour": 0
+        },
+        "storage": {
+          "gold": 1000000,
+          "food": 10000,
+          "wood": 10000,
+          "stone": 10000,
+          "iron": 10000
+        },
+        "army": {
+          "porter": 0,
+          "militia": 0,
+          "scout": 0,
+          "pikeman": 0,
+          "swordsman": 0,
+          "archer": 0,
+          "cavalry": 0,
+          "iron_cavalry": 0,
+          "supply_wagon": 0,
+          "ballista": 0,
+          "siege_ram": 0,
+          "yulin_guard": 0,
+          "danyang_soldier": 0,
+          "baimao_soldier": 0,
+          "huwei_guard": 0,
+          "zhuge_crossbow": 0,
+          "xiandeng_warrior": 0,
+          "hubao_cavalry": 0,
+          "xiliang_cavalry": 0
+        },
+        "armyFoodUsePerHour": 0,
+        "inBattle": false,
+        "deploy": {
+          "count": 0,
+          "limit": 5,
+          "paradeLevel": 0,
+          "governmentCapped": false
+        },
+        "truceUntil": null,
+        "durability": null,
+        "starveAt": null,
+        "mutinyNextAt": null,
+        "queue": [],
+        "building": null,
+        "recruitQueue": [],
+        "marches": [],
+        "guard": null
+      },
+      {
+        "id": "c8a1f1de-3b2a-4c5d-8e9f-0a1b2c3d4e5f",
+        "name": "主城",
+        "isMain": true,
+        "level": 1,
+        "title": "城池",
+        "x": 20,
+        "y": 20,
+        "famousName": null,
+        "famousExpiresAt": null,
+        "productionBonusPercent": 0,
+        "famousEffect": null,
+        "resources": {
+          "gold": 2000,
+          "wood": 2000,
+          "food": 2000,
+          "stone": 2000,
+          "iron": 2000
+        },
+        "buildings": {
+          "farm": 0,
+          "lumber_mill": 0,
+          "quarry": 0,
+          "iron_mine": 0,
+          "house": 0,
+          "government": 1,
+          "barracks": 0,
+          "warehouse": 0,
+          "wall": 0,
+          "academy": 0,
+          "parade_ground": 0,
+          "beacon": 0,
+          "post_station": 0,
+          "arrow_tower": 0,
+          "tavern": 0
+        },
+        "levels": {
+          "farm": 0,
+          "lumber_mill": 0,
+          "quarry": 0,
+          "iron_mine": 0,
+          "house": 0,
+          "government": 1,
+          "barracks": 0,
+          "warehouse": 0,
+          "wall": 0,
+          "academy": 0,
+          "parade_ground": 0,
+          "beacon": 0,
+          "post_station": 0,
+          "arrow_tower": 0,
+          "tavern": 0
+        },
+        "production": {
+          "gold": 100,
+          "food": 100,
+          "wood": 100,
+          "stone": 100,
+          "iron": 100
+        },
+        "population": {
+          "current": 50,
+          "cap": 50,
+          "growthPerHour": 0
+        },
+        "storage": {
+          "gold": 1000000,
+          "food": 10000,
+          "wood": 10000,
+          "stone": 10000,
+          "iron": 10000
+        },
+        "army": {
+          "porter": 0,
+          "militia": 0,
+          "scout": 0,
+          "pikeman": 0,
+          "swordsman": 0,
+          "archer": 0,
+          "cavalry": 0,
+          "iron_cavalry": 0,
+          "supply_wagon": 0,
+          "ballista": 0,
+          "siege_ram": 0,
+          "yulin_guard": 0,
+          "danyang_soldier": 0,
+          "baimao_soldier": 0,
+          "huwei_guard": 0,
+          "zhuge_crossbow": 0,
+          "xiandeng_warrior": 0,
+          "hubao_cavalry": 0,
+          "xiliang_cavalry": 0
+        },
+        "armyFoodUsePerHour": 0,
+        "inBattle": false,
+        "deploy": {
+          "count": 0,
+          "limit": 5,
+          "paradeLevel": 0,
+          "governmentCapped": false
+        },
+        "truceUntil": null,
+        "durability": null,
+        "starveAt": null,
+        "mutinyNextAt": null,
+        "queue": [],
+        "building": null,
+        "recruitQueue": [],
+        "marches": [],
+        "guard": null
+      }
+    ]
+  }
+}
+```
+
+**非法参数（空数组 / 超长 / 非本账号城池）整批拒绝**
+
+请求：
+
+```json
+{
+  "op": 161,
+  "seq": 7,
+  "data": {
+    "cityIds": []
+  }
+}
+```
+
+失败响应（`INVALID_PARAMS`）：
+
+```json
+{
+  "op": 161,
+  "seq": 7,
+  "ok": false,
+  "error": {
+    "code": "INVALID_PARAMS",
+    "message": "请求参数缺失或格式不正确"
+  }
+}
+```
+
 ### op 2000 · PUSH_BUILD_STATE — 推送：建筑建造状态变化
 
 `S→C` 服务端推送 · 无 `seq`
@@ -23707,7 +24686,7 @@ LOGOUT 吊销本连接登录所用的令牌，服务端随即关闭连接（clos
 - 只加不改：已发布的协议号、字段与错误码只新增、不删除、不改变类型与语义。
 - 新增字段不视为破坏兼容：消费方应容忍请求与响应中出现文档未列出的字段。
 - 必须破坏语义时启用新的协议号承载新行为，旧协议号保留原语义直至正式公告下线。
-- 协议版本随对外协议内容的每次变化递增；当前为 148。
+- 协议版本随对外协议内容的每次变化递增；当前为 150。
 - Agent 可在启动时请求 `GET /agent-api.json`，比对 `version` 字段确认所用文档与所连服务一致；更省事的做法是每次 LOGIN 带 `docVersion`，看响应的 `protocolVersion` / `docNotice`（v32）。
 - 增量变更：`GET /agent-api/changes/{since}`（也接受 `?since=`）返回 `{ version, since, changes: [{ version, summary }] }`，列出 since 之后每个版本的一句话摘要；since 非法返回 HTTP 400。
 

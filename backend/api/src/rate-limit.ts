@@ -102,7 +102,12 @@ export class RateLimiter {
     prune(bucket.total, cutoff);
     // 摘要共用地图队列、整批只占一份（v139，1～32 点同价，玩家与 Agent 相同）；
     // 详情共用单格队列、按去重坐标数逐格扣。无效批次与普通无效请求一样计一份。
-    const keyOp = op === Op.GET_TILES ? (detail ? Op.GET_TILE : Op.GET_WORLD_MAP) : op;
+    // v149（AISLG-328）：GET_CITIES_STATE 与 GET_STATE 共用状态查询额度，整批只占 1 份（防绕过状态额度）。
+    const keyOp = op === Op.GET_TILES
+      ? (detail ? Op.GET_TILE : Op.GET_WORLD_MAP)
+      : op === Op.GET_CITIES_STATE
+        ? Op.GET_STATE
+        : op;
     const cost = op === Op.GET_TILES && detail ? Math.max(1, pointCount) : 1;
     const opLimit = quota.perOp[keyOp];
     let opList: number[] | undefined;
