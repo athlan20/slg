@@ -1242,5 +1242,11 @@
  *   GET_LEADERBOARD 的 exploration 探索榜数值降序不变，同探索度（含 100%）不再按昵称字典序，改为最近一次
  *   真正新增探索区块的时刻（fog_explored.reached_at）先者在前；新增列 fog_explored.reached_at（只加列，存量回填：
  *   优先最后一次 exploration_report 事件时刻，无事件回落 updated_at）；没有新探索区块的后续行军不再刷新该时刻。
+ * v149（GET_STATE 可选仅单城模式，AISLG-329；只加不改，不新增 op）：
+ *   GET_STATE 新增可选请求字段 data.cityOnly（boolean，缺省 / false = 完整响应，旧客户端与 cityId 语义不变）。
+ *   cityOnly=true 时仍按 cityId（缺省主城）加载并结算该城，但响应只含 city（字段与完整模式的 city 同口径），
+ *   跳过并省略账号级公共查询与字段：cities / branch / fixedCities / capitalSwap / plunderDaily / gift /
+ *   giftSeasonGrant / items / paidCounts / ingot / agentSlotUntil / agentSlotCount / agentConnLimit / moveCity。
+ *   非布尔 cityOnly 返回 INVALID_PARAMS；非本账号 / 非法 cityId 的权限校验不变。cityOnly 与批量查城接口独立。
  */
-export const PROTOCOL_VERSION = 148;
+export const PROTOCOL_VERSION = 149;

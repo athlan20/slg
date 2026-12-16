@@ -1185,6 +1185,18 @@ export interface CapitalSwapView {
   blocked: Record<string, CapitalSwapBlockCode>;
 }
 
+/** GET_STATE（op 10）请求载荷（v149，AISLG-329 新增可选 cityOnly） */
+export interface GetStateRequestData {
+  cityId?: string;
+  /** true 时只返回 city，跳过账号级公共字段；缺省 / false = 完整响应 */
+  cityOnly?: boolean;
+}
+
+/** GET_STATE 单城模式（cityOnly=true）响应载荷：仅有 city，不返回账号级公共字段 */
+export interface GetStateCityOnlyResponseData {
+  city: CityView;
+}
+
 /** DISCARD_CITY（op 94，v57）请求载荷：放弃分城，不可撤销，confirm 必须显式为 true */
 export interface DiscardCityRequestData {
   cityId: string;
