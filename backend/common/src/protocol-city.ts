@@ -51,6 +51,19 @@ export interface CancelBuildResponseData {
   build: BuildView;
 }
 
+/** GET_STATE（op 10）请求载荷（v149，AISLG-329 新增可选 cityOnly） */
+export interface GetStateRequestData {
+  /** 可选：要查询的城池 id（缺省 = 主城）；非本账号或格式非法返回 INVALID_PARAMS */
+  cityId?: string;
+  /** 可选（v149）：true 时只返回 city，跳过账号级公共查询与字段；缺省 / false = 完整响应 */
+  cityOnly?: boolean;
+}
+
+/** GET_STATE 单城模式（cityOnly=true）响应载荷：仅有 city，不返回账号级公共字段 */
+export interface GetStateCityOnlyResponseData {
+  city: CityView;
+}
+
 /** RENAME_CITY（op 25）请求载荷：为当前城池改名 */
 export interface RenameCityRequestData {
   /** 1..24 字符（去首尾空白后） */

@@ -221,6 +221,27 @@ test('登录与工具往返：LOGIN 带 token/asAgent/docVersion，工具调用�
   });
 });
 
+test('GET_STATE：cityOnly 布尔参数原样透传（op=10）', async () => {
+  await withMcp({}, async (game, client) => {
+    const { tools } = await client.listTools();
+    const tool = tools.find((candidate) => candidate.name === 'GET_STATE');
+    const schema = tool?.inputSchema as { properties?: Record<string, { type?: string }> };
+    assert.equal(schema?.properties?.cityOnly?.type, 'boolean', 'cityOnly 应生成可选布尔参数');
+    assert.match(tool?.description ?? '', /cityOnly/);
+
+    const response = { city: { id: 'city-branch', name: '分城' } };
+    game.responseData.set(10, response);
+    const result = await client.callTool({ name: 'GET_STATE', arguments: { cityId: 'city-branch', cityOnly: true } });
+    assert.equal((result as { isError?: boolean }).isError ?? false, false, `调用应成功：${textOf(result)}`);
+    assert.deepEqual(JSON.parse(textOf(result)), response);
+
+    const request = game.requests.at(-1);
+    assert.equal(request?.op, 10, 'GET_STATE 帧序号应为 10');
+    assert.equal(request?.data?.cityId, 'city-branch');
+    assert.equal(request?.data?.cityOnly, true);
+  });
+});
+
 test('工具清单：含游戏操作与 get_notifications，不含登录流程与仅玩家 op', async () => {
   await withMcp({}, async (_game, client) => {
     const { tools } = await client.listTools();

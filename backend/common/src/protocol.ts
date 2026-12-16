@@ -1167,6 +1167,8 @@ export {
   isLeaderboardKind,
 } from './protocol-server';
 export type {
+  GetStateRequestData,
+  GetStateCityOnlyResponseData,
   BuildRequestData,
   UpgradeRequestData,
   BuildResponseData,

@@ -8,6 +8,7 @@ import { tilePositions } from '../../common/src/batch-tiles';
 import { handleGetTiles } from './handlers-tiles';
 import { parseCitiesStateSelection } from '../../common/src/batch-cities';
 import { handleGetCitiesState } from './handlers-cities-state';
+import { parseGetStateMode } from './get-state-request';
 import { recordQuotaDecision, recordRequest } from './request-stats';
 import { traceRequest } from './request-timing';
 import { metricRole } from './diag-ops';
@@ -288,7 +289,7 @@ async function dispatchOp(
       await handleLogout(ctx, conn, op, seq);
       break;
     case Op.GET_STATE:
-      await handleGetState(ctx, conn, op, seq);
+      await handleGetState(ctx, conn, op, seq, data);
       break;
     case Op.GET_EVENTS:
       await handleGetEvents(ctx, conn, data, op, seq);
@@ -771,12 +772,23 @@ async function handleGetState(
   conn: ConnInfo,
   op: number,
   seq: number | undefined,
+  data: Record<string, unknown> | undefined,
 ): Promise<void> {
+  // v150（AISLG-329）：cityOnly 缺省 = 完整模式；true 时只返回 city，跳过账号级公共查询
+  const mode = parseGetStateMode(data);
+  if (!mode.ok) {
+    respondError(ctx.registry, conn, op, seq, 'INVALID_PARAMS');
+    return;
+  }
   const accountId = conn.accountId as string;
   const city = await loadCityState(ctx.pool, accountId);
   if (!city) {
     // 登录账号没有城池属于数据异常，注册流程保证每账号一城
     respondError(ctx.registry, conn, op, seq, 'INTERNAL');
+    return;
+  }
+  if (mode.cityOnly) {
+    respondOk(ctx.registry, conn, op, seq, { city });
     return;
   }
   // v12：附带账号全部城池（主城在前；占领 NPC 城池后出现分城），供客户端定位与展示；

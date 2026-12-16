@@ -1255,5 +1255,11 @@
  *   读取与 GET_STATE 同样先把离线产量与人口懒结算进权威状态；服务端集合查询并在一个事务内按确定性
  *   顺序锁定所选城池行，不逐城开事务。每批占 1 份 GET_STATE（op 10）单项额度与 1 次总量额度，
  *   非法参数同样占 1 份，限流拒绝不扣费；与 GET_STATE 共用额度以防绕过配额。
+ * v150（GET_STATE 可选仅单城模式，AISLG-329；只加不改，不新增 op）：
+ *   GET_STATE 新增可选请求字段 data.cityOnly（boolean，缺省 / false = 完整响应，旧客户端与 cityId 语义不变）。
+ *   cityOnly=true 时仍按 cityId（缺省主城）加载并结算该城，但响应只含 city（字段与完整模式的 city 同口径），
+ *   跳过并省略账号级公共查询与字段：cities / branch / fixedCities / capitalSwap / plunderDaily / gift /
+ *   giftSeasonGrant / items / paidCounts / ingot / agentSlotUntil / agentSlotCount / agentConnLimit / moveCity。
+ *   非布尔 cityOnly 返回 INVALID_PARAMS；非本账号 / 非法 cityId 的权限校验不变。cityOnly 与批量查城接口独立。
  */
-export const PROTOCOL_VERSION = 149;
+export const PROTOCOL_VERSION = 150;
