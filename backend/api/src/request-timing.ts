@@ -1,15 +1,22 @@
-// 请求耗时诊断（AISLG-293）：按 op 记录 WS 请求总耗时与「等池连接」耗时，输出慢请求日志与窗口聚合。
-// 等连接耗时靠 AsyncLocalStorage 请求上下文 + 包装 pool.connect 计量。pg-pool 的 pool.query 内部
-// 就是 this.connect(...)，所以只包装 connect 即覆盖两者；若同时包装 query 会重复计时。
-// DIAG_LOG=0 时不包装池、不建上下文、不计时。
+// 请求耗时诊断（AISLG-293，AISLG-327 扩展）：
+// 按 op × 角色记录请求量、成功 / 失败 / 限流、总耗时 p50/p95/p99、等池连接耗时、真实数据库锁等待，
+// 输出窗口聚合与慢请求日志。
+// - 等连接耗时：AsyncLocalStorage 请求上下文 + 包装 pool.connect（pg-pool 的 pool.query 也走 connect）。
+// - 锁等待耗时：请求借出连接时登记后端 pid，由 lock-wait-sampler 周期采样 pg_stat_activity
+//   wait_event_type='Lock' 累计；采样不到 / 采样失败时标为无法归因（unattributed）。
+// - op 与角色经 diag-ops 归一，内存键数与日志行数有界；不记账号名、令牌、SQL 参数。
+// - DIAG_LOG=0 时不建上下文、不包装池、不计时、不输出。
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type pg from 'pg';
 import { diagEnabled, diagLog } from '../../common/src/diag-log';
+import { metricOp, metricRole, type MetricRole } from './diag-ops';
+import { requestTiming, type LimitReason, type MetricOutcome } from './request-metrics';
+
+export { RequestTiming, requestTiming, TIMING_SAMPLE_CAP, TIMING_TOP } from './request-metrics';
+export type { RequestMetricRecord, MetricOutcome, LimitReason } from './request-metrics';
 
 export const DEFAULT_SLOW_REQ_MS = 3000;
-export const TIMING_SAMPLE_CAP = 2000;
-export const TIMING_TOP = 10;
 
 /** SLOW_REQ_MS：非负整数毫秒，非法值回落默认（0 = 每个请求都算慢，仅调试用） */
 export function readSlowReqMs(env: NodeJS.ProcessEnv = process.env): number {
@@ -21,12 +28,87 @@ export function readSlowReqMs(env: NodeJS.ProcessEnv = process.env): number {
   return Number.isSafeInteger(value) ? value : DEFAULT_SLOW_REQ_MS;
 }
 
+
+export type LockWaitSource = 'sampled' | 'no_sample' | 'unknown' | 'na';
+export type TimeAttribution = 'pool' | 'lock' | 'other' | 'unattributed';
+
 interface Scope {
+  op: number;
+  role: MetricRole;
+  accountId: string | null;
   poolWaitMs: number;
   checkouts: number;
+  lockWaitMs: number;
+  /** 成功采样的 tick 数（当时该请求仍持有连接） */
+  lockTicks: number;
+  /** 采样失败的 tick 数 */
+  lockUnknownTicks: number;
+  finished: boolean;
+  responses: number;
+  hadOk: boolean;
+  hadError: boolean;
+  hadLimited: boolean;
+  limitedBy: LimitReason | undefined;
+  retryAfterMs: number | undefined;
+  retryAfterUnknown: boolean;
 }
 
 const storage = new AsyncLocalStorage<Scope>();
+
+interface ActiveBinding {
+  scope: Scope;
+}
+
+/** 当前被请求借出的数据库连接：pid → 所属请求上下文（用于采样归因） */
+const activeBindings = new Map<number, ActiveBinding>();
+
+/** 当前仍有请求借出的数据库后端 pid（锁等待采样只查这些 pid） */
+export function activeTimingPids(): number[] {
+  return [...activeBindings.entries()]
+    .filter(([, binding]) => !binding.scope.finished)
+    .map(([pid]) => pid);
+}
+
+function bindActivePid(pid: number, scope: Scope): () => void {
+  if (!Number.isInteger(pid) || pid <= 0) {
+    return () => undefined;
+  }
+  activeBindings.set(pid, { scope });
+  return () => {
+    const entry = activeBindings.get(pid);
+    if (entry && entry.scope === scope) {
+      activeBindings.delete(pid);
+    }
+  };
+}
+
+/**
+ * 应用一轮锁等待采样：waiting 为 null 表示采样失败（无法归因）；否则按本轮间隔给等待中的 pid
+ * 所属请求累计锁等待。这里只统计当前仍持有连接、尚未结束的请求。
+ */
+export function applyLockWaitSample(waiting: Set<number> | null, dtMs: number): void {
+  if (!Number.isFinite(dtMs) || dtMs < 0) {
+    return;
+  }
+  const scopes = new Set<Scope>();
+  for (const { scope } of activeBindings.values()) {
+    if (!scope.finished) {
+      scopes.add(scope);
+    }
+  }
+  for (const scope of scopes) {
+    if (waiting === null) {
+      scope.lockUnknownTicks += 1;
+      continue;
+    }
+    scope.lockTicks += 1;
+    for (const [pid, binding] of activeBindings) {
+      if (binding.scope === scope && waiting.has(pid)) {
+        scope.lockWaitMs += dtMs;
+      }
+    }
+  }
+}
 
 /** 把池的 connect 包一层，等连接的时间计入当前请求上下文；不在上下文里的调用原样透传。幂等 */
 export function instrumentPool<T extends pg.Pool>(pool: T): T {
@@ -36,9 +118,38 @@ export function instrumentPool<T extends pg.Pool>(pool: T): T {
   }
   marked.__timed = true;
   const original = pool.connect.bind(pool) as (cb?: unknown) => unknown;
+
+  const wrapClient = (client: pg.PoolClient, scope: Scope, done?: unknown): unknown => {
+    const pid = Number((client as unknown as { processID?: unknown }).processID);
+    let unbound = false;
+    const releaseBinding = pid > 0 ? bindActivePid(pid, scope) : () => undefined;
+    const unbind = (): void => {
+      if (!unbound) {
+        unbound = true;
+        releaseBinding();
+      }
+    };
+    const target = client as unknown as { release?: (...args: unknown[]) => unknown };
+    if (typeof target.release === 'function') {
+      const rawRelease = target.release.bind(client);
+      target.release = function wrappedRelease(...args: unknown[]): unknown {
+        unbind();
+        return rawRelease(...args);
+      };
+    }
+    if (typeof done === 'function') {
+      const rawDone = done as (...args: unknown[]) => unknown;
+      return function wrappedDone(this: unknown, ...args: unknown[]): unknown {
+        unbind();
+        return rawDone.apply(this, args);
+      };
+    }
+    return done;
+  };
+
   const wrapped = (cb?: (err: Error | undefined, client?: pg.PoolClient, done?: unknown) => void): unknown => {
     const scope = storage.getStore();
-    if (!scope) {
+    if (!scope || scope.finished) {
       return cb ? original(cb) : original();
     }
     const start = performance.now();
@@ -49,12 +160,17 @@ export function instrumentPool<T extends pg.Pool>(pool: T): T {
     if (typeof cb === 'function') {
       return original((err: Error | undefined, client?: pg.PoolClient, done?: unknown) => {
         settle();
-        cb(err, client, done);
+        if (err || !client) {
+          cb(err, client, done);
+          return;
+        }
+        cb(err, client, wrapClient(client, scope, done));
       });
     }
     return (original() as Promise<pg.PoolClient>).then(
       (client) => {
         settle();
+        wrapClient(client, scope);
         return client;
       },
       (err: unknown) => {
@@ -67,93 +183,186 @@ export function instrumentPool<T extends pg.Pool>(pool: T): T {
   return pool;
 }
 
-function percentile(sorted: number[], p: number): number {
-  if (sorted.length === 0) {
-    return 0;
+
+function noteResponseFrame(frame: {
+  ok: boolean;
+  error?: { code?: string };
+  data?: Record<string, unknown>;
+  rateLimit?: { limitedBy?: string };
+}): void {
+  const scope = storage.getStore();
+  if (!scope || scope.finished) {
+    return;
   }
-  return sorted[Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1)];
-}
-
-interface OpBucket {
-  count: number;
-  total: number[];
-  wait: number[];
-  max: number;
-}
-
-export class RequestTiming {
-  private byOp = new Map<number, OpBucket>();
-
-  constructor(
-    private readonly cap = TIMING_SAMPLE_CAP,
-    private readonly random: () => number = Math.random,
-  ) {}
-
-  record(op: number, totalMs: number, poolWaitMs: number): void {
-    let b = this.byOp.get(op);
-    if (!b) {
-      b = { count: 0, total: [], wait: [], max: 0 };
-      this.byOp.set(op, b);
+  scope.responses += 1;
+  if (frame.ok) {
+    scope.hadOk = true;
+    return;
+  }
+  const code = frame.error?.code ?? '';
+  if (code === 'RATE_LIMITED' || code === 'CHAT_RATE_LIMITED' || code === 'CODE_RATE_LIMITED') {
+    scope.hadLimited = true;
+    if (!scope.limitedBy) {
+      const by = frame.rateLimit?.limitedBy;
+      scope.limitedBy = by === 'op' || by === 'total' || by === 'both' ? by : 'other';
     }
-    b.count += 1;
-    b.max = Math.max(b.max, totalMs);
-    if (b.total.length < this.cap) {
-      b.total.push(totalMs);
-      b.wait.push(poolWaitMs);
+    const data = frame.data;
+    let backoffMs: number | undefined;
+    if (typeof data?.retryAfterMs === 'number' && Number.isFinite(data.retryAfterMs)) {
+      backoffMs = data.retryAfterMs;
+    } else if (typeof data?.retryAfterSeconds === 'number' && Number.isFinite(data.retryAfterSeconds)) {
+      backoffMs = data.retryAfterSeconds * 1000;
+    }
+    if (backoffMs === undefined) {
+      scope.retryAfterUnknown = true;
     } else {
-      // 蓄水池抽样：第 count 个样本以 cap/count 概率替换随机位置（总耗时与等待成对保存）
-      const j = Math.floor(this.random() * b.count);
-      if (j < this.cap) {
-        b.total[j] = totalMs;
-        b.wait[j] = poolWaitMs;
-      }
+      scope.retryAfterMs = Math.max(scope.retryAfterMs ?? 0, backoffMs);
     }
-  }
-
-  /** 取出 p95 最高的前 N 个 op 并清零；无请求返回 null */
-  drain(top = TIMING_TOP): string | null {
-    if (this.byOp.size === 0) {
-      return null;
-    }
-    const rows = [...this.byOp.entries()].map(([op, b]) => {
-      const t = [...b.total].sort((x, y) => x - y);
-      const w = [...b.wait].sort((x, y) => x - y);
-      return { op, n: b.count, p50: percentile(t, 50), p95: percentile(t, 95), max: b.max, wp95: percentile(w, 95) };
-    });
-    this.byOp = new Map();
-    rows.sort((a, c) => c.p95 - a.p95);
-    return rows
-      .slice(0, top)
-      .map((r) => `${r.op}:n=${r.n},p50=${Math.round(r.p50)},p95=${Math.round(r.p95)},max=${Math.round(r.max)},wait_p95=${Math.round(r.wp95)}`)
-      .join(' ');
+  } else {
+    scope.hadError = true;
   }
 }
 
-export const requestTiming = new RequestTiming();
+/** frames.sendResponse 调用：把本次请求的终态（成功 / 业务失败 / 限流）记到当前请求上下文 */
+export function noteResponse(frame: {
+  ok: boolean;
+  error?: { code?: string };
+  data?: Record<string, unknown>;
+  rateLimit?: { limitedBy?: string };
+}): void {
+  noteResponseFrame(frame);
+}
+
+function classifyAttribution(
+  poolWaitMs: number,
+  lockWaitMs: number,
+  otherMs: number,
+  lockSource: LockWaitSource,
+): TimeAttribution {
+  const max = Math.max(poolWaitMs, lockWaitMs, otherMs);
+  if (max <= 0) {
+    return 'other';
+  }
+  if (poolWaitMs === max && poolWaitMs > 0) {
+    return 'pool';
+  }
+  if (lockWaitMs === max && lockWaitMs > 0) {
+    return 'lock';
+  }
+  // 其余耗时占主导；如果锁等待没有被可靠采样，无法排除是漏采到的锁等待
+  if (lockSource === 'unknown' || lockSource === 'no_sample') {
+    return 'unattributed';
+  }
+  return 'other';
+}
 
 type PoolView = Pick<pg.Pool, 'totalCount' | 'idleCount' | 'waitingCount'>;
 
-/** 在请求上下文里执行 fn 并计时；诊断关闭时直接执行 */
-export async function runTimed<T>(op: number, accountId: string | null, pool: PoolView, fn: () => Promise<T>): Promise<T> {
-  if (!diagEnabled()) {
-    return fn();
-  }
-  const scope: Scope = { poolWaitMs: 0, checkouts: 0 };
-  const start = performance.now();
-  try {
-    return await storage.run(scope, fn);
-  } finally {
-    finishRequest(op, accountId, performance.now() - start, scope, pool);
-  }
-}
+function finishScope(scope: Scope, totalMs: number, failed: boolean, pool: PoolView): void {
+  const poolWaitMs = Math.min(scope.poolWaitMs, Math.max(0, totalMs));
+  const lockWaitMs = Math.min(scope.lockWaitMs, Math.max(0, totalMs - poolWaitMs));
+  const otherMs = Math.max(0, totalMs - poolWaitMs - lockWaitMs);
+  const lockSource: LockWaitSource =
+    scope.checkouts === 0
+      ? 'na'
+      : scope.lockUnknownTicks > 0
+        ? 'unknown'
+        : scope.lockTicks > 0
+          ? 'sampled'
+          : 'no_sample';
+  const attribution = classifyAttribution(poolWaitMs, lockWaitMs, otherMs, lockSource);
+  const slow = totalMs >= readSlowReqMs();
+  const outcome: MetricOutcome = scope.hadLimited ? 'limited' : scope.hadError || failed ? 'error' : 'ok';
+  const retryAfterMs = scope.retryAfterUnknown && scope.retryAfterMs === undefined ? null : scope.retryAfterMs;
 
-export function finishRequest(op: number, accountId: string | null, totalMs: number, scope: Scope, pool: PoolView): void {
-  requestTiming.record(op, totalMs, scope.poolWaitMs);
-  if (totalMs >= readSlowReqMs()) {
+  requestTiming.recordMetric({
+    op: scope.op,
+    role: scope.role,
+    outcome,
+    totalMs: outcome === 'limited' ? undefined : totalMs,
+    poolWaitMs,
+    lockWaitMs,
+    unattributed: slow && attribution === 'unattributed',
+    limitedBy: scope.limitedBy,
+    retryAfterMs,
+  });
+
+  if (slow) {
     diagLog(
       'slow-req',
-      `op=${op} account=${accountId ?? 'anon'} total_ms=${Math.round(totalMs)} pool_wait_ms=${Math.round(scope.poolWaitMs)} checkouts=${scope.checkouts} pool_total=${pool.totalCount} pool_idle=${pool.idleCount} pool_waiting=${pool.waitingCount}`,
+      `op=${scope.op} account=${scope.accountId ?? 'anon'} role=${scope.role} total_ms=${Math.round(totalMs)} ` +
+        `pool_wait_ms=${Math.round(poolWaitMs)} checkouts=${scope.checkouts} pool_total=${pool.totalCount} ` +
+        `pool_idle=${pool.idleCount} pool_waiting=${pool.waitingCount} lock_wait_ms=${Math.round(lockWaitMs)} ` +
+        `lock_wait_src=${lockSource} other_ms=${Math.round(otherMs)} attribution=${attribution}`,
       'warn',
     );
   }
+}
+
+async function runScope<T>(scope: Scope, pool: PoolView, fn: () => Promise<T>): Promise<T> {
+  const start = performance.now();
+  let failed = false;
+  try {
+    return await storage.run(scope, fn);
+  } catch (err) {
+    failed = true;
+    throw err;
+  } finally {
+    scope.finished = true;
+    finishScope(scope, performance.now() - start, failed, pool);
+    for (const [pid, binding] of activeBindings) {
+      if (binding.scope === scope) {
+        activeBindings.delete(pid);
+      }
+    }
+  }
+}
+
+function newScope(op: number, role: MetricRole, accountId: string | null): Scope {
+  return {
+    op: metricOp(op),
+    role: metricRole(role),
+    accountId,
+    poolWaitMs: 0,
+    checkouts: 0,
+    lockWaitMs: 0,
+    lockTicks: 0,
+    lockUnknownTicks: 0,
+    finished: false,
+    responses: 0,
+    hadOk: false,
+    hadError: false,
+    hadLimited: false,
+    limitedBy: undefined,
+    retryAfterMs: undefined,
+    retryAfterUnknown: false,
+  };
+}
+
+/** 在请求上下文里执行整段协议处理并计时；诊断关闭时直接执行 */
+export function traceRequest<T>(
+  op: number,
+  role: MetricRole,
+  accountId: string | null,
+  pool: PoolView,
+  fn: () => Promise<T>,
+): Promise<T> {
+  if (!diagEnabled()) {
+    return fn();
+  }
+  return runScope(newScope(op, role, accountId), pool, fn);
+}
+
+/** 兼容旧入口：在请求上下文里执行 fn 并计时；诊断关闭时直接执行 */
+export function runTimed<T>(
+  op: number,
+  accountId: string | null,
+  pool: PoolView,
+  fn: () => Promise<T>,
+  role: MetricRole = 'anon',
+): Promise<T> {
+  if (!diagEnabled()) {
+    return fn();
+  }
+  return runScope(newScope(op, role, accountId), pool, fn);
 }

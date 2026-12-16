@@ -3,33 +3,36 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RequestStats, flushRequestStats, recordRequest, startRequestStatsReporter } from '../api/src/request-stats';
+import { requestTiming } from '../api/src/request-timing';
 import { Op } from '../common/src/protocol';
 import { captureConsole, withEnv } from './diag-capture';
 
-test('RequestStats：按 op 与账号累加，未登录记 anon，取前 N 后清零', () => {
+test('RequestStats：按 op 与账号累加，未登录记 anon，未知 op 归 0，取前 N 后清零', () => {
   const s = new RequestStats();
-  for (let i = 0; i < 5; i += 1) s.record(10, 'a1');
-  for (let i = 0; i < 3; i += 1) s.record(20, 'a2');
-  s.record(1, null);
+  for (let i = 0; i < 5; i += 1) s.record(Op.GET_STATE, 'a1');
+  for (let i = 0; i < 3; i += 1) s.record(Op.BUILD, 'a2');
+  s.record(Op.LOGIN, null);
+  s.record(999, 'a1');
   const out = s.drain(2);
   assert.ok(out);
-  assert.equal(out.total, 9);
-  assert.equal(out.ops, '10=5 20=3');
-  assert.equal(out.accounts, 'a1=5 a2=3');
+  assert.equal(out.total, 10);
+  assert.equal(out.ops, '10=5 21=3');
+  assert.equal(out.accounts, 'a1=6 a2=3');
   assert.equal(s.drain(), null);
   s.record(1, null);
   assert.equal(s.drain()?.accounts, 'anon=1');
 });
 
 test('flushRequestStats：输出两行 [req-stats]，无请求时不输出', async () => {
+  requestTiming.drainRows();
   const s = new RequestStats();
   assert.equal(flushRequestStats(s), false);
-  s.record(7, 'acc');
+  s.record(Op.GET_STATE, 'acc');
   const lines = await captureConsole(() => {
     assert.equal(flushRequestStats(s), true);
   });
   assert.equal(lines.length, 2);
-  assert.match(lines[0], /\[req-stats\] top_ops .*7=1/);
+  assert.match(lines[0], /\[req-stats\] top_ops .*10=1/);
   assert.match(lines[1], /\[req-stats\] top_accounts .*acc=1/);
 });
 
@@ -56,7 +59,7 @@ test('readApiPoolMax：默认 16，合法值生效，非法值回落', async () 
 test('配额诊断的放行、拒绝原因和等待区间互斥，输出后清零', async () => {
   const source = new RequestStats();
   const record = (wait: number, limitedBy?: 'op' | 'total' | 'both') => {
-    source.record(30, 'agent-test');
+    source.record(Op.GET_WORLD_MAP, 'agent-test');
     source.recordQuota('agent', Op.GET_WORLD_MAP, false, {
       allowed: !limitedBy, opUnits: limitedBy ? 0 : 1, retryAfterMs: wait,
       rateLimit: {
