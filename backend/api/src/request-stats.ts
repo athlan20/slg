@@ -7,6 +7,7 @@ import { diagEnabled, diagLog } from '../../common/src/diag-log';
 import { Op } from '../../common/src/protocol';
 import type { RateLimitRole } from '../../common/src/rate-limit-config';
 import { flushLoopStats } from './loop-monitor';
+import { metricOp } from './diag-ops';
 import { requestTiming } from './request-timing';
 import type { RateLimitDecision } from './rate-limit';
 
@@ -72,8 +73,9 @@ export class RequestStats {
   }
 
   record(op: number, accountId: string | null): void {
+    const opKey = metricOp(op);
     this.total += 1;
-    this.byOp.set(op, (this.byOp.get(op) ?? 0) + 1);
+    this.byOp.set(opKey, (this.byOp.get(opKey) ?? 0) + 1);
     const key = accountId ?? ANON_KEY;
     this.byAccount.set(key, (this.byAccount.get(key) ?? 0) + 1);
   }
@@ -114,7 +116,10 @@ export function recordQuotaDecision(role: RateLimitRole, op: number, detail: boo
 export function flushRequestStats(source: RequestStats = stats): boolean {
   const drained = source.drain();
   const quota = source.drainQuota();
-  if (!drained && quota.rows.length === 0) {
+  // AISLG-327：按 op×角色聚合（p50/p95/p99、成功失败、限流与退避、等池 / 锁等待 p95），
+  // 每个有活动的桶输出一行，按 p95 取前 TIMING_TOP 个，避免日志随协议数无限增长。
+  const timingRows = requestTiming.drainRows();
+  if (!drained && quota.rows.length === 0 && timingRows.length === 0) {
     return false;
   }
   const minutes = REQUEST_STATS_INTERVAL_MS / 60_000;
@@ -122,10 +127,8 @@ export function flushRequestStats(source: RequestStats = stats): boolean {
     diagLog('req-stats', `top_ops window=${minutes}m total=${drained.total} ${drained.ops}`);
     diagLog('req-stats', `top_accounts window=${minutes}m total=${drained.total} ${drained.accounts}`);
   }
-  // AISLG-293：按 p95 排前 10 的 op 耗时（毫秒），wait_p95 = 等池连接耗时的 p95
-  const timing = requestTiming.drain();
-  if (timing) {
-    diagLog('req-stats', `latency window=${minutes}m ${timing}`);
+  for (const row of timingRows) {
+    diagLog('req-stats', `latency window=${minutes}m ${row}`);
   }
   if (quota.agentMap) diagLog('req-stats', `agent_map window=${minutes}m ${quota.agentMap}`);
   for (const row of quota.rows) diagLog('req-stats', `ratelimit window=${minutes}m ${row}`);
