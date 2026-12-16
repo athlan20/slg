@@ -63,19 +63,84 @@ export async function loadMoveCityFacts(q: Queryable, accountId: string, cityId:
   };
 }
 
-/** GET_STATE 的 moveCity 视图：逐城的不可迁原因、出限截止时刻，以及两种令的持有数（口径见协议文档） */
+interface MoveCityBatchRow {
+  id: string;
+  famous_name: string | null;
+  move_lock_until: Date | null;
+  db_now: Date;
+  fixed: boolean;
+  army_outside: number;
+  ally_force: number;
+  in_battle: boolean;
+}
+
+/**
+ * GET_STATE 的 moveCity 视图：逐城的不可迁原因、出限截止时刻，以及两种令的持有数（口径见协议文档）。
+ * AISLG-326：一次查询取齐账号全部城池的事实（含敌情），再用 moveCityDenials 复用规则，
+ * 往返数恒为 1；写操作仍走 loadMoveCityFacts + cityInBattle 的事务内复核。
+ */
 export async function loadMoveCityView(q: Queryable, accountId: string, items: Record<ItemId, number>): Promise<MoveCityView> {
-  const ids = await q.query(`SELECT id FROM cities WHERE account_id = $1 ORDER BY created_at`, [accountId]);
+  const res = await q.query(
+    `WITH acct AS (
+       SELECT id, famous_name, x, y, move_lock_until, created_at
+       FROM cities WHERE account_id = $1
+     ),
+     marching_out AS (
+       SELECT m.from_city_id AS city_id, count(*)::int AS n
+       FROM marches m JOIN acct c ON c.id = m.from_city_id
+       WHERE m.status = 'marching'
+       GROUP BY m.from_city_id
+     ),
+     assists_out AS (
+       SELECT a.from_city_id AS city_id, count(*)::int AS n
+       FROM city_assist a JOIN acct c ON c.id = a.from_city_id
+       GROUP BY a.from_city_id
+     ),
+     allies AS (
+       SELECT a.city_id, count(*)::int AS n
+       FROM city_assist a JOIN acct c ON c.id = a.city_id
+       WHERE a.account_id <> $1
+       GROUP BY a.city_id
+     ),
+     battle_marches AS (
+       SELECT DISTINCT wt.owner_city_id AS city_id
+       FROM marches m
+       JOIN world_tiles wt ON wt.x = m.x AND wt.y = m.y
+       JOIN acct c ON c.id = wt.owner_city_id
+       WHERE m.status = 'marching'
+     ),
+     battle_npc AS (
+       SELECT DISTINCT na.target_city_id AS city_id
+       FROM npc_attacks na JOIN acct c ON c.id = na.target_city_id
+       WHERE na.resolved_at IS NULL
+     )
+     SELECT c.id, c.famous_name, c.move_lock_until, now() AS db_now,
+            EXISTS (SELECT 1 FROM fixed_cities f WHERE f.x = c.x AND f.y = c.y) AS fixed,
+            (COALESCE(mo.n, 0) + COALESCE(ao.n, 0))::int AS army_outside,
+            COALESCE(al.n, 0)::int AS ally_force,
+            (bm.city_id IS NOT NULL OR bn.city_id IS NOT NULL) AS in_battle
+     FROM acct c
+     LEFT JOIN marching_out mo ON mo.city_id = c.id
+     LEFT JOIN assists_out ao ON ao.city_id = c.id
+     LEFT JOIN allies al ON al.city_id = c.id
+     LEFT JOIN battle_marches bm ON bm.city_id = c.id
+     LEFT JOIN battle_npc bn ON bn.city_id = c.id
+     ORDER BY c.created_at`,
+    [accountId],
+  );
   const cities: MoveCityView['cities'] = [];
-  for (const row of ids.rows as Array<{ id: string }>) {
-    const facts = await loadMoveCityFacts(q, accountId, row.id);
-    if (!facts) {
-      continue;
-    }
+  for (const row of res.rows as MoveCityBatchRow[]) {
+    const facts = {
+      fixed: row.fixed,
+      famous: row.famous_name !== null,
+      armyOutside: row.army_outside,
+      allyForce: row.ally_force,
+      inBattle: row.in_battle,
+    };
     const reasons: MoveCityDenialCode[] = moveCityDenials(facts).map((d) => d.code);
     const view: MoveCityView['cities'][number] = { cityId: row.id, reasons };
-    if (facts.moveLockUntil) {
-      view.moveLockUntil = facts.moveLockUntil.toISOString();
+    if (row.move_lock_until && row.move_lock_until.getTime() > row.db_now.getTime()) {
+      view.moveLockUntil = row.move_lock_until.toISOString();
     }
     cities.push(view);
   }

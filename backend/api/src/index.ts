@@ -16,7 +16,8 @@ import { registerCors } from './cors';
 import { readApiPoolMax, readApiReadPoolMax } from './pool-config';
 import { startLoopMonitor } from './loop-monitor';
 import { startRequestStatsReporter } from './request-stats';
-import { instrumentPool } from './request-timing';
+import { activeTimingPids, applyLockWaitSample, instrumentPool } from './request-timing';
+import { startLockWaitSampler } from './lock-wait-sampler';
 import { handleMessage, handleConnectionClosed, type HandlerContext } from './handlers';
 import { createWxService, sweepWxTickets } from './handlers-wechat';
 import { createWechatClient, readWechatConfig } from './wechat';
@@ -333,6 +334,12 @@ async function main(): Promise<void> {
   // 诊断（AISLG-173）：数据库链路探针（独立连接，不占池位）与事件循环卡顿监测；DIAG_LOG=0 时整体关闭
   const stopProbe = startDbProbe('slg-api');
   const stopLoopLag = startLoopLagMonitor('slg-api');
+  // AISLG-327：锁等待采样（只查当前借出连接的后端 pid；DIAG_LOG=0 时不建连接不起定时器）
+  const lockSampler = startLockWaitSampler({
+    name: 'slg-api',
+    activePids: activeTimingPids,
+    onSample: applyLockWaitSample,
+  });
 
   const shutdown = async (signal: string): Promise<void> => {
     app.log.info(`received ${signal}, shutting down`);
@@ -342,6 +349,7 @@ async function main(): Promise<void> {
     wsHeartbeat.stop();
     stopProbe.stop();
     stopLoopLag();
+    lockSampler.stop();
     mapp?.stop();
     await notifier.stop();
     registry.closeAll(1001, 'server shutdown');

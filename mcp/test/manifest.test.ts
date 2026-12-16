@@ -88,10 +88,16 @@ test('排除规则：登录流程 / 仅网页 / 仅玩家的 op 不生成工具'
 
 test('排除规则：Agent 可用的核心操作都生成工具', () => {
   const names = toolOps(manifest).map((op) => op.name);
-  for (const expected of ['GET_STATE', 'BUILD', 'UPGRADE', 'RECRUIT', 'MARCH', 'SCOUT', 'GET_BATTLE_REPORTS', 'AGENT_REPORT_PLAN', 'GET_LEADERBOARD', 'TRUCE', 'GET_OFFLINE_REPORT']) {
+  for (const expected of ['GET_STATE', 'GET_CITIES_STATE', 'BUILD', 'UPGRADE', 'RECRUIT', 'MARCH', 'SCOUT', 'GET_BATTLE_REPORTS', 'AGENT_REPORT_PLAN', 'GET_LEADERBOARD', 'TRUCE', 'GET_OFFLINE_REPORT']) {
     assert.ok(names.includes(expected), `${expected} 应生成工具`);
   }
   assert.ok(names.length >= 30, `工具数量异常：${names.length}`);
+  const citiesState = toolOps(manifest).find((op) => op.name === 'GET_CITIES_STATE');
+  assert.ok(citiesState);
+  const cityIds = toolParams(citiesState).find((param) => param.name === 'cityIds');
+  assert.ok(cityIds, 'GET_CITIES_STATE.cityIds 应生成可选参数');
+  assert.equal(cityIds.required, false);
+  assert.equal(cityIds.kind, 'any');
 });
 
 test('参数映射：字面量联合转枚举（BUILD.kind / GET_LEADERBOARD.kind）', () => {

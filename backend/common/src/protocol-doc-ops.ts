@@ -83,6 +83,7 @@ import {
 } from './protocol-doc-ops-tech';
 import { PUSH_RECRUIT_STATE, REQUEST_RECRUIT, REQUEST_CANCEL_RECRUIT, REQUEST_DISBAND_TROOPS } from './protocol-doc-ops-army';
 import { REQUEST_GET_TROOP_POOLS, REQUEST_RELEASE_TROOPS, REQUEST_RESTORE_TROOPS } from './protocol-doc-ops-troop-pools';
+import { REQUEST_GET_CITIES_STATE } from './protocol-doc-ops-cities-state';
 import { PUSH_DEFENSE_STATE, REQUEST_CANCEL_DEFENSE_CRAFT, REQUEST_CRAFT_DEFENSE } from './protocol-doc-ops-defense';
 import { REQUEST_DISMISS_ASSIST } from './protocol-doc-ops-assist';
 import { PUSH_STRATAGEM, REQUEST_CAST_STRATAGEM, REQUEST_GET_STRATAGEMS } from './protocol-doc-ops-stratagem';
@@ -486,6 +487,8 @@ export const OP_DOC: Record<Op, OpDoc> = {
   [Op.SET_NICKNAME]: REQUEST_SET_NICKNAME,
   [Op.PUSH_ACCOUNT_STATE]: PUSH_ACCOUNT_STATE,
   [Op.GET_STATE]: withCityId(REQUEST_GET_STATE),
+  // v149（AISLG-328）：多城经营状态批量查询（不按 cityId 作用域）
+  [Op.GET_CITIES_STATE]: REQUEST_GET_CITIES_STATE,
   [Op.GET_EVENTS]: REQUEST_GET_EVENTS,
   [Op.GET_AGENT_INFO]: REQUEST_GET_AGENT_INFO,
   [Op.BUILD_FARM]: withCityId(REQUEST_BUILD_FARM),

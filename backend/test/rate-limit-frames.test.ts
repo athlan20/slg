@@ -1,6 +1,7 @@
 import test from 'node:test';
 import { captureConsole, silenceConsole, withEnv } from './diag-capture';
 import { flushRequestStats } from '../api/src/request-stats';
+import { requestTiming } from '../api/src/request-timing';
 import assert from 'node:assert/strict';
 import { handleMessage, type HandlerContext } from '../api/src/handlers';
 import { setMaintenanceCacheForTest } from '../api/src/maintenance-gate';
@@ -135,4 +136,31 @@ test('配额诊断按五组记录实际扣费，批量按一个请求计，拒�
   assert.match(quota[3], /group=batch_detail allowed=2 rejected=1 total_units=2 op_units=3 op_only=1 total_only=0 both=0 /);
   assert.match(quota[4], /group=other allowed=2 rejected=0 total_units=2 op_units=1 /);
   assert.doesNotMatch(quota.join('\n'), /quota-groups-private/);
+});
+
+test('op×角色耗时聚合记录限流命中与退避（不记录账号）', async () => {
+  requestTiming.drainRows();
+  const frames: ResponseFrame[] = [];
+  const ctx = {
+    pool: {},
+    registry: { send(_: ConnInfo, frame: ResponseFrame) { frames.push(frame); } },
+  } as unknown as HandlerContext;
+  const conn = { accountId: 'metrics-limit-private', role: 'agent' } as ConnInfo;
+  seedQuota(conn.accountId);
+  setMaintenanceCacheForTest(true);
+  const limit = RATE_LIMIT_QUOTAS.agent.perOp[Op.GET_WORLD_MAP];
+  for (let seq = 0; seq <= limit; seq++) {
+    await handleMessage(ctx, { ...conn }, JSON.stringify({ op: Op.GET_WORLD_MAP, seq }));
+  }
+  setMaintenanceCacheForTest(false);
+  const denied = frames.at(-1);
+  assert.equal(denied?.error?.code, 'RATE_LIMITED');
+  const lines = await captureConsole(() => {
+    flushRequestStats();
+  });
+  const latency = lines.find((line) => line.includes('[req-stats] latency') && line.includes('op=30 role=agent')) ?? '';
+  assert.match(latency, / n=201 ok=0 err=200 limited=1 /);
+  assert.match(latency, / limit_op=1 limit_total=0 limit_both=0 limit_other=0 /);
+  assert.match(latency, / backoff_le_1s=0 backoff_1_to_10s=0 backoff_gt_10s=1 backoff_unknown=0 backoff_max_ms=60000 /);
+  assert.doesNotMatch(latency, /metrics-limit-private/);
 });

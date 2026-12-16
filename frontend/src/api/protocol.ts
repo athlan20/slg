@@ -5,7 +5,7 @@ import type { CityGuardView } from './protocol-hero';
 import type { CityStratagemView } from './protocol-stratagem';
 import { RESOURCE_KEYS } from './protocol-wire';
 
-export const PROTOCOL_VERSION = 142;
+export const PROTOCOL_VERSION = 149;
 
 /** v125（AISLG-289）：同账号有新的网页登录，本连接被服务端顶替关闭的 close code；收到后不要自动重连 */
 export const PLAYER_REPLACED_CLOSE_CODE = 4005;
@@ -40,6 +40,8 @@ export const Op = {
   GET_TILE: 31,
   /** 同 GET_WORLD_MAP 视野的离散坐标批量查询（v137，AISLG-307） */
   GET_TILES: 160,
+  /** 查询账号内多城经营状态（v149，AISLG-328；可选 cityIds 1..100，缺省全部城） */
+  GET_CITIES_STATE: 161,
   /** 出征（v12）：data.x/y 目标 + data.troops 按兵种数量；到达由服务端结算 */
   MARCH: 32,
   /** 撤回占领野地的驻军（v12）：data.x + data.y；撤回即放弃占领 */
@@ -1366,6 +1368,14 @@ export interface ReleaseTroopsResponseData {
 
 // 全账号伤兵营（v88，AISLG-218）的类型在 protocol-troop-pools.ts
 export type { AccountTroopPoolsCityView, GetTroopPoolsResponseData } from './protocol-troop-pools';
+
+// 多城经营状态批量查询（v149，AISLG-328）
+export type {
+  GetCitiesStateRequestData,
+  CitiesStateAccountView,
+  CityOperatingStateView,
+  GetCitiesStateResponseData,
+} from './protocol-cities-state';
 
 // 盟友协防（v74，AISLG-194）的类型在 protocol-assist.ts
 export type { AssistView, AssistOutView, DismissAssistRequestData, DismissAssistResponseData } from './protocol-assist';

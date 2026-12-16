@@ -6,9 +6,12 @@
 import { readPoolOf } from './pool-config';
 import { tilePositions } from '../../common/src/batch-tiles';
 import { handleGetTiles } from './handlers-tiles';
+import { parseCitiesStateSelection } from '../../common/src/batch-cities';
+import { handleGetCitiesState } from './handlers-cities-state';
 import { parseGetStateMode } from './get-state-request';
 import { recordQuotaDecision, recordRequest } from './request-stats';
-import { runTimed } from './request-timing';
+import { traceRequest } from './request-timing';
+import { metricRole } from './diag-ops';
 import { ensureRateLimitSweeper, rateLimiter, type RateLimitDecision } from './rate-limit';
 import { agentQuotaOrders } from './agent-quota';
 import { agentRateLimitQuota } from '../../common/src/rate-limit-config';
@@ -180,44 +183,48 @@ export async function handleMessage(ctx: HandlerContext, conn: ConnInfo, raw: st
   }
   const op = clientFrame.op;
   recordRequest(op, conn.accountId);
-  const data =
-    clientFrame.data !== null && typeof clientFrame.data === 'object'
-      ? (clientFrame.data as Record<string, unknown>)
-      : undefined;
+  // AISLG-327：整段请求（含登录前校验与限流判定）都计入 op×角色 耗时 / 结果统计；
+  // DIAG_LOG=0 时 traceRequest 直接执行，不建上下文。
+  return traceRequest(op, metricRole(conn.role), conn.accountId, ctx.pool, async () => {
+    const data =
+      clientFrame.data !== null && typeof clientFrame.data === 'object'
+        ? (clientFrame.data as Record<string, unknown>)
+        : undefined;
 
-  if (conn.accountId && op === Op.LOGIN) {
-    respondError(ctx.registry, conn, op, seq, 'ALREADY_LOGGED_IN');
-    return;
-  }
-  if (!conn.accountId && !PRE_AUTH_OPS.has(op)) {
-    respondError(ctx.registry, conn, op, seq, 'NOT_LOGGED_IN');
-    return;
-  }
-
-  // AISLG-295：按账号限速（登录、登出与登录前协议不计数）；被拒不进入业务处理
-  const points = op === Op.GET_TILES ? tilePositions(data?.positions, data?.detail) : null;
-  let decision: RateLimitDecision | undefined;
-  if (conn.accountId && op !== Op.LOGOUT && !PRE_AUTH_OPS.has(op)) {
-    ensureRateLimitSweeper();
-    const role = conn.role === 'agent' ? 'agent' : 'player';
-    const detail = data?.detail === true;
-    // AISLG-318：幕僚令（最多计 3 张）提升 Agent 额度；缓存读取，不在这里查库
-    const bonusOrders = role === 'agent' ? agentQuotaOrders(ctx.pool, conn.accountId) : 0;
-    const quota = bonusOrders > 0 ? agentRateLimitQuota(bonusOrders) : undefined;
-    decision = rateLimiter.check(conn.accountId, role, op, points?.length, detail, quota);
-    recordQuotaDecision(role, op, detail, decision);
-  }
-  return requestRateLimit.run(decision?.rateLimit, async () => {
-    if (decision && !decision.allowed) {
-      respondError(ctx.registry, conn, op, seq, 'RATE_LIMITED', { retryAfterMs: decision.retryAfterMs });
+    if (conn.accountId && op === Op.LOGIN) {
+      respondError(ctx.registry, conn, op, seq, 'ALREADY_LOGGED_IN');
       return;
     }
-    try {
-      await runTimed(op, conn.accountId, ctx.pool, () => routeOp(ctx, conn, op, seq, data, points));
-    } catch (err) {
-      console.error('handleMessage error op=%d:', op, err);
-      respondError(ctx.registry, conn, op, seq, 'INTERNAL');
+    if (!conn.accountId && !PRE_AUTH_OPS.has(op)) {
+      respondError(ctx.registry, conn, op, seq, 'NOT_LOGGED_IN');
+      return;
     }
+
+    // AISLG-295：按账号限速（登录、登出与登录前协议不计数）；被拒不进入业务处理
+    const points = op === Op.GET_TILES ? tilePositions(data?.positions, data?.detail) : null;
+    let decision: RateLimitDecision | undefined;
+    if (conn.accountId && op !== Op.LOGOUT && !PRE_AUTH_OPS.has(op)) {
+      ensureRateLimitSweeper();
+      const role = conn.role === 'agent' ? 'agent' : 'player';
+      const detail = data?.detail === true;
+      // AISLG-318：幕僚令（最多计 3 张）提升 Agent 额度；缓存读取，不在这里查库
+      const bonusOrders = role === 'agent' ? agentQuotaOrders(ctx.pool, conn.accountId) : 0;
+      const quota = bonusOrders > 0 ? agentRateLimitQuota(bonusOrders) : undefined;
+      decision = rateLimiter.check(conn.accountId, role, op, points?.length, detail, quota);
+      recordQuotaDecision(role, op, detail, decision);
+    }
+    return requestRateLimit.run(decision?.rateLimit, async () => {
+      if (decision && !decision.allowed) {
+        respondError(ctx.registry, conn, op, seq, 'RATE_LIMITED', { retryAfterMs: decision.retryAfterMs });
+        return;
+      }
+      try {
+        await routeOp(ctx, conn, op, seq, data, points);
+      } catch (err) {
+        console.error('handleMessage error op=%d:', op, err);
+        respondError(ctx.registry, conn, op, seq, 'INTERNAL');
+      }
+    });
   });
 }
 
@@ -236,6 +243,15 @@ async function routeOp(
     return;
   }
   if (op === Op.GET_TILES) return handleGetTiles(ctx, conn, seq, points, data?.detail === true);
+  // v149（AISLG-328）：多城经营状态批量查询；参数校验失败与普通无效请求一样占 1 份状态额度
+  if (op === Op.GET_CITIES_STATE) {
+    const selection = parseCitiesStateSelection(data);
+    if (!selection) {
+      respondError(ctx.registry, conn, op, seq, 'INVALID_PARAMS');
+      return;
+    }
+    return handleGetCitiesState(ctx, conn, seq, selection);
+  }
   // v24（AISLG-58）：城池类协议可选带 cityId（缺省 = 主城）；归属校验失败按参数错误拒绝
   let cityId: string | undefined;
   if (CITY_SCOPED_OPS.has(op) && data?.cityId !== undefined && data?.cityId !== null) {
@@ -758,7 +774,7 @@ async function handleGetState(
   seq: number | undefined,
   data: Record<string, unknown> | undefined,
 ): Promise<void> {
-  // v149（AISLG-329）：cityOnly 缺省 = 完整模式；true 时只返回 city，跳过账号级公共查询
+  // v150（AISLG-329）：cityOnly 缺省 = 完整模式；true 时只返回 city，跳过账号级公共查询
   const mode = parseGetStateMode(data);
   if (!mode.ok) {
     respondError(ctx.registry, conn, op, seq, 'INVALID_PARAMS');

@@ -82,7 +82,8 @@ Agent API 文档：`GET /agent-api.md` 与 `GET /agent-api.json`（运行时从�
 | `AUTH_TIMEOUT_MS` | `15000` | 连接建立后未登录的断开时限。 |
 | `CORS_ORIGIN` | 默认白名单 | HTTP 路由跨域来源：未设置 = `https://slg.example.cn` + 本地开发（localhost/127.0.0.1 任意端口）；`*` = 任意来源；逗号分隔 = 精确白名单（`api/src/cors.ts`）。WebSocket `/ws` 不受同源策略约束。 |
 | `LOG_LEVEL` | `info` | API 日志级别。 |
-| `DIAG_LOG` | `1`（开启） | 诊断日志开关（AISLG-173）：设 `0` 整体关闭 `[db-pool]` / `[db-conn]` / `[db-hold]` / `[db-slow]` / `[db-probe]` / `[loop-lag]` / `[oauth-callback]` 等诊断行，并不建探针连接、不挂池观测；原有的连接错误输出保持原样。见「故障排查：怎么捞日志」。 |
+| `DIAG_LOG` | `1`（开启） | 诊断日志开关（AISLG-173，AISLG-327 扩展）：设 `0` 整体关闭 `[db-pool]` / `[db-conn]` / `[db-hold]` / `[db-slow]` / `[db-probe]` / `[loop-lag]` / `[oauth-callback]` / `[req-stats]` / `[slow-req]` / `[lock-wait]` 等诊断行；不建探针与锁等待采样连接、不挂池观测、不建请求计时上下文、不起统计定时器。原有的连接错误输出保持原样。见「故障排查：怎么捞日志」。 |
+| `SLOW_REQ_MS` | `3000` | AISLG-293 / AISLG-327：单个 WS 请求总耗时达到该毫秒数时输出一行 `[slow-req]`；非负整数，非法值回落默认（0 = 每个请求都记，仅调试用）。 |
 | `WX_APPID` / `WX_APPSECRET` | 不配置 | 微信小游戏凭证（v43 微信扫码登录）。不配置时扫码登录整体关闭，`WX_QR_CREATE` 返回 `WX_UNAVAILABLE`、`/auth/config` 的 `wechatEnabled=false`（登录页隐藏微信分页）；AppSecret 只放 `.env`，不要提交。 |
 | `WX_CODE_ENV` | `release` | 二维码打开的小游戏版本：`release` / `trial` / `develop`；开发阶段用 `develop`，上线前改回 `release`。 |
 | `WX_TICKET_TTL_SECONDS` | `180` | 微信二维码 ticket 有效期（秒）。ticket 只存 API 进程内存，**API 须单进程部署**；多实例需把 ticket 搬进 PostgreSQL、推送改走 `pg_notify`。 |
@@ -243,7 +244,7 @@ npx tsx --env-file=.env scripts/set-time-scale.ts 1
 
 ## 故障排查：怎么捞日志
 
-API 与 Worker 的诊断日志（AISLG-173）统一为 `<ISO 时间戳> [前缀] 文本`，每行带固定前缀，按关键字 grep 即可。默认开启；设环境变量 `DIAG_LOG=0` 可整体关闭（不建探针连接、不挂池观测，原有的连接错误输出保持原样）。
+API 与 Worker 的诊断日志（AISLG-173）统一为 `<ISO 时间戳> [前缀] 文本`，每行带固定前缀，按关键字 grep 即可。默认开启；设环境变量 `DIAG_LOG=0` 可整体关闭（不建探针与锁等待采样连接、不挂池观测、不建请求计时上下文、不起统计定时器，原有的连接错误输出保持原样）。
 
 ### 关键字与含义
 
@@ -252,8 +253,9 @@ API 与 Worker 的诊断日志（AISLG-173）统一为 `<ISO 时间戳> [前缀]
 | `[db-pool]` | 池状态：空闲时每 30 秒一行；有请求排队时每 5 秒一行，直到恢复（`state=recovered` 一行）；拿连接失败（含拿连接超时）时 `connect-failed` 附一次快照 | 池名 `pool=`（`slg-api` / `slg-api-maint` / `slg-worker` / `slg-worker-maint`）；`total` 连接数、`idle` 空闲数、`waiting` 排队数；`holding_over_10s` 仍被占用超过 10 秒的连接数，`top=[pid held sql]` 列出最久的前 3 条 |
 | `[db-conn]` | 池新建连接（`new`，带后端进程号 `pid`）；池移除连接（`removed`，带存活时长 `lived`）；连接上的错误（`error`，带错误码 `code`） | 用来看连接是否频繁重建、是否被对端断开，以及断开的错误码（如 `ECONNRESET`） |
 | `[db-hold]` | 连接借出超过 5 秒才归还 | `ms` 占用时长，`pid`，`sql` 最后一条语句的前 200 字符（只记文本，不记参数）。谁占着连接不放，看这里 |
-| `[req-stats]` | 每 5 分钟两行（AISLG-282）：`top_ops`（按 op 请求数前 10，`op=次数`）与 `top_accounts`（按 accountId 前 10，未登录记 `anon`），输出后清零；窗口内无请求不输出。AISLG-293 起窗口内有请求时追加第三行 `latency`：按总耗时 p95 排前 10 的 op，每项 `op:n=次数,p50,p95,max,wait_p95`（毫秒；`wait_p95` 为等池连接耗时的 p95，每 op 最多 2000 个样本，超出蓄水池抽样） | `total` 为窗口内请求总数。用来定位把连接池打满的高频 op / 账号 |
-| `[slow-req]` | AISLG-293：单个 WS 请求总耗时 >= `SLOW_REQ_MS`（默认 3000，非法值回落默认）时立即一行 warn | 字段 `op` `account` `total_ms` `pool_wait_ms`（累计等池连接）`checkouts`（借连接次数）及当时池的 `pool_total` `pool_idle` `pool_waiting`。`pool_wait_ms` 接近 `total_ms` = 时间花在排队等连接；差很多 = 花在等锁或执行 |
+| `[req-stats]` | 每 5 分钟输出一次，随后清零；窗口内无请求不输出。两行概览（AISLG-282）：`top_ops`（按 op 请求数前 10，`op=次数`）与 `top_accounts`（按 accountId 前 10，未登录记 `anon`）。AISLG-327 起另有若干行 `latency`（每个有活动的 op×角色一行，按 p95 取前 20）：`op=… role=agent|player|anon n=… ok=… err=… limited=… limit_op=… limit_total=… limit_both=… limit_other=… backoff_le_1s=… backoff_1_to_10s=… backoff_gt_10s=… backoff_unknown=… backoff_max_ms=… p50=… p95=… p99=… max=… pool_p95=… lock_p95=… unattributed=…`（毫秒） | 请求量 / 成功 / 失败 / 限流按 op 与角色聚合；未知 op 归 `op=0`，角色固定三种，内存与日志基数有界（每桶最多 2000 个耗时样本，超出蓄水池抽样）。成功 / 失败 / 限流互斥，`n=ok+err+limited`；限流拒绝不计入耗时样本，避免 0ms 拉低分位数。`limit_op/total/both` 对应账号限流器原因，`limit_other` 为聊天 / 兑换码 / 登录 IP 等其它限流；退避按建议等待毫秒分桶，`backoff_unknown` 为未返回退避时间的限流。`pool_p95` 是等池连接耗时的 p95，`lock_p95` 是采样到的数据库行锁等待 p95；`unattributed` 是本周期内「慢请求且锁等待无法归因」的请求数。聚合行不含账号、坐标、SQL 参数或令牌 |
+| `[slow-req]` | AISLG-293 / AISLG-327：单个 WS 请求总耗时 >= `SLOW_REQ_MS`（默认 3000，非法值回落默认）时立即一行 warn | `op` `account`（accountId，非用户名）`role` `total_ms` `pool_wait_ms`（精确累计等池连接）`checkouts` `pool_total` `pool_idle` `pool_waiting` `lock_wait_ms`（采样到的真实数据库行锁等待，按 200ms 间隔估算的下界）`lock_wait_src`（`sampled` 已采样 / `no_sample` 请求过短未覆盖 / `unknown` 采样失败 / `na` 未借出连接）`other_ms`（总耗时减等池与锁等待）`attribution`（`pool` / `lock` / `other` / `unattributed`）。`attribution=unattributed` 表示其余耗时占主导但锁等待未被可靠采样（`lock_wait_src=no_sample|unknown`），不能排除漏采到的锁等待，需要结合其它日志判断；`attribution=other` 表示已采样或无需数据库连接，剩余时间在语句执行 / 业务计算 / 进程内等待 |
+| `[lock-wait]` | AISLG-327：锁等待采样失败（连接断开、查询超时 / 失败）时限流输出（同一进程每 10 秒一行，附合并数） | `sample-failed name=slg-api code=错误码 msg="截断后的错误文本"`。采样使用独立于连接池的小连接，只在 API 有借出连接时每 200ms 查一次 `pg_stat_activity` 中这些 pid 的 `wait_event_type='Lock'`；不记 SQL、账号或参数。出现该行时对应慢请求会标 `lock_wait_src=unknown` / `attribution=unattributed` |
 | `[db-slow]` | 语句超过 2 秒（`slow`）；语句超时（`statement_timeout`，错误码 57014）；客户端读超时（`read_timeout`，即 `Query read timeout`） | `ms` 耗时，`sql` 语句前 200 字符。超时类单独标出，不论耗时多少 |
 | `[db-probe]` | 独立于连接池的探针连接，每 15 秒执行一次 `SELECT 1`（3 秒超时）。正常每 5 分钟一行 `ok … heartbeat`；`slow` 耗时超过 500ms；`failed` 失败；`recovered` 恢复 | `ms` 耗时；`reason` 错误分类（错误码、`pool_timeout`、`read_timeout` 等）；`consecutive` 连续失败次数；`down_s` 恢复时的中断秒数。判断数据库链路本身是否在抖，看这里 |
 | `[loop-lag]` | 进程的事件循环卡顿超过 500ms（API 与 Worker 都有） | `max_ms` 卡顿时长。出现即说明进程自身被阻塞，与数据库无关 |
@@ -279,9 +281,10 @@ AISLG-311 的 `[req-stats] ratelimit` 每 5 分钟按 `role=agent|player` 和下
 
 ### 日志量与限流
 
-- 同类日志（慢语句、超时、连接错误、占用、连接新建 / 移除、拿连接失败、事件循环卡顿）按类型限流：同一 key 每 10 秒最多一行；窗口内被合并的条数在下一行以 `合并=N` 附出。风暴时（上千条同类失败）每类每分钟最多约 6 行。
-- 正常运行时的额外量很小：每个池约每 30 秒一行，探针约每 5 分钟一行，仅有排队或慢请求时才明显增加（排队时池状态约每 5 秒一行）。
-- 日志里不出现密码、授权码、令牌、state，也不出现语句参数（SQL 使用占位符传参，只记语句文本，截断到 200 字符）。请求日志中 `/auth/github/callback` 的 `code`、`state` 替换为 `[redacted]`。
+- 同类日志（慢语句、超时、连接错误、占用、连接新建 / 移除、拿连接失败、事件循环卡顿、锁采样失败）按类型限流：同一 key 每 10 秒最多一行；窗口内被合并的条数在下一行以 `合并=N` 附出。风暴时（上千条同类失败）每类每分钟最多约 6 行。
+- 正常运行时的额外量很小：每个池约每 30 秒一行，探针约每 5 分钟一行，锁等待采样只在有借出连接时每 200ms 一次极小的 `pg_stat_activity` 查询（无借出连接直接跳过），仅有排队或慢请求时才明显增加（排队时池状态约每 5 秒一行；`[slow-req]` 只在超过阈值时每个慢请求一行）。
+- `DIAG_LOG=0` 时以上诊断、请求计时与采样全部关闭；关闭后行为与未加诊断前一致。
+- 日志里不出现密码、授权码、令牌、state，也不出现语句参数（SQL 使用占位符传参，只记语句文本，截断到 200 字符）。请求聚合行不记账号、坐标或原始请求；`[slow-req]` 只带 accountId 供回查，不带用户名、令牌或参数。请求日志中 `/auth/github/callback` 的 `code`、`state` 替换为 `[redacted]`。
 
 ### 推荐的捞取命令
 
@@ -290,7 +293,13 @@ AISLG-311 的 `[req-stats] ratelimit` 每 5 分钟按 `role=agent|player` 和下
 ```bash
 # 时间窗口内的全部诊断行（API 与 Worker 分别捞）
 awk -v s='<开始>' -v e='<结束>' '$1 >= s && $1 < e' <日志文件> \
-  | grep -E '\[(db-pool|db-conn|db-hold|db-slow|db-probe|loop-lag|oauth-callback)\]'
+  | grep -E '\[(db-pool|db-conn|db-hold|db-slow|db-probe|loop-lag|oauth-callback|req-stats|slow-req|lock-wait)\]'
+
+# 慢请求明细与按 op×角色的耗时聚合
+awk -v s='<开始>' -v e='<结束>' '$1 >= s && $1 < e' <日志文件> | grep -E '\[(slow-req|req-stats)\]'
+
+# 只看慢请求里被归因为锁等待的
+awk -v s='<开始>' -v e='<结束>' '$1 >= s && $1 < e' <日志文件> | grep '\[slow-req\]' | grep 'attribution=lock'
 
 # 只看某个关键字，例如占用者
 awk -v s='<开始>' -v e='<结束>' '$1 >= s && $1 < e' <日志文件> | grep '\[db-hold\]'
@@ -300,6 +309,18 @@ awk -v s='<开始>' -v e='<结束>' '$1 >= s && $1 < e' <日志文件> | grep -F
 ```
 
 看法提示：池排队（`[db-pool] state=queued`）同时 `[db-hold]` 出现长占用，说明是进程内某条路径占着连接不放，去看 `sql=` 与对应请求；`[db-probe]` 同一时段出现 `failed` / `slow`，说明数据库链路本身不稳；`[db-probe]` 正常而池排队，说明是池内部占满；出现 `[loop-lag]` 则是进程自身卡住。
+
+### 排障场景：慢请求、锁竞争与限流（AISLG-327）
+
+- **慢请求时间花在哪**：先看 `[slow-req]` 的 `total_ms`、`pool_wait_ms`、`lock_wait_ms`、`other_ms` 与 `attribution`：
+  - `attribution=pool`：时间主要在排队等连接池（此时对照 `pool_waiting` / `[db-pool] state=queued` 与 `[db-hold]` 长占用）。
+  - `attribution=lock` 且 `lock_wait_src=sampled`：时间主要在等数据库行锁 / 表锁（见下条）。
+  - `attribution=other`：已通过采样确认不是主要等池或锁等待，剩余在 SQL 执行、业务逻辑、CPU 或进程内等待；配合 `[db-slow]`（语句执行超 2 秒会记 SQL 文本，不含参数）和 `[loop-lag]` 区分。
+  - `attribution=unattributed`：其余耗时占主导但锁等待无法可靠归因（`lock_wait_src=no_sample` 请求短于采样粒度或 `unknown` 采样失败），**不能当作无锁等待**；结合 `[lock-wait]` 失败日志、`[db-slow]`、`[db-hold]` 判断。`lock_wait_src=na` 表示该请求没有借出数据库连接，剩余耗时不在数据库。
+  - 锁等待值是每 200ms 采样的估算下界（200ms 内的短暂等待可能漏采；慢请求通常跨多个采样点）；`req-stats latency` 的 `unattributed` 统计本周期内无法归因的慢请求个数。
+- **锁竞争**：同一时段多个 `[slow-req]` 出现 `attribution=lock` / `lock_wait_ms` 高、`[db-pool]` 没有排队，且 `[db-slow]` 出现同一类语句，说明是数据库锁竞争而不是连接池不足。可再到数据库用 `pg_stat_activity` / `pg_blocking_pids(pid)` 查持锁会话；本服务日志只给 op、角色、pid 采样与 SQL 文本，不记 SQL 参数。若 `[lock-wait] sample-failed` 连续出现，先确认采样连接与数据库链路（`[db-probe]`）。
+- **限流命中与退避**：`[req-stats] ratelimit` 仍按 `role` 与固定 `group` 汇总账号限流（`map_window` / `batch_summary` / `tile_detail` / `batch_detail` / `other`）；`[req-stats] latency` 再按 `op×role` 给出 `limited`、`limit_op/total/both/other` 与退避区间 `backoff_le_1s` / `backoff_1_to_10s` / `backoff_gt_10s` / `backoff_unknown`、`backoff_max_ms`，可与 `[slow-req]` 对照确认玩家反馈的卡住是限流拒绝（立即返回 `RATE_LIMITED` 与 `retryAfterMs`，耗时样本不计）还是实际处理慢。`limit_other` 覆盖聊天、兑换码、登录 IP 等非账号限流器的命中。
+- **如何验证监控已生效**：启动 API 后正常发几条请求，等待或手动触发 5 分钟统计窗口即可看到 `[req-stats] latency`；把 `SLOW_REQ_MS` 调到较小值可立即观察 `[slow-req]`。`DIAG_LOG=0` 下上述日志、采样与统计全部停止。
 
 ## 协议（提案，尚未与前端联合评审）
 
