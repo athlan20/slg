@@ -86,6 +86,7 @@ export function rateLimitDocText(): string[] {
     `按账号限速（v128 引入，v134 / v144 调整配额）：同一账号所有连接合并计数，Agent 连接与网页连接分开计，采用精确 ${RATE_LIMIT_WINDOW_MS / 1000} 秒滑动时间窗口（按服务端接收时间记账，非固定分钟窗口或令牌桶）。` +
     `窗口只看最近 ${RATE_LIMIT_WINDOW_MS / 1000} 秒，每放行一次请求记一笔，满 ${RATE_LIMIT_WINDOW_MS / 1000} 秒的那一笔自动失效，到期逐笔释放，不做整窗口重置。`,
     `Agent 基础额度（没有生效中的幕僚令）每分钟：GET_STATE（op 10）${a.perOp[10]} 次、GET_WORLD_MAP（op 30）${a.perOp[30]} 次、GET_TILE（op 31）${a.perOp[31]} 次，全部协议合计 ${a.total} 次。` +
+    `GET_CITIES_STATE（op 161，v149）整批与 GET_STATE 共用 op 10 这份状态额度，每批只占 1 份（不按城池数加倍，非法参数同样占 1 份，限流拒绝不扣费），rateLimit.op 显示的是共用额度。` +
     `每张生效中的幕僚令（advisor_order）再给 Agent 加 GET_STATE ${o.perOp[10]} / GET_WORLD_MAP ${o.perOp[30]} / GET_TILE ${o.perOp[31]} 次、合计 +${o.total} 次，最多计 ${ADVISOR_QUOTA_MAX} 张（第 ${ADVISOR_QUOTA_MAX + 1} 张起只加 Agent 连接名额，不再加请求额度）：` +
     `1 / 2 / 3 张时合计 ${totalAt(1)} / ${totalAt(2)} / ${totalAt(3)} 次。只看账号生效中的幕僚令、与本账号当前实际在线的 Agent 连接数无关；所有 Agent 连接共享同一份账号额度。` +
     `使用成功立即按新额度判定，到期自动回到基础值；额度变化（含重连、加成增减）都不清空窗口里已有的记录。网页每分钟：${p.perOp[10]} / ${p.perOp[30]} / ${p.perOp[31]} 次，合计 ${p.total} 次，不随幕僚令变化。`,

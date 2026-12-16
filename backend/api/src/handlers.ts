@@ -6,6 +6,8 @@
 import { readPoolOf } from './pool-config';
 import { tilePositions } from '../../common/src/batch-tiles';
 import { handleGetTiles } from './handlers-tiles';
+import { parseCitiesStateSelection } from '../../common/src/batch-cities';
+import { handleGetCitiesState } from './handlers-cities-state';
 import { recordQuotaDecision, recordRequest } from './request-stats';
 import { traceRequest } from './request-timing';
 import { metricRole } from './diag-ops';
@@ -240,6 +242,15 @@ async function routeOp(
     return;
   }
   if (op === Op.GET_TILES) return handleGetTiles(ctx, conn, seq, points, data?.detail === true);
+  // v149（AISLG-328）：多城经营状态批量查询；参数校验失败与普通无效请求一样占 1 份状态额度
+  if (op === Op.GET_CITIES_STATE) {
+    const selection = parseCitiesStateSelection(data);
+    if (!selection) {
+      respondError(ctx.registry, conn, op, seq, 'INVALID_PARAMS');
+      return;
+    }
+    return handleGetCitiesState(ctx, conn, seq, selection);
+  }
   // v24（AISLG-58）：城池类协议可选带 cityId（缺省 = 主城）；归属校验失败按参数错误拒绝
   let cityId: string | undefined;
   if (CITY_SCOPED_OPS.has(op) && data?.cityId !== undefined && data?.cityId !== null) {
