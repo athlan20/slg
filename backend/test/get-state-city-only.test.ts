@@ -247,9 +247,11 @@ describe('GET_STATE cityOnly（需 TEST_DATABASE_URL）', { skip: dbUrl ? false 
       only.queries.length < full.queries.length,
       `cityOnly SQL 次数应更少：full=${full.queries.length}, cityOnly=${only.queries.length}`,
     );
+    // AISLG-326 合入后完整模式的迁城视图已从逐城查询降为 1 次查询，固定次数差会随之缩小；
+    // 改为断言相对降幅，保留下面「不查公共数据」的精确断言。
     assert.ok(
-      full.queries.length - only.queries.length >= 15,
-      `应省去至少 15 次查询：full=${full.queries.length}, cityOnly=${only.queries.length}`,
+      only.queries.length <= full.queries.length * 0.8,
+      `cityOnly SQL 次数应至少下降 20%：full=${full.queries.length}, cityOnly=${only.queries.length}`,
     );
     const fullSql = full.queries.join('\n');
     const onlySql = only.queries.join('\n');
