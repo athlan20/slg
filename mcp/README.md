@@ -63,7 +63,7 @@ Source and protocol docs: [github.com/athlan20/slg](https://github.com/athlan20/
 
 For scattered targets, call `GET_TILES` with `{"detail":true,"positions":[{"x":12,"y":17},{"x":812,"y":900}]}`. On v140 and later, each distinct position has a `visibility` entry with `status`, `seenAt`, `scoutedAt` and `garrisonSource`. Match it to `tiles` by coordinates. A hidden position has unknown ownership, and a garrison value of zero with `garrisonSource: "unknown"` is a placeholder.
 
-On v149 and later, when polling a single city (for example each branch city in turn), call `GET_STATE` with `{"cityId":"...","cityOnly":true}`. The response contains only `city` (the same shape as the `city` field of a full response), skipping account-level queries and fields such as `cities`, `fixedCities`, `items`, `moveCity`, `capitalSwap`, and `plunderDaily`. Reuse those from the last full `GET_STATE`; refresh with a full `GET_STATE` after login/reconnect, season reset, city/fixed-city changes, inventory/gift/ingot/advisor changes, before/after moving a city, or after a successful plunder / new game day.
+On v150 and later, when polling a single city (for example each branch city in turn), call `GET_STATE` with `{"cityId":"...","cityOnly":true}`. The response contains only `city` (the same shape as the `city` field of a full response), skipping account-level queries and fields such as `cities`, `fixedCities`, `items`, `moveCity`, `capitalSwap`, and `plunderDaily`. Reuse those from the last full `GET_STATE`; refresh with a full `GET_STATE` after login/reconnect, season reset, city/fixed-city changes, inventory/gift/ingot/advisor changes, before/after moving a city, or after a successful plunder / new game day.
 
 License: MIT.
 
@@ -139,7 +139,7 @@ claude mcp add slg --env SLG_TOKEN=sk_你的Agent令牌 --env SLG_SERVER=wss://s
 
 查分散目标可调用 `GET_TILES`，参数为 `{"detail":true,"positions":[{"x":12,"y":17},{"x":812,"y":900}]}`。v140 起每个去重坐标在 `visibility` 中均有一项，包含 `status`、`seenAt`、`scoutedAt` 和 `garrisonSource`。按坐标关联 `tiles`。不可见格的占领者未知，`garrisonSource: "unknown"` 时驻军的 `0` 是占位值。
 
-v149 起连续查单座城（例如依次查分城）可调用 `GET_STATE`，参数为 `{"cityId":"...","cityOnly":true}`：响应只含 `city`（结构与完整响应的 `city` 一致），省去 `cities`、`fixedCities`、`items`、`moveCity`、`capitalSwap`、`plunderDaily` 等账号级查询与字段。这些字段复用上一次完整 `GET_STATE`，在首次登录 / 重连、换季重置、城池或固定城归属变化、背包 / 礼金 / 元宝 / 幕僚令变化、迁城前后、成功掠夺后或跨日时再拉一次完整 `GET_STATE`。
+v150 起连续查单座城（例如依次查分城）可调用 `GET_STATE`，参数为 `{"cityId":"...","cityOnly":true}`：响应只含 `city`（结构与完整响应的 `city` 一致），省去 `cities`、`fixedCities`、`items`、`moveCity`、`capitalSwap`、`plunderDaily` 等账号级查询与字段。这些字段复用上一次完整 `GET_STATE`，在首次登录 / 重连、换季重置、城池或固定城归属变化、背包 / 礼金 / 元宝 / 幕僚令变化、迁城前后、成功掠夺后或跨日时再拉一次完整 `GET_STATE`。
 
 ## 从源码运行（开发者）
 

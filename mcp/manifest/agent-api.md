@@ -819,13 +819,13 @@
 
 `C→S` 请求-响应 · 需登录后发送
 
-返回一座城（缺省主城，即账号创建最早的城；v24 起可传 cityId 查分城）的资源、人口、仓储上限、按类型统计的已建建筑、当前小时产量、建造 / 征兵队列、进行中行军与占领野地（v12）；响应另附 cities：账号全部城池的坐标、名称与等级（主城在前，占领城池后出现分城）以及 branch 分城名额。v143（AISLG-316）起响应还附 fixedCities：本季最多 50 座固定城与当前归属（无主时 ownerId / ownerName 为 null，本人持有另给 mine）。读取时服务端会先把离线累积的产量与人口结算进状态，返回值即权威现状。v24（AISLG-58）起每座分城可独立建造、征兵、出征（城池类协议带 cityId），各城资源 / 人口 / 仓储 / 军队独立结算。v149（AISLG-329）新增可选请求字段 cityOnly：缺省 / false 保持完整响应与 cityId 语义不变；true 时只返回 city（单城各字段与完整模式的 city 同口径、结构一致，仍先结算本城产量与人口），不返回 cities / branch / fixedCities / capitalSwap / plunderDaily / gift / giftSeasonGrant / items / paidCounts / ingot / agentSlotUntil / agentSlotCount / agentConnLimit / moveCity，并跳过这些账号级公共查询（城池列表、设为主城、迁城条件、每日掠夺、礼金 / 背包 / 元宝、幕僚令、固定城归属）。连续查分城可传 cityId + cityOnly:true，复用上一次完整 GET_STATE 的账号级字段；刷新时机：首次登录 / 重连、换季或账号重置、城池增删 / 改主 / 改名 / 迁城、固定城易主、购买 / 消耗道具、礼金或元宝变动、幕僚令变动、准备发起 MOVE_CITY 或迁城前后、成功掠夺后或跨游戏日，以及收到 PUSH_ACCOUNT_STATE / PUSH_CITY_STATE 等提示时，再发一次完整 GET_STATE（或对应 GET_ITEMS / MOVE_CITY 预览）。本模式与批量查城接口互相独立，不新增 op。
+返回一座城（缺省主城，即账号创建最早的城；v24 起可传 cityId 查分城）的资源、人口、仓储上限、按类型统计的已建建筑、当前小时产量、建造 / 征兵队列、进行中行军与占领野地（v12）；响应另附 cities：账号全部城池的坐标、名称与等级（主城在前，占领城池后出现分城）以及 branch 分城名额。v143（AISLG-316）起响应还附 fixedCities：本季最多 50 座固定城与当前归属（无主时 ownerId / ownerName 为 null，本人持有另给 mine）。读取时服务端会先把离线累积的产量与人口结算进状态，返回值即权威现状。v24（AISLG-58）起每座分城可独立建造、征兵、出征（城池类协议带 cityId），各城资源 / 人口 / 仓储 / 军队独立结算。v150（AISLG-329）新增可选请求字段 cityOnly：缺省 / false 保持完整响应与 cityId 语义不变；true 时只返回 city（单城各字段与完整模式的 city 同口径、结构一致，仍先结算本城产量与人口），不返回 cities / branch / fixedCities / capitalSwap / plunderDaily / gift / giftSeasonGrant / items / paidCounts / ingot / agentSlotUntil / agentSlotCount / agentConnLimit / moveCity，并跳过这些账号级公共查询（城池列表、设为主城、迁城条件、每日掠夺、礼金 / 背包 / 元宝、幕僚令、固定城归属）。连续查分城可传 cityId + cityOnly:true，复用上一次完整 GET_STATE 的账号级字段；刷新时机：首次登录 / 重连、换季或账号重置、城池增删 / 改主 / 改名 / 迁城、固定城易主、购买 / 消耗道具、礼金或元宝变动、幕僚令变动、准备发起 MOVE_CITY 或迁城前后、成功掠夺后或跨游戏日，以及收到 PUSH_ACCOUNT_STATE / PUSH_CITY_STATE 等提示时，再发一次完整 GET_STATE（或对应 GET_ITEMS / MOVE_CITY 预览）。本模式与批量查城接口互相独立，不新增 op。
 
 **请求字段**
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| cityOnly | boolean | 可选（v149，AISLG-329）。默认 false / 缺省返回完整响应；true 时只返回 data.city，跳过并省略账号级公共查询与字段（cities / branch / fixedCities / capitalSwap / plunderDaily / gift / giftSeasonGrant / items / paidCounts / ingot / agentSlotUntil / agentSlotCount / agentConnLimit / moveCity）。cityId 语义不变（缺省主城）。非布尔值返回 INVALID_PARAMS。可复用上一次完整 GET_STATE 的账号级字段；首次登录 / 重连、换季或账号重置、城池增删 / 改主 / 改名 / 迁城、固定城易主、背包 / 礼金 / 元宝 / 幕僚令变化、准备迁城或迁城前后、成功掠夺后或跨游戏日时，重新发一次完整 GET_STATE（或对应 GET_ITEMS / MOVE_CITY 预览）。 |
+| cityOnly | boolean | 可选（v150，AISLG-329）。默认 false / 缺省返回完整响应；true 时只返回 data.city，跳过并省略账号级公共查询与字段（cities / branch / fixedCities / capitalSwap / plunderDaily / gift / giftSeasonGrant / items / paidCounts / ingot / agentSlotUntil / agentSlotCount / agentConnLimit / moveCity）。cityId 语义不变（缺省主城）。非布尔值返回 INVALID_PARAMS。可复用上一次完整 GET_STATE 的账号级字段；首次登录 / 重连、换季或账号重置、城池增删 / 改主 / 改名 / 迁城、固定城易主、背包 / 礼金 / 元宝 / 幕僚令变化、准备迁城或迁城前后、成功掠夺后或跨游戏日时，重新发一次完整 GET_STATE（或对应 GET_ITEMS / MOVE_CITY 预览）。 |
 | cityId | string | 可选（v24，AISLG-58）。要操作的城池 id（GET_STATE 响应的 cities[].id）；缺省 = 主城（账号创建最早的城），旧客户端不受影响。非本账号名下的城或格式不对返回 INVALID_PARAMS。每座城的资源 / 人口 / 仓储 / 建造与征兵队列 / 驻军各自独立；出征、侦察从该城出发、扣减该城驻军。取消类协议（CANCEL_BUILD / CANCEL_RECRUIT）按条目所属城池定位，无需传 cityId。与主城绑定、会忽略本字段的协议：GET_TECHS / RESEARCH_TECH / GET_HEROES（v87，AISLG-217：书院与酒馆只在主城建造，研究、招募与候选一律按主城判定；传了也不报错，结果与不传相同）。 |
 
 **响应 data 字段**
@@ -2302,7 +2302,7 @@
 }
 ```
 
-**仅单城模式（v149）：传 cityOnly:true，只返回 city，账号级公共字段全部省略**
+**仅单城模式（v150）：传 cityOnly:true，只返回 city，账号级公共字段全部省略**
 
 请求：
 
