@@ -51,7 +51,7 @@ export interface CancelBuildResponseData {
   build: BuildView;
 }
 
-/** GET_STATE（op 10）请求载荷（v149，AISLG-329 新增可选 cityOnly） */
+/** GET_STATE（op 10）请求载荷（v150，AISLG-329 新增可选 cityOnly） */
 export interface GetStateRequestData {
   /** 可选：要查询的城池 id（缺省 = 主城）；非本账号或格式非法返回 INVALID_PARAMS */
   cityId?: string;

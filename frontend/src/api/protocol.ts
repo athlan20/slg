@@ -5,7 +5,7 @@ import type { CityGuardView } from './protocol-hero';
 import type { CityStratagemView } from './protocol-stratagem';
 import { RESOURCE_KEYS } from './protocol-wire';
 
-export const PROTOCOL_VERSION = 149;
+export const PROTOCOL_VERSION = 150;
 
 /** v125（AISLG-289）：同账号有新的网页登录，本连接被服务端顶替关闭的 close code；收到后不要自动重连 */
 export const PLAYER_REPLACED_CLOSE_CODE = 4005;
@@ -1187,7 +1187,7 @@ export interface CapitalSwapView {
   blocked: Record<string, CapitalSwapBlockCode>;
 }
 
-/** GET_STATE（op 10）请求载荷（v149，AISLG-329 新增可选 cityOnly） */
+/** GET_STATE（op 10）请求载荷（v150，AISLG-329 新增可选 cityOnly） */
 export interface GetStateRequestData {
   cityId?: string;
   /** true 时只返回 city，跳过账号级公共字段；缺省 / false = 完整响应 */

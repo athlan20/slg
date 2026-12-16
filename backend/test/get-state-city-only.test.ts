@@ -1,4 +1,4 @@
-// GET_STATE 仅单城模式（v149，AISLG-329）：
+// GET_STATE 仅单城模式（v150，AISLG-329）：
 // - 纯参数解析（可不依赖数据库）；
 // - 真实 PostgreSQL（设 TEST_DATABASE_URL，用一次性临时库，别指向开发库）：默认完整响应兼容、
 //   cityOnly 只返回 city 且与完整模式的 city 一致、cityId 语义与权限校验、SQL 次数与响应字节降幅。

@@ -1,4 +1,4 @@
-// GET_STATE 请求模式解析（v149，AISLG-329）：可选 cityOnly=true 只取单城，
+// GET_STATE 请求模式解析（v150，AISLG-329）：可选 cityOnly=true 只取单城，
 // 缺省 / false 保持完整响应；非布尔值按 INVALID_PARAMS 拒绝。
 
 export type GetStateMode =
