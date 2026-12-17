@@ -31,6 +31,18 @@ export const EXTRA_MAP_EN = {
     ariaSep: (owner: string) => `, ${owner}`,
   },
   fixedCity: {
+    realm: {
+      title: 'Realm',
+      map: 'Map',
+      list: 'Cities',
+      fit: 'Fit',
+      go: 'Go',
+      other: 'Others',
+      close: 'Close',
+      larger: 'Zoom-in',
+      smaller: 'Zoom-out',
+      gained: 'Captured',
+    },
     panelTitle: 'Fixed Cities',
     panelMeta: (mine: number, total: number) => `${mine}/${total} held`,
     title: (name: string) => `Fixed City · ${name}`,

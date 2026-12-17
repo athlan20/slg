@@ -29,8 +29,7 @@ import { WorldMapLegend } from '../WorldMapLegend';
 import type { MapOverviewSession } from '../../state/mapOverview';
 import { MarchDetailModal } from '../army/MarchDetailModal';
 import { WorldMinimap } from './WorldMinimap';
-import { FixedCityPanel } from './FixedCityPanel';
-import { mineFixedCityCount } from '../../state/fixedCities';
+import { RealmEntry } from './RealmEntry';
 import { WorldExplorationReport } from './WorldExplorationReport';
 import { mapMarchers } from './marchGeometry';
 import { needsFogRefresh } from './fogPolling';
@@ -114,9 +113,6 @@ export function WorldMapStage({
   const [detailId, setDetailId] = useState<string | null>(null);
   // 图例默认展开，手机等窄屏默认收起（不遮地图）；手动开关后以本机记录为准（AISLG-280）
   const [legendOpen, setLegendOpen] = usePersistedToggle(PERSISTED_TOGGLE_KEYS.worldMapLegend, defaultOpenForScreen());
-  // 50 城归属列表（AISLG-316）：地图右下角的可收起面板，定位到某座固定城
-  const [fixedOpen, setFixedOpen] = useState(false);
-  const fixedMine = mineFixedCityCount(fixedCities, accountId);
   const { resizeWindow, viewSize } = world;
   const win = world.window;
 
@@ -336,26 +332,7 @@ export function WorldMapStage({
         </div>
       ) : null}
 
-      {/* 固定城池（AISLG-316）：50 城归属列表与本人持有数（如 11/50），点一行定位该城 */}
-      {win && fixedCities.length > 0 ? (
-        <div role="世界地图视图-固定城池区" className="pointer-events-none absolute bottom-3 right-3.5 flex flex-col items-end gap-1">
-          {fixedOpen ? (
-            <div className="pointer-events-auto flex h-[min(320px,55vh)] w-[260px] max-w-[calc(100vw-28px)] flex-col">
-              <FixedCityPanel onPick={() => setFixedOpen(false)} cities={fixedCities} accountId={accountId} />
-            </div>
-          ) : null}
-          <button
-            type="button"
-            role="世界地图视图-固定城池开关"
-            aria-pressed={fixedOpen}
-            title={copy.EXTRA_MAP.fixedCity.listHint}
-            onClick={() => setFixedOpen(!fixedOpen)}
-            className="pointer-events-auto cursor-pointer rounded border border-line-soft bg-panel/90 px-1.5 py-0.5 text-[10.5px] text-gold hover:text-fg"
-          >
-            ⚑ {copy.EXTRA_MAP.fixedCity.panelMeta(fixedMine, fixedCities.length)}
-          </button>
-        </div>
-      ) : null}
+      {win && fixedCities.length > 0 && <RealmEntry cities={fixedCities} accountId={accountId} />}
     </div>
   );
 }

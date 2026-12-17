@@ -40,6 +40,8 @@ export interface CityList {
   cities: CityRefView[];
   /** 本季固定城池与当前归属（AISLG-316；GET_STATE 的 fixedCities，字段缺省时为空数组） */
   fixedCities: FixedCityView[];
+  captures: Map<number, FixedCityView>;
+  acknowledgeCaptures: (shown: Map<number, FixedCityView>) => void;
   branch: BranchInfoView | null;
   /** 设为主城的账号级状态与逐分城不可设原因（v82，AISLG-205；GET_STATE 的 capitalSwap，未拉到为 null） */
   capitalSwap: CapitalSwapView | null;
@@ -75,7 +77,16 @@ export interface CityList {
 
 export function useCityList(setCity: (city: CityView | null) => void): CityList {
   const [cities, setCities] = useState<CityRefView[]>([]);
-  const [fixedCities, setFixedCities] = useState<FixedCityView[]>([]);
+  const [{ fixedCities, captures }, setRealm] = useState(emptyRealm);
+  const acknowledgeCaptures = useCallback((shown: Map<number, FixedCityView>) => {
+    setRealm(prev => {
+      const captures = new Map(prev.captures);
+      for (const [id, from] of shown) {
+        if (captures.get(id) === from) captures.delete(id);
+      }
+      return { ...prev, captures };
+    });
+  }, []);
   const [branch, setBranch] = useState<BranchInfoView | null>(null);
   const [capitalSwap, setCapitalSwap] = useState<CapitalSwapView | null>(null);
   const [gift, setGift] = useState<GiftView | null>(null);
@@ -104,7 +115,19 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
     }
     // 固定城池（AISLG-316）：字段缺省时保留现状（旧服务端不下发），给出数组才接受
     if (data !== undefined && data !== null && 'fixedCities' in data) {
-      setFixedCities(normalizeFixedCities(data.fixedCities));
+      const next = normalizeFixedCities(data.fixedCities);
+      // 会话内保留尚未展示的易主，首次同步、失守和重复快照都不触发庆祝。
+      setRealm(prev => {
+        const previous = new Map(prev.fixedCities.map(city => [city.id, city]));
+        const captures = new Map<number, FixedCityView>();
+        for (const city of next) {
+          const old = previous.get(city.id);
+          if (!city.mine || !old) continue;
+          const from = old.mine ? prev.captures.get(city.id) : old;
+          if (from) captures.set(city.id, from);
+        }
+        return { fixedCities: next, captures };
+      });
     }
     const swap = data?.capitalSwap as CapitalSwapView | undefined;
     if (swap) {
@@ -178,7 +201,7 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
   const reset = useCallback(() => {
     setActiveCityId(null);
     setCities([]);
-    setFixedCities([]);
+    setRealm(emptyRealm());
     setBranch(null);
     setCapitalSwap(null);
     setGift(null);
@@ -208,6 +231,8 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
   return {
     cities,
     fixedCities,
+    captures,
+    acknowledgeCaptures,
     branch,
     capitalSwap,
     gift,
@@ -225,4 +250,8 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
     reset,
     select,
   };
+}
+
+function emptyRealm() {
+  return { fixedCities: [] as FixedCityView[], captures: new Map<number, FixedCityView>() };
 }
