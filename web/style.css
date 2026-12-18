@@ -205,9 +205,6 @@ figcaption {
 figure {
   margin: 0;
 }
-[hidden] {
-  display: none !important;
-}
 .hero {
   margin-top: clamp(40px, 12vh, 150px);
 }

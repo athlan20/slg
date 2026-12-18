@@ -1,10 +1,8 @@
-const stage = document.querySelector(".stage"),
-  fallback = document.querySelector("#fallback");
-let local = location.protocol === "file:";
+const stage = document.querySelector(".stage");
+const local = location.protocol === "file:";
 function play() {
   const player = document.createElement(local ? "video" : "iframe");
   player.title = "天下大势 · SLG 游戏宣传片";
-  fallback.hidden = local;
   if (local) {
     player.controls = true;
     player.playsInline = true;
@@ -26,7 +24,3 @@ function play() {
     stage.scrollIntoView({ block: "center" });
 }
 document.querySelector(".poster").onclick = () => play();
-fallback.onclick = () => {
-  local = true;
-  play();
-};
