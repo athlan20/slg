@@ -16,6 +16,7 @@
 import pg from 'pg';
 import { BUILDING_INFO, MAX_BUILDING_LEVEL, effectiveBuildingLevel, populationGrowthPerHour, popCap } from './rules';
 import { FAMOUS_THEME_BUILDING, FAMOUS_THEME_LEVEL_MAX } from './famous-effects';
+import { effectiveFamousEffectName, fixedCityIdOfSpecialtyName } from './fixed-cities';
 import { scaledRate } from './time-scale';
 import { BUILDING_KINDS, type BuildingKind, type Resources, type StorageCaps, type TroopKind } from './protocol';
 import { territoryBonusRates, type TerritoryRow } from './world';
@@ -328,27 +329,40 @@ export async function loadProductionBonusPercent(q: pg.Pool | pg.PoolClient, cit
  */
 export async function loadBuildingLevels(q: pg.Pool | pg.PoolClient, cityId: string): Promise<BuildingLevels> {
   const res = await q.query(
-    `SELECT cb.kind, cb.level, c.famous_name FROM city_buildings cb JOIN cities c ON c.id = cb.city_id WHERE cb.city_id = $1`,
+    `SELECT cb.kind, cb.level, c.famous_name, f.id AS fixed_id
+     FROM city_buildings cb
+     JOIN cities c ON c.id = cb.city_id
+     LEFT JOIN fixed_cities f ON f.x = c.x AND f.y = c.y
+     WHERE cb.city_id = $1`,
     [cityId],
   );
   const levels = emptyBuildingLevels();
-  for (const row of res.rows as Array<{ kind: BuildingKind; level: number; famous_name: string | null }>) {
+  for (const row of res.rows as Array<{ kind: BuildingKind; level: number; famous_name: string | null; fixed_id: number | null }>) {
     if ((BUILDING_KINDS as readonly string[]).includes(row.kind)) {
-      levels[row.kind] = effectiveBuildingLevel(row.kind, row.level, row.famous_name);
+      const effectName = effectiveFamousEffectName(row.famous_name, row.fixed_id === null ? null : Number(row.fixed_id));
+      levels[row.kind] = effectiveBuildingLevel(row.kind, row.level, effectName);
     }
   }
   return levels;
 }
 
 /**
- * SQL 版的生效等级（与 effectiveBuildingLevel 同口径，AISLG-167）：库存等级按该城当前上限封顶。
- * 直接读 city_buildings 的查询必须经过它，否则名城失守后主题建筑的库存 25 级会被当成 25 级生效。
- * levelExpr / kindExpr / famousExpr 是调用方 SQL 里的列表达式（famousExpr 为城池的 famous_name）；
+ * SQL 版的生效等级（与 effectiveBuildingLevel 同口径，AISLG-167；AISLG-338 扩展至对应固定城）：库存等级按该城当前上限封顶。
+ * 直接读 city_buildings 的查询必须经过它，否则失守后主题建筑的库存 25 级会被当成 25 级生效。
+ * levelExpr / kindExpr / famousExpr 是调用方 SQL 里的列表达式（famousExpr 形如 `<alias>.famous_name` 时同时检查 `<alias>.(x,y)` 是否为对应固定城）；
  * 库存为 NULL（无该建筑行）时结果为 NULL，由调用方 COALESCE。
  */
 export function effectiveLevelSql(levelExpr: string, kindExpr: string, famousExpr: string): string {
+  const aliasMatch = /^([a-zA-Z_][a-zA-Z0-9_]*)\.famous_name$/.exec(famousExpr.trim());
+  const cityAlias = aliasMatch ? aliasMatch[1] : null;
   const themed = Object.entries(FAMOUS_THEME_BUILDING)
-    .map(([name, kind]) => `WHEN ${kindExpr} = '${kind}' AND ${famousExpr} = '${name}' THEN ${FAMOUS_THEME_LEVEL_MAX}`)
+    .map(([name, kind]) => {
+      const fixedId = fixedCityIdOfSpecialtyName(name);
+      const cond = cityAlias && fixedId !== null
+        ? `(${famousExpr} = '${name}' OR EXISTS (SELECT 1 FROM fixed_cities _fc WHERE _fc.x = ${cityAlias}.x AND _fc.y = ${cityAlias}.y AND _fc.id = ${fixedId}))`
+        : `${famousExpr} = '${name}'`;
+      return `WHEN ${kindExpr} = '${kind}' AND ${cond} THEN ${FAMOUS_THEME_LEVEL_MAX}`;
+    })
     .join(' ');
   return `(CASE WHEN ${levelExpr} IS NULL THEN NULL ELSE LEAST(${levelExpr}, CASE ${themed} ELSE ${MAX_BUILDING_LEVEL} END) END)`;
 }

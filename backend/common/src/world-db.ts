@@ -4,8 +4,8 @@
 // 数值均为占位决策，调整入口在 world.ts。
 
 import pg from 'pg';
-import { ensureFamousCities } from './famous-city-db';
 import { ensureFixedCities } from './fixed-cities-db';
+import { effectiveFamousEffectName } from './fixed-cities';
 import { ensureFactions } from './faction-db';
 import { getFactionEnabled } from './faction-config';
 import { saveFactionStartedAt } from './faction-start';
@@ -88,11 +88,7 @@ export async function ensureWorld(pool: pg.Pool): Promise<void> {
           fixed.skipped.map((skip) => `${skip.id} ${skip.name} (${skip.reason})`).join(', '),
       );
     }
-    // 名城升格（v24 AISLG-56）：8 座，幂等；世界重建后登记已清空，会重新挑选
-    const famousCreated = await ensureFamousCities(client);
-    if (famousCreated > 0) {
-      console.log(`ensureWorld: promoted ${famousCreated} NPC cities to famous cities`);
-    }
+    // AISLG-338 旧名城平滑退出：新世界 / 重启不再播种旧名城（存量已占领的旧洛阳保留至任期结束，不删资产）
     // 五方势力（v99，AISLG-239）：世界刚生成 / 重建且开关打开时放五家老巢并吞下开季 25 格内的 NPC 城。
     // 只在重建时放；赛季中途打开开关走 worker/src/faction-start.ts（v102，AISLG-243：当季启用）。
     // 放在城池落位之前：存量城池重排时 claimCityTile 会避开老巢周围 5 格。
@@ -426,17 +422,22 @@ export async function clearTileOccupation(
   );
 }
 
-/** 某城占领的全部野地（含驻军总数与所属城的名城标记；CityView.territory 与产量加成计算共用） */
+/** 某城占领的全部野地（含驻军总数与所属城的特色名；AISLG-338 优先按固定城编号映射，兼容存量旧名城） */
 export async function loadTerritory(q: pg.Pool | pg.PoolClient, cityId: string): Promise<TerritoryRow[]> {
   const res = await q.query(
     `SELECT wt.x, wt.y, wt.terrain, wt.level, wt.reserve, wt.reserve_at, COALESCE(ta.total, 0)::int AS garrison,
-            (SELECT c.famous_name FROM cities c WHERE c.id = wt.owner_city_id) AS famous_name
+            c.famous_name, f.id AS fixed_id
      FROM world_tiles wt
+     LEFT JOIN cities c ON c.id = wt.owner_city_id
+     LEFT JOIN fixed_cities f ON f.x = c.x AND f.y = c.y
      LEFT JOIN (SELECT x, y, sum(count) AS total FROM tile_army GROUP BY x, y) ta
        ON ta.x = wt.x AND ta.y = wt.y
      WHERE wt.owner_city_id = $1 AND wt.kind = 'wilderness'
      ORDER BY wt.y, wt.x`,
     [cityId],
   );
-  return res.rows as TerritoryRow[];
+  return (res.rows as Array<TerritoryRow & { fixed_id: number | null }>).map((row) => ({
+    ...row,
+    famous_name: effectiveFamousEffectName(row.famous_name, row.fixed_id === null ? null : Number(row.fixed_id)),
+  }));
 }

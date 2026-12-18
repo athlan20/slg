@@ -6,7 +6,10 @@
 //  - ownerHue：城主旗帜色相，按账号 id 稳定散列，同一座城反复易主不改变「谁是什么颜色」。
 // 这里只放纯函数（不依赖 React / DOM），单测见 state/fixedCities.test.mjs。
 
-import type { FixedCityTier, FixedCityView, TroopKind } from '../api/protocol';
+import type { BuildingKind, FamousEffectView, FixedCityTier, FixedCityView, TroopKind } from '../api/protocol';
+
+type FamousEffectKind = FamousEffectView['kind'];
+type EffectResource = NonNullable<FamousEffectView['resources']>[number];
 
 /** 本季固定城总数（配置表固定 51 座，含第 51 座官渡；接口给多少就按多少显示，不拿这个常量裁剪） */
 export const FIXED_CITY_TOTAL = 51;
@@ -46,9 +49,53 @@ const ELITE_TROOP_SET: ReadonlySet<string> = new Set<TroopKind>([
   'hubao_cavalry',
   'xiliang_cavalry',
 ]);
+const BUILDING_SET: ReadonlySet<string> = new Set<BuildingKind>([
+  'farm',
+  'lumber_mill',
+  'quarry',
+  'iron_mine',
+  'house',
+  'government',
+  'barracks',
+  'warehouse',
+  'wall',
+  'academy',
+  'parade_ground',
+  'beacon',
+  'post_station',
+  'arrow_tower',
+  'tavern',
+]);
+const EFFECT_KIND_SET: ReadonlySet<string> = new Set<FamousEffectKind>(['wall', 'tower', 'territory', 'march', 'warehouse']);
+const RESOURCE_SET: ReadonlySet<string> = new Set<EffectResource>(['gold', 'food', 'wood', 'stone', 'iron']);
 
 function asEliteTroop(value: unknown): TroopKind | null {
   return typeof value === 'string' && ELITE_TROOP_SET.has(value) ? (value as TroopKind) : null;
+}
+
+function asThemeBuilding(value: unknown): BuildingKind | null {
+  return typeof value === 'string' && BUILDING_SET.has(value) ? (value as BuildingKind) : null;
+}
+
+function asFamousEffect(value: unknown): FamousEffectView | null {
+  if (value === null || typeof value !== 'object') {
+    return null;
+  }
+  const obj = value as Record<string, unknown>;
+  if (typeof obj.kind !== 'string' || !EFFECT_KIND_SET.has(obj.kind)) {
+    return null;
+  }
+  if (typeof obj.percent !== 'number' || !Number.isFinite(obj.percent)) {
+    return null;
+  }
+  const resources = Array.isArray(obj.resources)
+    ? obj.resources.filter((r): r is EffectResource => typeof r === 'string' && RESOURCE_SET.has(r))
+    : null;
+  return {
+    kind: obj.kind as FamousEffectKind,
+    percent: obj.percent,
+    resources: resources && resources.length > 0 ? resources : null,
+  };
 }
 
 /** 非负整数坐标；缺失 / 越界返回 null */
@@ -102,6 +149,8 @@ export function normalizeFixedCities(raw: unknown): FixedCityView[] {
       ownerName: ownerId === null ? null : asText(row.ownerName),
       mine: row.mine === true,
       eliteTroop: asEliteTroop(row.eliteTroop),
+      famousEffect: asFamousEffect(row.famousEffect),
+      themeBuilding: asThemeBuilding(row.themeBuilding),
     });
   }
   out.sort((a, b) => a.id - b.id);

@@ -15,6 +15,7 @@ import {
   type DecreeKind,
 } from './luoyang';
 import { DURABILITY_MAX } from './protection';
+import { FIXED_LUOYANG_ID } from './fixed-cities';
 
 type Queryable = pg.Pool | pg.PoolClient;
 
@@ -27,16 +28,20 @@ export interface LuoyangCityRow {
   durability: number | null;
 }
 
-/** 查洛阳城（只认玩家分城；NPC 阶段为 null） */
+/**
+ * 查洛阳城（AISLG-338 平滑退出衔接）：同时识别固定城洛阳（#11）与存量旧名城洛阳（famous_name='洛阳'），
+ * 优先固定城洛阳；alliances.luoyang_holder 为单一布尔标记，即使同一联盟同时持有新旧洛阳也不叠加 +5% 加成。
+ */
 export async function loadLuoyangCity(q: Queryable): Promise<LuoyangCityRow | null> {
   const res = await q.query(
     `SELECT c.id, c.account_id, a.username, am.alliance_id, al.name AS alliance_name, c.durability
      FROM cities c JOIN accounts a ON a.id = c.account_id
+     LEFT JOIN fixed_cities f ON f.x = c.x AND f.y = c.y AND f.id = $2
      LEFT JOIN alliance_members am ON am.account_id = c.account_id
      LEFT JOIN alliances al ON al.id = am.alliance_id
-     WHERE c.famous_name = $1
-     ORDER BY c.created_at LIMIT 1`,
-    [LUOYANG_NAME],
+     WHERE f.id IS NOT NULL OR c.famous_name = $1
+     ORDER BY (f.id IS NOT NULL) DESC, c.created_at LIMIT 1`,
+    [LUOYANG_NAME, FIXED_LUOYANG_ID],
   );
   return (res.rows[0] as LuoyangCityRow | undefined) ?? null;
 }

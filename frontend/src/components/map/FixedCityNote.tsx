@@ -5,6 +5,7 @@
 import { TROOP_INFO, type FixedCityView } from '../../api/protocol';
 import { useCopy } from '../../i18n/bundle';
 import { tName } from '../../i18n/names';
+import { famousEffectText } from '../famousEffectText';
 import { FixedCityTierTip } from './FixedCityTierTip';
 
 interface FixedCityNoteProps {
@@ -16,10 +17,12 @@ interface FixedCityNoteProps {
 }
 
 export function FixedCityNote({ fixed, own, holding }: FixedCityNoteProps) {
-  const { EXTRA_MAP, TROOP_LABEL } = useCopy();
+  const { BUILDING_LABEL, CITY_COPY, EXTRA_MAP, RESOURCE_LABEL, TROOP_LABEL } = useCopy();
   const F = EXTRA_MAP.fixedCity;
   const owner = own ? F.ownerYou : fixed.ownerId === null ? F.ownerNpc : (fixed.ownerName ?? F.ownerUnknown);
   const eliteTroop = fixed.eliteTroop ?? null;
+  const effectText = fixed.famousEffect ? famousEffectText(fixed.famousEffect, CITY_COPY.famous.effect, RESOURCE_LABEL) : null;
+  const themeLabel = fixed.themeBuilding ? BUILDING_LABEL[fixed.themeBuilding].name : null;
   return (
     <div role="世界地图详情区-固定城池" className="flex flex-col gap-0.5 rounded border border-line-soft bg-panel-2 px-2 py-1 text-[11.5px]">
       <div role="世界地图详情区-固定城池-等级" className="flex items-center gap-1 text-gold">
@@ -37,6 +40,16 @@ export function FixedCityNote({ fixed, own, holding }: FixedCityNoteProps) {
       {eliteTroop ? (
         <p role="世界地图详情区-固定城池-专属兵" className="truncate text-[11px] text-fg">
           {F.eliteTroopRow(TROOP_LABEL[eliteTroop].name, TROOP_INFO[eliteTroop].barracksLevel)}
+        </p>
+      ) : null}
+      {effectText ? (
+        <p role="世界地图详情区-固定城池-特色效果" title={effectText} className="truncate text-[11px] text-gold">
+          {F.specialtyEffectRow(effectText)}
+        </p>
+      ) : null}
+      {themeLabel ? (
+        <p role="世界地图详情区-固定城池-主题建筑" className="truncate text-[11px] text-fg">
+          {F.themeBuildingRow(themeLabel)}
         </p>
       ) : null}
       {holding ? (

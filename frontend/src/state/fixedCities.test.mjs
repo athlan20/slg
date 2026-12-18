@@ -29,7 +29,19 @@ function row(patch = {}) {
 test('normalizeFixedCities：字段缺省按 NPC 处理，城名缺失用编号兜底，等级缺失按 A', () => {
   const list = normalizeFixedCities([{ id: 7, x: 10, y: 20, ownerId: null, ownerName: null }]);
   assert.equal(list.length, 1);
-  assert.deepEqual(list[0], { id: 7, name: '#7', tier: 'A', x: 10, y: 20, ownerId: null, ownerName: null, mine: false, eliteTroop: null });
+  assert.deepEqual(list[0], {
+    id: 7,
+    name: '#7',
+    tier: 'A',
+    x: 10,
+    y: 20,
+    ownerId: null,
+    ownerName: null,
+    mine: false,
+    eliteTroop: null,
+    famousEffect: null,
+    themeBuilding: null,
+  });
 });
 
 test('normalizeFixedCities：mine 缺省按 false，ownerId 缺失时丢弃 ownerName（脏数据不谎报城主）', () => {
@@ -128,4 +140,42 @@ test('normalizeFixedCities（AISLG-337）：保留合法 eliteTroop，缺省或�
   assert.equal(list.find((c) => c.id === 51)?.eliteTroop, 'hubao_cavalry');
   assert.equal(list.find((c) => c.id === 1)?.eliteTroop, null);
   assert.equal(list.find((c) => c.id === 2)?.eliteTroop, null);
+});
+
+test('normalizeFixedCities（AISLG-338）：保留合法 famousEffect 与 themeBuilding，缺省或非法值归为 null', () => {
+  const list = normalizeFixedCities([
+    row({
+      id: 21,
+      name: '长安',
+      tier: 'SSS',
+      x: 322,
+      y: 393,
+      famousEffect: { kind: 'tower', percent: 20, resources: null },
+      themeBuilding: 'arrow_tower',
+    }),
+    row({
+      id: 28,
+      name: '成都',
+      tier: 'SS',
+      x: 112,
+      y: 575,
+      famousEffect: { kind: 'territory', percent: 25, resources: ['iron', 'stone'] },
+      themeBuilding: 'iron_mine',
+    }),
+    row({
+      id: 1,
+      name: '襄平',
+      tier: 'A',
+      x: 949,
+      y: 50,
+      famousEffect: { kind: 'invalid', percent: 10, resources: null },
+      themeBuilding: 'not_a_building',
+    }),
+  ]);
+  assert.deepEqual(list.find((c) => c.id === 21)?.famousEffect, { kind: 'tower', percent: 20, resources: null });
+  assert.equal(list.find((c) => c.id === 21)?.themeBuilding, 'arrow_tower');
+  assert.deepEqual(list.find((c) => c.id === 28)?.famousEffect, { kind: 'territory', percent: 25, resources: ['iron', 'stone'] });
+  assert.equal(list.find((c) => c.id === 28)?.themeBuilding, 'iron_mine');
+  assert.equal(list.find((c) => c.id === 1)?.famousEffect, null);
+  assert.equal(list.find((c) => c.id === 1)?.themeBuilding, null);
 });

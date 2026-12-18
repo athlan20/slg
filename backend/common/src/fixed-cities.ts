@@ -1,6 +1,7 @@
-// 固定城池静态配置（AISLG-316；AISLG-337 增设第 51 座官渡并接入八种专属兵映射）：
+// 固定城池静态配置（AISLG-316；AISLG-337/338 增设第 51 座官渡并接入八种专属兵、名城特色与 25 级主题建筑映射）：
 // 全服共用的 51 座有名字的三国城池，坐标写死、跨季复用。
 // 本文件是**唯一**的城池名单来源：API / Worker / 换季生成 / 前端都从这里取，不得各自抄一份。
+import type { FAMOUS_CITY_NAMES } from './famous-city';
 import type { TroopKind } from './protocol';
 //
 // 约定（需求见 AISLG-316）：
@@ -121,6 +122,54 @@ export function fixedCityIdOfEliteTroop(troop: TroopKind): number | null {
 export function fixedCityOfEliteTroop(troop: TroopKind): FixedCityDef | null {
   const id = fixedCityIdOfEliteTroop(troop);
   return id === null ? null : fixedCityById(id);
+}
+
+type FamousCityName = (typeof FAMOUS_CITY_NAMES)[number];
+
+/**
+ * 固定城编号 → 继承的名城特色名（AISLG-338，与 AISLG-337 专属兵共用 8 城对应关系）。
+ * 不复写 cities.famous_name，从而保留固定城自身分级经济规则、不引入旧名城任期/爵位/围攻豁免与 +20% 旧名城产量。
+ */
+export const FIXED_CITY_SPECIALTY_NAME: Readonly<Record<number, FamousCityName>> = {
+  11: '洛阳',
+  21: '长安',
+  44: '建业',
+  33: '襄阳',
+  12: '许昌',
+  28: '成都',
+  4: '邺城',
+  51: '官渡',
+};
+
+/** 洛阳固定城编号（用于洛阳联盟权益衔接，不依赖城名） */
+export const FIXED_LUOYANG_ID = 11;
+
+const specialtyNameToFixedId = new Map<string, number>(
+  Object.entries(FIXED_CITY_SPECIALTY_NAME).map(([id, name]) => [name, Number(id)]),
+);
+
+/** 固定城编号对应的名城特色名（非 8 座特色固定城返回 null） */
+export function fixedCitySpecialtyName(fixedCityId: number | null | undefined): FamousCityName | null {
+  if (fixedCityId == null || !Number.isInteger(fixedCityId)) {
+    return null;
+  }
+  return FIXED_CITY_SPECIALTY_NAME[fixedCityId] ?? null;
+}
+
+/** 名城特色名对应的固定城编号（未知返回 null） */
+export function fixedCityIdOfSpecialtyName(name: string | null | undefined): number | null {
+  if (!name) {
+    return null;
+  }
+  return specialtyNameToFixedId.get(name) ?? null;
+}
+
+/** 解析城池生效的特色/主题建筑名：固定城编号优先，回落存量旧名城 cities.famous_name（不按城名匹配，防普通/改名城冒领） */
+export function effectiveFamousEffectName(
+  famousName: string | null | undefined,
+  fixedCityId: number | null | undefined,
+): string | null {
+  return fixedCitySpecialtyName(fixedCityId) ?? (famousName || null);
 }
 
 /** 分级 → 现有 NPC 城等级档位（守军 / 库存 / 建筑复用 NPC_CITY_PROFILE，占位口径，平衡后再调） */
