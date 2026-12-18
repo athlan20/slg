@@ -5,6 +5,8 @@
 // 其余为各组件的内联文案。英文孪生见 copy-extra-map-en.ts（satisfies 本文件类型，漏译在 tsc 报错）；
 // 英文版一律半角标点，中文版保留原样。加键前先查 copy*.ts 是否已有同义键，能复用就不重复建。
 
+import type { FixedCityTier } from './api/protocol';
+
 export const EXTRA_MAP = {
   /** 地图格上的单字图形字符（CityMark / WorldTileBadges / TargetHeader 图标）：窄格展示，英文用 1 字符短码 */
   tileGlyphs: {
@@ -79,6 +81,33 @@ export const EXTRA_MAP = {
     plunderOnly: '普通 NPC 城只能掠夺，不能变成分城',
     occupyHint: (minGovernment: number) =>
       `占领为分城：主城官府 ≥ ${minGovernment} 级、目标城等级 ≤ 出发城官府等级；占领后计入 50 城归属`,
+    /** 城池等级产能说明（AISLG-339）：对齐 city-economy.ts 四档权重（100% / 80% / 60% / 40%） */
+    tierGuide: {
+      iconAria: (tier: FixedCityTier) => `查看 ${tier} 级城池产能说明`,
+      popoverTitle: (cityName: string, tier: FixedCityTier) => `${cityName} · ${tier} 级城池`,
+      summary: {
+        SSS: (ratio: string) =>
+          `天下顶级城池，资源丰富，人口增长快。同样的建筑和加成下，这座城的木材、石料、铁矿、金币产量和人口增长速度是 A 级城的 ${ratio} 倍。`,
+        SS: (ratio: string) =>
+          `繁华重镇，资源充足，适合重点发展。同样的建筑和加成下，这座城的木材、石料、铁矿、金币产量和人口增长速度是 A 级城的 ${ratio} 倍。`,
+        S: (ratio: string) =>
+          `富庶城池，适合稳步发展。同样的建筑和加成下，这座城的木材、石料、铁矿、金币产量和人口增长速度是 A 级城的 ${ratio} 倍。`,
+        A: (_ratio: string) =>
+          '普通城池，适合扩张领土、驻军屯粮。当前为固定城池的基准档（基础产能 40%）；同等建筑和加成下，更高档位的非粮产出与人口增长按比例提升。',
+      } as Record<FixedCityTier, (ratio: string) => string>,
+      scaleTitle: '基础产能对照（基准系数，非额外翻倍）',
+      scaleItem: (tier: FixedCityTier, percent: number) => `${tier} ${percent}%`,
+      actualRule: '实际收益说明：基础产能是该档位的基准系数（100% 即正常基准全额，并非额外翻倍）；实际产量还会随建筑等级、科技与加成变化。',
+      foodAndDecayRule: (freeWeight: number) =>
+        `粮食产量不受城池等级影响。扩张到一定规模后（固定分城等效城数超过 ${freeWeight} 座），固定城的非粮产出和人口增长会打折。`,
+      mapTipLine: (tier: FixedCityTier, percent: number) => `固定城池 · ${tier} 级（基础产能 ${percent}%）`,
+      mapTipNote: {
+        SSS: (ratio: string) => `木石铁金与人口为 A 级 ${ratio} 倍；粮食不受影响，多城后打折`,
+        SS: (ratio: string) => `木石铁金与人口为 A 级 ${ratio} 倍；粮食不受影响，多城后打折`,
+        S: (ratio: string) => `木石铁金与人口为 A 级 ${ratio} 倍；粮食不受影响，多城后打折`,
+        A: (_ratio: string) => '基准档（40%）；粮食不受等级影响，多城后打折',
+      } as Record<FixedCityTier, (ratio: string) => string>,
+    },
   },
   /** 图层开关新增的两项（AISLG-216）：流寇·商队 / 黄巾 / 领地三条既有文案在 copy-pages 的 MAPUI_COPY */
   layers: {

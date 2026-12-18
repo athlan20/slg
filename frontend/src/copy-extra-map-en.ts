@@ -3,6 +3,7 @@
 // 城 City → C、名 Famous → F、巾 Yellow Turban camp → Y、巢 Lair → L、
 // 寇 Bandits → B、商 caravan/Trader → T、敌 Enemy → E、野 Wilderness → W、免 Truce → T。
 
+import type { FixedCityTier } from './api/protocol';
 import { EXTRA_MAP } from './copy-extra-map';
 
 export const EXTRA_MAP_EN = {
@@ -62,6 +63,32 @@ export const EXTRA_MAP_EN = {
     plunderOnly: 'Regular NPC cities can only be plundered; they cannot become a branch city',
     occupyHint: (minGovernment: number) =>
       `To occupy as a branch city: Main City Government Hall ≥ ${minGovernment} and target level ≤ origin Government Hall level; occupying counts toward your 50-city holdings`,
+    tierGuide: {
+      iconAria: (tier: FixedCityTier) => `View tier ${tier} city output info`,
+      popoverTitle: (cityName: string, tier: FixedCityTier) => `${cityName} · Tier ${tier} City`,
+      summary: {
+        SSS: (ratio: string) =>
+          `Top-tier imperial city with abundant resources and fast population growth. With the same buildings and bonuses, wood, stone, iron, gold output and population growth are ${ratio}x those of a Tier A city.`,
+        SS: (ratio: string) =>
+          `Prosperous strategic hub with rich resources, ideal for priority development. With the same buildings and bonuses, wood, stone, iron, gold output and population growth are ${ratio}x those of a Tier A city.`,
+        S: (ratio: string) =>
+          `Wealthy city well suited for steady growth. With the same buildings and bonuses, wood, stone, iron, gold output and population growth are ${ratio}x those of a Tier A city.`,
+        A: (_ratio: string) =>
+          'Standard city, suited for expanding territory, garrisoning troops, and stockpiling food. This is the baseline tier (40% base capacity); higher tiers scale non-food output and population growth proportionally.',
+      } as Record<FixedCityTier, (ratio: string) => string>,
+      scaleTitle: 'Base capacity by tier (baseline factor, not an extra bonus)',
+      scaleItem: (tier: FixedCityTier, percent: number) => `${tier} ${percent}%`,
+      actualRule: 'Base vs. actual: base capacity is the tier baseline factor (100% means full baseline output, not +100% extra); actual yield also depends on building levels, tech, and bonuses.',
+      foodAndDecayRule: (freeWeight: number) =>
+        `Food production is unaffected by city tier. Once your fixed branch holdings exceed ${freeWeight} equivalent cities, non-food output and population growth of fixed cities are scaled down.`,
+      mapTipLine: (tier: FixedCityTier, percent: number) => `Fixed City · Tier ${tier} (${percent}% base)`,
+      mapTipNote: {
+        SSS: (ratio: string) => `Wood/stone/iron/gold & pop ${ratio}x Tier A; food unaffected; expansion decay applies`,
+        SS: (ratio: string) => `Wood/stone/iron/gold & pop ${ratio}x Tier A; food unaffected; expansion decay applies`,
+        S: (ratio: string) => `Wood/stone/iron/gold & pop ${ratio}x Tier A; food unaffected; expansion decay applies`,
+        A: (_ratio: string) => 'Baseline tier (40%); food unaffected by tier; expansion decay applies',
+      } as Record<FixedCityTier, (ratio: string) => string>,
+    },
   },
   layers: {
     marches: 'Marches',

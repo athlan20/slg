@@ -6,6 +6,7 @@ import { getCopy, useCopy } from '../i18n/bundle';
 import { tName } from '../i18n/names';
 import { getLang } from '../i18n/lang';
 import type { AllianceMarkView, FixedCityView, NpcStockTier, TileView } from '../api/protocol';
+import { fixedCityTierPercent, fixedCityTierRatioToA } from '../state/fixedCities';
 import type { CitySide } from './worldMapMarks';
 import { famousEffectText } from './famousEffectText';
 import { famousStageText } from './famousStageText';
@@ -160,10 +161,13 @@ export function WorldMapTooltip({ tip, clusters, yieldMap }: WorldMapTooltipProp
           <div className={tip.isOwn || tip.fixed?.mine ? 'text-accent' : tip.tile.owner?.ally ? 'text-st-online' : tip.tile.owner ? 'text-warn' : 'text-dim'}>
             {tileOwnerText(tip.tile, tip.isOwn, tip.fixed)}
           </div>
-          {/* 固定城池（AISLG-316）：等级与本人持有数（如 11/50） */}
+          {/* 固定城池（AISLG-316 / AISLG-339）：等级与基础产能简版说明 */}
           {tip.fixed ? (
-            <div role="世界地图视野-固定城池提示" className="text-gold">
-              {getCopy().EXTRA_MAP.fixedCity.tierRow(tip.fixed.tier)}
+            <div role="世界地图视野-固定城池提示" className="max-w-[230px] whitespace-normal text-gold">
+              <div>{copy.EXTRA_MAP.fixedCity.tierGuide.mapTipLine(tip.fixed.tier, fixedCityTierPercent(tip.fixed.tier))}</div>
+              <div role="世界地图视野-固定城池产能简版" className="text-[11px] leading-snug text-dim">
+                {copy.EXTRA_MAP.fixedCity.tierGuide.mapTipNote[tip.fixed.tier](String(fixedCityTierRatioToA(tip.fixed.tier)))}
+              </div>
             </div>
           ) : null}
           {/* 势力归属（v99，AISLG-239）：势力城 / 老巢在悬浮提示里标出来 */}
