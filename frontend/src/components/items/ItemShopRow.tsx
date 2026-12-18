@@ -51,7 +51,7 @@ export function ItemShopRow({ def, owned, paidKept, balances, busy, onBuy }: Ite
     <div role="背包商店-商店行" className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded border border-line-soft px-2.5 py-1.5">
       <div className="min-w-0 flex-1 basis-[160px]">
         <b className="block truncate text-[13px]">{name}</b>
-        <small className="block text-[11.5px] text-dim" title={desc}>
+        <small className="block truncate text-[11.5px] text-dim" title={desc}>
           {desc}
         </small>
       </div>

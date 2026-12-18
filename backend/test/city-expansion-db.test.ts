@@ -8,7 +8,6 @@ import pg from 'pg';
 import { ensureSchema } from '../common/src/db';
 import {
   expansionDecayMultiplier,
-  loadPlunderExpansionPercent,
   loadAccountFixedCities,
   loadCityExpansion,
   resetFixedCitiesAvailability,
@@ -147,31 +146,6 @@ describe('固定城扩张经济（需 TEST_DATABASE_URL）', { skip: dbUrl ? fal
   after(async () => {
     await pool?.end();
     await tmp?.drop();
-  });
-
-  test('执政令错时使用和过期，离线五小时按 0/1/2/1/0 张分段，粮食无损', async () => {
-    const { accountId, targetId } = await fixedScenario('SSS', 13);
-    const at = (h: number) => new Date(T0.getTime() + h * HOUR_MS);
-    await pool.query('UPDATE cities SET settled_at=$2, population=0 WHERE id=$1', [targetId, T0]);
-    await pool.query(`INSERT INTO governance_orders(account_id,starts_at,expires_at)
-      VALUES ($1,$2,$4),($1,$3,$5)`, [accountId, at(1), at(2), at(3), at(4)]);
-    const levels = await levelsOf(targetId);
-    const rates = [0.5, 0.6, 0.7, 0.6, 0.5].map(m => productionPerHour(levels, undefined, 0, {}, 0, m));
-    const client = await pool.connect();
-    try {
-      const row = (await client.query('SELECT * FROM cities WHERE id=$1', [targetId])).rows[0];
-      const done = await settleCityProduction(client, row, levels, at(5));
-      assert.equal(done.resources.wood, rates.reduce((sum,r) => sum+r.wood, 0));
-      assert.equal(done.resources.food, 5 * rates[0].food);
-      assert.equal(done.population, 348);
-      for (const [h, expected] of [85,88,91,88,85].entries()) {
-        assert.equal(await loadPlunderExpansionPercent(client, accountId, at(h)), expected);
-      }
-      await client.query('INSERT INTO governance_orders(account_id,starts_at,expires_at) VALUES ($1,$2,$3)', [accountId, at(2), at(3)]);
-      assert.equal(await loadPlunderExpansionPercent(client, accountId, at(2)), 94);
-    } finally {
-      client.release();
-    }
   });
 
   test('折扣基数只算固定分城：主城与存量普通分城不打折，固定分城按等效城数打折', async () => {

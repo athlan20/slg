@@ -1264,8 +1264,8 @@
  * v151（AISLG-332）：野地全服共享掠夺冷却由 24 小时缩短为 18 小时，NPC 城仍为 24 小时；
  *   原有掠夺时间按新时长计算，储量恢复与每日收益递减不变。MARCH 冷却重试秒数按实际时间倍率返回。
  */
-// v152 AISLG-333 野地和 NPC 城掠夺按账号扩张规模递减。GET_STATE.plunderDaily、成功事件和战报新增 expansionPercent（扩张后保留百分比，缺省 100），与每日 lootPercent 相乘。
-// v153 AISLG-334 新增执政令 governance_order。GET_ITEMS、完整 GET_STATE 和背包推送返回 governanceUntil 到期时间数组。USE_ITEM 支持独立生效 7 天、最多 3 张，每张恢复两成扩张损失。
+// v152 预留，未发布。
+// v153 预留，未发布。
 // v154 AISLG-336 分城失守（hit / swallowed）增加五方势力共用 2 小时账号级发起保护（从 resolved_at 起算，随 time_scale 缩放），覆盖同账号全部分城；repelled 仍为 24 小时，cancelled 不触发保护。
 // v155 AISLG-337 固定城解锁八种专属兵（增设第 51 座固定城官渡 x=547,y=366）：按固定城编号映射解锁（洛阳羽林卫、长安西凉铁骑、建业丹阳兵、襄阳白毦兵、许昌虎卫军、成都诸葛连弩兵、邺城先登死士、官渡虎豹骑，兼容存量旧名城）。GET_STATE.city / GET_CITIES_STATE.cities[] 新增 fixedCityId 与 eliteTroop，GET_STATE.fixedCities[] 新增 eliteTroop；八种专属兵单兵成本校准为常规底版 ×1.5（与耗粮/时长同档），参考战力同步校准。
 // v156 AISLG-338 固定城继承名城特色效果与 25 级主题建筑上限（洛阳城墙+5%减伤/城墙25、长安箭塔+20%伤害/箭塔25、官渡野地粮+25%/农田25、成都野地铁石+25%/铁矿25、建业野地木+25%/伐木场25、邺城野地金+25%/官府25、许昌自城调兵运输+20%/驿站25、襄阳仓库保护+50%/仓库25），保留固定城分级经济规则。GET_STATE.fixedCities[] 新增 famousEffect 与 themeBuilding；旧名城平滑退出（换季停用旧名城生成，存量旧洛阳保留至任期结束且与固定城洛阳的联盟权益不叠加）。

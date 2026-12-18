@@ -1308,7 +1308,7 @@
         {
           "name": "plunderDaily",
           "type": "object",
-          "desc": "（v118，AISLG-270；v122 AISLG-275 起野地与 NPC 城共用；v133 AISLG-298 调整为两档）今日掠夺次数与下一次的收益倍数：{ count 今日已成功的掠夺次数（野地与 NPC 城合计）, expansionPercent 扩张保留百分比（v152，缺省100；按账号含主城出征，等效城数 W 超过3后为 70 + 30 / (1 + 0.1 × (W − 3))，有执政令时恢复其中每张20%的损失，保留两位小数；事件与战报同名字段，装车量乘两项百分比后向下取整），lootPercent 下一次掠夺（野地或 NPC 城）的每日收益倍数（100 / 20）, resetAt 次数清零时刻（ISO 8601，东八区自然日；时间缩放时按缩放后的日长切分，与竞技场 / 武将每日次数同口径） }。规则：同一账号当天第 1~1000 次掠夺全额（100%）、超过 1000 次（第 1001 次起）只剩两成（20%）（只打折资源，战斗 / 伤亡 / 声望 / 连胜照旧）；野地掠夺与 NPC 城掠夺（普通 NPC 城，含名城的内城 / 城守阶段）**记同一个计数**，按当天第几次统一打折——只有**成功的掠夺**（打赢且目标不在掠夺冷却内（野地 18 小时 / NPC 城 24 小时，基准））计数，打输、冷却内收益为零的都不计数；NPC 城库存按打折后的装车量扣减（剩下的库存留在城里，后面的人还能抢）。截击、玩家城掠夺、黄巾营地 / 首领、名城外城、五方势力老巢、占领 NPC 城（occupy 拿库存）都不计数、不打折。跨游戏日自动回到 100%。"
+          "desc": "（v118，AISLG-270；v122 AISLG-275 起野地与 NPC 城共用；v133 AISLG-298 调整为两档）今日掠夺次数与下一次的收益倍数：{ count 今日已成功的掠夺次数（野地与 NPC 城合计）, lootPercent 下一次掠夺（野地或 NPC 城）的收益倍数（100 / 20）, resetAt 次数清零时刻（ISO 8601，东八区自然日；时间缩放时按缩放后的日长切分，与竞技场 / 武将每日次数同口径） }。规则：同一账号当天第 1~1000 次掠夺全额（100%）、超过 1000 次（第 1001 次起）只剩两成（20%）（只打折资源，战斗 / 伤亡 / 声望 / 连胜照旧）；野地掠夺与 NPC 城掠夺（普通 NPC 城，含名城的内城 / 城守阶段）**记同一个计数**，按当天第几次统一打折——只有**成功的掠夺**（打赢且目标不在掠夺冷却内（野地 18 小时 / NPC 城 24 小时，基准））计数，打输、冷却内收益为零的都不计数；NPC 城库存按打折后的装车量扣减（剩下的库存留在城里，后面的人还能抢）。截击、玩家城掠夺、黄巾营地 / 首领、名城外城、五方势力老巢、占领 NPC 城（occupy 拿库存）都不计数、不打折。跨游戏日自动回到 100%。"
         },
         {
           "name": "gift",
@@ -1319,11 +1319,6 @@
           "name": "giftSeasonGrant",
           "type": "number",
           "desc": "（v89）每个赛季每个账号发放的礼金额度（当前为 1000）。界面与 Agent 用它显示“礼金 gift / giftSeasonGrant”，不要写死数值。"
-        },
-        {
-          "name": "governanceUntil",
-          "type": "string[]",
-          "desc": "执政令生效列表，按到期时间升序排列（ISO），长度即层数，每张恢复20%的扩张损失。"
         },
         {
           "name": "items",
@@ -20719,7 +20714,7 @@
       "name": "GET_ITEMS",
       "title": "查询道具背包、道具目录与礼金余额（v90，AISLG-222）",
       "preAuth": false,
-      "summary": "返回账号的道具背包 items（每种道具的总数）、每种道具里元宝买的张数 paidCounts（= 换季后保留的数量）、全部道具定义 catalog（名称、说明、礼金单价 shopPrice、元宝单价 ingotPrice，null 表示该货币不卖，堆叠上限 stackMax）、礼金余额 gift 与元宝余额 ingot。商店出售的是 shopPrice 或 ingotPrice 非 null 的道具：迁城令（city_order，礼金 30 / 元宝 30，堆叠上限 99）；高级迁城令（city_order_adv，礼金 50 / 元宝 50，堆叠上限 99）；幕僚令（advisor_order，礼金 100 / 元宝 100，堆叠上限 99）；执政令（governance_order，礼金 100 / 元宝 100，堆叠上限 99）。礼金是每季免费发的，换季清零、礼金买的道具也换季作废；元宝是付费货币，永久保留、元宝买的道具换季保留（paidCounts）。",
+      "summary": "返回账号的道具背包 items（每种道具的总数）、每种道具里元宝买的张数 paidCounts（= 换季后保留的数量）、全部道具定义 catalog（名称、说明、礼金单价 shopPrice、元宝单价 ingotPrice，null 表示该货币不卖，堆叠上限 stackMax）、礼金余额 gift 与元宝余额 ingot。商店出售的是 shopPrice 或 ingotPrice 非 null 的道具：迁城令（city_order，礼金 30 / 元宝 30，堆叠上限 99）；高级迁城令（city_order_adv，礼金 50 / 元宝 50，堆叠上限 99）；幕僚令（advisor_order，礼金 100 / 元宝 100，堆叠上限 99）。礼金是每季免费发的，换季清零、礼金买的道具也换季作废；元宝是付费货币，永久保留、元宝买的道具换季保留（paidCounts）。",
       "requestFields": [],
       "dataFields": [
         {
@@ -20746,11 +20741,6 @@
           "name": "ingot",
           "type": "number",
           "desc": "元宝余额（v108；见 GET_STATE 的 ingot，永久保留、换季不清零）。"
-        },
-        {
-          "name": "governanceUntil",
-          "type": "string[]",
-          "desc": "执政令生效列表，按到期时间升序排列（ISO），长度即层数，每张恢复20%的扩张损失。"
         },
         {
           "name": "agentSlotUntil",
@@ -20786,14 +20776,12 @@
                 "items": {
                   "city_order": 2,
                   "city_order_adv": 0,
-                  "advisor_order": 1,
-                  "governance_order": 0
+                  "advisor_order": 1
                 },
                 "paidCounts": {
                   "city_order": 1,
                   "city_order_adv": 0,
-                  "advisor_order": 0,
-                  "governance_order": 0
+                  "advisor_order": 0
                 },
                 "catalog": [
                   {
@@ -20828,22 +20816,10 @@
                     "shopPrice": 100,
                     "ingotPrice": 100,
                     "stackMax": 99
-                  },
-                  {
-                    "id": "governance_order",
-                    "name": "执政令",
-                    "nameEn": "Governance Order",
-                    "desc": "7天内恢复20%的扩张损失，适用于固定分城非粮产出、人口增长和账号掠夺。最多3张，独立计时。",
-                    "descEn": "Restores 20% of expansion losses on non-food production, population growth and raid loot for 7 days. Up to 3 independent timers.",
-                    "kind": "order",
-                    "shopPrice": 100,
-                    "ingotPrice": 100,
-                    "stackMax": 99
                   }
                 ],
                 "gift": 600,
                 "ingot": 1000,
-                "governanceUntil": [],
                 "agentSlotUntil": null,
                 "agentSlotCount": 0,
                 "agentConnLimit": 3
@@ -22025,14 +22001,14 @@
       "op": 159,
       "kind": "request",
       "name": "USE_ITEM",
-      "title": "使用道具（幕僚令 / 执政令）",
+      "title": "使用道具（目前只有幕僚令；v126，AISLG-291）",
       "preAuth": false,
-      "summary": "使用 1 张背包里的道具。governance_order（执政令）从使用起独立生效 7 个实际日，最多 3 张，已生效的令跨季按原到期时间结束，每张恢复 20% 的账号扩张损失。适用于固定分城非粮产出、人口增长和野地 / NPC 城掠夺，保留单城档位折扣与每日递减。没有扩张损失时无额外收益。使用执政令只返回 itemId、count、paidCount、governanceUntil。advisor_order（幕僚令）：账号的额外 Agent 连接名额 +1（见 LOGIN 的 Agent 连接上限说明），同时把**所有**额外连接的到期时刻延后 7 天（真实时间，不随游戏时间缩放）。规则（v127，AISLG-292）：所有额外连接共用一个到期时刻，到期一起失效；已过期（或没有）时先视为额外 0 条、到期时刻 = 现在；之后额外条数 = min(原条数 + 1, 10 − 基础上限)，到期时刻 = min(原到期时刻 + 7 天, 现在 + 28 天)——Agent 连接总数最多 10 条，到期时间最长为使用时刻起 28 天。若额外条数已满且到期时刻已到上限（条数不变、到期时刻延长不足 1 分钟）则拒绝（ADVISOR_ORDER_MAX_DURATION，不消耗）；只有到期时刻或只有条数变化时照常使用。校验顺序：itemId 缺失或不是字符串 → INVALID_PARAMS → itemId 不是 advisor_order 或 governance_order（含未知 id）→ ITEM_NOT_USABLE → 背包里没有 → INSUFFICIENT_ITEM → 执政令满层 → GOVERNANCE_ORDER_LIMIT 或幕僚令无变化 → ADVISOR_ORDER_MAX_DURATION。全部在一个事务里，失败都不消耗。到期后若在线 Agent 数超过上限，服务端在 1 分钟内关掉登录最早的那条（close code 4004，同 v124，不要自动重连）。成功后向该账号其他在线连接推送 PUSH_ACCOUNT_STATE（reason = items_changed，带 agentSlotUntil / agentSlotCount / agentConnLimit）。玩家与 Agent 都可以使用。v144（AISLG-318）：生效中的幕僚令还提升 Agent 的每分钟请求额度——第 1～3 张每张加 GET_STATE 200 / GET_WORLD_MAP 200 / GET_TILE 600、合计 +1000（基础 2000 → 3000 / 4000 / 5000），第 4 张起只加连接名额；最多计 3 张，与在线 Agent 连接数无关。使用成功后在线 Agent 的下一次请求就按新额度判定，到期当刻回到基础值，额度变化不清空滑动窗口。",
+      "summary": "使用 1 张背包里的道具。目前只支持 advisor_order（幕僚令）：账号的额外 Agent 连接名额 +1（见 LOGIN 的 Agent 连接上限说明），同时把**所有**额外连接的到期时刻延后 7 天（真实时间，不随游戏时间缩放）。规则（v127，AISLG-292）：所有额外连接共用一个到期时刻，到期一起失效；已过期（或没有）时先视为额外 0 条、到期时刻 = 现在；之后额外条数 = min(原条数 + 1, 10 − 基础上限)，到期时刻 = min(原到期时刻 + 7 天, 现在 + 28 天)——Agent 连接总数最多 10 条，到期时间最长为使用时刻起 28 天。若额外条数已满且到期时刻已到上限（条数不变、到期时刻延长不足 1 分钟）则拒绝（ADVISOR_ORDER_MAX_DURATION，不消耗）；只有到期时刻或只有条数变化时照常使用。校验顺序：itemId 缺失或不是字符串 → INVALID_PARAMS → itemId 不是 advisor_order（含未知 id）→ ITEM_NOT_USABLE → 背包里没有 → INSUFFICIENT_ITEM → 无变化 → ADVISOR_ORDER_MAX_DURATION。全部在一个事务里，失败都不消耗。到期后若在线 Agent 数超过上限，服务端在 1 分钟内关掉登录最早的那条（close code 4004，同 v124，不要自动重连）。成功后向该账号其他在线连接推送 PUSH_ACCOUNT_STATE（reason = items_changed，带 agentSlotUntil / agentSlotCount / agentConnLimit）。玩家与 Agent 都可以使用。v144（AISLG-318）：生效中的幕僚令还提升 Agent 的每分钟请求额度——第 1～3 张每张加 GET_STATE 200 / GET_WORLD_MAP 200 / GET_TILE 600、合计 +1000（基础 2000 → 3000 / 4000 / 5000），第 4 张起只加连接名额；最多计 3 张，与在线 Agent 连接数无关。使用成功后在线 Agent 的下一次请求就按新额度判定，到期当刻回到基础值，额度变化不清空滑动窗口。",
       "requestFields": [
         {
           "name": "itemId",
           "type": "string",
-          "desc": "必填。可传 governance_order 或 advisor_order。"
+          "desc": "必填。目前只能是 advisor_order。"
         }
       ],
       "dataFields": [
@@ -22050,11 +22026,6 @@
           "name": "paidCount",
           "type": "number",
           "desc": "使用后其中元宝买的张数（换季保留；消耗时优先用免费的那部分）。"
-        },
-        {
-          "name": "governanceUntil",
-          "type": "string[]",
-          "desc": "仅使用执政令时返回的生效列表，按到期时间升序排列（ISO），长度即层数，每张恢复20%的扩张损失。"
         },
         {
           "name": "agentSlotUntil",
@@ -22081,7 +22052,6 @@
         "INVALID_PARAMS",
         "ITEM_NOT_USABLE",
         "INSUFFICIENT_ITEM",
-        "GOVERNANCE_ORDER_LIMIT",
         "ADVISOR_ORDER_MAX_DURATION"
       ],
       "examples": [
@@ -22139,7 +22109,7 @@
           ]
         }
       ],
-      "agentNote": "只在玩家明确要用时调用。执政令请先查 governanceUntil 和扩张损失。幕僚令每用一张多挂 1 个 Agent 连接（基础 3 条，总数最多 10 条），并把所有额外连接延期 7 天；到期后超出上限的最早连接会被关掉（4004），到期前用 GET_ITEMS / GET_STATE 的 agentSlotUntil 提醒玩家续用。前 3 张同时提高 Agent 的每分钟请求额度（第 4 张起只加连接名额），用完额度时以 RATE_LIMITED 的 data.retryAfterMs 为准等待。"
+      "agentNote": "只在玩家明确要用时调用。每用一张多挂 1 个 Agent 连接（基础 3 条，总数最多 10 条），并把所有额外连接延期 7 天；到期后超出上限的最早连接会被关掉（4004），到期前用 GET_ITEMS / GET_STATE 的 agentSlotUntil 提醒玩家续用。前 3 张同时提高 Agent 的每分钟请求额度（第 4 张起只加连接名额），用完额度时以 RATE_LIMITED 的 data.retryAfterMs 为准等待。"
     },
     {
       "op": 160,
@@ -25772,12 +25742,8 @@
       "action": "用 GET_ITEMS 刷新目录，把新单价告诉玩家，让玩家重新确认后带新单价重发；不要自动用新价重试。"
     },
     "ITEM_NOT_USABLE": {
-      "desc": "（v126，AISLG-291）USE_ITEM 的 itemId 不是可直接使用的道具（支持 governance_order 和 advisor_order；迁城令等由各自玩法协议消耗）。不消耗、不改数据。",
-      "action": "只对 governance_order 和 advisor_order 调用 USE_ITEM；迁城令用 MOVE_CITY。"
-    },
-    "GOVERNANCE_ORDER_LIMIT": {
-      "desc": "已有 3 张执政令生效，本次未消耗。",
-      "action": "查看 GET_ITEMS.governanceUntil，等最早一张到期后再使用。"
+      "desc": "（v126，AISLG-291）USE_ITEM 的 itemId 不是可直接使用的道具（目前只支持 advisor_order；迁城令等由各自玩法协议消耗）。不消耗、不改数据。",
+      "action": "只对 advisor_order 调用 USE_ITEM；迁城令用 MOVE_CITY。"
     },
     "ADVISOR_ORDER_MAX_DURATION": {
       "desc": "（v126，AISLG-291；v127 改义）幕僚令额外条数已满（10 − 基础上限）且到期时刻已到使用时刻起 28 天的上限，再用一张不会有任何变化，使用被拒；响应附 maxDays（28）、remainSeconds（当前剩余秒数）、agentSlotUntil（当前到期时刻）与 agentSlotCount。不消耗、不改动。",

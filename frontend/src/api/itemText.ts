@@ -55,8 +55,6 @@ export function itemErrorText(code: ErrorCode | undefined, message: string | und
       return errors.ITEM_STACK_FULL;
     case 'ITEM_PRICE_CHANGED':
       return errors.ITEM_PRICE_CHANGED;
-    case 'GOVERNANCE_ORDER_LIMIT':
-      return errors.GOVERNANCE_ORDER_LIMIT;
     case 'ITEM_NOT_USABLE':
       return errors.ITEM_NOT_USABLE;
     case 'ADVISOR_ORDER_MAX_DURATION':

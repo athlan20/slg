@@ -3,7 +3,7 @@
 // 首批两种：迁城令（random 模式）与高级迁城令（pointing 模式），由 AISLG-220 的 MOVE_CITY 消耗。
 
 /** 道具 id（新增道具：在 ITEM_IDS 与 ITEM_DEFS 各加一行） */
-export const ITEM_IDS = ['city_order', 'city_order_adv', 'advisor_order', 'governance_order'] as const;
+export const ITEM_IDS = ['city_order', 'city_order_adv', 'advisor_order'] as const;
 export type ItemId = (typeof ITEM_IDS)[number];
 
 /** 道具种类（目前只有令类） */
@@ -60,17 +60,6 @@ export const ITEM_DEFS: ItemDef[] = [
     nameEn: 'Advisor Order',
     desc: '使用后 Agent 连接上限 +1，Agent 请求额度提升一档（最多计 3 张），并把所有额外连接延期 7 天；Agent 连接总数最多 10 条，到期时间最长为 28 天后。',
     descEn: 'On use, the Agent connection limit +1, the Agent request quota goes up one step (at most 3 orders count), and all extra connections are extended by 7 days; at most 10 Agent connections in total, and the expiry is at most 28 days from now.',
-    kind: 'order',
-    shopPrice: 100,
-    ingotPrice: 100,
-    stackMax: 99,
-  },
-  {
-    id: 'governance_order',
-    name: '执政令',
-    nameEn: 'Governance Order',
-    desc: '7天内恢复20%的扩张损失，适用于固定分城非粮产出、人口增长和账号掠夺。最多3张，独立计时。',
-    descEn: 'Restores 20% of expansion losses on non-food production, population growth and raid loot for 7 days. Up to 3 independent timers.',
     kind: 'order',
     shopPrice: 100,
     ingotPrice: 100,

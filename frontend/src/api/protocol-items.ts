@@ -2,7 +2,7 @@
 // 推送复用 PUSH_ACCOUNT_STATE（reason = items_changed）。与后端 backend/common/src/protocol-items.ts 同构；
 // 道具文案取 copy-items.ts，这里只放数据形状。
 
-export type ItemId = 'city_order' | 'city_order_adv' | 'advisor_order' | 'governance_order';
+export type ItemId = 'city_order' | 'city_order_adv' | 'advisor_order';
 
 /** 付款货币（v108，AISLG-251）：礼金（缺省，换季清零）或元宝（永久，买的道具换季保留） */
 export type ItemCurrency = 'gift' | 'ingot';
@@ -24,7 +24,6 @@ export interface ItemDefView {
 export type ItemCounts = Record<ItemId, number>;
 
 export interface GetItemsResponseData {
-  governanceUntil: string[];
   items: ItemCounts;
   /** 每种道具里元宝买的张数（v108；换季保留这么多） */
   paidCounts: ItemCounts;
@@ -65,7 +64,6 @@ export interface BuyItemResponseData {
 
 /** PUSH_ACCOUNT_STATE（reason = items_changed）载荷 */
 export interface ItemsStatePushData {
-  governanceUntil: string[];
   reason: 'items_changed';
   items: ItemCounts;
   paidCounts: ItemCounts;
@@ -80,13 +78,8 @@ export interface ItemsStatePushData {
 }
 
 /** USE_ITEM（op 159，v126 AISLG-291）响应 */
-export type UseItemResponseData = {
-  itemId: 'governance_order';
-  count: number;
-  paidCount: number;
-  governanceUntil: string[];
-} | {
-  itemId: 'advisor_order';
+export interface UseItemResponseData {
+  itemId: ItemId;
   count: number;
   paidCount: number;
   agentSlotUntil: string;

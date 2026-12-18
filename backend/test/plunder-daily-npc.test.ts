@@ -120,25 +120,6 @@ describe('NPC 城与野地共用掠夺每日计数（需 TEST_DATABASE_URL）', 
     await db?.drop();
   });
 
-  test('账号扩张 W=13，主城与分城共享扩张折扣，先合并两项倍率再取整', async () => {
-    const now = new Date();
-    const account = await newAccount('expanded', 999, now);
-    await pool.query(`INSERT INTO fixed_cities (id,name,tier,x,y)
-      SELECT 9000+i,'test'||i,'SSS',i,1 FROM generate_series(1,13) i`);
-    const branches = await pool.query(`INSERT INTO cities (account_id,name,x,y,food,wood,gold,created_at)
-      SELECT $1,name,x,y,0,0,0,now()+interval '1s' FROM fixed_cities WHERE id>9000 RETURNING id`, [account.id]);
-    for (const [cityId, gold] of [[account.cityId, 8500], [branches.rows[0].id, 1700]] as const) {
-      const reportId = await newReportId(account.id);
-      const outcome = await inTx(client => settlePlunderLoot(client, {
-        accountId: account.id, cityId, carry: 10000, pool: { gold: 10000 }, inCooldown: false, hasCity: true, reportId,
-      }, now));
-      assert.equal(outcome.carried.gold, gold);
-      assert.equal(outcome.expansionPercent, 85);
-      const report = await pool.query('SELECT detail FROM battle_reports WHERE id=$1', [reportId]);
-      assert.equal(report.rows[0].detail.expansionPercent, 85);
-    }
-  });
-
   test('验收 1：野地已打 999 次后打赢 NPC 城 = 第 1000 次（100%），下一次野地 = 第 1001 次（20%）', async () => {
     const now = new Date();
     const account = await newAccount('shared', PLUNDER_DAILY_FULL_LIMIT - 1, now);
