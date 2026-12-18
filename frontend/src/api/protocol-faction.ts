@@ -47,6 +47,7 @@ export interface FactionView {
 /**
  * 玩家在某家势力仇恨榜上的档位（v116，AISLG-264）：
  * target = 前 5 名（重点目标）、noticed = 第 6~20 名（被注意）、none = 其余（含仇恨为 0）。
+ * 仇恨决定围攻优先选谁（不看势力范围），不影响围城军战力公式。
  */
 export type FactionHatredTier = 'none' | 'noticed' | 'target';
 
@@ -90,7 +91,7 @@ export interface FactionSiegePushData {
   cityName: string | null;
   x: number;
   y: number;
-  /** 围城军参考战力 */
+  /** 围城军参考战力（发起时按官府保底与账号战力衰减项取大再乘压制折扣，出发后不重算） */
   power: number;
   arriveAt?: string;
   armyMin?: number;

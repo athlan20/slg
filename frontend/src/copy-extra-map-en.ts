@@ -263,7 +263,7 @@ export const EXTRA_MAP_EN = {
     campRemaining: (percent: number) => `current camp ${percent}%`,
     destroyed: 'Destroyed',
     suppressionHint: 'Every 5 lair camps knocked out raises the suppression level by one: siege armies get weaker, NPC cities are swallowed more slowly, and at level 3 the weekly branch-city cap drops from 2 to 1. Levels drop again as camps recover',
-    hatredHint: 'This faction holds grudges: players with high hatred are besieged first, even if their branch city is outside the faction territory. Exact numbers are not disclosed',
+    hatredHint: 'This faction holds grudges: hatred affects who gets targeted first (even if your branch city is outside its territory), without raising siege army power. Exact numbers are not disclosed',
     hatredLabel: 'Hatred',
     hatredTier: (tier: 'none' | 'noticed' | 'target'): string =>
       tier === 'target' ? 'Priority target' : tier === 'noticed' ? 'Noticed' : 'None',
@@ -297,7 +297,7 @@ export const EXTRA_MAP_EN = {
       alert: (name: string, cityName: string) => `${name} siege · ${cityName}`,
       raidAlert: (name: string, target: string) => `${name} attack · ${target}`,
       targetBranch: 'your branch city',
-      advice: 'Each time the garrison is wiped out the city loses 35 defense; at 0 the city is swallowed. If you have time: reinforce the garrison or ask allies to assist. Hold once and all five factions leave your branch cities alone for 24 hours.',
+      advice: 'Each time the garrison is wiped out the city loses 35 defense; at 0 the city is swallowed. Siege strength takes the higher of city floor and account power (attenuated by √(10/cities) above 10 cities), discounted by lair suppression. If you have time: reinforce the garrison or ask allies to assist. Hold once and all five factions leave your branch cities alone for 24 hours.',
       warning: (name: string, where: string, arriveAt: string, mins: string, armyMin: string, armyMax: string, durability: string) =>
         `Scouts report: a ${name} siege army is marching toward ${where}, arriving ${arriveAt}${mins}, army about ${armyMin}-${armyMax}, city defense ${durability}`,
       durabilityLine: (durability: string) => `city defense ${durability}`,

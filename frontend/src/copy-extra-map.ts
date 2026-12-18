@@ -335,8 +335,8 @@ export const EXTRA_MAP = {
     destroyed: '已灭亡',
     /** 面板：压制那两行的悬浮说明（老巢被打掉的营越多越虚，营恢复后自动降档） */
     suppressionHint: '老巢每被打掉 5 营升一档压制：围城军更弱、吞 NPC 城更慢，3 档时每周吞玩家分城从 2 座降到 1 座；营恢复后自动降档',
-    /** 面板：仇恨档位的悬浮说明（v116，AISLG-264；具体数值不公开） */
-    hatredHint: '这家会记仇：仇恨高的玩家会优先被它围攻，哪怕分城不在它的势力范围内；具体数值不公开',
+    /** 面板：仇恨档位的悬浮说明（v116，AISLG-264；AISLG-335 说明仇恨只影响选人；具体数值不公开） */
+    hatredHint: '这家会记仇：仇恨影响围攻选人，仇恨高的玩家会优先被它围攻（哪怕分城不在势力范围内），不增加围城军战力；具体数值不公开',
     /** 面板：仇恨档位标签（v116，AISLG-264） */
     hatredLabel: '仇恨',
     /** 面板：仇恨档位（none 无 / noticed 被注意 / target 重点目标） */
@@ -388,7 +388,7 @@ export const EXTRA_MAP = {
       /** 预警弹窗的目标行 */
       targetBranch: '你的分城',
       /** 预警弹窗的建议 */
-      advice: '守军被全灭时扣 35 城防，城防归零这座城就被吞。来得及的话：增援驻军、请盟友协防。守住一次，五方势力 24 小时内不再围攻你的分城。',
+      advice: '守军被全灭时扣 35 城防，城防归零这座城就被吞。围城军按官府保底与账号战力项（超过 10 城按城数平方根衰减）取大并吃老巢压制折扣，来得及的话：增援驻军、请盟友协防。守住一次，五方势力 24 小时内不再围攻你的分城。',
       /** 预警正文：兵力范围 + 预计到达 + 当前城防值 */
       warning: (name: string, where: string, arriveAt: string, mins: string, armyMin: string, armyMax: string, durability: string) =>
         `斥候来报：${name}围城军正向${where}进发，预计 ${arriveAt} 到达${mins}，兵力约 ${armyMin}–${armyMax}，当前城防 ${durability}`,
