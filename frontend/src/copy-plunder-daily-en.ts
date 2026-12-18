@@ -4,14 +4,13 @@
 import { PLUNDER_DAILY_COPY } from './copy-plunder-daily';
 
 export const PLUNDER_DAILY_COPY_EN = {
-  expansion: (p = 100) => p < 100 ? ` × expansion ${p}%` : '',
-  row: (count: number, percent: number) => `${count} raids today (wilderness + NPC cities), daily rate ${percent}%`,
+  row: (count: number, percent: number) => `${count} raids today (wilderness + NPC cities), current yield ${percent}%`,
   loading: '--',
   tailHint: (fullLimit: number) => `Past ${fullLimit} raids today, each raid yields only 20%; full yield returns at the next game day`,
   explain: (fullLimit: number) =>
     `Per account each game day (wilderness and NPC cities share one count): raids 1-${fullLimit} yield full loot, and from ${fullLimit + 1} on only 20%; losses and raids inside the plunder cooldown do not count. Resets at the next game day.`,
-  yieldBadge: (percent: number) => `Daily rate ${percent}%`,
+  yieldBadge: (percent: number) => `Raid yield ${percent}%`,
   wasted: (amounts: string) => `Warehouse full, wasted ${amounts}`,
   wastedTail: (amounts: string) => `; warehouse full, wasted ${amounts}`,
-  percentTail: (percent: number) => `, daily rate ${percent}%`,
+  percentTail: (percent: number) => `, this raid yielded ${percent}%`,
 } satisfies typeof PLUNDER_DAILY_COPY;

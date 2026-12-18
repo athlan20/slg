@@ -68,15 +68,12 @@ export async function creditBattleLoot(
 export async function patchBattleReportLoot(
   client: pg.PoolClient,
   reportId: number,
-  patch: { expansionPercent?: number; lootPercent?: number; wasted?: Resources },
+  patch: { lootPercent?: number; wasted?: Resources },
 ): Promise<void> {
   const hasWasted = patch.wasted !== undefined && resourcesTotal(patch.wasted) > 0;
   const fields: Record<string, unknown> = {};
   if (patch.lootPercent !== undefined && patch.lootPercent !== 100) {
     fields.lootPercent = patch.lootPercent;
-  }
-  if (patch.expansionPercent !== undefined && patch.expansionPercent !== 100) {
-    fields.expansionPercent = patch.expansionPercent;
   }
   if (hasWasted) {
     fields.wasted = patch.wasted;

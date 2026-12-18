@@ -162,35 +162,6 @@ describe('幕僚令（需 TEST_DATABASE_URL）', { skip: dbUrl ? false : '未设
   const use = (id: string, data: Record<string, unknown> = { itemId: 'advisor_order' }, role: 'player' | 'agent' = 'player') =>
     callAs(id, Op.USE_ITEM, data, role);
 
-  test('执政令双币购买、并发满层回滚、独立到期，幕僚令额度不变', async () => {
-    const id = await newAccount();
-    const itemId = 'governance_order';
-    await pool.query('UPDATE accounts SET ingot=100 WHERE id=$1', [id]);
-    for (const [currency, count] of [['gift', 3], ['ingot', 1]] as const) {
-      const buy = await callAs(id, Op.BUY_ITEM, { itemId, currency, count, expectedPrice: 100 });
-      assert.equal(buy.ok, true, JSON.stringify(buy));
-    }
-    assert.equal(await loadIngot(pool, id), 0);
-    const results = await Promise.all(Array.from({ length: 4 }, () => use(id, { itemId }, 'agent')));
-    assert.equal(results.filter(r => r.ok).length, 3, JSON.stringify(results));
-    assert.equal(results.find(r => !r.ok)?.error?.code, 'GOVERNANCE_ORDER_LIMIT');
-    const bag = (await callAs(id, Op.GET_ITEMS)).data as { governanceUntil: string[]; paidCounts: Record<string, number> };
-    assert.equal(bag.governanceUntil.length, 3);
-    assert.equal(bag.paidCounts[itemId], 1);
-    assert.equal((await loadItems(pool, id))[itemId], 1);
-    assert.equal(await extraAgentConnSlots(pool, id, 3), 0);
-    const terms = await pool.query('SELECT starts_at,expires_at FROM governance_orders WHERE account_id=$1', [id]);
-    for (const t of terms.rows) assert.equal(t.expires_at - t.starts_at, 7 * DAY);
-    await pool.query(`UPDATE governance_orders SET starts_at=now()-interval '8 days', expires_at=now()-interval '1 day'
-      WHERE id=(SELECT id FROM governance_orders WHERE account_id=$1 LIMIT 1)`, [id]);
-    const state = await callAs(id, Op.GET_STATE, {});
-    assert.equal((state.data as { governanceUntil: string[] }).governanceUntil.length, 2);
-    const last = await use(id, { itemId });
-    assert.equal(last.ok, true);
-    assert.equal((last.data as { governanceUntil: string[] }).governanceUntil.length, 3);
-    assert.equal((await loadItems(pool, id))[itemId], 0);
-  });
-
   test('迁移幂等：重复执行不报错；新列 until 可空、count 非空默认 0；把 291 时期仍生效的账号转成 1 条', async () => {
     const live = await newAccount();
     const expired = await newAccount();

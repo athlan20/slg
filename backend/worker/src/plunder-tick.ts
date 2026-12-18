@@ -265,7 +265,6 @@ export async function resolvePlunderArrival(
     losses: result.attacker.losses,
     loot: credited,
     lootPercent,
-    expansionPercent: outcome.expansionPercent,
     wasted,
     carry,
     rounds: result.rounds,

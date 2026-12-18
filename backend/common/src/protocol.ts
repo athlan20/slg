@@ -289,7 +289,7 @@ export const Op = {
   OAUTH_AUTH_START: 157,
   /** C→S Linux.do 微应用登录（v113，AISLG-261：握手阶段通过平台令牌验签后换取会话令牌。**仅玩家连接**，Agent 返回 AGENT_FORBIDDEN 且不进 agent-api 文档） */
   MAPP_LOGIN: 158,
-  /** C→S 使用道具（v126，AISLG-291：data.itemId，支持 governance_order 和 advisor_order 幕僚令——每张额外 Agent 连接 +1 条并统一延期 7 天，v127；玩家与 Agent 通用） */
+  /** C→S 使用道具（v126，AISLG-291：data.itemId，目前只支持 advisor_order 幕僚令——每张额外 Agent 连接 +1 条并统一延期 7 天，v127；玩家与 Agent 通用） */
   USE_ITEM: 159,
   /** C→S 公告列表（v60，AISLG-162：生效中公告，或 history=true 的往期；玩家与 Agent 通用） */
   GET_ANNOUNCEMENTS: 96,
@@ -798,10 +798,9 @@ export const ErrorCode = {
   ITEM_STACK_FULL: 'ITEM_STACK_FULL',
   /** 道具单价已变（v90，AISLG-222）：expectedPrice 与当前单价不一致，不扣不改（附 price 当前单价） */
   ITEM_PRICE_CHANGED: 'ITEM_PRICE_CHANGED',
-  /** 该道具不能直接使用（v126，AISLG-291：USE_ITEM 支持 governance_order 和 advisor_order） */
+  /** 该道具不能直接使用（v126，AISLG-291：USE_ITEM 只支持 advisor_order） */
   ITEM_NOT_USABLE: 'ITEM_NOT_USABLE',
   /** 幕僚令已满额且到期时刻已到 28 天上限（v126，AISLG-291；v127 改义）：不消耗、不改动（附 maxDays / remainSeconds / agentSlotUntil / agentSlotCount） */
-  GOVERNANCE_ORDER_LIMIT: 'GOVERNANCE_ORDER_LIMIT',
   ADVISOR_ORDER_MAX_DURATION: 'ADVISOR_ORDER_MAX_DURATION',
   /** 迁城：固定城不能迁（v143，AISLG-316）：固定城保留历史名称与编号，坐标不可移动 */
   MOVE_CITY_FIXED: 'MOVE_CITY_FIXED',

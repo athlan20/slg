@@ -61,7 +61,7 @@ export function useItemsSession(clientRef: { current: ApiClient | null }, option
       if (res.ok) {
         const data = res.data as unknown as GetItemsResponseData;
         setCatalog(data.catalog);
-        applyItems({ items: data.items, paidCounts: data.paidCounts, gift: data.gift, ingot: data.ingot, governanceUntil: data.governanceUntil, agentSlotUntil: data.agentSlotUntil, agentSlotCount: data.agentSlotCount, agentConnLimit: data.agentConnLimit });
+        applyItems({ items: data.items, paidCounts: data.paidCounts, gift: data.gift, ingot: data.ingot, agentSlotUntil: data.agentSlotUntil, agentSlotCount: data.agentSlotCount, agentConnLimit: data.agentConnLimit });
         setError(null);
       } else {
         setError(itemErrorText(res.error?.code, res.error?.message));
@@ -147,11 +147,6 @@ export function useItemsSession(clientRef: { current: ApiClient | null }, option
         const res = await client.request(Op.USE_ITEM, { itemId });
         if (res.ok) {
           const data = res.data as unknown as UseItemResponseData;
-          if (data.itemId === 'governance_order') {
-            applyItems({ items: { [itemId]: data.count }, paidCounts: { [itemId]: data.paidCount }, governanceUntil: data.governanceUntil });
-            setNotice(ITEM_COPY.governanceUsed);
-            return;
-          }
           applyItems({
             items: { [itemId]: data.count },
             paidCounts: { [itemId]: data.paidCount },

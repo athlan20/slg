@@ -145,8 +145,6 @@ export interface BattleReportView {
    *  NPC 城掠夺，v122 AISLG-275 起两者共用同一计数）会低于 100，其余战斗为 100 或缺省。
    *  当天该账号合计第 1~1000 次全额、第 1001 次起只剩两成，跨游戏日恢复 */
   lootPercent?: number;
-  /** 扩张后保留的百分比，缺省 100，与每日倍数相乘。 */
-  expansionPercent?: number;
   /** 因城池储量上限作废的资源（v118；五种资源，只列出本次作废量 > 0 时的实际值，
    *  全 0 / 缺省 = 没有作废）。事件 march_completed 的 wasted 同口径 */
   wasted?: Resources;

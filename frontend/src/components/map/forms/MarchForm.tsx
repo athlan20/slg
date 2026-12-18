@@ -109,7 +109,7 @@ export function MarchForm({ ctx, act }: { ctx: TargetCtx; act: MarchAct }) {
           className={`shrink-0 rounded border border-line-soft bg-panel-2 px-2 py-1 text-[11.5px] leading-snug ${plunderDaily && plunderDaily.lootPercent < 100 ? 'text-warn' : 'text-faint'}`}
           title={plunderRow.hint}
         >
-          {plunderRow.text}{PLUNDER_DAILY_COPY.expansion(plunderDaily?.expansionPercent)}
+          {plunderRow.text}
         </p>
       ) : null}
       <div className="min-h-0 flex-1 overflow-hidden">

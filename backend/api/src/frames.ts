@@ -224,7 +224,6 @@ export const ERROR_MESSAGES: Record<ErrorCodeType, string> = {
   ITEM_STACK_FULL: '该道具已达堆叠上限，不能再买这么多',
   ITEM_PRICE_CHANGED: '道具单价已变化，请刷新后重新确认',
   ITEM_NOT_USABLE: '这个道具不能直接使用',
-  GOVERNANCE_ORDER_LIMIT: '已有3张执政令生效，请等其中一张到期后再用',
   ADVISOR_ORDER_MAX_DURATION: '幕僚令已达上限：额外连接已满、到期时间也已到 28 天，现在再用不会有变化',
   MOVE_CITY_FAMOUS: '名城不能迁移',
   MOVE_CITY_FIXED: '固定城不能迁移（名称、编号与坐标本季固定不变）',

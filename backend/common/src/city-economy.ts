@@ -18,7 +18,6 @@
 // 入口在 AISLG-316 的流程里调用该函数，本文件只提供规则与读取。
 
 import type pg from 'pg';
-import { activeGovernance, governedMultiplier, governancePeriods, type ProductionPeriod } from './governance';
 
 /** 固定城档位（AISLG-316 的静态配置与 fixed_cities.tier 同值） */
 export type FixedCityTier = 'A' | 'S' | 'SS' | 'SSS';
@@ -71,7 +70,6 @@ export function expansionEffectiveCapacity(totalWeight: number): number {
 
 /** 单城扩张状态：是否固定分城、账号等效城数、应用到非粮 / 人口的乘数 */
 export interface CityExpansion {
-  periods?: ProductionPeriod[];
   accountId: string | null;
   mainCityId: string | null;
   /** 本城是否属于「本季固定城的非主城分城」（只有它为 true 时才打折） */
@@ -184,7 +182,7 @@ export async function loadAccountFixedCities(
  * 单城的扩张状态（结算 / 展示共用）：账号口径的等效城数只统计固定分城，
  * 主城与存量普通分城（没有 fixed_cities 记录）恒为不折扣。
  */
-export async function loadCityExpansion(q: pg.Pool | pg.PoolClient, cityId: string, interval?: { from: Date; to: Date }): Promise<CityExpansion> {
+export async function loadCityExpansion(q: pg.Pool | pg.PoolClient, cityId: string): Promise<CityExpansion> {
   const res = await q.query(
     `SELECT c.account_id, c.x, c.y,
             (SELECT c2.id FROM cities c2 WHERE c2.account_id = c.account_id ORDER BY c2.created_at, c2.id LIMIT 1) AS main_city_id
@@ -199,38 +197,16 @@ export async function loadCityExpansion(q: pg.Pool | pg.PoolClient, cityId: stri
   const fixed = fixedCities.find((city) => city.id === cityId);
   const isFixedBranch = row.main_city_id !== cityId && !!fixed;
   const totalWeight = expansionTotalWeight(fixedCities.map((city) => city.tier));
-  const tier = fixedCityTierWeight(fixed?.tier) || 1;
-  const base = expansionDecayMultiplier(totalWeight);
-  let multiplier = isFixedBranch ? tier * base : 1;
-  let periods: ProductionPeriod[] | undefined;
-  if (isFixedBranch && base < 1 && row.account_id) {
-    if (interval) {
-      periods = await governancePeriods(q, row.account_id, interval.from, interval.to, tier, base);
-    } else {
-      multiplier = tier * governedMultiplier(base, (await activeGovernance(q, row.account_id)).length);
-    }
-  }
   return {
     accountId: row.account_id,
     mainCityId: row.main_city_id,
     isFixedBranch,
     totalWeight,
-    multiplier,
-    periods,
+    multiplier: isFixedBranch ? (fixedCityTierWeight(fixed?.tier) || 1) * expansionDecayMultiplier(totalWeight) : 1,
   };
 }
 
 /** 账号口径的等效城数（分段结算 / 诊断用；主城与非固定城不计） */
 export async function loadAccountExpansionWeight(q: pg.Pool | pg.PoolClient, accountId: string): Promise<number> {
   return expansionTotalWeight((await loadAccountFixedCities(q, accountId)).map((city) => city.tier));
-}
-/** 账号所有出发城共享。只传递扩张损失的三成，不传递单城档位折扣。 */
-export function plunderExpansionPercent(weight: number, orders = 0): number {
-  return Math.round(7000 + 3000 * governedMultiplier(expansionDecayMultiplier(weight), orders)) / 100;
-}
-
-export async function loadPlunderExpansionPercent(q: pg.Pool | pg.PoolClient, accountId: string, at: Date): Promise<number> {
-  const weight = await loadAccountExpansionWeight(q, accountId);
-  if (weight <= EXPANSION_FREE_WEIGHT) return 100;
-  return plunderExpansionPercent(weight, (await activeGovernance(q, accountId, at)).length);
 }
