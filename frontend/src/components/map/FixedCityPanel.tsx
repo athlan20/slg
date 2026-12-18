@@ -1,5 +1,5 @@
 /** 50 座固定城池的归属列表（AISLG-316）：天下大势中的列表视图——
- *  每行给出编号 / 建议等级 / 城名 / 坐标 / 当前城主，点一行即在地图上居中并选中该格（不必先记住坐标）。
+ *  每行给出编号 / 等级（含 ⓘ 产能说明） / 城名 / 坐标 / 当前城主，点城名或编号在地图上居中并选中该格（不必先记住坐标）。
  *  卡片标题右侧是本人持有数（如 11/50，只按当前归属统计，同一座城反复易主不重复累计）。
  *  GET_STATE 未下发 fixedCities（旧服务端 / 本季尚未刷城）时整块不渲染，地图与详情同样按「没有固定城」处理。 */
 
@@ -10,6 +10,7 @@ import { isOwnFixedCity, mineFixedCityCount } from '../../state/fixedCities';
 import { useMapJump } from '../chat/useMapJump';
 import { Card } from '../ui/Card';
 import { PagedList } from '../ui/PagedList';
+import { FixedCityTierTip } from './FixedCityTierTip';
 
 interface FixedCityPanelProps {
   onPick?: () => void;
@@ -41,32 +42,49 @@ export function FixedCityPanel({ cities, accountId, onPick }: FixedCityPanelProp
           const own = isOwnFixedCity(city, accountId);
           const owner = own ? F.ownerYou : city.ownerId === null ? F.ownerNpc : (city.ownerName ?? F.ownerUnknown);
           return (
-            <button
-              type="button"
+            <div
               role={`固定城面板-行-${city.name}`}
-              title={F.rowHint(tName(city.name), city.x, city.y)}
-              onClick={() => { onPick?.(); jumpToMap(city.x, city.y); }}
-              className="grid w-full cursor-pointer grid-cols-[auto_auto_1fr_auto] items-baseline gap-x-2 rounded px-1 py-[2px] text-left text-[12px] hover:bg-accent-soft"
+              className="grid w-full grid-cols-[auto_auto_1fr] items-baseline gap-x-2 rounded px-1 py-[2px] text-[12px] hover:bg-accent-soft"
             >
-              <span role="固定城面板-编号" className="font-mono text-[11px] text-faint">
-                {String(city.id).padStart(2, '0')}
-              </span>
-              <span role="固定城面板-等级" title={F.tierRow(city.tier)} className="font-mono text-[11px] text-gold">
-                {city.tier}
-              </span>
-              <span role="固定城面板-城名" className="truncate font-semibold text-fg">
-                {tName(city.name)}
-              </span>
-              <span role="固定城面板-坐标" className="font-mono text-[11px] text-faint">
-                {city.x},{city.y}
-              </span>
-              <span
-                role="固定城面板-归属"
-                className={`col-start-3 col-end-5 truncate text-[11px] ${own ? 'text-accent' : city.ownerId === null ? 'text-dim' : 'text-warn'}`}
+              <button
+                type="button"
+                role="固定城面板-编号"
+                title={F.rowHint(tName(city.name), city.x, city.y)}
+                onClick={() => { onPick?.(); jumpToMap(city.x, city.y); }}
+                className="cursor-pointer text-left font-mono text-[11px] text-faint"
               >
-                {F.ownerRow(owner)}
+                {String(city.id).padStart(2, '0')}
+              </button>
+              <span role="固定城面板-等级" className="inline-flex items-center gap-1 font-mono text-[11px] text-gold">
+                <span>{city.tier}</span>
+                <FixedCityTierTip
+                  cityName={tName(city.name)}
+                  tier={city.tier}
+                  triggerRole="固定城面板-等级说明图标"
+                  popRole="固定城面板-等级说明浮窗"
+                />
               </span>
-            </button>
+              <button
+                type="button"
+                role="固定城面板-定位"
+                title={F.rowHint(tName(city.name), city.x, city.y)}
+                onClick={() => { onPick?.(); jumpToMap(city.x, city.y); }}
+                className="grid min-w-0 cursor-pointer grid-cols-[1fr_auto] items-baseline gap-x-2 text-left"
+              >
+                <span role="固定城面板-城名" className="truncate font-semibold text-fg">
+                  {tName(city.name)}
+                </span>
+                <span role="固定城面板-坐标" className="font-mono text-[11px] text-faint">
+                  {city.x},{city.y}
+                </span>
+                <span
+                  role="固定城面板-归属"
+                  className={`col-span-2 truncate text-[11px] ${own ? 'text-accent' : city.ownerId === null ? 'text-dim' : 'text-warn'}`}
+                >
+                  {F.ownerRow(owner)}
+                </span>
+              </button>
+            </div>
           );
         }}
       />

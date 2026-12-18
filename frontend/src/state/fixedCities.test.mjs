@@ -6,9 +6,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  FIXED_CITY_EXPANSION_FREE_WEIGHT,
+  FIXED_CITY_TIER_ORDER,
+  FIXED_CITY_TIER_WEIGHT,
   FIXED_CITY_TOTAL,
   canOccupyNpc,
   fixedCityAt,
+  fixedCityTierPercent,
+  fixedCityTierRatioToA,
   indexFixedCities,
   isOwnFixedCity,
   mineFixedCityCount,
@@ -96,4 +101,18 @@ test('ownerHue：同一账号稳定、落在 0..359，两个账号通常不同�
   assert.notEqual(ownerHue('acc-1'), ownerHue('acc-2'));
   assert.equal(ownerHue(null), null);
   assert.equal(ownerHue(''), null);
+});
+
+test('fixedCityTierPercent / fixedCityTierRatioToA：四档基础产能与相对 A 级倍数与后端对齐', () => {
+  assert.deepEqual(FIXED_CITY_TIER_ORDER, ['SSS', 'SS', 'S', 'A']);
+  assert.deepEqual(FIXED_CITY_TIER_WEIGHT, { A: 0.4, S: 0.6, SS: 0.8, SSS: 1 });
+  assert.equal(FIXED_CITY_EXPANSION_FREE_WEIGHT, 3);
+  assert.deepEqual(
+    FIXED_CITY_TIER_ORDER.map((tier) => fixedCityTierPercent(tier)),
+    [100, 80, 60, 40],
+  );
+  assert.deepEqual(
+    FIXED_CITY_TIER_ORDER.map((tier) => fixedCityTierRatioToA(tier)),
+    [2.5, 2, 1.5, 1],
+  );
 });
