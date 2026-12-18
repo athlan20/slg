@@ -7,7 +7,7 @@
 // - 掠夺：胜利后从奖励池按幸存部队负重装填（v21 起金→粮→木→石→铁），立即入账
 //   出发城（不钳储量上限，与取消返还同规则）；野地池 = 地形资源 750×等级 + 金
 //   250×等级（金矿保持空池）、NPC 池 = 持久化库存（v21 起含金币，库存不再生）；
-//   地块进入 24 小时
+//   地块进入野地 18 / NPC 城 24 小时
 //   冷却（plundered_at，胜利即更新——无论收益是否为 0，实现测试固定该决策）；
 //   冷却内到达的在途部队仍照常战斗但资源为零；不改归属、幸存部队返程；
 // - 占领：无一次性战利品；胜利后核占领上限（该城占领野地数 < 官府等级）——
@@ -215,7 +215,7 @@ export async function resolvePlunderArrival(
       cityId: march.from_city_id,
       carry,
       pool,
-      inCooldown: inPlunderCooldown(target.plundered_at, now),
+      inCooldown: inPlunderCooldown(target.plundered_at, now, target.kind),
       hasCity: settled.row !== null,
       reportId,
     },

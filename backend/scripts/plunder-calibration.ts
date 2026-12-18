@@ -17,7 +17,8 @@ import {
   wildernessBonusRate,
 } from '../common/src/world';
 import {
-  PLUNDER_COOLDOWN_HOURS,
+  WILDERNESS_PLUNDER_COOLDOWN_HOURS,
+  NPC_CITY_PLUNDER_COOLDOWN_HOURS,
   WAREHOUSE_PROTECTION_SPLIT,
   WAREHOUSE_PROTECTION_TOTAL_PER_LEVEL,
   loadByCarry,
@@ -51,7 +52,7 @@ console.log('| 项 | 值 | 出处 |');
 console.log('| --- | --- | --- |');
 console.log(`| 仓库保护总量 | ${WAREHOUSE_PROTECTION_TOTAL_PER_LEVEL} × 等级 | plunder.ts |`);
 console.log(`| 单资源保护额（固定均分 1/${WAREHOUSE_PROTECTION_SPLIT}） | ${warehouseProtectionPerResource(1)} × 等级（粮/木/石/铁各自） | plunder.ts |`);
-console.log(`| 掠夺冷却 | ${PLUNDER_COOLDOWN_HOURS} 小时（胜利即更新 plundered_at） | plunder.ts |`);
+console.log(`| 掠夺冷却 | 野地 ${WILDERNESS_PLUNDER_COOLDOWN_HOURS} 小时 / NPC 城 ${NPC_CITY_PLUNDER_COOLDOWN_HOURS} 小时（胜利即更新 plundered_at） | plunder.ts |`);
 console.log(`| 野地掠夺奖励池 | 地形资源 ${PLUNDER_POOL_RESOURCE_PER_LEVEL} × 等级 + 金币 ${PLUNDER_POOL_GOLD_PER_LEVEL} × 等级（金矿空池，v21 含金） | world.ts |`);
 console.log(`| 野地占领上限 | 官府等级（territoryLimit） | plunder.ts |`);
 console.log(`| 装填顺序 | 金 → 粮 → 木 → 石 → 铁（v21 含金） | plunder.ts |`);
@@ -122,7 +123,7 @@ console.log('| --- | --- | --- | --- |');
 for (const level of [1, 3, 5, 10]) {
   const poolTotal = lootTotal(loadByCarry(Number.MAX_SAFE_INTEGER, wildernessPlunderPool('plain', level)));
   const rate = BASE_PRODUCTION_PER_HOUR.food + RATE_PER_LEVEL.food * 2;
-  console.log(`| Lv${level} 平原野地（池 ${poolTotal}） | ${poolTotal} 粮 | ≈ ${(poolTotal / rate).toFixed(1)} h 产量 | ${PLUNDER_COOLDOWN_HOURS}h 内 1 次 |`);
+  console.log(`| Lv${level} 平原野地（池 ${poolTotal}） | ${poolTotal} 粮 | ≈ ${(poolTotal / rate).toFixed(1)} h 产量 | ${WILDERNESS_PLUNDER_COOLDOWN_HOURS}h 内 1 次 |`);
 }
 for (const level of [1, 2, 3]) {
   const pool = npcPoolOf(level);

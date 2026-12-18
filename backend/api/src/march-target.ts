@@ -10,7 +10,7 @@ import {
   type TroopKind,
 } from '../../common/src/protocol';
 import { isEmptyArmy } from '../../common/src/battle';
-import { PLUNDER_COOLDOWN_MS, inPlunderCooldown, territoryLimit } from '../../common/src/plunder';
+import { inPlunderCooldown, territoryLimit } from '../../common/src/plunder';
 import type { NpcCitySnapshot } from '../../common/src/world';
 import type { TileRow } from '../../common/src/world-db';
 import { checkOccupyNpcCity, type OccupyCityDenial } from '../../common/src/branch-city';
@@ -149,7 +149,7 @@ export interface MarchTargetVerdict {
 /**
  * 出征目标判定与发起前校验（v16）：
  * - 无主野地 → 按 task 落 purpose（plunder / occupy；occupy 先核占领上限 =
- *   官府等级，超限 TERRITORY_LIMIT；plunder 先核 24 小时掠夺冷却，冷却中
+ *   官府等级，超限 TERRITORY_LIMIT；plunder 先核野地 18 小时掠夺冷却，冷却中
  *   PLUNDER_COOLDOWN）；
  * - 本账号占领的野地 → reinforce（增援驻军，不战斗，task 忽略）；
  * - NPC 城池（未被占领）→ plunder（校验掠夺冷却）或 occupy（v24：占领变分城，校验
@@ -216,7 +216,7 @@ export async function resolveMarchTarget(
         }
         return { purpose: 'occupy' };
       }
-      if (inPlunderCooldown(tile.plundered_at, dbNow)) {
+      if (inPlunderCooldown(tile.plundered_at, dbNow, tile.kind)) {
         return { purpose: null, reason: 'PLUNDER_COOLDOWN' };
       }
       return { purpose: 'plunder' };
@@ -285,7 +285,7 @@ export async function resolveMarchTarget(
       });
       return denial ? { purpose: null, reason: denial } : { purpose: 'occupy' };
     }
-    if (!outerStage && inPlunderCooldown(tile.plundered_at, dbNow)) {
+    if (!outerStage && inPlunderCooldown(tile.plundered_at, dbNow, tile.kind)) {
       return { purpose: null, reason: 'PLUNDER_COOLDOWN' };
     }
     return { purpose: 'plunder' };

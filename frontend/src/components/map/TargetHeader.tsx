@@ -120,7 +120,7 @@ export function TargetHeader({ world, city, x, y, detail, origin, branch, fixed,
           .map((kind) => `${TROOP_LABEL[kind].name} ${detail.garrisonDetail[kind]}`)
           .join(' · ')
       : '';
-  const cooldown = plunderCooldownLeft(detail?.plunderedAt ?? null, now, city.timeScale);
+  const cooldown = detail ? plunderCooldownLeft(detail.plunderedAt, now, city.timeScale, detail.kind) : null;
   /** 名城任期（v111，AISLG-259）：被玩家占领的名城格显示剩余任期，本账号被封禁时提示解禁时刻 */
   const famousTenureLeft = detail?.famousExpiresAt
     ? formatDurationText(Math.max(0, Math.floor((Date.parse(detail.famousExpiresAt) - now) / 1000)))

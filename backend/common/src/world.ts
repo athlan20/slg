@@ -120,7 +120,7 @@ export function wildernessLoot(terrain: TerrainKind, level: number): Resources {
  * 地形对应资源 750×等级 + 金币 250×等级。**金矿（gold_mine）仍为空池**（v21 拍板）：
  * 金矿定位「占领生息」（占领加成与驻军采集计入城池产金），不做掠夺目标。
  * 实际带走量由幸存部队的负重装填封顶（plunder.ts 的 loadByCarry，装填顺序
- * 金→粮→木→石→铁），胜利后地块进入 24 小时掠夺冷却、不改归属、幸存部队返程。
+ * 金→粮→木→石→铁），胜利后野地进入 18 小时掠夺冷却、不改归属、幸存部队返程。
  */
 export function wildernessPlunderPool(
   terrain: TerrainKind,
