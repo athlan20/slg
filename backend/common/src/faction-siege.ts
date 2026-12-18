@@ -7,8 +7,9 @@
 // 数值来源（需求 AISLG-240「数值是怎么定的」）：围城军战力 = 分城官府等级 × 倍率（第 8~14 天 100、
 // 15~21 天 150、22 天起 200），编成按 3 级 NPC 城守军的比例（义兵 100 : 刀盾 30 : 弓箭 40 : 轻骑 12）；
 // 每次打赢扣 35 城防（沿用 siegeDamage，围城军不带冲车），城防 100 → 0 要连赢 6 次、跨约 30 小时。
-// AISLG-264（v116）起这个公式只是强度的一半：围城军战力 = max（官府等级 × 倍率，目标账号当前战力 × k），
+// AISLG-264（v116）起这个公式只是强度的一半：围城军战力 = max（官府等级 × 倍率，账号战力项），
 // k 与倍率同一天数档（100 / 10%、150 / 14%、200 / 18%），再乘压制档比例（见 factionSiegeStrength）。
+// AISLG-335 起账号战力项以 10 城（含主城）为基准，超过 10 城按 sqrt(10 / 城数) 衰减，缓解多城调兵压力。
 // AISLG-249（v107）起另受「压制档」影响：老巢被打掉 15 营以上（3 档）时每周上限降为 1 座、
 // 围城军战力按压制比例打折（factionSiegeSuppressedPower），压制档本身见 faction-suppression.ts。
 
@@ -143,11 +144,14 @@ export function factionSiegeWeekOf(
 // ---- 围城军 ----
 
 /**
- * 围城军强度的目标战力档位（v116，AISLG-264）：围城军战力 =
- * **max**（官府等级 × 倍率，目标账号当前战力 × k），再乘压制档比例（AISLG-249）。
+ * 围城军强度的目标战力档位（v116，AISLG-264；AISLG-335 按城数衰减）：围城军战力 =
+ * **max**（官府等级 × 倍率，floor(目标账号当前战力 × k / 100 × min(1, sqrt(10 / max(1, 城数))))），
+ * 再乘压制档比例（AISLG-249）。
  * k 与倍率同一天数档：第 8~14 天 100 / 10%，15~21 天 150 / 14%，22 天起 200 / 18%。
- * 需求「三、围城军强度」的表格已定死；取 max 是为了不把中小玩家变惨（他们乘以 k 远小于原公式）。
+ * 10 城（含主城）以内系数为 1，与 v116 完全一致；取 max 保证中小玩家与官府保底不受影响。
  */
+export const FACTION_SIEGE_CITY_BASE = 10;
+
 export const FACTION_SIEGE_TARGET_PERCENTS: ReadonlyArray<{ fromDay: number; percent: number }> = [
   { fromDay: 1, percent: 0 },
   { fromDay: 8, percent: 10 },
@@ -164,6 +168,15 @@ export function factionSiegeTargetPercentForDay(day: number): number {
     }
   }
   return percent;
+}
+
+/**
+ * 多城衰减系数（AISLG-335）：以 FACTION_SIEGE_CITY_BASE（10 城，含主城）为基准，
+ * 10 城及以内为 1，超过 10 城按 sqrt(10 / max(1, cityCount)) 衰减；未传或非法值按基准 1 处理。
+ */
+export function factionSiegeCityScale(cityCount?: number): number {
+  const n = Number.isFinite(cityCount) ? Math.max(1, Math.floor(cityCount as number)) : FACTION_SIEGE_CITY_BASE;
+  return Math.min(1, Math.sqrt(FACTION_SIEGE_CITY_BASE / n));
 }
 
 /** 围城军编成的基准比例：与 3 级 NPC 城守军同比例（义兵 100 / 刀盾 30 / 弓箭 40 / 轻骑 12），不带冲车 */
@@ -198,9 +211,11 @@ export function factionSiegeSuppressedPower(power: number, siegePercent: number)
 }
 
 /**
- * 围城军强度（v116，AISLG-264）= max（官府等级 × 倍率，目标账号当前战力 × k），还未乘压制档比例。
- * 目标战力用发起那一刻的全服战力口径（accountServerPower），k 见 FACTION_SIEGE_TARGET_PERCENTS。
- * 取 max 保证中小玩家面对的围城军与 v107 之前完全一致（他们乘 k 之后更小）。
+ * 围城军强度（v116，AISLG-264；AISLG-335 加入多城衰减）=
+ * max（官府等级 × 倍率，floor(目标账号当前战力 × k / 100 × min(1, sqrt(10 / max(1, 城数))))），还未乘压制档比例。
+ * 目标战力用发起那一刻的全服战力口径（accountServerPower），k 见 FACTION_SIEGE_TARGET_PERCENTS，
+ * 城数用发起时目标账号持有的城池总数（含主城）；10 城以内或未传时与原规则完全一致。
+ * 取 max 保证中小玩家与官府保底主导的场景不受影响（官府保底主导时后续只吃压制折扣）。
  */
 export function factionSiegeStrength(args: {
   governmentLevel: number;
@@ -209,11 +224,17 @@ export function factionSiegeStrength(args: {
   targetPower: number;
   /** 势力第几天（决定 k） */
   day: number;
+  /** 目标账号持有城池总数（含主城）；缺省或 <= 10 时按 1 倍处理 */
+  cityCount?: number;
 }): number {
   const byGovernment = factionSiegePower(args.governmentLevel, args.multiplier);
   const target = Number.isFinite(args.targetPower) ? Math.max(0, Math.floor(args.targetPower)) : 0;
   const percent = factionSiegeTargetPercentForDay(args.day);
-  const byTarget = Math.floor((target * percent) / 100);
+  const scale = factionSiegeCityScale(args.cityCount);
+  const byTarget =
+    scale >= 1
+      ? Math.floor((target * percent) / 100)
+      : Math.floor(target * (percent / 100) * scale);
   return Math.max(byGovernment, byTarget, 0);
 }
 

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { EventType } from '../common/src/protocol';
 import { setFactionEnabledCache } from '../common/src/faction-config';
-import { FACTION_SIEGE_WEEKLY_CAP, factionSiegeDefeatCooldownMs, factionSiegeLossCooldownMs } from '../common/src/faction-siege';
+import { FACTION_SIEGE_WEEKLY_CAP, factionSiegeDefeatCooldownMs, factionSiegeLossCooldownMs, factionSiegeStrength } from '../common/src/faction-siege';
 import { setTimeScaleCache } from '../common/src/time-scale';
 import { DURABILITY_DAMAGE_PER_WIN, DURABILITY_MAX, PVP_CITY_TRUCE_MS } from '../common/src/protection';
 import { countWeekSwallows, hasActiveSiege } from '../common/src/faction-siege-db';
@@ -474,5 +474,76 @@ describe('势力围攻的节奏与结算（需 TEST_DATABASE_URL）', { skip: db
     assert.equal(after?.durability, before?.durability, '作废时不扣城防');
     const row = await fx.pool.query(`SELECT outcome FROM faction_sieges WHERE id = $1`, [siegeId]);
     assert.equal(row.rows[0].outcome, 'cancelled');
+  });
+
+  test('超过 10 城按城数平方根衰减账号战力项，且出发后增减城池不重算（AISLG-335）', async () => {
+    setFactionEnabledCache(true);
+    const SHANYUE = FACTIONS[3];
+    const multiAccount = await fx.insertAccount(`multi-${Date.now()}`);
+    const now = new Date();
+    // 造 16 座城（1 主城 + 15 分城），放在山越范围内并给主城配高战力守军
+    const mainId = await fx.insertCity({
+      accountId: multiAccount,
+      name: '多城主城',
+      x: SHANYUE.lair.x - 2,
+      y: SHANYUE.lair.y - 2,
+      gov: 20,
+      createdAt: new Date(now.getTime() - 10 * 24 * HOUR),
+    });
+    await fx.setGarrison(mainId, { militia: 100_000 }); // 账号总战力 = 200,000
+    let targetBranchId = '';
+    for (let i = 1; i <= 15; i += 1) {
+      const branchId = await fx.insertCity({
+        accountId: multiAccount,
+        name: `多城分城${i}`,
+        x: SHANYUE.lair.x - 10 - i,
+        y: SHANYUE.lair.y - 10,
+        gov: 10,
+        createdAt: new Date(now.getTime() - (9 - i * 0.1) * 24 * HOUR),
+        originLevel: 1,
+      });
+      if (i === 1) {
+        targetBranchId = branchId;
+      }
+    }
+    // 清理之前山越可能留下的未结算行并重置其他账号避免抢目标
+    await fx.pool.query(`DELETE FROM faction_sieges WHERE faction = $1`, [SHANYUE.key]);
+    await fx.pool.query(`DELETE FROM settings WHERE key = 'faction_hatred_base_ranks'`);
+    const tick = await runFactionSiegeTick(fx.pool, now);
+    assert.ok(tick.started >= 1);
+    const siegeRes = await fx.pool.query(
+      `SELECT id, city_id, power, arrive_at FROM faction_sieges WHERE faction = $1 AND resolved_at IS NULL`,
+      [SHANYUE.key],
+    );
+    assert.equal(siegeRes.rowCount, 1);
+    const siegeRow = siegeRes.rows[0] as { id: string; city_id: string; power: number; arrive_at: Date };
+    assert.equal(siegeRow.city_id, targetBranchId);
+    const expected = factionSiegeStrength({
+      governmentLevel: 10,
+      multiplier: 100,
+      targetPower: 200_000,
+      day: 8,
+      cityCount: 16,
+    });
+    assert.equal(siegeRow.power, expected, '发起时按 16 城 sqrt(10/16) 衰减');
+    // 出发后增加 4 座城池（共 20 城），到达结算仍用发起时的 power
+    for (let i = 16; i <= 19; i += 1) {
+      await fx.insertCity({
+        accountId: multiAccount,
+        name: `新增分城${i}`,
+        x: SHANYUE.lair.x - 30 - i,
+        y: SHANYUE.lair.y - 30,
+        gov: 10,
+        createdAt: new Date(now.getTime() - HOUR),
+        originLevel: 1,
+      });
+    }
+    const outcome = await fx.resolveSiege(siegeRow.id, new Date(siegeRow.arrive_at.getTime() + 1000));
+    assert.equal(outcome, 'hit');
+    const eventRes = await fx.pool.query(
+      `SELECT detail FROM events WHERE type = $1 AND account_id = $2 ORDER BY id DESC LIMIT 1`,
+      [EventType.FACTION_SIEGE, multiAccount],
+    );
+    assert.equal((eventRes.rows[0].detail as { power: number }).power, expected, '结算战报与发起预警战力一致，不重算');
   });
 });
