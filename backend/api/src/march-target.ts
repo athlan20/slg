@@ -10,7 +10,7 @@ import {
   type TroopKind,
 } from '../../common/src/protocol';
 import { isEmptyArmy } from '../../common/src/battle';
-import { PLUNDER_COOLDOWN_MS, inPlunderCooldown, territoryLimit } from '../../common/src/plunder';
+import { inPlunderCooldown, territoryLimit } from '../../common/src/plunder';
 import type { NpcCitySnapshot } from '../../common/src/world';
 import type { TileRow } from '../../common/src/world-db';
 import { checkOccupyNpcCity, type OccupyCityDenial } from '../../common/src/branch-city';
@@ -216,7 +216,7 @@ export async function resolveMarchTarget(
         }
         return { purpose: 'occupy' };
       }
-      if (inPlunderCooldown(tile.plundered_at, dbNow)) {
+      if (inPlunderCooldown(tile.plundered_at, dbNow, tile.kind)) {
         return { purpose: null, reason: 'PLUNDER_COOLDOWN' };
       }
       return { purpose: 'plunder' };
@@ -285,7 +285,7 @@ export async function resolveMarchTarget(
       });
       return denial ? { purpose: null, reason: denial } : { purpose: 'occupy' };
     }
-    if (!outerStage && inPlunderCooldown(tile.plundered_at, dbNow)) {
+    if (!outerStage && inPlunderCooldown(tile.plundered_at, dbNow, tile.kind)) {
       return { purpose: null, reason: 'PLUNDER_COOLDOWN' };
     }
     return { purpose: 'plunder' };

@@ -6,7 +6,7 @@
 //   「玩家对抗」阶段开放，当前返回 TARGET_NOT_ATTACKABLE；
 // - v16 出征任务（MARCH.task，缺省 plunder）：野地掠夺 / 占领（占领上限 = 官府等级，
 //   发起时初核 TERRITORY_LIMIT，Worker 到达复核）；NPC 城掠夺或占领（v24 AISLG-58：
-//   占领变分城，资格见 common/src/branch-city.ts）；掠夺冷却 24 小时（plundered_at，
+//   占领变分城，资格见 common/src/branch-city.ts）；掠夺冷却（野地 18 / NPC 城 24 小时）（plundered_at，
 //   发起时校验 PLUNDER_COOLDOWN，Worker 到达在锁内复核）。
 // - v24：城池类协议可选 data.cityId 指定出发城（分发层经 city-scope 带入快照加锁）。
 
@@ -30,7 +30,7 @@ import {
   inWorld,
   marchTravelSeconds,
 } from '../../common/src/world';
-import { PLUNDER_COOLDOWN_MS } from '../../common/src/plunder';
+import { plunderCooldownMs } from '../../common/src/plunder';
 import type { TileRow } from '../../common/src/world-db';
 import { readIntInRange, respondError, respondOk } from './frames';
 import type { HandlerContext } from './handlers';
@@ -264,7 +264,7 @@ export async function handleMarch(
           ? {
               retryAfterSeconds: Math.max(
                 1,
-                Math.ceil((new Date(tile.plundered_at).getTime() + PLUNDER_COOLDOWN_MS - dbNow.getTime()) / 1000),
+                Math.ceil((new Date(tile.plundered_at).getTime() + plunderCooldownMs(tile.kind) - dbNow.getTime()) / 1000),
               ),
             }
           : undefined;

@@ -188,7 +188,7 @@ export interface TileDetailView extends TileView {
   } | null;
   /** 最近一次侦察该地块的时间；从未侦察为 null */
   scoutedAt: string | null;
-  /** 最近一次成功掠夺的时间（v16）；距其 24 小时内处于掠夺冷却，从未被掠为 null */
+  /** 最近一次成功掠夺的时间（v16）；野地距其 18 小时、NPC 城距其 24 小时内处于掠夺冷却，从未被掠为 null */
   plunderedAt: string | null;
   /** 在野名将情报（v54）：侦察后给出名字与属性 */
   wildFamousIntel: { scouted: boolean; name: string | null; attrs: { lead: number; force: number; wit: number } | null } | null;

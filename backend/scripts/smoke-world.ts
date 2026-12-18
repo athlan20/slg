@@ -187,7 +187,7 @@ async function main(): Promise<void> {
     check(detail.owner === null, '地块保持无主');
     check(detail.plunderedAt !== null, 'GET_TILE 下发掠夺冷却时间（plunderedAt 非空）');
 
-    // 冷却复核：24 小时内再次掠夺被拒（PLUNDER_COOLDOWN）
+    // 冷却复核：冷却期内再次掠夺被拒（PLUNDER_COOLDOWN）
     const denied = await playerA.request(Op.MARCH, { x: targetC.x, y: targetC.y, troops: { militia: 5 } });
     check(denied.ok === false && denied.error?.code === 'PLUNDER_COOLDOWN', '冷却内再次掠夺被拒（PLUNDER_COOLDOWN）');
 

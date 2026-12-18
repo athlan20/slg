@@ -446,7 +446,7 @@ export const ErrorCode = {
   INSUFFICIENT_GARRISON: 'INSUFFICIENT_GARRISON',
   /** 行军不存在、不属于本账号、不在行军中或已是返程，无法撤回（v13） */
   MARCH_NOT_RECALLABLE: 'MARCH_NOT_RECALLABLE',
-  /** 目标地块处于 24 小时掠夺冷却中（v16：成功掠夺过，在途到达仍战斗但资源为零） */
+  /** 目标地块处于掠夺冷却中（野地 18 小时 / NPC 城 24 小时）（v16：成功掠夺过，在途到达仍战斗但资源为零） */
   PLUNDER_COOLDOWN: 'PLUNDER_COOLDOWN',
   /** 该任务类型不适用于此目标（v16：NPC 城池仅支持掠夺 task='plunder'） */
   TASK_INVALID_FOR_TARGET: 'TASK_INVALID_FOR_TARGET',

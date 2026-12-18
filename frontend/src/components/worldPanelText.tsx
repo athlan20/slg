@@ -1,7 +1,7 @@
 // 世界地块面板的展示辅助（从 WorldDetailPanel 拆出以控制单文件行数）：
 // 驻军行、行军标签 / 剩余秒、掠夺冷却剩余的人读拼装，不含状态与请求逻辑。
 
-import { PLUNDER_COOLDOWN_HOURS, TROOP_KINDS, type MarchView, type TroopKind } from '../api/protocol';
+import { WILDERNESS_PLUNDER_COOLDOWN_HOURS, NPC_CITY_PLUNDER_COOLDOWN_HOURS, TROOP_KINDS, type MarchView, type TroopKind, type TileKind } from '../api/protocol';
 import { getCopy } from '../i18n/bundle';
 
 /** 非零驻军行（详情与 NPC 情报共用） */
@@ -93,7 +93,7 @@ export function protectionLeftText(
   return null;
 }
 
-export function plunderCooldownLeft(plunderedAt: string | null, now: number, timeScale: number): string | null {
+export function plunderCooldownLeft(plunderedAt: string | null, now: number, timeScale: number, kind: TileKind): string | null {
   if (!plunderedAt) {
     return null;
   }
@@ -101,7 +101,8 @@ export function plunderCooldownLeft(plunderedAt: string | null, now: number, tim
   if (!Number.isFinite(ts)) {
     return null;
   }
-  const cooldownMs = (PLUNDER_COOLDOWN_HOURS * 60 * 60 * 1000) / Math.max(1, timeScale);
+  const cooldownHours = kind === 'wilderness' ? WILDERNESS_PLUNDER_COOLDOWN_HOURS : NPC_CITY_PLUNDER_COOLDOWN_HOURS;
+  const cooldownMs = Math.max(1000, Math.floor(cooldownHours * 60 * 60 * 1000 / Math.max(1, timeScale)));
   const remainingMs = ts + cooldownMs - now;
   if (remainingMs <= 0) {
     return null;

@@ -33,8 +33,9 @@ export function warehouseProtectionPerResource(warehouseLevel: number): number {
   return Math.max(0, Math.floor(warehouseLevel)) * (WAREHOUSE_PROTECTION_TOTAL_PER_LEVEL / WAREHOUSE_PROTECTION_SPLIT);
 }
 
-/** 掠夺冷却（小时）：镜像 backend/common/src/plunder.ts 的 PLUNDER_COOLDOWN_MS */
-export const PLUNDER_COOLDOWN_HOURS = 24;
+/** 掠夺冷却（小时）：镜像 backend/common/src/plunder.ts */
+export const WILDERNESS_PLUNDER_COOLDOWN_HOURS = 18;
+export const NPC_CITY_PLUNDER_COOLDOWN_HOURS = 24;
 
 // ---- v118（AISLG-270）：掠夺按账号每日递减；v122（AISLG-275）：野地与 NPC 城共用同一计数；
 //      v130（AISLG-298）：调整为两档（1~1000 次 100%、超过 1000 次 20%） ----

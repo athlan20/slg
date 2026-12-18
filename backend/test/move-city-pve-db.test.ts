@@ -151,6 +151,34 @@ describe('指定坐标迁城后的 PvE（AISLG-314 / AISLG-315）', { skip: !dbU
     assert.equal((await march(from, 101, 100)).error?.code, 'PLUNDER_COOLDOWN');
   });
 
+  test('AISLG-332：野地与 NPC 城冷却分流，发兵剩余秒数与在途结算都按缩放计算', async () => {
+    const first = await makeCity(800, 800);
+    const other = await makeCity(801, 800);
+    await wilderness(802, 800);
+    await pool.query(
+      `INSERT INTO world_tiles (x,y,terrain,kind,level,npc) VALUES (803,800,'plain','npc_city',1,$1)`,
+      [{ ...npcSnapshot(1), garrison: {} }],
+    );
+    setTimeScaleCache(50);
+    try {
+      await pool.query(`UPDATE world_tiles SET plundered_at = now() - interval '17 hours' / 50 WHERE y=800 AND x IN (802,803)`);
+      const denied = await march(first, 802, 800);
+      assert.equal(denied.error?.code, 'PLUNDER_COOLDOWN');
+      assert.ok((denied.data?.retryAfterSeconds ?? 0) >= 70 && denied.data!.retryAfterSeconds! <= 72);
+      await pool.query(`UPDATE world_tiles SET plundered_at = now() - interval '19 hours' / 50 WHERE y=800 AND x IN (802,803)`);
+      assert.equal((await march(other, 803, 800)).error?.code, 'PLUNDER_COOLDOWN');
+      const wild = marchOf(await march(other, 802, 800));
+      await pool.query(`UPDATE world_tiles SET plundered_at = now() - interval '25 hours' / 50 WHERE y=800 AND x=803`);
+      const npc = marchOf(await march(first, 803, 800));
+      await pool.query(`UPDATE world_tiles SET plundered_at = now() - interval '19 hours' / 50 WHERE y=800 AND x=803`);
+      await arrive([wild.id, npc.id]);
+      assert.equal((await result(wild.id)).outcome, 'plunder_won');
+      assert.equal((await result(npc.id)).outcome, 'plunder_won');
+      const accounts = await pool.query(`SELECT plunder_day_count FROM accounts WHERE id=ANY($1) ORDER BY plunder_day_count`, [[first.accountId, other.accountId]]);
+      assert.deepEqual(accounts.rows.map(row => row.plunder_day_count), [0, 1]);
+    } finally { setTimeScaleCache(1); }
+  });
+
   test('有效迁城锁拦住玩家城、野地、协防、战场入场和可见特殊目标', async () => {
     const from = await makeCity(200, 200, undefined, true);
     const other = await makeCity(202, 200);

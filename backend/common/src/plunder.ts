@@ -10,7 +10,7 @@
 // 仓库等级调用 cityPlunderPool 计算可掠量；玩家互掠仍随玩家对抗阶段接入。
 
 import { arenaNextDayAt } from './arena';
-import type { Resources } from './protocol';
+import type { Resources, TileKind } from './protocol';
 import { scaledMs } from './time-scale';
 
 /** 可被掠夺的资源与装填顺序（v21，AISLG-31「掠夺含金」：金币进入掠夺——
@@ -84,28 +84,27 @@ export function cityPlunderPool(
 }
 
 /**
- * 掠夺冷却时长：同一目标地块成功掠夺（攻方胜利）后 24 小时内不可再掠（v16 决策）。
- * 记录在 world_tiles.plundered_at，按目标地块统一生效（野地与 NPC 城）；玩家城的
- * 冷却列留待 PvP 阶段。冷却内到达的在途部队仍照常战斗，但资源收益为零。
+ * 掠夺冷却时长（AISLG-332）：野地 18 小时，NPC 城 24 小时。
+ * 记录在 world_tiles.plundered_at，按目标地块全服共享；冷却内到达的在途部队
+ * 仍照常战斗，但资源收益为零。
  */
-export const PLUNDER_COOLDOWN_MS = 24 * 60 * 60 * 1000;
-
-/** 掠夺冷却时长（小时，文档展示用）：与 PLUNDER_COOLDOWN_MS 同一决策来源 */
-export const PLUNDER_COOLDOWN_HOURS = PLUNDER_COOLDOWN_MS / (60 * 60 * 1000);
+export const WILDERNESS_PLUNDER_COOLDOWN_HOURS = 18;
+export const NPC_CITY_PLUNDER_COOLDOWN_HOURS = 24;
 
 /** 实际生效的冷却时长：基准受全局时间缩放 ÷ scale（AISLG-38），判定时刻取当前值 */
-export function plunderCooldownMs(): number {
-  return scaledMs(PLUNDER_COOLDOWN_MS);
+export function plunderCooldownMs(kind: TileKind): number {
+  const hours = kind === 'wilderness' ? WILDERNESS_PLUNDER_COOLDOWN_HOURS : NPC_CITY_PLUNDER_COOLDOWN_HOURS;
+  return scaledMs(hours * 60 * 60 * 1000);
 }
 
 /** 冷却判定：plunderedAt 距 now 不足冷却时长 → 仍在冷却内；空值为未掠夺过 */
-export function inPlunderCooldown(plunderedAt: Date | string | null, now: Date): boolean {
+export function inPlunderCooldown(plunderedAt: Date | string | null, now: Date, kind: TileKind): boolean {
   if (plunderedAt === null || plunderedAt === undefined) {
     return false;
   }
   const at = plunderedAt instanceof Date ? plunderedAt : new Date(plunderedAt);
   const ts = at.getTime();
-  return Number.isFinite(ts) && now.getTime() - ts < plunderCooldownMs();
+  return Number.isFinite(ts) && now.getTime() - ts < plunderCooldownMs(kind);
 }
 
 /**
