@@ -18,15 +18,9 @@ If a branch city loses defense points or falls, none of the five factions can la
 
 Once you hold more than 10 cities, your account's power carries less weight in siege army sizing as your city count grows. The minimum set by your Government level still applies.
 
-**4. Shorter wilderness raid cooldown and new Governance Orders**
+**4. Shorter wilderness raid cooldown**
 
 The cooldown for raiding the same wilderness tile drops **from 24 to 18 hours**. The same NPC city still has a 24-hour cooldown.
-
-Once your fixed branch cities exceed a combined tier-weighted count of 3, further expansion gradually reduces resource loot from wilderness and NPC city raids, including raids from your main city. Battle reports show the effects of expansion and daily raid count separately.
-
-Each **Governance Order** restores 20% of losses from expansion. It covers non-food production and population growth in fixed branch cities, plus raid loot across your account. Up to three orders can be active at once. Each lasts 7 days on its own timer, even across seasons.
-
-For example, if expansion cuts your yield from 100 to 80, one order brings it back to 84. City tier and daily raid count reductions still apply.
 
 Fixed an issue that prevented players from recruiting exclusive units at the Barracks after capturing the corresponding fixed city.
 
