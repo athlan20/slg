@@ -1266,4 +1266,5 @@
  */
 // v152 AISLG-333 野地和 NPC 城掠夺按账号扩张规模递减。GET_STATE.plunderDaily、成功事件和战报新增 expansionPercent（扩张后保留百分比，缺省 100），与每日 lootPercent 相乘。
 // v153 AISLG-334 新增执政令 governance_order。GET_ITEMS、完整 GET_STATE 和背包推送返回 governanceUntil 到期时间数组。USE_ITEM 支持独立生效 7 天、最多 3 张，每张恢复两成扩张损失。
-export const PROTOCOL_VERSION = 153;
+// v154 AISLG-336 分城失守（hit / swallowed）增加五方势力共用 2 小时账号级发起保护（从 resolved_at 起算，随 time_scale 缩放），覆盖同账号全部分城；repelled 仍为 24 小时，cancelled 不触发保护。
+export const PROTOCOL_VERSION = 154;
