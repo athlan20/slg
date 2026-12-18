@@ -101,6 +101,7 @@ footer {
   margin-right: 13px;
 }
 h1 {
+  z-index: 1;
   font:
     bold min(4.85vw, 96px)/1.24 "Songti SC",
     STSong,
@@ -264,6 +265,7 @@ nav {
   letter-spacing: 0.27em;
 }
 h1 {
+  z-index: 1;
   position: relative;
   color: #222723;
   font: 400 min(5.62vw, 112px)/1.08 var(--brush);
@@ -306,8 +308,20 @@ h1 svg {
 .copy p {
   font-family: var(--song);
   font-weight: 600;
-  color: #423e35;
+  position: relative;
+  isolation: isolate;
+  color: #272922;
   letter-spacing: 0.025em;
+}
+/* 让宣纸留白随正文移动，避免矮窗口下松枝压住文字。 */
+.copy p::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: -3em -1vw -2em -5vw;
+  background: linear-gradient(90deg, #f8f2e6e8 0%, #f8f2e6ed 77%, transparent);
+  mask-image: linear-gradient(transparent, black 3em, black calc(100% - 2em), transparent);
 }
 .actions a:first-child {
   font: 400 22px/1.2 var(--brush);
