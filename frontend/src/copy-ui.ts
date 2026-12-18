@@ -32,6 +32,8 @@ export const NAV_COPY = {
   } as Record<PageKey, NavPageCopy>,
   cityLoading: '加载中…',
   cityMain: '主城',
+  citySearch: '搜索城名或坐标',
+  cityNoMatch: '没有匹配的城池',
   cityBranch: '分城',
   cityFamous: '名城',
   citySwitching: '切换中…',
