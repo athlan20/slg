@@ -14,7 +14,7 @@ import type { TroopKind } from './protocol';
 // - 等级只用于复用现有 NPC 城守军 / 库存档位（A、S、SS、SSS → 1、2、3、3）；具体数值与平衡由后续需求调整。
 // - 1000×1000 地图左上为 (0,0)，向东 X 增大、向南 Y 增大；坐标已由需求按经纬度换算好，运行时不再换算。
 
-/** 固定城的建议分级（仅供玩法设计，不代表历史行政等级） */
+/** 固定城池等级（决定固定分城基础非粮产出与人口增长系数 SSS 100% / SS 80% / S 60% / A 40%，以及无主守军档位；见 city-economy.ts） */
 export type FixedCityTier = 'A' | 'S' | 'SS' | 'SSS';
 
 export interface FixedCityDef {

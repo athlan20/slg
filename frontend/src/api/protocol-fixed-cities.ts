@@ -4,7 +4,7 @@
 
 import type { TroopKind } from './protocol';
 
-/** 建议分级（仅供玩法设计，不代表历史行政等级）：A 普通城 / S 战略重镇 / SS 王都 / SSS 帝都 */
+/** 固定城池等级（决定基础非粮产出与人口增长系数：A 40% / S 60% / SS 80% / SSS 100%，粮食不受影响；见 backend/common/src/city-economy.ts） */
 export type FixedCityTier = 'A' | 'S' | 'SS' | 'SSS';
 
 export const FIXED_CITY_TIERS = ['A', 'S', 'SS', 'SSS'] as const;

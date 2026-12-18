@@ -31,7 +31,8 @@ export interface SiegeCandidate {
  * 选一家势力的围攻目标：玩家**分城**（不是主城）、不是名城。入池条件只在本函数里写一份（v116，AISLG-264）：
  * 目标账号不在新手保护 / 主动免战，城不在被动免战，排除这家正在围的城、已被别家围攻中的账号
  * （需求「同一账号同一时间最多被 1 家势力围」），以及 24 小时内刚击退过任意一家势力围攻的账号
- * （v130，AISLG-296：击退冷却改为同账号跨 5 势力共用）。
+ * （v130，AISLG-296：击退冷却改为同账号跨 5 势力共用）或 2 小时内刚在围攻中失守（hit / swallowed）
+ * 任意分城的账号（v154，AISLG-336：五方势力共用的账号级失守补兵保护；cancelled 不触发）。
  *
  * 两种取法（入池条件完全相同）：
  * - pickSiegeTarget（回落路径）：只看这家势力范围内、离老巢最近（距离相同随机），返回 1 座；
@@ -77,6 +78,7 @@ function siegeCandidatesQuery(args: {
   intervalMs: number;
   maxLeadMs: number;
   lossCooldownMs: number;
+  defeatCooldownMs: number;
   now: Date;
 }): { sql: string; params: unknown[] } {
   const params: unknown[] = [args.lair.x, args.lair.y];
@@ -98,6 +100,8 @@ function siegeCandidatesQuery(args: {
   const intervalParam = `$${params.length}`;
   params.push(Math.max(1000, Math.floor(args.lossCooldownMs)));
   const cooldownParam = `$${params.length}`;
+  params.push(Math.max(0, Math.floor(args.defeatCooldownMs)));
+  const defeatCooldownParam = `$${params.length}`;
   params.push(args.now);
   const nowParam = `$${params.length}`;
   params.push(Math.max(0, Math.floor(args.maxLeadMs)));
@@ -136,6 +140,7 @@ function siegeCandidatesQuery(args: {
            AND (
              s2.resolved_at IS NULL
              OR (s2.outcome = 'repelled' AND s2.resolved_at > ${nowParam}::timestamptz - make_interval(secs => ${cooldownParam} / 1000.0))
+             OR (s2.outcome IN ('hit', 'swallowed') AND s2.resolved_at > ${nowParam}::timestamptz - make_interval(secs => ${defeatCooldownParam} / 1000.0))
            )
        )
      ORDER BY ${args.accountIds ? 'c.account_id, ' : ''}${distanceSql}, random()
@@ -159,6 +164,8 @@ export async function pickSiegeTarget(
     maxLeadMs: number;
     /** 守方击退围攻后同账号跨 5 势力共用的冷却（毫秒，已按缩放；24 小时，v130 AISLG-296） */
     lossCooldownMs: number;
+    /** 守方失守（hit / swallowed）后同账号跨 5 势力共用的保护（毫秒，已按缩放；2 小时，v154 AISLG-336） */
+    defeatCooldownMs: number;
     now?: Date;
   },
 ): Promise<SiegeCandidate | null> {
@@ -181,6 +188,7 @@ export async function querySiegeTargetsForAccounts(
     intervalMs: number;
     maxLeadMs: number;
     lossCooldownMs: number;
+    defeatCooldownMs: number;
     now?: Date;
   },
 ): Promise<SiegeCandidate[]> {
