@@ -1,9 +1,8 @@
-/** 城池下拉（侧栏与手机顶栏共用，AISLG-191 从 Sidebar 抽出）：全部城池（名字 / 等级 / 主城·分城 / 坐标），
- *  当前城打勾，底部给分城名额。定位与显隐由调用方通过 className / style 决定（桌面侧栏 absolute，手机顶栏 fixed）。
- *  每行右侧的「定位」（AISLG-203）：地图居中并选中该城所在格、切到地图页，不切换当前城池；有坐标的城才显示。
+/** 侧栏与手机顶栏共用。外层由入口按屏幕余量限高，搜索栏固定，只有城池列表滚动。
+ *  「定位」仅跳转地图，不切换操作城池。
  */
 
-import type { CSSProperties } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { useCopy } from '../../i18n/bundle';
 import { tName } from '../../i18n/names';
 import type { CityList } from '../../state/useCityList';
@@ -19,58 +18,99 @@ interface CityMenuProps {
   style?: CSSProperties;
 }
 
+function normalize(value: string) {
+  return value.toLowerCase().replace(/，/g, ',').replace(/\s+/g, '');
+}
+
 export function CityMenu({ cityList, onChoose, onLocate, className, style }: CityMenuProps) {
   const copy = useCopy();
   const { CITY_COPY, NAV_COPY } = copy;
   const { cities, activeCityId } = cityList;
   const jumpToMap = useMapJump();
+  const [query, setQuery] = useState('');
+  const listRef = useRef<HTMLDivElement>(null);
+  const activeRef = useRef<HTMLButtonElement>(null);
+  const keyword = normalize(query);
+  const visible = cities.filter(({ name, x, y }) =>
+    normalize(tName(name)).includes(keyword) ||
+    (x !== null && y !== null && `${x},${y}`.includes(keyword)),
+  );
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const active = activeRef.current;
+    if (!list) return;
+    list.scrollTop = !keyword && active
+      ? active.offsetTop - (list.clientHeight - active.offsetHeight) / 2
+      : 0;
+  }, [activeCityId, keyword]);
+
   return (
     <div
       role="导航-城池下拉"
       style={style}
-      className={`flex min-w-[200px] max-w-[320px] flex-col rounded-md border border-line bg-panel-2 p-1 shadow-2xl ${className}`}
+      className={`flex flex-col overflow-hidden rounded-md border border-line bg-panel-2 p-1 shadow-2xl ${className}`}
     >
-      {cities.map((item) => {
-        const active = item.id === activeCityId;
-        const x = item.x;
-        const y = item.y;
-        return (
-          <div key={item.id} role="城池下拉-行" className="flex items-stretch gap-1">
-            <button
-              type="button"
-              role="城池下拉-城池"
-              title={CITY_COPY.switcher.tabTitle(tName(item.name), item.level, x, y)}
-              onClick={() => onChoose(item.id)}
-              className={`flex min-w-0 flex-1 cursor-pointer items-baseline justify-between gap-3 rounded px-2.5 py-1.5 text-left text-[12.5px] hover:bg-accent-soft max-lg:min-h-10 ${
-                active ? 'text-accent' : ''
-              }`}
-            >
-              <span className="min-w-0 truncate">
-                {active ? '✓ ' : ''}
-                {tName(item.name)}{' '}
-                <small className="text-faint">
-                  {CITY_COPY.switcher.levelTag(item.level)} · {item.isMain ? NAV_COPY.cityMain : NAV_COPY.cityBranch}
-                </small>
-              </span>
-              <span className="shrink-0 font-mono text-[11px] text-faint">{x !== null && y !== null ? `${x},${y}` : ''}</span>
-            </button>
-            {x !== null && y !== null ? (
+      {cities.length > 1 && (
+        <div role="城池下拉-搜索" className="mb-1 flex shrink-0 items-center gap-2 border-b border-line px-1 pb-1">
+          <input
+            type="search"
+            aria-label={NAV_COPY.citySearch}
+            placeholder={NAV_COPY.citySearch}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            className="min-w-0 flex-1 rounded border border-line bg-panel px-2 py-1.5 text-[13px] outline-none focus:border-accent max-lg:text-base"
+          />
+          <span aria-live="polite" className="font-mono text-xs text-dim">{visible.length}/{cities.length}</span>
+        </div>
+      )}
+      <div ref={listRef} role="城池下拉-列表" className="relative min-h-0 overflow-y-auto overscroll-contain">
+        {!visible.length && <p className="py-5 text-center text-sm text-dim">{NAV_COPY.cityNoMatch}</p>}
+        {visible.map((item) => {
+          const active = item.id === activeCityId;
+          const x = item.x;
+          const y = item.y;
+          const name = tName(item.name);
+          const coords = x !== null && y !== null ? `${x},${y}` : '';
+          return (
+            <div key={item.id} role="城池下拉-行" className="flex items-stretch gap-1">
               <button
                 type="button"
-                role="城池下拉-定位"
-                title={CITY_COPY.switcher.locate}
-                onClick={() => {
-                  onLocate();
-                  jumpToMap(x, y);
-                }}
-                className="shrink-0 cursor-pointer self-center rounded border border-line px-2 py-0.5 text-[11px] text-dim hover:border-accent hover:text-accent max-lg:min-h-10 max-lg:px-3"
+                role="城池下拉-城池"
+                ref={active ? activeRef : undefined}
+                aria-current={active}
+                title={CITY_COPY.switcher.tabTitle(tName(item.name), item.level, x, y)}
+                onClick={() => onChoose(item.id)}
+                className={`flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-accent-soft ${
+                  active ? 'bg-accent-soft text-accent' : ''
+                }`}
               >
-                {CITY_COPY.switcher.locate}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{active && '✓ '}{name}</span>
+                  <span className="block text-xs text-dim">
+                    {CITY_COPY.switcher.levelTag(item.level)} · {item.isMain ? NAV_COPY.cityMain : NAV_COPY.cityBranch}
+                  </span>
+                </span>
+                {coords && name !== coords && <span className="font-mono text-xs text-dim">{coords}</span>}
               </button>
-            ) : null}
-          </div>
-        );
-      })}
+              {x !== null && y !== null ? (
+                <button
+                  type="button"
+                  role="城池下拉-定位"
+                  title={CITY_COPY.switcher.locate}
+                  onClick={() => {
+                    onLocate();
+                    jumpToMap(x, y);
+                  }}
+                  className="shrink-0 cursor-pointer self-center rounded border border-line px-2 py-0.5 text-[11px] text-dim hover:border-accent hover:text-accent max-lg:min-h-10 max-lg:px-3"
+                >
+                  {CITY_COPY.switcher.locate}
+                </button>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

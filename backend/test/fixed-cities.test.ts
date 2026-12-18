@@ -53,31 +53,32 @@ function fixedTilesOf(seed: number): Map<number, WorldTileSeed> {
 
 // ---- 纯规则（不需要数据库） ----
 
-test('配置：50 座、编号 1..50、坐标唯一且在 1000×1000 地图内，分级数量符合需求', () => {
-  assert.equal(FIXED_CITY_COUNT, 50);
+test('配置：51 座（含第 51 座官渡）、编号 1..51、坐标唯一且在 1000×1000 地图内，分级数量符合需求', () => {
+  assert.equal(FIXED_CITY_COUNT, 51);
   assert.doesNotThrow(() => assertFixedCityConfig(WORLD_SIZE));
   // 配置写错（越界、重号、重坐标）必须启动即失败
   assert.throws(() => assertFixedCityConfig(100), /坐标越界/);
   assert.deepEqual(
     FIXED_CITIES.map((def) => def.id),
-    Array.from({ length: 50 }, (_unused, index) => index + 1),
-    '编号连续 1..50',
+    Array.from({ length: 51 }, (_unused, index) => index + 1),
+    '编号连续 1..51',
   );
-  assert.equal(new Set(FIXED_CITIES.map((def) => `${def.x},${def.y}`)).size, 50, '坐标不重复');
+  assert.equal(new Set(FIXED_CITIES.map((def) => `${def.x},${def.y}`)).size, 51, '坐标不重复');
   const tiers = { A: 0, S: 0, SS: 0, SSS: 0 };
   for (const def of FIXED_CITIES) {
     tiers[def.tier] += 1;
     assert.ok(def.x >= 0 && def.x < WORLD_SIZE && def.y >= 0 && def.y < WORLD_SIZE, `${def.name} 坐标在界内`);
     assert.ok(def.name.length > 0);
   }
-  assert.deepEqual(tiers, { SSS: 2, SS: 4, S: 10, A: 34 }, 'SSS 帝都 2 / SS 王都 4 / S 重镇 10 / A 普通 34');
-  // 需求表里的关键城池（襄阳、洛阳、长安、成都、建业）在配置里且坐标与需求一致
+  assert.deepEqual(tiers, { SSS: 2, SS: 4, S: 11, A: 34 }, 'SSS 帝都 2 / SS 王都 4 / S 重镇 11 / A 普通 34');
+  // 需求表里的关键城池（襄阳、洛阳、长安、成都、建业、官渡）在配置里且坐标与需求一致
   const key: Array<[string, number, number]> = [
     ['襄阳', 466, 507],
     ['洛阳', 487, 374],
     ['长安', 322, 393],
     ['成都', 112, 575],
     ['建业', 757, 506],
+    ['官渡', 547, 366],
   ];
   for (const [name, x, y] of key) {
     const def = FIXED_CITIES.find((entry) => entry.name === name);

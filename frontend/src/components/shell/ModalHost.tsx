@@ -120,6 +120,7 @@ export function ModalHost(props: ModalHostProps) {
           paidCounts={session.cityList.paidCounts}
           gift={session.cityList.gift}
           ingot={session.cityList.ingot}
+          governanceUntil={session.cityList.governanceUntil}
           agentSlotUntil={session.cityList.agentSlotUntil}
           agentSlotCount={session.cityList.agentSlotCount}
           agentConnLimit={session.cityList.agentConnLimit}

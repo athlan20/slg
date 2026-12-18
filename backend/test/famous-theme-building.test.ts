@@ -10,6 +10,8 @@ import {
   famousEffectOf,
   famousThemeBuildingOf,
 } from '../common/src/famous-effects';
+import { effectiveFamousEffectName } from '../common/src/fixed-cities';
+import { effectiveLevelSql } from '../common/src/production';
 import {
   MAX_BUILDING_LEVEL,
   actionCosts,
@@ -124,4 +126,28 @@ test('失守后超出上限的存量等级按当前上限生效：主题建筑 2
   assert.equal(effectiveBuildingLevel('wall', 25, '长安'), MAX_BUILDING_LEVEL);
   assert.equal(effectiveBuildingLevel('farm', 20, null), 20);
   assert.equal(effectiveBuildingLevel('farm', 7, '官渡'), 7);
+});
+
+test('AISLG-338：8 座固定城主题建筑 20..25 级边界与 SQL 生效等级同时覆盖 fixed_cities', () => {
+  const fixedThemes: Array<[number, 'wall' | 'arrow_tower' | 'farm' | 'iron_mine' | 'lumber_mill' | 'government' | 'post_station' | 'warehouse']> = [
+    [11, 'wall'],
+    [21, 'arrow_tower'],
+    [51, 'farm'],
+    [28, 'iron_mine'],
+    [44, 'lumber_mill'],
+    [4, 'government'],
+    [12, 'post_station'],
+    [33, 'warehouse'],
+  ];
+  for (const [id, kind] of fixedThemes) {
+    const effectName = effectiveFamousEffectName(null, id);
+    assert.equal(buildingLevelMax(kind, effectName), 25);
+    assert.equal(effectiveBuildingLevel(kind, 25, effectName), 25);
+    const up = startUpgrade(kind, 20, RICH, false, 0, 0, 25, buildingLevelMax(kind, effectName));
+    assert.equal(up.ok, true, `固定城 #${id} 应允许 ${kind} 从 20 升到 25`);
+    const over = startUpgrade(kind, 25, RICH, false, 0, 0, undefined, buildingLevelMax(kind, effectName));
+    assert.deepEqual(over, { ok: false, code: 'BUILDING_LEVEL_MAX' });
+  }
+  const sql = effectiveLevelSql('g.level', "'government'", 'c.famous_name');
+  assert.match(sql, /EXISTS \(SELECT 1 FROM fixed_cities _fc WHERE _fc\.x = c\.x AND _fc\.y = c\.y AND _fc\.id = 4\)/);
 });

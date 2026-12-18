@@ -18,6 +18,8 @@ import { wallDefensePercent } from '../common/src/battle';
 import { warehouseProtectionPerResource, cityPlunderPool } from '../common/src/plunder';
 import { pvpPlunderPool } from '../common/src/protection';
 import { marchTravelSeconds, territoryBonusRates, type TerritoryRow } from '../common/src/world';
+import { effectiveFamousEffectName, fixedCityById, fixedCitySpecialtyName } from '../common/src/fixed-cities';
+import { fixedCityView } from '../common/src/fixed-city';
 import { settleTerritoryReserves, territoryDisplayRates } from '../common/src/wilderness-reserve';
 
 const tile = (overrides: Partial<TerritoryRow>): TerritoryRow => ({
@@ -127,4 +129,35 @@ test('驻军采集与显示速率同享名城加成，且不额外扣储量', ()
   const shownPlain = territoryDisplayRates([tile({ terrain: 'forest', garrison: 100, reserve: 1000000 })]);
   assert.ok((shownPlain.wood ?? 0) > 0);
   assert.equal(shown.wood, Math.round((shownPlain.wood ?? 0) * 1.25));
+});
+
+test('AISLG-338：8 座固定城按编号继承名城特色与视图收益；普通固定城与同名自建城不生效', () => {
+  const cases: Array<[number, string, string]> = [
+    [11, '洛阳', 'wall'],
+    [21, '长安', 'tower'],
+    [51, '官渡', 'territory'],
+    [28, '成都', 'territory'],
+    [44, '建业', 'territory'],
+    [4, '邺城', 'territory'],
+    [12, '许昌', 'march'],
+    [33, '襄阳', 'warehouse'],
+  ];
+  for (const [id, name, kind] of cases) {
+    assert.equal(fixedCitySpecialtyName(id), name);
+    assert.equal(effectiveFamousEffectName(null, id), name, '不依赖 famousName 也能按固定城编号解析');
+    const def = fixedCityById(id);
+    assert.ok(def);
+    const view = fixedCityView(def, 'acc-1');
+    assert.equal(view.famousEffect?.kind, kind, `${name} 攻城前视图应含特色效果`);
+    assert.ok(view.themeBuilding !== null, `${name} 攻城前视图应含主题建筑`);
+  }
+  // 普通固定城（#1 襄平）与普通/改名自建城（fixedCityId=null, famousName=null）均无效果
+  assert.equal(fixedCitySpecialtyName(1), null);
+  assert.equal(effectiveFamousEffectName(null, 1), null);
+  assert.equal(effectiveFamousEffectName(null, null), null);
+  const normal = fixedCityView(fixedCityById(1)!, 'acc-1');
+  assert.equal(normal.famousEffect, null);
+  assert.equal(normal.themeBuilding, null);
+  // 存量旧名城回落兼容
+  assert.equal(effectiveFamousEffectName('洛阳', null), '洛阳');
 });

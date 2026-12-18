@@ -10,6 +10,7 @@ import type {
   InitiatorRole,
   RecruitView,
   Resources,
+  TroopKind,
 } from './protocol';
 import type { MarchView, TerritoryView } from './protocol-world';
 import type { DefenseStockView } from './protocol-defense';
@@ -451,6 +452,10 @@ export interface CityView {
   durability: number | null;
   /** 名城名（v24 AISLG-56）：占领名城得到的分城带名；普通城为 null */
   famousName: string | null;
+  /** 固定城编号（AISLG-337）：本城位于固定城坐标时有值；普通城为 null */
+  fixedCityId: number | null;
+  /** 本城军营可招募的专属兵种（AISLG-337）：由固定城编号映射（兼容存量旧名城），无专属兵为 null */
+  eliteTroop: TroopKind | null;
   /** 名城任期到期时刻（v111，AISLG-259，ISO 8601）：名城的分城才有值，到期该城重归无主；普通城为 null */
   famousExpiresAt: string | null;
   /** 该城的独占产量加成百分数（v24 AISLG-56：名城分城 +20%，已计入 production）；普通城为 0 */

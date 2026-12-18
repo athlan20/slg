@@ -30,6 +30,7 @@ export interface ItemsUpdate {
   gift?: number;
   ingot?: number;
   /** 幕僚令到期时刻（ISO；null = 未生效）；缺省不改 */
+  governanceUntil?: string[];
   agentSlotUntil?: string | null;
   /** 幕僚令额外条数与账号 Agent 连接上限（v127）；缺省不改 */
   agentSlotCount?: number;
@@ -54,6 +55,7 @@ export interface CityList {
   /** 元宝余额（v108，AISLG-251；永久保留，未拉到为 null） */
   ingot: number | null;
   /** 幕僚令生效到的时刻（v126，AISLG-291；ISO，null = 未生效 / 未拉到） */
+  governanceUntil: string[];
   agentSlotUntil: string | null;
   /** 幕僚令生效中的额外条数（v127，AISLG-292；0 = 未生效） */
   agentSlotCount: number;
@@ -93,6 +95,7 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
   const [items, setItems] = useState<ItemCounts | null>(null);
   const [paidCounts, setPaidCounts] = useState<ItemCounts | null>(null);
   const [ingot, setIngot] = useState<number | null>(null);
+  const [governanceUntil, setGovernanceUntil] = useState<string[]>([]);
   const [agentSlotUntil, setAgentSlotUntil] = useState<string | null>(null);
   const [agentSlotCount, setAgentSlotCount] = useState(0);
   const [agentConnLimit, setAgentConnLimit] = useState<number | null>(null);
@@ -147,6 +150,7 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
     if (typeof data?.ingot === 'number') {
       setIngot(data.ingot);
     }
+    if (Array.isArray(data?.governanceUntil)) setGovernanceUntil(data.governanceUntil);
     if (data && 'agentSlotUntil' in data) {
       setAgentSlotUntil(typeof data.agentSlotUntil === 'string' ? data.agentSlotUntil : null);
     }
@@ -182,6 +186,7 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
     if (typeof update.ingot === 'number') {
       setIngot(update.ingot);
     }
+    if (update.governanceUntil) setGovernanceUntil(update.governanceUntil);
     if (update.agentSlotUntil !== undefined) {
       setAgentSlotUntil(update.agentSlotUntil);
     }
@@ -208,6 +213,7 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
     setItems(null);
     setPaidCounts(null);
     setIngot(null);
+    setGovernanceUntil([]);
     setAgentSlotUntil(null);
     setMoveCity(null);
     setPlunderDaily(null);
@@ -239,6 +245,7 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
     items,
     paidCounts,
     ingot,
+    governanceUntil,
     agentSlotUntil,
     agentSlotCount,
     agentConnLimit,

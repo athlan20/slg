@@ -7,6 +7,7 @@
 // 读写都在调用方的事务里（Worker 的掠夺结算同一事务；API 的 GET_STATE 只读）。
 
 import pg from 'pg';
+import { loadPlunderExpansionPercent } from './city-economy';
 import { arenaDayIndex } from './arena';
 import { plunderDailyView, plunderLootPercent, type PlunderDailyView } from './plunder';
 
@@ -30,7 +31,7 @@ export async function loadPlunderDaily(q: Queryable, accountId: string, now: Dat
   const row = res.rows[0] as PlunderDailyRow;
   const storedDay = row.plunder_day === null ? null : Math.floor(Number(row.plunder_day));
   const count = storedDay === arenaDayIndex(now) ? Math.max(0, Math.floor(Number(row.plunder_day_count ?? 0))) : 0;
-  return plunderDailyView(count, now);
+  return { ...plunderDailyView(count, now), expansionPercent: await loadPlunderExpansionPercent(q, accountId, now) };
 }
 
 /** 一次成功掠夺（野地或 NPC 城）的计数结果：本次是当天第几次（含本次）与本次的收益倍数 */

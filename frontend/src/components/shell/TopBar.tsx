@@ -257,8 +257,8 @@ function CityCapsule({ cityList, onSelectCity, switching }: { cityList: CityList
             }
           }}
           onLocate={() => setOpen(false)}
-          style={{ top: menuTop, left: menuLeft }}
-          className="fixed z-50 w-[min(320px,calc(100vw-16px))] max-h-[min(70dvh,420px)] overflow-y-auto"
+          style={{ top: menuTop, left: menuLeft, width: menuWidth, maxHeight: `min(480px, 100dvh - ${menuTop + SCREEN_GUTTER}px - env(safe-area-inset-bottom))` }}
+          className="fixed z-50"
         />
       ) : null}
     </div>

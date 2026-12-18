@@ -165,7 +165,7 @@ export function Sidebar(props: SidebarProps) {
             setCityOpen(false);
             setAccountOpen(false);
           }}
-          className="absolute left-1 top-[52px] z-30 max-lg:hidden"
+          className="absolute left-1 top-[52px] z-30 max-h-[min(480px,100dvh-68px)] w-[320px] max-lg:hidden"
         />
       ) : null}
 

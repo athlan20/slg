@@ -4,8 +4,9 @@
 // 英文孪生见 copy-plunder-daily-en.ts。
 
 export const PLUNDER_DAILY_COPY = {
-  /** 出征面板（掠夺页签，野地与 NPC 城都显示）的一行摘要，如「今日掠夺（野地与 NPC 城）1014 次，当前收益 20%」 */
-  row: (count: number, percent: number) => `今日掠夺（野地与 NPC 城）${count} 次，当前收益 ${percent}%`,
+  /** 出征面板（掠夺页签，野地与 NPC 城都显示）的一行摘要，如「今日掠夺（野地与 NPC 城）1014 次，每日倍率 20%」 */
+  expansion: (p = 100) => p < 100 ? ` × 扩张保留 ${p}%` : '',
+  row: (count: number, percent: number) => `今日掠夺（野地与 NPC 城）${count} 次，每日倍率 ${percent}%`,
   /** 未拉到 GET_STATE 前不凭空造数 */
   loading: '——',
   /** 达到 20% 档后的提示 */
@@ -14,11 +15,11 @@ export const PLUNDER_DAILY_COPY = {
   explain: (fullLimit: number) =>
     `同一账号每天第 1~${fullLimit} 次掠夺全额，超过 ${fullLimit} 次（第 ${fullLimit + 1} 次起）只剩两成（野地与 NPC 城合计，打输 / 冷却内不计数）；跨游戏日回到全额`,
   /** 战报头部：本次掠夺的收益倍数（只有野地 / NPC 城掠夺会低于 100） */
-  yieldBadge: (percent: number) => `掠夺收益 ${percent}%`,
+  yieldBadge: (percent: number) => `每日倍率 ${percent}%`,
   /** 战报：因仓库满作废的资源，如「仓库已满，作废 粮 1,200、木 300」 */
   wasted: (amounts: string) => `仓库已满，作废 ${amounts}`,
   /** 事件文本里的同一句（前置逗号，接在掠得资源之后） */
   wastedTail: (amounts: string) => `，仓库已满，作废${amounts}`,
   /** 掠夺收益打折的事件后缀，如「，本次收益 20%」 */
-  percentTail: (percent: number) => `，本次收益 ${percent}%`,
+  percentTail: (percent: number) => `，每日倍率 ${percent}%`,
 };

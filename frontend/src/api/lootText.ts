@@ -31,5 +31,7 @@ export function lootWastedTail(detail: Record<string, unknown>): string {
 /** 掠夺收益打折的后缀（detail.lootPercent < 100 才有，野地与 NPC 城都会出现；其余战斗为 100 / 缺省） */
 export function lootPercentTail(detail: Record<string, unknown>): string {
   const percent = Number(detail.lootPercent ?? 100);
-  return Number.isFinite(percent) && percent < 100 ? getCopy().PLUNDER_DAILY_COPY.percentTail(percent) : '';
+  const copy = getCopy().PLUNDER_DAILY_COPY;
+  const expansion = copy.expansion(Number(detail.expansionPercent ?? 100));
+  return Number.isFinite(percent) && (percent < 100 || expansion) ? copy.percentTail(percent) + expansion : '';
 }

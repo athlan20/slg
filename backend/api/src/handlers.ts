@@ -117,7 +117,7 @@ import { loadItems, loadPaidCounts } from '../../common/src/items-db';
 import { loadIngot } from '../../common/src/ingot-db';
 import { loadPlunderDaily } from '../../common/src/plunder-daily-db';
 import type { PaymentService } from '../../common/src/payments';
-import { handleBuyItem, handleGetItems, agentSlotView } from './handlers-items';
+import { handleBuyItem, handleGetItems, itemEffectsView } from './handlers-items';
 import { handleUseItem } from './handlers-use-item';
 import { handleRedeemCode } from './handlers-redeem';
 import { handleCreateTopup } from './handlers-topup';
@@ -829,7 +829,7 @@ async function handleGetState(
   const paidCounts = await loadPaidCounts(ctx.pool, accountId);
   const ingot = await loadIngot(ctx.pool, accountId);
   // v126（AISLG-291）：幕僚令生效到的时刻（Agent 连接上限 +1；未生效为 null）
-  const agentSlot = await agentSlotView(ctx, accountId);
+  const itemEffects = await itemEffectsView(ctx, accountId);
   // v91（AISLG-220）：逐城迁城不可迁原因、出限截止时刻与两种令的持有数
   const moveCity = await loadMoveCityView(ctx.pool, accountId, items);
   // v118 / v122（AISLG-270 / AISLG-275）：今日掠夺次数（野地与 NPC 城合计）与下一次的收益倍数（超门槛递减）
@@ -848,7 +848,7 @@ async function handleGetState(
     items,
     paidCounts,
     ingot,
-    ...agentSlot,
+    ...itemEffects,
     moveCity,
   });
 }

@@ -21,6 +21,7 @@ export interface ItemDefView {
 
 /** GET_ITEMS（op 148）响应：背包 + 道具目录 + 礼金余额 */
 export interface GetItemsResponseData {
+  governanceUntil: string[];
   /** 每种道具的数量（每种都有键，缺省 0；**总数**，与换季保留数无关） */
   items: Record<ItemId, number>;
   /** 每种道具里有多少张是元宝买的（换季保留这么多；v108，AISLG-251） */
@@ -73,6 +74,7 @@ export interface BuyItemResponseData {
 
 /** PUSH_ACCOUNT_STATE（op 2020）的道具推送载荷（reason = items_changed，发给该账号其他在线连接） */
 export interface ItemsStatePushData {
+  governanceUntil: string[];
   reason: 'items_changed';
   items: Record<ItemId, number>;
   /** 每种道具里元宝买的张数（v108，AISLG-251） */
@@ -90,13 +92,18 @@ export interface ItemsStatePushData {
 
 /** USE_ITEM（op 159，v126 AISLG-291）请求 */
 export interface UseItemRequestData {
-  /** 目前只支持 advisor_order */
+  /** advisor_order 或 governance_order */
   itemId: ItemId;
 }
 
 /** USE_ITEM（op 159）响应 */
-export interface UseItemResponseData {
-  itemId: ItemId;
+export type UseItemResponseData = {
+  itemId: 'governance_order';
+  count: number;
+  paidCount: number;
+  governanceUntil: string[];
+} | {
+  itemId: 'advisor_order';
   /** 使用后该道具的总数量 */
   count: number;
   /** 使用后其中元宝买的张数 */

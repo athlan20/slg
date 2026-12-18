@@ -8,6 +8,7 @@ import { useGame } from '../../state/GameContext';
 import { mineFixedCityCount, isOwnFixedCity } from '../../state/fixedCities';
 import { useMapJump } from '../chat/useMapJump';
 import { FixedCityPanel } from './FixedCityPanel';
+import { FixedCityTierTip } from './FixedCityTierTip';
 import { layoutRealm } from './realmLayout';
 import { RealmTower } from './RealmTower';
 import { useRealmCamera } from './useRealmCamera';
@@ -25,8 +26,9 @@ export function RealmEntry({ cities, accountId }: Props) {
   const count = mineFixedCityCount(cities, accountId);
   return <>
     <button type="button" role="世界地图视图-固定城池开关" className="realm-entry"
+      title={F.realm.title} aria-label={`${F.realm.title} ${count}/${cities.length}`}
       aria-expanded={open} onClick={() => setOpen(true)}>
-      ⚑ {F.realm.title} <b key={[...captures.keys()].join()} className={captures.size ? 'realm-flash' : ''}>{count}/{cities.length}</b>
+      ⚑ <b key={[...captures.keys()].join()} className={captures.size ? 'realm-flash' : ''}>{count}/{cities.length}</b>
     </button>
     {open && createPortal(<RealmDialog cities={cities} accountId={accountId} close={() => setOpen(false)}/>, document.body)}
   </>;
@@ -116,7 +118,15 @@ function RealmDialog({ cities, accountId, close }: Props & { close: () => void }
       <FixedCityPanel cities={cities} accountId={accountId} onPick={close}/>
     </div>}
     {!list && chosen && <aside role="天下大势-城池详情">
-      <strong>{tName(chosen.name)} · {chosen.tier}</strong>
+      <div role="天下大势-城池等级" className="flex flex-none items-center gap-1">
+        <strong>{tName(chosen.name)} · {chosen.tier}</strong>
+        <FixedCityTierTip
+          cityName={tName(chosen.name)}
+          tier={chosen.tier}
+          triggerRole="天下大势-城池等级说明图标"
+          popRole="天下大势-城池等级说明浮窗"
+        />
+      </div>
       <span>{F.ownerRow(owner(chosen))} ({chosen.x},{chosen.y})</span>
       <button onClick={() => { close(); jump(chosen.x,chosen.y); }}>{R.go} ↗</button>
       <button aria-label={R.close} onClick={() => select(undefined)}>×</button>

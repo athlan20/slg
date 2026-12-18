@@ -240,8 +240,8 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     action: '用 GET_STATE 查看 levels.barracks，先升级军营或改征当前等级可用的兵种。',
   },
   ELITE_TROOP_LOCKED: {
-    desc: '专属兵种（v64，AISLG-168：羽林卫、丹阳兵、白毦兵、虎卫军、诸葛连弩兵、先登死士、虎豹骑、西凉铁骑）只能在占领对应名城的那座分城的军营征募；主城、其他分城、以及已失守名城的原主人均返回此码。',
-    action: '先占领对应名城（见 GET_STATE / 名城说明），再到该分城征募；或改征普通兵种。',
+    desc: '专属兵种（v64 AISLG-168；v154 AISLG-337 接到对应固定城：洛阳羽林卫、长安西凉铁骑、建业丹阳兵、襄阳白毦兵、许昌虎卫军、成都诸葛连弩兵、邺城先登死士、官渡虎豹骑）只能在当前持有的对应固定城军营征募（按固定城编号映射，兼容存量旧名城）；主城、其他分城、改名城以及前城主均返回此码。',
+    action: '先占领对应固定城（见 GET_STATE 的 fixedCities[].eliteTroop），再切换到该城（cityId）并确认军营等级达标后征募；或改征普通兵种。',
   },
   INSUFFICIENT_POPULATION: {
     desc: '人口不足以征募该数量（v11：人口在征募发起时立即扣减，民房上限与增长决定可征数量）。',
@@ -968,8 +968,12 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     action: '用 GET_ITEMS 刷新目录，把新单价告诉玩家，让玩家重新确认后带新单价重发；不要自动用新价重试。',
   },
   ITEM_NOT_USABLE: {
-    desc: '（v126，AISLG-291）USE_ITEM 的 itemId 不是可直接使用的道具（目前只支持 advisor_order；迁城令等由各自玩法协议消耗）。不消耗、不改数据。',
-    action: '只对 advisor_order 调用 USE_ITEM；迁城令用 MOVE_CITY。',
+    desc: '（v126，AISLG-291）USE_ITEM 的 itemId 不是可直接使用的道具（支持 governance_order 和 advisor_order；迁城令等由各自玩法协议消耗）。不消耗、不改数据。',
+    action: '只对 governance_order 和 advisor_order 调用 USE_ITEM；迁城令用 MOVE_CITY。',
+  },
+  GOVERNANCE_ORDER_LIMIT: {
+    desc: '已有 3 张执政令生效，本次未消耗。',
+    action: '查看 GET_ITEMS.governanceUntil，等最早一张到期后再使用。',
   },
   ADVISOR_ORDER_MAX_DURATION: {
     desc: '（v126，AISLG-291；v127 改义）幕僚令额外条数已满（10 − 基础上限）且到期时刻已到使用时刻起 28 天的上限，再用一张不会有任何变化，使用被拒；响应附 maxDays（28）、remainSeconds（当前剩余秒数）、agentSlotUntil（当前到期时刻）与 agentSlotCount。不消耗、不改动。',
@@ -1171,7 +1175,7 @@ export const GLOSSARY: Array<{ term: string; desc: string }> = [
   },
   {
     term: '名城（famous city）',
-    desc: '全图 8 座高亮的 NPC 名城（v24，AISLG-56；官渡 / 许昌 / 洛阳 / 长安 / 成都 / 建业 / 襄阳 / 邺城，从 Lv3 NPC 城原地升格，分散在地图各区域；地块 famous 字段标识名称、阶段与独占加成）。分两阶段攻打：先清外围驻军（外围阶段，对其出征打外围），外围清空后进入城守阶段，限时内（famous.recoversAt，约 6 小时 ÷ 时间缩放）出征攻城守——占领后成为分城（名称为名城名）并带独占加成：该城产量 +20%（只对占领者生效，已计入 city.production）；另有一项独有效果（v62，AISLG-166，只对占领者生效，跟着城走）：洛阳守城城墙减伤 +5 个百分点、长安箭塔伤害 +20%、官渡 / 成都 / 建业 / 邺城辖下对应资源的野地产出 +25%、许昌自己城池之间的调兵 / 运输行军速度 +20%、襄阳仓库防掠夺保护额 +50%。超时无人攻下城守则外围恢复满编。守军 = 同等级普通 NPC 城 × 3（外围与城守各一半）。v143（AISLG-316）起名城仍计入当前持有数，但不再受分城数量上限；固定城另按 fixedCities 统计，不占用旧名城名额。',
+    desc: '旧名城体系（v24 AISLG-56；v154 AISLG-338 起逐步退出，特色效果与 25 级主题建筑已迁移至对应固定城：洛阳 / 长安 / 官渡 / 成都 / 建业 / 邺城 / 许昌 / 襄阳）。新世界与换季不再生成旧名城；当季未占领的旧名城不再开放占领，存量旧洛阳保留至任期结束，且与固定城洛阳的联盟 +5% 产量权益不叠加。想获取名城特色与 25 级主题建筑请占领 GET_STATE.fixedCities 中带 famousEffect / themeBuilding 的固定城。',
   },
   {
     term: 'NPC 袭击（npc raid）',

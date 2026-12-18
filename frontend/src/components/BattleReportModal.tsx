@@ -244,8 +244,8 @@ export function BattleReportModal({ report, onClose, onShare, onLocate }: Battle
         ) : null}
         {' · '}{COPY.battleReport.idBadge(report.id)} · {formatReportTime(report.createdAt)} · {COPY.battleReport.roundsMeta(report.rounds)} · {endReasonText(report)}
         {report.wallDefensePercent > 0 ? <span className="text-dim"> · {COPY.battleReport.wallBadge(report.wallDefensePercent)}</span> : null}
-        {lootPercent < 100 ? (
-          <span role="战报弹窗-掠夺收益" className="text-warn"> · {PLUNDER_DAILY_COPY.yieldBadge(lootPercent)}</span>
+        {lootPercent < 100 || (report.expansionPercent ?? 100) < 100 ? (
+          <span role="战报弹窗-掠夺收益" className="text-warn"> · {PLUNDER_DAILY_COPY.yieldBadge(lootPercent)}{PLUNDER_DAILY_COPY.expansion(report.expansionPercent)}</span>
         ) : null}
         {report.wallBreak ? (
           <span role="战报弹窗-冲车破墙" className="text-gold"> · {DEFENSE_COPY.report.wallBreak(report.wallBreak.from, report.wallBreak.to)}</span>

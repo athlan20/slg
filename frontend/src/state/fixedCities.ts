@@ -6,12 +6,97 @@
 //  - ownerHue：城主旗帜色相，按账号 id 稳定散列，同一座城反复易主不改变「谁是什么颜色」。
 // 这里只放纯函数（不依赖 React / DOM），单测见 state/fixedCities.test.mjs。
 
-import type { FixedCityTier, FixedCityView } from '../api/protocol';
+import type { BuildingKind, FamousEffectView, FixedCityTier, FixedCityView, TroopKind } from '../api/protocol';
 
-/** 本季固定城总数（配置表固定 50 座；接口给多少就按多少显示，不拿这个常量裁剪） */
-export const FIXED_CITY_TOTAL = 50;
+type FamousEffectKind = FamousEffectView['kind'];
+type EffectResource = NonNullable<FamousEffectView['resources']>[number];
 
-const TIER_SET: ReadonlySet<string> = new Set<FixedCityTier>(['A', 'S', 'SS', 'SSS']);
+/** 本季固定城总数（配置表固定 51 座，含第 51 座官渡；接口给多少就按多少显示，不拿这个常量裁剪） */
+export const FIXED_CITY_TOTAL = 51;
+
+/** 固定城档位展示顺序（高 → 低） */
+export const FIXED_CITY_TIER_ORDER: readonly FixedCityTier[] = ['SSS', 'SS', 'S', 'A'];
+
+/** 档位的基础非粮 / 人口系数（与 backend/common/src/city-economy.ts 的 FIXED_CITY_TIER_WEIGHT 对齐，由单测钉住） */
+export const FIXED_CITY_TIER_WEIGHT: Readonly<Record<FixedCityTier, number>> = {
+  A: 0.4,
+  S: 0.6,
+  SS: 0.8,
+  SSS: 1,
+};
+
+/** 固定分城扩张折扣起征等效城数（与 backend/common/src/city-economy.ts 的 EXPANSION_FREE_WEIGHT 对齐） */
+export const FIXED_CITY_EXPANSION_FREE_WEIGHT = 3;
+
+/** 档位的基础产能百分比（100 / 80 / 60 / 40） */
+export function fixedCityTierPercent(tier: FixedCityTier): number {
+  return Math.round(FIXED_CITY_TIER_WEIGHT[tier] * 100);
+}
+
+/** 相对 A 级城的基础产能倍数（SSS=2.5 / SS=2 / S=1.5 / A=1） */
+export function fixedCityTierRatioToA(tier: FixedCityTier): number {
+  return Math.round((FIXED_CITY_TIER_WEIGHT[tier] / FIXED_CITY_TIER_WEIGHT.A) * 10) / 10;
+}
+
+const TIER_SET: ReadonlySet<string> = new Set<FixedCityTier>(FIXED_CITY_TIER_ORDER);
+const ELITE_TROOP_SET: ReadonlySet<string> = new Set<TroopKind>([
+  'yulin_guard',
+  'danyang_soldier',
+  'baimao_soldier',
+  'huwei_guard',
+  'zhuge_crossbow',
+  'xiandeng_warrior',
+  'hubao_cavalry',
+  'xiliang_cavalry',
+]);
+const BUILDING_SET: ReadonlySet<string> = new Set<BuildingKind>([
+  'farm',
+  'lumber_mill',
+  'quarry',
+  'iron_mine',
+  'house',
+  'government',
+  'barracks',
+  'warehouse',
+  'wall',
+  'academy',
+  'parade_ground',
+  'beacon',
+  'post_station',
+  'arrow_tower',
+  'tavern',
+]);
+const EFFECT_KIND_SET: ReadonlySet<string> = new Set<FamousEffectKind>(['wall', 'tower', 'territory', 'march', 'warehouse']);
+const RESOURCE_SET: ReadonlySet<string> = new Set<EffectResource>(['gold', 'food', 'wood', 'stone', 'iron']);
+
+function asEliteTroop(value: unknown): TroopKind | null {
+  return typeof value === 'string' && ELITE_TROOP_SET.has(value) ? (value as TroopKind) : null;
+}
+
+function asThemeBuilding(value: unknown): BuildingKind | null {
+  return typeof value === 'string' && BUILDING_SET.has(value) ? (value as BuildingKind) : null;
+}
+
+function asFamousEffect(value: unknown): FamousEffectView | null {
+  if (value === null || typeof value !== 'object') {
+    return null;
+  }
+  const obj = value as Record<string, unknown>;
+  if (typeof obj.kind !== 'string' || !EFFECT_KIND_SET.has(obj.kind)) {
+    return null;
+  }
+  if (typeof obj.percent !== 'number' || !Number.isFinite(obj.percent)) {
+    return null;
+  }
+  const resources = Array.isArray(obj.resources)
+    ? obj.resources.filter((r): r is EffectResource => typeof r === 'string' && RESOURCE_SET.has(r))
+    : null;
+  return {
+    kind: obj.kind as FamousEffectKind,
+    percent: obj.percent,
+    resources: resources && resources.length > 0 ? resources : null,
+  };
+}
 
 /** 非负整数坐标；缺失 / 越界返回 null */
 function asCoord(value: unknown): number | null {
@@ -63,6 +148,9 @@ export function normalizeFixedCities(raw: unknown): FixedCityView[] {
       // 有名字没归属是脏数据：按无主处理，免得详情写成「NPC 驻守」却又显示某人的名字
       ownerName: ownerId === null ? null : asText(row.ownerName),
       mine: row.mine === true,
+      eliteTroop: asEliteTroop(row.eliteTroop),
+      famousEffect: asFamousEffect(row.famousEffect),
+      themeBuilding: asThemeBuilding(row.themeBuilding),
     });
   }
   out.sort((a, b) => a.id - b.id);

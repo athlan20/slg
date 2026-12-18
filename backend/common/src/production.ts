@@ -16,10 +16,11 @@
 import pg from 'pg';
 import { BUILDING_INFO, MAX_BUILDING_LEVEL, effectiveBuildingLevel, populationGrowthPerHour, popCap } from './rules';
 import { FAMOUS_THEME_BUILDING, FAMOUS_THEME_LEVEL_MAX } from './famous-effects';
+import { effectiveFamousEffectName, fixedCityIdOfSpecialtyName } from './fixed-cities';
 import { scaledRate } from './time-scale';
 import { BUILDING_KINDS, type BuildingKind, type Resources, type StorageCaps, type TroopKind } from './protocol';
 import { territoryBonusRates, type TerritoryRow } from './world';
-import { settleTerritoryReserves, type TerritorySettle } from './wilderness-reserve';
+import { applyReserveUpdates, settleTerritoryReserves, type TerritorySettle } from './wilderness-reserve';
 import { emitReserveDepletions, persistTileReserves } from './wilderness-reserve-db';
 import { FAMOUS_PRODUCTION_BONUS_PERCENT } from './famous-city';
 import { farmingPercent, storagePercent, type TechLevels } from './tech';
@@ -328,27 +329,40 @@ export async function loadProductionBonusPercent(q: pg.Pool | pg.PoolClient, cit
  */
 export async function loadBuildingLevels(q: pg.Pool | pg.PoolClient, cityId: string): Promise<BuildingLevels> {
   const res = await q.query(
-    `SELECT cb.kind, cb.level, c.famous_name FROM city_buildings cb JOIN cities c ON c.id = cb.city_id WHERE cb.city_id = $1`,
+    `SELECT cb.kind, cb.level, c.famous_name, f.id AS fixed_id
+     FROM city_buildings cb
+     JOIN cities c ON c.id = cb.city_id
+     LEFT JOIN fixed_cities f ON f.x = c.x AND f.y = c.y
+     WHERE cb.city_id = $1`,
     [cityId],
   );
   const levels = emptyBuildingLevels();
-  for (const row of res.rows as Array<{ kind: BuildingKind; level: number; famous_name: string | null }>) {
+  for (const row of res.rows as Array<{ kind: BuildingKind; level: number; famous_name: string | null; fixed_id: number | null }>) {
     if ((BUILDING_KINDS as readonly string[]).includes(row.kind)) {
-      levels[row.kind] = effectiveBuildingLevel(row.kind, row.level, row.famous_name);
+      const effectName = effectiveFamousEffectName(row.famous_name, row.fixed_id === null ? null : Number(row.fixed_id));
+      levels[row.kind] = effectiveBuildingLevel(row.kind, row.level, effectName);
     }
   }
   return levels;
 }
 
 /**
- * SQL 版的生效等级（与 effectiveBuildingLevel 同口径，AISLG-167）：库存等级按该城当前上限封顶。
- * 直接读 city_buildings 的查询必须经过它，否则名城失守后主题建筑的库存 25 级会被当成 25 级生效。
- * levelExpr / kindExpr / famousExpr 是调用方 SQL 里的列表达式（famousExpr 为城池的 famous_name）；
+ * SQL 版的生效等级（与 effectiveBuildingLevel 同口径，AISLG-167；AISLG-338 扩展至对应固定城）：库存等级按该城当前上限封顶。
+ * 直接读 city_buildings 的查询必须经过它，否则失守后主题建筑的库存 25 级会被当成 25 级生效。
+ * levelExpr / kindExpr / famousExpr 是调用方 SQL 里的列表达式（famousExpr 形如 `<alias>.famous_name` 时同时检查 `<alias>.(x,y)` 是否为对应固定城）；
  * 库存为 NULL（无该建筑行）时结果为 NULL，由调用方 COALESCE。
  */
 export function effectiveLevelSql(levelExpr: string, kindExpr: string, famousExpr: string): string {
+  const aliasMatch = /^([a-zA-Z_][a-zA-Z0-9_]*)\.famous_name$/.exec(famousExpr.trim());
+  const cityAlias = aliasMatch ? aliasMatch[1] : null;
   const themed = Object.entries(FAMOUS_THEME_BUILDING)
-    .map(([name, kind]) => `WHEN ${kindExpr} = '${kind}' AND ${famousExpr} = '${name}' THEN ${FAMOUS_THEME_LEVEL_MAX}`)
+    .map(([name, kind]) => {
+      const fixedId = fixedCityIdOfSpecialtyName(name);
+      const cond = cityAlias && fixedId !== null
+        ? `(${famousExpr} = '${name}' OR EXISTS (SELECT 1 FROM fixed_cities _fc WHERE _fc.x = ${cityAlias}.x AND _fc.y = ${cityAlias}.y AND _fc.id = ${fixedId}))`
+        : `${famousExpr} = '${name}'`;
+      return `WHEN ${kindExpr} = '${kind}' AND ${cond} THEN ${FAMOUS_THEME_LEVEL_MAX}`;
+    })
     .join(' ');
   return `(CASE WHEN ${levelExpr} IS NULL THEN NULL ELSE LEAST(${levelExpr}, CASE ${themed} ELSE ${MAX_BUILDING_LEVEL} END) END)`;
 }
@@ -376,91 +390,107 @@ export async function settleCityProduction(
   const guard = await loadCityGuard(client, city.id);
   const bonusPercent = await loadProductionBonusPercent(client, city.id);
   const guardPercent = guard ? guardProductionPercent(guard.wit) : 0;
-  // AISLG-317：固定分城的非粮 / 人口扩张折扣（主城与存量普通分城的乘数恒为 1）
-  const expansion = await loadCityExpansion(client, city.id);
-  const rates = productionPerHour(
-    levels, territoryBonusRates(territory), bonusPercent, techs, guardPercent, expansion.multiplier,
-  );
-  const caps = storageCaps(levels, techs);
-  // 储量推进与采集产出：推进时采集速率已含时间缩放（wilderness-reserve.ts），这里只叠加百分数加成
-  const reserves = settleTerritoryReserves(territory, city.settled_at, now);
-  await persistTileReserves(client, reserves.updates);
-  await emitReserveDepletions(client, city.id, reserves);
-  const gather: Partial<Record<ProducedResource, number>> = {};
-  for (const key of PRODUCED_KEYS) {
-    const amount = reserves.gather[key] ?? 0;
-    if (amount > 0) {
-      const percent = boostPercentOf(key, bonusPercent, techs, guardPercent);
-      // AISLG-317：野地采集与野地持续产出同规则——非粮打折、粮食保留
-      gather[key] = ((amount * (100 + percent)) / 100) * expansionRateFactor(key, expansion.multiplier);
-    }
+  const expansion = await loadCityExpansion(client, city.id, { from: city.settled_at, to: now });
+  const periods = expansion.periods ?? [{ end: now, multiplier: expansion.multiplier }];
+  if (periods.length > 1) territory = territory.map(t => ({ ...t }));
+  for (const period of periods) {
+    const result = await settlePeriod(period.end, period.multiplier);
+    if (period === periods[periods.length - 1]) return result;
+    applyReserveUpdates(territory, result.reserves);
+    city = {
+      id: city.id, ...result.resources, settled_at: period.end,
+      population: result.population, population_rem: result.populationRem,
+      food_rem: result.rems.food, wood_rem: result.rems.wood, stone_rem: result.rems.stone,
+      iron_rem: result.rems.iron, gold_rem: result.rems.gold,
+    };
   }
-  const rems: ProductionRemainders = {
-    gold: city.gold_rem,
-    food: city.food_rem,
-    wood: city.wood_rem,
-    stone: city.stone_rem,
-    iron: city.iron_rem,
-  };
-  const current: Resources = {
-    gold: city.gold,
-    wood: city.wood,
-    food: city.food,
-    stone: city.stone,
-    iron: city.iron,
-  };
-  const { gains, rems: nextRems } = accrueProduction(
-    rates,
-    rems,
-    now.getTime() - city.settled_at.getTime(),
-    caps,
-    current,
-    foodUsePerHour,
-    gather,
-  );
-  const resources: Resources = {
-    gold: city.gold + gains.gold,
-    wood: city.wood + gains.wood,
-    food: city.food + gains.food,
-    stone: city.stone + gains.stone,
-    iron: city.iron + gains.iron,
-  };
-  // AISLG-317：人口增长与非粮同幅递减（征兵速度 / 人口上限不打折，上限仍由民房等级决定）
-  const population = accruePopulation(
-    city.population,
-    city.population_rem,
-    populationGrowthPerHour(levels.house) * expansion.multiplier,
-    popCap(levels.house),
-    now.getTime() - city.settled_at.getTime(),
-  );
-  await client.query(
-    `UPDATE cities
-     SET gold = $2, wood = $3, food = $4, stone = $5, iron = $6,
-         gold_rem = $7, food_rem = $8, wood_rem = $9, stone_rem = $10, iron_rem = $11,
-         population = $12, population_rem = $13, settled_at = $14
-     WHERE id = $1`,
-    [
-      city.id,
-      resources.gold,
-      resources.wood,
-      resources.food,
-      resources.stone,
-      resources.iron,
-      nextRems.gold,
-      nextRems.food,
-      nextRems.wood,
-      nextRems.stone,
-      nextRems.iron,
-      population.current,
-      population.rem,
-      now,
-    ],
-  );
-  return {
-    resources,
-    rems: nextRems,
-    population: population.current,
-    populationRem: population.rem,
-    reserves: reserves.updates,
-  };
+  throw new Error('Missing production period');
+
+  async function settlePeriod(now: Date, multiplier: number): Promise<SettledCity> {
+    const rates = productionPerHour(
+      levels, territoryBonusRates(territory), bonusPercent, techs, guardPercent, multiplier,
+    );
+    const caps = storageCaps(levels, techs);
+    // 储量推进与采集产出：推进时采集速率已含时间缩放（wilderness-reserve.ts），这里只叠加百分数加成
+    const reserves = settleTerritoryReserves(territory, city.settled_at, now);
+    await persistTileReserves(client, reserves.updates);
+    await emitReserveDepletions(client, city.id, reserves);
+    const gather: Partial<Record<ProducedResource, number>> = {};
+    for (const key of PRODUCED_KEYS) {
+      const amount = reserves.gather[key] ?? 0;
+      if (amount > 0) {
+        const percent = boostPercentOf(key, bonusPercent, techs, guardPercent);
+        // AISLG-317：野地采集与野地持续产出同规则——非粮打折、粮食保留
+        gather[key] = ((amount * (100 + percent)) / 100) * expansionRateFactor(key, multiplier);
+      }
+    }
+    const rems: ProductionRemainders = {
+      gold: city.gold_rem,
+      food: city.food_rem,
+      wood: city.wood_rem,
+      stone: city.stone_rem,
+      iron: city.iron_rem,
+    };
+    const current: Resources = {
+      gold: city.gold,
+      wood: city.wood,
+      food: city.food,
+      stone: city.stone,
+      iron: city.iron,
+    };
+    const { gains, rems: nextRems } = accrueProduction(
+      rates,
+      rems,
+      now.getTime() - city.settled_at.getTime(),
+      caps,
+      current,
+      foodUsePerHour,
+      gather,
+    );
+    const resources: Resources = {
+      gold: city.gold + gains.gold,
+      wood: city.wood + gains.wood,
+      food: city.food + gains.food,
+      stone: city.stone + gains.stone,
+      iron: city.iron + gains.iron,
+    };
+    // AISLG-317：人口增长与非粮同幅递减（征兵速度 / 人口上限不打折，上限仍由民房等级决定）
+    const population = accruePopulation(
+      city.population,
+      city.population_rem,
+      populationGrowthPerHour(levels.house) * multiplier,
+      popCap(levels.house),
+      now.getTime() - city.settled_at.getTime(),
+    );
+    await client.query(
+      `UPDATE cities
+       SET gold = $2, wood = $3, food = $4, stone = $5, iron = $6,
+           gold_rem = $7, food_rem = $8, wood_rem = $9, stone_rem = $10, iron_rem = $11,
+           population = $12, population_rem = $13, settled_at = $14
+       WHERE id = $1`,
+      [
+        city.id,
+        resources.gold,
+        resources.wood,
+        resources.food,
+        resources.stone,
+        resources.iron,
+        nextRems.gold,
+        nextRems.food,
+        nextRems.wood,
+        nextRems.stone,
+        nextRems.iron,
+        population.current,
+        population.rem,
+        now,
+      ],
+    );
+    return {
+      resources,
+      rems: nextRems,
+      population: population.current,
+      populationRem: population.rem,
+      reserves: reserves.updates,
+    };
+  }
 }

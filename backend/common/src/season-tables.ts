@@ -26,6 +26,8 @@ export const KEEP_TABLES: readonly string[] = [
   // 换季只用 UPDATE 把 count 收敛到 paid_count、删掉 count = 0 的行（见 worker/src/season-reset.ts），
   // 不整表清空。礼金买的 / 发放的仍然换季作废（paid_count = 0，换季后收敛成 0 并被删除）。
   'user_items',
+  // 已使用的执政令按真实时间自然到期，换季不续期也不提前失效。
+  'governance_orders',
   // 充值订单与回调去重（v108，AISLG-251）：跨季保留——退款 / 拒付可能在赛季结束之后才到，
   // 收据与去重记录也不能随换季消失（accounts.ingot 更不会被重置）
   'topup_orders',

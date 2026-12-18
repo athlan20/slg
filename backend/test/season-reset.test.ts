@@ -202,8 +202,9 @@ describe('换季重置端到端（需 TEST_DATABASE_URL）', { skip: dbUrl ? fal
     const counts = await resetTableCounts(pool);
     const expected: Record<string, number> = {
       world_tiles: WORLD_SIZE * WORLD_SIZE,
-      famous_cities: FAMOUS_CITY_NAMES.length,
-      // 固定城池（v136，AISLG-316）：换季清空后按静态配置重新登记全部 50 座
+      // AISLG-338 旧名城平滑退出：新赛季彻底停用旧名城生成，归口到固定城体系
+      famous_cities: 0,
+      // 固定城池（v136 AISLG-316；AISLG-337/338 增设第 51 座官渡）：换季清空后按静态配置重新登记全部固定城
       fixed_cities: FIXED_CITY_COUNT,
       arena_entries: ARENA_NPC_COUNT,
       // 遗迹（v93，AISLG-227）：换季事务内按新世界重新生成 200 处

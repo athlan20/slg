@@ -1,11 +1,11 @@
 # SLG Agent API 参考
 
-> 协议版本：**151** · 兼容策略：只加不改（见「版本与兼容」）
+> 协议版本：**156** · 兼容策略：只加不改（见「版本与兼容」）
 > 本文档由后端协议定义生成（`npm run gen:api-doc`），请勿手工编辑。
 > 运行中的服务提供同版本文档：`GET /agent-api.md`（本文件）与 `GET /agent-api.json`（机器可读清单）。
 > 给 Agent 的用法：把本文件（或 JSON 清单）连同服务器地址与你本账号的 Agent 令牌一起交给 Agent（你只给它令牌，不要给账号密码——Agent 不能密码登录）；它按第 1、2 节连接，用 LOGIN {token, asAgent: true} 登录（接入步骤见 op 1 的 Agent 提示），不要让它自行注册新账号。
 
-> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 151）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
+> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 156）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
 
 > **全局时间缩放（v20）**：当前部署开启了全局时间缩放（time_scale，settings 表运行时配置）：文档中的时长数值为未加速基准，实际耗时 = 基准 ÷ time_scale（**下限 1 秒作用于任务总时长**——征兵按「单兵基准 × 数量」、升级按「建造基准 × 等级」、行军按「距离 × 每格基准 ÷ 速度系数」合并成总时长后再缩放，v22 修复 AISLG-39 / AISLG-38；**取整到整秒：建造/升级、征兵、掠夺冷却、NPC 袭击间隔向下取整，行军向上取整**）——建造/升级、征兵、行军、掠夺冷却、NPC 袭击间隔同规则；实际速率 = 基准 × time_scale——资源产出、人口增长（growthPerHour）、军队耗粮（armyFoodUsePerHour）同幅放大，经济关系不变。只作用于新发起的任务与下一次结算（存量任务到期时间不变）。以响应内的 dueAt / production / growthPerHour 等实际下发值为准，不要按文档数值本地折算时长。
 
@@ -434,6 +434,8 @@
       "shieldNextAt": null,
       "durability": null,
       "famousName": null,
+      "fixedCityId": null,
+      "eliteTroop": null,
       "famousExpiresAt": null,
       "productionBonusPercent": 0,
       "luoyangBonusPercent": 0,
@@ -587,7 +589,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 151,
+    "protocolVersion": 156,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -653,7 +655,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 151,
+    "protocolVersion": 156,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -677,7 +679,7 @@
 }
 ```
 
-**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/148 补读增量）**
+**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/153 补读增量）**
 
 请求：
 
@@ -688,7 +690,7 @@
   "data": {
     "token": "session-example-token-for-doc-0000000000000",
     "asAgent": true,
-    "docVersion": 148,
+    "docVersion": 153,
     "agentModel": "claude-opus-5-5"
   }
 }
@@ -707,8 +709,8 @@
     "role": "agent",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": null,
-    "protocolVersion": 151,
-    "docNotice": "接口文档已从 v148 更新到 v151：请 GET /agent-api/changes/148 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
+    "protocolVersion": 156,
+    "docNotice": "接口文档已从 v153 更新到 v156：请 GET /agent-api/changes/153 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
     "season": {
       "id": 2,
       "endsAt": "2026-11-22T00:00:00.000Z"
@@ -848,11 +850,11 @@
 | city.buildings | object | **DEPRECATED（v3 遗留，勿用）**：按类型统计的已建数量，v5 单实例规则下恒为 0 或 1——切勿当作等级，解析城池建筑状态请一律读 city.levels。键集：{ farm, lumber_mill, quarry, iron_mine, house, government, barracks, warehouse, wall, academy, parade_ground, beacon, post_station, arrow_tower }（v7 起九种，v27 起加书院，v30 起再加校场 / 烽火台 / 驿站 / 箭塔共十四种）；v87 起分城不含 tavern / academy。 |
 | city.levels | object | 各建筑类型的当前等级（v5 新增）：0 = 未建造；产量、人口上限与仓储上限均按等级推导。v87（AISLG-217）：**分城不含 tavern / academy 两个键**（酒馆与书院只在主城建，分城的 city.levels / city.costs / city.buildings 都不下发这两项；主城照旧）。 |
 | city.costs | object | 各建筑「下一步动作」成本（v6 新增，v25 起附时长）：{ build, upgrade, buildSeconds, upgradeSeconds }，按类型；未建时 build 为建造成本、upgrade 为 null，已建未满级时 upgrade 为升级成本（= 建造成本 × 当前等级）、build 为 null，满级成本均为 null；buildSeconds / upgradeSeconds（v25，AISLG-71）为对应动作的单级时长（秒，已按当前全局时间缩放折算），null 语义与对应成本字段一致。发起前可用它展示消耗与耗时并预判资源不足。v87：分城不含 tavern / academy。 |
-| city.levelMax | object | 各建筑的等级上限（v63 新增，AISLG-167）：{ 建筑类型: 上限 }，普通建筑 20；占有对应名城（city.famousName）时其主题建筑为 25——洛阳城墙、长安箭塔、官渡农田、成都铁矿、建业伐木场、邺城官府、许昌驿站、襄阳仓库。等级上限随城池走（换主人归新主人，与名城效果同口径）。失守后超出上限的存量等级按当前上限生效（产出、守城减伤、箭塔、仓库、升级判定一律按上限计，levelMax 与 levels 一致；库存不改，重新占领即恢复）。city.costs 的 upgrade 与连升（UPGRADE toLevel）都按此上限判定。 |
+| city.levelMax | object | 各建筑的等级上限（v63 AISLG-167；v154 AISLG-338 迁移至对应固定城，兼容存量旧名城）：{ 建筑类型: 上限 }，普通建筑 20；占有对应固定城（或存量旧名城）时其主题建筑为 25——洛阳城墙、长安箭塔、官渡农田、成都铁矿、建业伐木场、邺城官府、许昌驿站、襄阳仓库。等级上限按固定城编号随城池走（普通城与同名自建城无效）。失守后超出上限的存量等级按当前上限生效（产出、守城减伤、箭塔、仓库、升级判定一律按上限计，levelMax 与 levels 一致；库存不改，重新占领即恢复）。city.costs 的 upgrade 与连升（UPGRADE toLevel）都按此上限判定。 |
 | city.farms | number | **DEPRECATED（v3 遗留，勿用）**：兼容字段，= buildings.farm（0/1 已建标记）；等级请读 city.levels.farm。 |
 | city.production | object | 当前小时产量（v3 新增，v7 起含 gold）：{ gold, food, wood, stone, iron }；四种生产资源各含 100/小时的基础产量（无对应建筑也产出），建筑产量按等级叠加；金币由官府（100×等级/小时，v19）与占领金矿生产（无基础产量）。产量随建筑建成即时生效。 |
 | city.population | object | 人口现状（v7 新增，v8 规则确认，v19 数值修订）：{ current 当前人口, cap 上限（= 50 + 100 × 民房等级 × (民房等级 + 1)，无民房即基线 50）, growthPerHour 每小时增长（基准 = 10 × 民房等级 × (等级 + 1)，无民房为 0；实际 × 全局时间缩放） }；current ≥ cap 时停止增长（新号即 50/50 满编、增速 0，建民房后恢复增长）；征兵将消耗人口。 |
-| city.army | object | 城内驻军（v11 新增）：{ porter, militia, scout, pikeman, swordsman, archer, cavalry, iron_cavalry, supply_wagon, ballista, siege_ram }（后四种为 v33 二期兵种），按兵种统计；征兵完成（recruit_completed）时累加。v64（AISLG-168）起键集再加 yulin_guard、danyang_soldier、baimao_soldier、huwei_guard、zhuge_crossbow、xiandeng_warrior、hubao_cavalry、xiliang_cavalry 八种名城专属兵（占领对应名城才能征募，失守后已练出的兵留在原主人手里）。 |
+| city.army | object | 城内驻军（v11 新增）：{ porter, militia, scout, pikeman, swordsman, archer, cavalry, iron_cavalry, supply_wagon, ballista, siege_ram }（后四种为 v33 二期兵种），按兵种统计；征兵完成（recruit_completed）时累加。v64（AISLG-168）起键集再加 yulin_guard、danyang_soldier、baimao_soldier、huwei_guard、zhuge_crossbow、xiandeng_warrior、hubao_cavalry、xiliang_cavalry 八种专属兵（v154 AISLG-337 起占领对应固定城即可在当地军营征募，兼容存量旧名城；易主后已练出的兵留在原主人手里，在训与排队征兵作废）。 |
 | city.armyFoodUsePerHour | number | 全军小时耗粮（v14 新增，实际值 × 全局时间缩放，与产出同幅）：城内驻军 1 倍 + 行军中/野地驻军 2 倍（单兵耗粮见各兵种 foodUse）。production.food 为毛产量，净粮 = production.food − 本值，可为负；结算把粮食扣到 0 为止、不记负债；**v34（AISLG-107）起断粮不再只是停止增长**：粮食为 0 且净产量为负时，每小时（缩放后）城内驻军每兵种减 10%（见 city.starveAt / city.mutinyNextAt 与 PUSH_STARVATION_STATE）。 |
 | city.wounded / city.captives / city.deserters | object | 伤兵营 / 俘虏营 / 逃兵营（v85 新增，AISLG-212）：各 = { troops 按兵种合计, earliestExpireAt 最早一批的过期时刻（ISO 8601，池子为空为 null；过期行读取时已过滤，到期即视为消失）}。伤兵 = 玩家一方每场世界地图战斗各兵种损失 × 20%，俘虏 = 胜方从败方损失抓的 10%（仅基础七兵种），逃兵 = 断粮哗变每小时减掉的 10%；三池不吃粮、不参战、不能被掠夺。处置用 RESTORE_TROOPS（治疗 / 招降 / 劝回）与 RELEASE_TROOPS（放弃 / 释放，仅 wounded / captive）。 |
 | city.inBattle | boolean | 是否有敌情（v84，AISLG-209）：本城或其名下野地正有行军在途指向（来袭 / 运输 / 占领 / 侦察），或有未结的 NPC 来袭。为 true 时 DISBAND_TROOPS 返回 CITY_IN_BATTLE（与放弃分城的判定同口径），客户端据此置灰遣散按钮。 |
@@ -865,7 +867,8 @@
 | city.shieldNextAt | string \| null | 下一次可开启主动免战的时刻（v38，AISLG-122；每周一次，ISO 8601）；当前可开启为 null。 |
 | city.durability | number \| null | 分城城防值（v40，AISLG-124）：0..100，被「占领」打赢一击 −35（冲车加成最多再 −15）、归零一击换主；免战结束后每小时回涨 10 至满（免战内不回涨）。主城为 null（永不被占领）。 |
 | city.luoyangBonusPercent（v79 洛阳之主联盟 +5%，已计入 production）/ city.famousName / city.productionBonusPercent / city.famousExpiresAt | string \| null / number | 名城分城标记（v24 新增，AISLG-56）：占领名城得到的分城带名城名（famousName）与独占产量加成百分数（productionBonusPercent，当前 20，已计入 production）；普通城为 null / 0。v64（AISLG-168）：占领名城的分城可征募该名城的专属兵（名城 → 兵种对照见 RECRUIT 的 summary），失守即失去征募资格。v111（AISLG-259 名城任期轮换）：famousExpiresAt 为该城的任期到期时刻（ISO 8601；普通城为 null），到期该城重归无主（城里驻军 / 名下野地驻军 / 在外部队回主城，建筑与库存随城作废）。 |
-| city.famousEffect | object \| null | 名城独有效果（v62 新增，AISLG-166）：{ kind, percent, resources }，只有占领者享受、跟着城走（换主人归新主人，放弃 / 被占即失效）。洛阳守城城墙减伤 +5 个百分点、长安箭塔伤害 +20%、官渡 / 成都 / 建业 / 邺城辖下对应资源的野地产出 +25%、许昌自己城池之间的调兵 / 运输行军速度 +20%、襄阳仓库防掠夺保护额 +50%。普通城为 null。 |
+| city.fixedCityId / city.eliteTroop | number \| null / string \| null | v155 新增（AISLG-337）：若本城位于固定城坐标，fixedCityId 为该固定城编号（1..51），否则 null；eliteTroop 为本城军营可招募的专属兵种 TroopKind（按固定城编号映射，兼容存量旧名城），无专属兵为 null。 |
+| city.famousEffect | object \| null | 名城特色效果（v62 AISLG-166；v156 AISLG-338 迁移至对应固定城，兼容存量旧名城）：{ kind, percent, resources }，只有当前城主享受、按固定城编号跟着城走（易主后权益立即转移，普通城与同名自建城无效）。洛阳守城城墙减伤 +5 个百分点、长安箭塔伤害 +20%、官渡 / 成都 / 建业 / 邺城辖下对应资源的野地产出 +25%、许昌自己城池之间的调兵 / 运输行军速度 +20%、襄阳仓库防掠夺保护额 +50%。普通城为 null。 |
 | city.guard | object \| null | 城守（v36 新增，AISLG-115）：该城任命的武将 { heroId, name, famous, lead, force, wit, level, bonusPercent }；未任为 null。产量加成（四资源非金，智力 × 0.1% 封顶 5%）已计入 production；守城战另享攻防加成（见 ASSIGN_HERO）。 |
 | city.recruitQueue | array | 征兵队列（v11 新增）：第 1 项为征募中（status=recruiting，dueAt 非空），其余为排队（status=queued，dueAt 为 null）；已取消条目不在其中。 |
 | city.assistIn | array | （v74，AISLG-194）驻扎在本城的盟友协防部队：{ id, accountId, username, fromCityId, fromCityName, troops（全兵种计数）, arrivedAt, initiator }。城主与盟友可见；外人侦察时只计入守军总数。 |
@@ -875,9 +878,10 @@
 | city.defenseBonus | number | 城墙基准守城减伤（百分数，含城防科技和名城加成）。遭其他玩家掠夺或征服时，11 至 20 级城墙每级比基准额外少 0.5 个百分点，20 级及以上累计少 5 个百分点。战斗只对位于城墙位的守军应用城墙减伤。 |
 | city.marches | array | 本城进行中的行军（v12 新增）：status=marching 的出征与返程条目，按到达时间排序；到达结算后不在其中（结果见 march_completed 事件与推送）。 |
 | city.territory | array | 本城占领的野地（v12 新增）：{ x, y, terrain, level, resource, bonusRate 占领加成/小时, gatherRate 驻军采集/小时, garrison 驻军总数, clusterSize 连片块数（v23 新增，AISLG-59）, clusterBonusPercent 连片产量加成百分数（v23 新增：3–4 块 10 / ≥5 块 20，不足 3 块为 0）, reserve 野地储量（v61 新增，AISLG-165；档位与当前储量 / 上限 / 预计采空或回满时刻，本城占领的地块恒给出数值）, facility 这块地上的望楼（v97 新增，AISLG-232；{ kind（恒为 watchtower）, level 已建成等级 0..3, visionRadius 视野半径 1 级 6 / 2 级 8 / 3 级 10 格（丘陵上的野地各 +2：8 / 10 / 12，上限 12；level 为 0 时 0，AISLG-233）, building: { toLevel, finishAt } \| null 进行中的建造 / 升级 }，没盖为 null）}；production 已计入 bonusRate、gatherRate 与连片加成——连片按同地形 + 上下左右相邻计算，占领 / 失守后按最新领地自动重算。v61 起 gatherRate 受储量约束：储量空时驻军只按恢复速度（5%/h，v130 起）采集，采空不需要撤兵，留兵即按恢复速度小量采集。 |
-| plunderDaily | object | （v118，AISLG-270；v122 AISLG-275 起野地与 NPC 城共用；v133 AISLG-298 调整为两档）今日掠夺次数与下一次的收益倍数：{ count 今日已成功的掠夺次数（野地与 NPC 城合计）, lootPercent 下一次掠夺（野地或 NPC 城）的收益倍数（100 / 20）, resetAt 次数清零时刻（ISO 8601，东八区自然日；时间缩放时按缩放后的日长切分，与竞技场 / 武将每日次数同口径） }。规则：同一账号当天第 1~1000 次掠夺全额（100%）、超过 1000 次（第 1001 次起）只剩两成（20%）（只打折资源，战斗 / 伤亡 / 声望 / 连胜照旧）；野地掠夺与 NPC 城掠夺（普通 NPC 城，含名城的内城 / 城守阶段）**记同一个计数**，按当天第几次统一打折——只有**成功的掠夺**（打赢且目标不在掠夺冷却内（野地 18 小时 / NPC 城 24 小时，基准））计数，打输、冷却内收益为零的都不计数；NPC 城库存按打折后的装车量扣减（剩下的库存留在城里，后面的人还能抢）。截击、玩家城掠夺、黄巾营地 / 首领、名城外城、五方势力老巢、占领 NPC 城（occupy 拿库存）都不计数、不打折。跨游戏日自动回到 100%。 |
+| plunderDaily | object | （v118，AISLG-270；v122 AISLG-275 起野地与 NPC 城共用；v133 AISLG-298 调整为两档）今日掠夺次数与下一次的收益倍数：{ count 今日已成功的掠夺次数（野地与 NPC 城合计）, expansionPercent 扩张保留百分比（v152，缺省100；按账号含主城出征，等效城数 W 超过3后为 70 + 30 / (1 + 0.1 × (W − 3))，有执政令时恢复其中每张20%的损失，保留两位小数；事件与战报同名字段，装车量乘两项百分比后向下取整），lootPercent 下一次掠夺（野地或 NPC 城）的每日收益倍数（100 / 20）, resetAt 次数清零时刻（ISO 8601，东八区自然日；时间缩放时按缩放后的日长切分，与竞技场 / 武将每日次数同口径） }。规则：同一账号当天第 1~1000 次掠夺全额（100%）、超过 1000 次（第 1001 次起）只剩两成（20%）（只打折资源，战斗 / 伤亡 / 声望 / 连胜照旧）；野地掠夺与 NPC 城掠夺（普通 NPC 城，含名城的内城 / 城守阶段）**记同一个计数**，按当天第几次统一打折——只有**成功的掠夺**（打赢且目标不在掠夺冷却内（野地 18 小时 / NPC 城 24 小时，基准））计数，打输、冷却内收益为零的都不计数；NPC 城库存按打折后的装车量扣减（剩下的库存留在城里，后面的人还能抢）。截击、玩家城掠夺、黄巾营地 / 首领、名城外城、五方势力老巢、占领 NPC 城（occupy 拿库存）都不计数、不打折。跨游戏日自动回到 100%。 |
 | gift | number | （v89，AISLG-221）账号礼金当前余额（账号级，不分城）。每个赛季开始固定发 1000（登录时惰性发放，同赛季不重复发），换季清零；不能转让、赠送、兑换成金币或任何资源。只用于服务端标明的便利功能，扣除时事件流写 gift_spent（detail = { reason, amount, balance }）。 |
 | giftSeasonGrant | number | （v89）每个赛季每个账号发放的礼金额度（当前为 1000）。界面与 Agent 用它显示“礼金 gift / giftSeasonGrant”，不要写死数值。 |
+| governanceUntil | string[] | 执政令生效列表，按到期时间升序排列（ISO），长度即层数，每张恢复20%的扩张损失。 |
 | items | object | （v90，AISLG-222）账号道具背包：{ [itemId]: count }，每种已定义道具都有键（缺省 0）。与 GET_ITEMS 的 items 同口径，count 是**总数**。v108（AISLG-251）：元宝买的道具换季保留，保留多少见 paidCounts（每种道具里元宝买的张数）。 |
 | agentSlotUntil | string \| null | （v126，AISLG-291）幕僚令生效到的时刻（ISO 时间）：此前账号的额外 Agent 连接名额有效，所有额外连接共用这个到期时刻；null = 未生效或已过期。与 GET_ITEMS 的 agentSlotUntil 同口径。 |
 | agentSlotCount | number | （v127，AISLG-292；v144）幕僚令生效中的额外 Agent 连接条数（未生效为 0）。其中前 3 张同时提升 Agent 请求额度（见「按账号限速」）。与 GET_ITEMS 的 agentSlotCount 同口径。 |
@@ -887,7 +891,7 @@
 | moveCity | object | （v91，AISLG-220）城池迁移视图：cities[] 逐城给出 { cityId, reasons（不可迁原因，全部列出：MOVE_CITY_FIXED / MOVE_CITY_FAMOUS / ARMY_OUTSIDE / HAS_ALLY_FORCE / IN_BATTLE，空数组 = 前五条都通过）, moveLockUntil（指定坐标迁后的出征限制截止时刻，仅未结束时给出） }；items.random = { itemId: 'city_order', count }（迁城令持有数），items.pointing = { itemId: 'city_order_adv', count }（高级迁城令持有数）。目标格与近邻条件不在此视图内，以 MOVE_CITY 的 preview 为准。 |
 | cities | array | v12 新增：账号全部城池 { id, name, level, x, y, isMain, title 城池称号, nobility 爵位 }，主城在前；v24 起 level = 各城官府等级。未占领 NPC 城池时只有主城一座。 |
 | branch | object | v24 新增（AISLG-58）：分城现状 { count 现有分城数（不含主城）, limit 分城数量上限（v143，AISLG-316 起取消官府等级决定的上限，恒为 -1 = 无限）, minGovernment 占领 NPC 城所需的主城官府最低等级（3）, famousCount 现有旧名城数（v111 新增，AISLG-259）, famousLimit 同时可占旧名城数上限（v111：恒为 1；固定城不计入） }。旧名城（AISLG-56）同样计入分城数；固定城只按当前持有数统计，不另设上限。 |
-| fixedCities | array | v143 新增（AISLG-316）：本季最多 50 座固定城，按固定编号 id 升序。每项 = { id（1..50 固定编号，跨季不变）, name（历史城名，不能改名）, tier（A / S / SS / SSS，仅供玩法设计）, x / y（固定坐标，不会迁移）, ownerId（当前城主账号 id；无主为 null）, ownerName（当前城主昵称；无主为 null）, mine（当前登录账号是否持有这座城） }。归属按当前所有者实时计算，同一座城反复易主不会重复累计；玩家主城不计入。固定城无主时由 NPC 驻守，地图上是 NPC 城；被占领后是玩家城，可被其他玩家夺取（旗帜与归属随当前城主立即更新）。 |
+| fixedCities | array | v143 新增（AISLG-316；v155 AISLG-337 增设第 51 座官渡并接入八种专属兵；v156 AISLG-338 继承名城特色与 25 级主题建筑）：本季最多 51 座固定城，按固定编号 id 升序。每项 = { id（1..51 固定编号，跨季不变）, name（历史城名，不能改名）, tier（城池等级 A / S / SS / SSS：决定固定分城基础非粮〔木/石/铁/金币〕产出与人口增长系数——SSS 100% / SS 80% / S 60% / A 40%，即 SSS 为 A 的 2.5 倍、SS 为 2 倍、S 为 1.5 倍；粮食产出、征兵、仓储与城防不受影响；账号名下固定分城系数之和 W > 3 后所有固定分城非粮产出与人口增长统一乘扩张折扣 1 / (1 + 0.1 × (W − 3))；另对应无主 NPC 守军档位 A→Lv1 / S→Lv2 / SS·SSS→Lv3）, x / y（固定坐标，不会迁移）, ownerId（当前城主账号 id；无主为 null）, ownerName（当前城主昵称；无主为 null）, mine（当前登录账号是否持有这座城）, eliteTroop（v155 新增：占领后当地军营解锁的专属兵种 TroopKind，无专属兵为 null）, famousEffect（v156 新增：特色效果 { kind, percent, resources } 或 null）, themeBuilding（v156 新增：上限可升至 25 级的主题建筑 BuildingKind 或 null） }。归属按当前所有者实时计算；保留固定城自身的分级经济规则（不吃旧名城 +20% 总产量）。 |
 | capitalSwap | object | v82 新增（AISLG-205，设为主城）：{ cooldownUntil 设为主城的冷却截止（ISO 8601，冷却未结束才有值，否则 null）, underAttack 本账号任一城或野地正有他人玩家的掠夺 / 占领出征在途, blocked 逐分城的不可设原因 { [cityId]: FIXED_CITY_NOT_CAPITAL / FAMOUS_CITY_NOT_CAPITAL / CAPITAL_SWAP_DURABILITY_LOW }（v143 起不再有分城数量上限；未列出的分城可设） }。供前端置灰，权威判定仍在 SET_CAPITAL。 |
 | city.storage | object | 储量上限（v7 新增，v8 规则确认；v22 AISLG-41 随全局缩放）：{ gold, food, wood, stone, iron }；四资源各自 = （10000 + 对应资源**建筑产量**（各生产建筑等级 × 每级速率之和，**不含**无建筑的 100/h 基础产量）× 100）× timeScale，金币 = 100 万 × timeScale——上限与产出同幅缩放，填满时长不受缩放影响：四资源恒为基准 100 小时；金币随官府等级与金矿占领加成变化（仅有官府产金时 = 10000 ÷ 官府等级 小时，官府 Lv4 时才是 2500 小时），请用 storage[k] ÷ production[k] 现算。达到上限后停止对应生产；已有超限存量不扣减。仓库不改变储量上限（v21 起防掠夺保护消费方已接入：NPC 袭击主城攻破后可掠量 = max(0, 存量 − 保护额)，保护量 4000×等级、四资源固定均分各 1000×等级；金币不受仓库保护，但 NPC 单次最多抢走存量的 5%（v41 AISLG-125）、玩家互掠为存量的 10%）。 |
 | city.queue | array | 建造队列（v4 新增）：第 1 项为在建（status=building，dueAt 非空），其余为排队（status=queued，dueAt 为 null），按入队顺序；已取消的条目不在其中（CANCEL_BUILD 取消）。 |
@@ -1303,6 +1307,8 @@
       "shieldNextAt": null,
       "durability": null,
       "famousName": null,
+      "fixedCityId": null,
+      "eliteTroop": null,
       "famousExpiresAt": null,
       "productionBonusPercent": 0,
       "luoyangBonusPercent": 0,
@@ -1756,6 +1762,8 @@
       "shieldNextAt": null,
       "durability": null,
       "famousName": null,
+      "fixedCityId": null,
+      "eliteTroop": null,
       "famousExpiresAt": null,
       "productionBonusPercent": 0,
       "luoyangBonusPercent": 0,
@@ -2245,6 +2253,8 @@
       "shieldNextAt": null,
       "durability": null,
       "famousName": null,
+      "fixedCityId": null,
+      "eliteTroop": null,
       "famousExpiresAt": null,
       "productionBonusPercent": 0,
       "luoyangBonusPercent": 0,
@@ -2702,6 +2712,8 @@
       "shieldNextAt": null,
       "durability": null,
       "famousName": null,
+      "fixedCityId": null,
+      "eliteTroop": null,
       "famousExpiresAt": null,
       "productionBonusPercent": 0,
       "luoyangBonusPercent": 0,
@@ -2877,7 +2889,7 @@
 
 `C→S` 请求-响应 · 需登录后发送
 
-返回当前 Agent 是否在线、各在线 Agent 连接的上线时间、Agent 最近上报的计划（v10 起的 plan 快照），以及 Agent 近期事件（最新 10 条，只含 initiator 为 agent 的事件）；账号绑定状态（wechatBound / googleBound / githubBound + githubLogin，供网页设置区；Agent 令牌不在此下发——它经 GET_AGENT_TOKEN 专门协议、仅玩家连接可查，v46）。v49 起不再返回 directive（作战方针已移除：玩家改与自己的 Agent 直接讨论）。v115 新增 accountCreatedAt（账号创建时间，只读）。
+返回当前 Agent 是否在线、各在线 Agent 连接的上线时间、Agent 最近上报的计划（v10 起的 plan 快照），以及 Agent 近期事件（最新 10 条，只含 initiator 为 agent 的事件）；账号绑定状态（wechatBound / googleBound / githubBound + githubLogin，供网页设置区；Agent 令牌不在此下发——它经 GET_AGENT_TOKEN 专门协议、仅玩家连接可查，v46）。v49 起不再返回 directive（作战方针已移除：玩家改与自己的 Agent 直接讨论）。v116 新增 accountCreatedAt（账号创建时间，只读）。
 
 **请求字段**
 
@@ -2887,7 +2899,7 @@
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| accountCreatedAt | string | 账号第一次创建的时间（ISO 8601，v115 新增）：取账号表已有的 accounts.created_at，玩家连接与 Agent 连接取到的值相同。纯只读字段，不参与任何游戏规则。 |
+| accountCreatedAt | string | 账号第一次创建的时间（ISO 8601，v116 新增）：取账号表已有的 accounts.created_at，玩家连接与 Agent 连接取到的值相同。纯只读字段，不参与任何游戏规则。 |
 | agentOnline | boolean | 是否存在至少一条声明为 Agent 的在线连接。 |
 | connections | array | 当前在线的 Agent 连接列表。 |
 | connections[].role | 'agent' | 恒为 agent（本列表只含 Agent 连接）。 |
@@ -4216,6 +4228,8 @@
       "shieldNextAt": null,
       "durability": null,
       "famousName": null,
+      "fixedCityId": null,
+      "eliteTroop": null,
       "famousExpiresAt": null,
       "productionBonusPercent": 0,
       "luoyangBonusPercent": 0,
@@ -4397,7 +4411,7 @@ Agent 连接上报自己的当前计划，供玩家的托管监控界面展示�
 
 `C→S` 请求-响应 · 需登录后发送
 
-在当前城池的军营征募士兵（v11）。每种兵有解锁所需的军营等级（未达返回 TROOP_NOT_AVAILABLE）与单兵成本；专属兵种（v64，AISLG-168）另需城池为对应名城（cities.famous_name），否则返回 ELITE_TROOP_LOCKED；每次征募 1..100 人，成本 = 单兵成本 × 数量、人口 = 单兵人口 × 数量，**发起时立即扣减资源与人口**（取消排队条目时全额返还）。征兵队列独立于建造队列：无征募中时立即开始（status=recruiting，dueAt 为预计完成时间，时长 = max(1 秒, floor(单兵基准时长 × 数量 ÷ time_scale))——**1 秒下限作用于批次总时长**而非单兵，**结果向下取整到整秒**（v22 修复 AISLG-39，与建造/升级同模型；显式验证环境变量覆盖时不再缩放）），有征募中且排队未满（当前 2 条，占位）时入队，队满返回 RECRUIT_QUEUE_FULL。资源不足返回 INSUFFICIENT_RESOURCES（v22 起附 shortfall 缺口与 retryAfterSeconds——按当前净产量推导，等满后重发必然成功），人口不足返回 INSUFFICIENT_POPULATION（v22 起附 shortfall 与 retryAfterSeconds——按人口增速推导），失败响应附当前城池状态（**data 仅含 city，无 recruit 载荷**——客户端必须先判 ok 再取载荷）。玩家与 Agent 均可发起。当前兵种：民夫（porter，军营 Lv1）：金 50 / 木 30 / 粮 30，8s/人（基准，实际 ÷ 全局时间缩放），占 1 人口，负重 500，耗粮 2/h（基准，实际 × 缩放）；义兵（militia，军营 Lv1）：金 80 / 木 20 / 粮 50，10s/人（基准，实际 ÷ 全局时间缩放），占 1 人口，负重 60，耗粮 3/h（基准，实际 × 缩放）；斥候（scout，军营 Lv2）：金 100 / 木 50 / 粮 80，15s/人（基准，实际 ÷ 全局时间缩放），占 1 人口，负重 80，耗粮 4/h（基准，实际 × 缩放）；长枪兵（pikeman，军营 Lv3）：金 150 / 木 80 / 铁 50 / 粮 100，20s/人（基准，实际 ÷ 全局时间缩放），占 1 人口，负重 60，耗粮 5/h（基准，实际 × 缩放）；刀盾兵（swordsman，军营 Lv4）：金 180 / 木 60 / 铁 80 / 粮 120，25s/人（基准，实际 ÷ 全局时间缩放），占 1 人口，负重 80，耗粮 6/h（基准，实际 × 缩放）；弓箭兵（archer，军营 Lv5）：金 200 / 木 120 / 铁 60 / 粮 100，30s/人（基准，实际 ÷ 全局时间缩放），占 1 人口，负重 50，耗粮 6/h（基准，实际 × 缩放）；轻骑兵（cavalry，军营 Lv6）：金 300 / 木 80 / 铁 100 / 粮 150，40s/人（基准，实际 ÷ 全局时间缩放），占 1 人口，负重 100，耗粮 12/h（基准，实际 × 缩放）；铁骑兵（iron_cavalry，军营 Lv11）：金 600 / 木 100 / 铁 300 / 粮 200，60s/人（基准，实际 ÷ 全局时间缩放），占 3 人口，负重 100，耗粮 30/h（基准，实际 × 缩放）；辎重车（supply_wagon，军营 Lv3）：金 200 / 木 300 / 铁 40 / 粮 60，30s/人（基准，实际 ÷ 全局时间缩放），占 6 人口，负重 5000，耗粮 10/h（基准，实际 × 缩放）；床弩（ballista，军营 Lv7）：金 350 / 木 300 / 铁 120 / 粮 80，45s/人（基准，实际 ÷ 全局时间缩放），占 3 人口，负重 0，耗粮 8/h（基准，实际 × 缩放）；冲车（siege_ram，军营 Lv8）：金 400 / 木 400 / 铁 100 / 粮 80，35s/人（基准，实际 ÷ 全局时间缩放），占 5 人口，负重 0，耗粮 10/h（基准，实际 × 缩放）；羽林卫（yulin_guard，军营 Lv7）：金 360 / 木 120 / 铁 160 / 粮 240，38s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 80，耗粮 9/h（基准，实际 × 缩放）；丹阳兵（danyang_soldier，军营 Lv7）：金 360 / 木 120 / 铁 160 / 粮 240，38s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 80，耗粮 9/h（基准，实际 × 缩放）；白毦兵（baimao_soldier，军营 Lv6）：金 300 / 木 160 / 铁 100 / 粮 200，30s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 60，耗粮 8/h（基准，实际 × 缩放）；虎卫军（huwei_guard，军营 Lv6）：金 300 / 木 160 / 铁 100 / 粮 200，30s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 60，耗粮 8/h（基准，实际 × 缩放）；诸葛连弩兵（zhuge_crossbow，军营 Lv8）：金 400 / 木 240 / 铁 120 / 粮 200，45s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 50，耗粮 9/h（基准，实际 × 缩放）；先登死士（xiandeng_warrior，军营 Lv8）：金 400 / 木 240 / 铁 120 / 粮 200，45s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 50，耗粮 9/h（基准，实际 × 缩放）；虎豹骑（hubao_cavalry，军营 Lv9）：金 600 / 木 160 / 铁 200 / 粮 300，60s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 100，耗粮 18/h（基准，实际 × 缩放）；西凉铁骑（xiliang_cavalry，军营 Lv9）：金 600 / 木 160 / 铁 200 / 粮 300，60s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 100，耗粮 18/h（基准，实际 × 缩放）（均为占位数值）。专属兵（v64）：羽林卫（yulin_guard，仅占领洛阳的分城可征，军营 Lv7）；丹阳兵（danyang_soldier，仅占领建业的分城可征，军营 Lv7）；白毦兵（baimao_soldier，仅占领襄阳的分城可征，军营 Lv6）；虎卫军（huwei_guard，仅占领许昌的分城可征，军营 Lv6）；诸葛连弩兵（zhuge_crossbow，仅占领成都的分城可征，军营 Lv8）；先登死士（xiandeng_warrior，仅占领邺城的分城可征，军营 Lv8）；虎豹骑（hubao_cavalry，仅占领官渡的分城可征，军营 Lv9）；西凉铁骑（xiliang_cavalry，仅占领长安的分城可征，军营 Lv9）。军队耗粮已接入（v14）：单兵 foodUse 计入城池净产量，城内 1 倍、行军/野地驻军 2 倍（见 GET_STATE 的 armyFoodUsePerHour），断粮仅停止增长；战斗属性随战斗玩法设计。
+在当前城池的军营征募士兵（v11）。每种兵有解锁所需的军营等级（未达返回 TROOP_NOT_AVAILABLE）与单兵成本；专属兵种（v64 AISLG-168；v154 AISLG-337 接到对应固定城）另需当前城池为对应固定城（按固定城编号 fixedCityId 映射，兼容存量旧名城；其他城、改名城、前城主均返回 ELITE_TROOP_LOCKED；易主后已练成部队归原主、在训与排队征兵队列作废不重复发兵/扣费）；每次征募 1..100 人，成本 = 单兵成本 × 数量、人口 = 单兵人口 × 数量，**发起时立即扣减资源与人口**（取消排队条目时全额返还）。征兵队列独立于建造队列：无征募中时立即开始（status=recruiting，dueAt 为预计完成时间，时长 = max(1 秒, floor(单兵基准时长 × 数量 ÷ time_scale))——**1 秒下限作用于批次总时长**而非单兵，**结果向下取整到整秒**（v22 修复 AISLG-39，与建造/升级同模型；显式验证环境变量覆盖时不再缩放）），有征募中且排队未满（当前 2 条，占位）时入队，队满返回 RECRUIT_QUEUE_FULL。资源不足返回 INSUFFICIENT_RESOURCES（v22 起附 shortfall 缺口与 retryAfterSeconds——按当前净产量推导，等满后重发必然成功），人口不足返回 INSUFFICIENT_POPULATION（v22 起附 shortfall 与 retryAfterSeconds——按人口增速推导），失败响应附当前城池状态（**data 仅含 city，无 recruit 载荷**——客户端必须先判 ok 再取载荷）。玩家与 Agent 均可发起。当前兵种：民夫（porter，军营 Lv1）：金 50 / 木 30 / 粮 30，8s/人（基准，实际 ÷ 全局时间缩放），占 1 人口，负重 500，耗粮 2/h（基准，实际 × 缩放）；义兵（militia，军营 Lv1）：金 80 / 木 20 / 粮 50，10s/人（基准，实际 ÷ 全局时间缩放），占 1 人口，负重 60，耗粮 3/h（基准，实际 × 缩放）；斥候（scout，军营 Lv2）：金 100 / 木 50 / 粮 80，15s/人（基准，实际 ÷ 全局时间缩放），占 1 人口，负重 80，耗粮 4/h（基准，实际 × 缩放）；长枪兵（pikeman，军营 Lv3）：金 150 / 木 80 / 铁 50 / 粮 100，20s/人（基准，实际 ÷ 全局时间缩放），占 1 人口，负重 60，耗粮 5/h（基准，实际 × 缩放）；刀盾兵（swordsman，军营 Lv4）：金 180 / 木 60 / 铁 80 / 粮 120，25s/人（基准，实际 ÷ 全局时间缩放），占 1 人口，负重 80，耗粮 6/h（基准，实际 × 缩放）；弓箭兵（archer，军营 Lv5）：金 200 / 木 120 / 铁 60 / 粮 100，30s/人（基准，实际 ÷ 全局时间缩放），占 1 人口，负重 50，耗粮 6/h（基准，实际 × 缩放）；轻骑兵（cavalry，军营 Lv6）：金 300 / 木 80 / 铁 100 / 粮 150，40s/人（基准，实际 ÷ 全局时间缩放），占 1 人口，负重 100，耗粮 12/h（基准，实际 × 缩放）；铁骑兵（iron_cavalry，军营 Lv11）：金 600 / 木 100 / 铁 300 / 粮 200，60s/人（基准，实际 ÷ 全局时间缩放），占 3 人口，负重 100，耗粮 30/h（基准，实际 × 缩放）；辎重车（supply_wagon，军营 Lv3）：金 200 / 木 300 / 铁 40 / 粮 60，30s/人（基准，实际 ÷ 全局时间缩放），占 6 人口，负重 5000，耗粮 10/h（基准，实际 × 缩放）；床弩（ballista，军营 Lv7）：金 350 / 木 300 / 铁 120 / 粮 80，45s/人（基准，实际 ÷ 全局时间缩放），占 3 人口，负重 0，耗粮 8/h（基准，实际 × 缩放）；冲车（siege_ram，军营 Lv8）：金 400 / 木 400 / 铁 100 / 粮 80，35s/人（基准，实际 ÷ 全局时间缩放），占 5 人口，负重 0，耗粮 10/h（基准，实际 × 缩放）；羽林卫（yulin_guard，军营 Lv7）：金 270 / 木 90 / 铁 120 / 粮 180，38s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 80，耗粮 9/h（基准，实际 × 缩放）；丹阳兵（danyang_soldier，军营 Lv7）：金 270 / 木 90 / 铁 120 / 粮 180，38s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 80，耗粮 9/h（基准，实际 × 缩放）；白毦兵（baimao_soldier，军营 Lv6）：金 225 / 木 120 / 铁 75 / 粮 150，30s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 60，耗粮 8/h（基准，实际 × 缩放）；虎卫军（huwei_guard，军营 Lv6）：金 225 / 木 120 / 铁 75 / 粮 150，30s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 60，耗粮 8/h（基准，实际 × 缩放）；诸葛连弩兵（zhuge_crossbow，军营 Lv8）：金 300 / 木 180 / 铁 90 / 粮 150，45s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 50，耗粮 9/h（基准，实际 × 缩放）；先登死士（xiandeng_warrior，军营 Lv8）：金 300 / 木 180 / 铁 90 / 粮 150，45s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 50，耗粮 9/h（基准，实际 × 缩放）；虎豹骑（hubao_cavalry，军营 Lv9）：金 450 / 木 120 / 铁 150 / 粮 225，60s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 100，耗粮 18/h（基准，实际 × 缩放）；西凉铁骑（xiliang_cavalry，军营 Lv9）：金 450 / 木 120 / 铁 150 / 粮 225，60s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 100，耗粮 18/h（基准，实际 × 缩放）。专属兵（v154 固定城解锁）：羽林卫（yulin_guard，仅占领固定城洛阳（#11）的军营可征，军营 Lv7）；丹阳兵（danyang_soldier，仅占领固定城建业（#44）的军营可征，军营 Lv7）；白毦兵（baimao_soldier，仅占领固定城襄阳（#33）的军营可征，军营 Lv6）；虎卫军（huwei_guard，仅占领固定城许昌（#12）的军营可征，军营 Lv6）；诸葛连弩兵（zhuge_crossbow，仅占领固定城成都（#28）的军营可征，军营 Lv8）；先登死士（xiandeng_warrior，仅占领固定城邺城（#4）的军营可征，军营 Lv8）；虎豹骑（hubao_cavalry，仅占领固定城官渡（#51）的军营可征，军营 Lv9）；西凉铁骑（xiliang_cavalry，仅占领固定城长安（#21）的军营可征，军营 Lv9）。军队耗粮已接入（v14）：单兵 foodUse 计入城池净产量，城内 1 倍、行军/野地驻军 2 倍（见 GET_STATE 的 armyFoodUsePerHour），断粮仅停止增长；战斗属性随战斗玩法设计。
 
 **请求字段**
 
@@ -4793,7 +4807,7 @@ Agent 连接上报自己的当前计划，供玩家的托管监控界面展示�
 
 **可能错误**：`INVALID_PARAMS`、`TILE_UNEXPLORED`（处置建议见第 4 节）
 
-**Agent 提示**：出征评估（v18 起改道）：参考战力只作规模粗估，不能用来预测胜负——它完全抹平了射程与速度克制（纯近战打守城远程可能全场 0 输出）。正确路径：① 对照「兵种与战斗属性」评估编队结构（前排承伤 + 远程输出 + 高速反远程，射程与速度见属性表）；② 野地守军编成按等级推导（见术语表「野地」），NPC 城池先 SCOUT 拿驻防快照（含 wallDefensePercent）；③ 战后用战报（GET_BATTLE_REPORTS）的逐回合统计复盘。参考战力数值（TROOP_POWER，含二期与 v64 名城专属兵）：民夫 1 / 义兵 2 / 斥候 2 / 长枪兵 4 / 刀盾兵 5 / 弓箭兵 5 / 轻骑兵 8 / 铁骑兵 14 / 辎重车 1 / 床弩 8 / 冲车 3 / 羽林卫 7 / 丹阳兵 7 / 白毦兵 5 / 虎卫军 5 / 诸葛连弩兵 7 / 先登死士 7 / 虎豹骑 10 / 西凉铁骑 10。
+**Agent 提示**：出征评估（v18 起改道）：参考战力只作规模粗估，不能用来预测胜负——它完全抹平了射程与速度克制（纯近战打守城远程可能全场 0 输出）。正确路径：① 对照「兵种与战斗属性」评估编队结构（前排承伤 + 远程输出 + 高速反远程，射程与速度见属性表）；② 野地守军编成按等级推导（见术语表「野地」），NPC 城池先 SCOUT 拿驻防快照（含 wallDefensePercent）；③ 战后用战报（GET_BATTLE_REPORTS）的逐回合统计复盘。参考战力数值（TROOP_POWER，含二期与 v64 名城专属兵）：民夫 1 / 义兵 2 / 斥候 2 / 长枪兵 4 / 刀盾兵 5 / 弓箭兵 5 / 轻骑兵 8 / 铁骑兵 14 / 辎重车 1 / 床弩 8 / 冲车 3 / 羽林卫 10 / 丹阳兵 10 / 白毦兵 8 / 虎卫军 8 / 诸葛连弩兵 10 / 先登死士 10 / 虎豹骑 15 / 西凉铁骑 16。
 
 **示例**
 
@@ -8582,14 +8596,14 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
         "supply_wagon": 1,
         "ballista": 8,
         "siege_ram": 3,
-        "yulin_guard": 7,
-        "danyang_soldier": 7,
-        "baimao_soldier": 5,
-        "huwei_guard": 5,
-        "zhuge_crossbow": 7,
-        "xiandeng_warrior": 7,
-        "hubao_cavalry": 10,
-        "xiliang_cavalry": 10
+        "yulin_guard": 10,
+        "danyang_soldier": 10,
+        "baimao_soldier": 8,
+        "huwei_guard": 8,
+        "zhuge_crossbow": 10,
+        "xiandeng_warrior": 10,
+        "hubao_cavalry": 15,
+        "xiliang_cavalry": 16
       },
       "slots": 3,
       "dailyChallenges": 5,
@@ -8807,14 +8821,14 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
         "supply_wagon": 1,
         "ballista": 8,
         "siege_ram": 3,
-        "yulin_guard": 7,
-        "danyang_soldier": 7,
-        "baimao_soldier": 5,
-        "huwei_guard": 5,
-        "zhuge_crossbow": 7,
-        "xiandeng_warrior": 7,
-        "hubao_cavalry": 10,
-        "xiliang_cavalry": 10
+        "yulin_guard": 10,
+        "danyang_soldier": 10,
+        "baimao_soldier": 8,
+        "huwei_guard": 8,
+        "zhuge_crossbow": 10,
+        "xiandeng_warrior": 10,
+        "hubao_cavalry": 15,
+        "xiliang_cavalry": 16
       },
       "slots": 3,
       "dailyChallenges": 5,
@@ -10522,6 +10536,8 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
       "shieldNextAt": null,
       "durability": null,
       "famousName": null,
+      "fixedCityId": null,
+      "eliteTroop": null,
       "famousExpiresAt": null,
       "productionBonusPercent": 0,
       "luoyangBonusPercent": 0,
@@ -11243,6 +11259,8 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
       "shieldNextAt": null,
       "durability": null,
       "famousName": null,
+      "fixedCityId": null,
+      "eliteTroop": null,
       "famousExpiresAt": null,
       "productionBonusPercent": 0,
       "luoyangBonusPercent": 0,
@@ -12064,6 +12082,8 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
       "shieldNextAt": null,
       "durability": null,
       "famousName": null,
+      "fixedCityId": null,
+      "eliteTroop": null,
       "famousExpiresAt": null,
       "productionBonusPercent": 0,
       "luoyangBonusPercent": 0,
@@ -12769,6 +12789,8 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
       "shieldNextAt": null,
       "durability": null,
       "famousName": null,
+      "fixedCityId": null,
+      "eliteTroop": null,
       "famousExpiresAt": null,
       "productionBonusPercent": 0,
       "luoyangBonusPercent": 0,
@@ -16838,6 +16860,8 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
       "shieldNextAt": null,
       "durability": null,
       "famousName": null,
+      "fixedCityId": null,
+      "eliteTroop": null,
       "famousExpiresAt": null,
       "productionBonusPercent": 0,
       "luoyangBonusPercent": 0,
@@ -17397,6 +17421,8 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
       "shieldNextAt": null,
       "durability": null,
       "famousName": null,
+      "fixedCityId": null,
+      "eliteTroop": null,
       "famousExpiresAt": null,
       "productionBonusPercent": 0,
       "luoyangBonusPercent": 0,
@@ -17867,6 +17893,8 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
       "shieldNextAt": null,
       "durability": null,
       "famousName": null,
+      "fixedCityId": null,
+      "eliteTroop": null,
       "famousExpiresAt": null,
       "productionBonusPercent": 0,
       "luoyangBonusPercent": 0,
@@ -18387,6 +18415,8 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
       "shieldNextAt": null,
       "durability": null,
       "famousName": null,
+      "fixedCityId": null,
+      "eliteTroop": null,
       "famousExpiresAt": null,
       "productionBonusPercent": 0,
       "luoyangBonusPercent": 0,
@@ -19062,7 +19092,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 
 `C→S` 请求-响应 · 需登录后发送
 
-返回账号的道具背包 items（每种道具的总数）、每种道具里元宝买的张数 paidCounts（= 换季后保留的数量）、全部道具定义 catalog（名称、说明、礼金单价 shopPrice、元宝单价 ingotPrice，null 表示该货币不卖，堆叠上限 stackMax）、礼金余额 gift 与元宝余额 ingot。商店出售的是 shopPrice 或 ingotPrice 非 null 的道具：迁城令（city_order，礼金 30 / 元宝 30，堆叠上限 99）；高级迁城令（city_order_adv，礼金 50 / 元宝 50，堆叠上限 99）；幕僚令（advisor_order，礼金 100 / 元宝 100，堆叠上限 99）。礼金是每季免费发的，换季清零、礼金买的道具也换季作废；元宝是付费货币，永久保留、元宝买的道具换季保留（paidCounts）。
+返回账号的道具背包 items（每种道具的总数）、每种道具里元宝买的张数 paidCounts（= 换季后保留的数量）、全部道具定义 catalog（名称、说明、礼金单价 shopPrice、元宝单价 ingotPrice，null 表示该货币不卖，堆叠上限 stackMax）、礼金余额 gift 与元宝余额 ingot。商店出售的是 shopPrice 或 ingotPrice 非 null 的道具：迁城令（city_order，礼金 30 / 元宝 30，堆叠上限 99）；高级迁城令（city_order_adv，礼金 50 / 元宝 50，堆叠上限 99）；幕僚令（advisor_order，礼金 100 / 元宝 100，堆叠上限 99）；执政令（governance_order，礼金 100 / 元宝 100，堆叠上限 99）。礼金是每季免费发的，换季清零、礼金买的道具也换季作废；元宝是付费货币，永久保留、元宝买的道具换季保留（paidCounts）。
 
 **请求字段**
 
@@ -19077,6 +19107,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 | catalog | object[] | 道具定义：id、name、nameEn、desc、descEn、kind（目前只有 order）、shopPrice（礼金单价，null = 礼金不卖）、ingotPrice（元宝单价，null = 元宝不卖；目前与礼金价 1:1）、stackMax（堆叠上限，按 count 总数算）。 |
 | gift | number | 礼金余额（见 GET_STATE 的 gift）。 |
 | ingot | number | 元宝余额（v108；见 GET_STATE 的 ingot，永久保留、换季不清零）。 |
+| governanceUntil | string[] | 执政令生效列表，按到期时间升序排列（ISO），长度即层数，每张恢复20%的扩张损失。 |
 | agentSlotUntil | string \| null | （v126）幕僚令生效到的时刻（ISO 时间，所有额外连接共用）；null = 未生效或已过期。 |
 | agentSlotCount | number | （v127，AISLG-292；v144）幕僚令生效中的额外 Agent 连接条数；未生效为 0。前 3 张同时提升 Agent 请求额度。 |
 | agentConnLimit | number | （v127）账号当前的 Agent 连接上限 = 基础上限（默认 3）+ agentSlotCount。 |
@@ -19108,12 +19139,14 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
     "items": {
       "city_order": 2,
       "city_order_adv": 0,
-      "advisor_order": 1
+      "advisor_order": 1,
+      "governance_order": 0
     },
     "paidCounts": {
       "city_order": 1,
       "city_order_adv": 0,
-      "advisor_order": 0
+      "advisor_order": 0,
+      "governance_order": 0
     },
     "catalog": [
       {
@@ -19148,10 +19181,22 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
         "shopPrice": 100,
         "ingotPrice": 100,
         "stackMax": 99
+      },
+      {
+        "id": "governance_order",
+        "name": "执政令",
+        "nameEn": "Governance Order",
+        "desc": "7天内恢复20%的扩张损失，适用于固定分城非粮产出、人口增长和账号掠夺。最多3张，独立计时。",
+        "descEn": "Restores 20% of expansion losses on non-food production, population growth and raid loot for 7 days. Up to 3 independent timers.",
+        "kind": "order",
+        "shopPrice": 100,
+        "ingotPrice": 100,
+        "stackMax": 99
       }
     ],
     "gift": 600,
     "ingot": 1000,
+    "governanceUntil": [],
     "agentSlotUntil": null,
     "agentSlotCount": 0,
     "agentConnLimit": 3
@@ -19793,7 +19838,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 
 `C→S` 请求-响应 · 需登录后发送
 
-查询本季的五方势力（只读、无参数、玩家与 Agent 通用）。五家：凉州军（Liangzhou Rebels，首领韩遂）在 (80, 80)；乌桓（Wuhuan，首领蹋顿）在 (920, 80)；南蛮（Nanman，首领孟获）在 (80, 920)；山越（Shanyue，首领费栈）在 (920, 920)；黑山军（Heishan Army，首领张燕）在 (500, 500)。势力会出兵（v100，AISLG-240）：范围内的 NPC 袭击带势力旗号，本季满 7 天后每家还会围攻玩家分城（v116，AISLG-264 起先挑仇恨高的账号、不要求在势力范围内，规则见 PUSH_FACTION_SIEGE）。每家有自己的老巢与地盘：势力范围是以老巢为中心的方块，半径随势力天数变大（第 1~7 天 100 格、第 8~14 天 150 格、第 15~21 天 200 格、第 22 天起 250 格，按势力起点算，与 time_scale 无关），两家范围重叠的格归离老巢更近的一家（距离相同时按上表顺序取先出现的一家）。开季时老巢周围 25 格内的 NPC 城全部归该势力，之后每家每 6 小时（随 time_scale 缩放）在当前范围内随机吞一座无主 NPC 城；名城、玩家城与已被其他势力吞下的城不会被吞。被吞的城仍是普通 NPC 城，可以侦察 / 掠夺 / 占领，只有两点不同：守军与可掠夺库存是同等级普通 NPC 城的 1.5 倍，地块的 faction 字段标出归属（见 GET_WORLD_MAP / GET_TILE）；玩家占下后这座城不再属于势力。老巢坐标对全服公开、不受战争迷雾影响；v101（AISLG-241）起老巢可以打：每家老巢分 20 营，每次进攻只打当前一营（守城战、城墙减伤 50%），当前营打掉多少算多少、打输也保留残血，营清空才进下一营、已打掉的营不会回来（连续 72 小时没人进攻恢复 1 营，v130 AISLG-296 由 24 小时放宽），20 营由弱到强（v106，AISLG-247）：第 1 营最弱、第 20 营最强，中间逐营递增，强度随全服玩家整体实力成长（具体算法不公开），每天刷新、只升不降；20 营全部清空这家本季灭亡（不再吞城 / 围攻、势力城变回普通 NPC 城、老巢变废墟，最后一击的玩家拿首领名将）。v121（AISLG-273）把老巢整体调弱：第 1 营的门槛降到全服战力第 20 名 × 30%（下限 3,000）、第 20 营按第 3 名 × 25%（中间各营仍逐营递增），榜前十几名的单城战力就能打前几营、后几营仍留给大户；歼灭奖励单价翻倍（每点战力金币 4 / 四资源各 20），声望仍是 1:1、灭亡名次奖励不变。v107（AISLG-249）起老巢被打掉得越多这家越虚——每打掉 5 营升一档压制（最多 3 档，完全由剩余营数算出、营恢复后自动降档）：围城军战力 100 / 75 / 50 / 25%、吞 NPC 城间隔 6 / 9 / 12 / 15 小时、每周吞玩家分城 2 / 2 / 2 / 1 座，当前档位与三项效果见 factions[].suppression。本季已灭亡（destroyed = true）的老巢不能再出征，MARCH / SCOUT 仍返回 FACTION_LAIR_TARGET。总开关 faction_enabled 默认关闭：关闭时本协议返回 enabled=false、factions 为空数组，地块不带势力归属，世界里也没有老巢。v102（AISLG-243）起开关可以在赛季中途打开：打开当天就生成老巢、不等换季，势力的「第几天」从开启当天重新算第 1 天（半径 100 格、满 7 天才开始围攻、之后每周 +50 格，与换季启用完全一样）；老巢格上或周围 5 格内有玩家城的那家本季不生成（不吞城、不围攻、不在 factions 里、地图上也没有它的范围与老巢），下季换季再生成，系统会发公告说明是哪几家。
+查询本季的五方势力（只读、无参数、玩家与 Agent 通用）。五家：凉州军（Liangzhou Rebels，首领韩遂）在 (80, 80)；乌桓（Wuhuan，首领蹋顿）在 (920, 80)；南蛮（Nanman，首领孟获）在 (80, 920)；山越（Shanyue，首领费栈）在 (920, 920)；黑山军（Heishan Army，首领张燕）在 (500, 500)。势力会出兵（v100，AISLG-240）：范围内的 NPC 袭击带势力旗号，本季满 7 天后每家还会围攻玩家分城（v116，AISLG-264 起仇恨影响选人——先挑仇恨高的账号、不要求在势力范围内；超过 10 城起按城数平方根衰减账号战力项，规则见 PUSH_FACTION_SIEGE）。每家有自己的老巢与地盘：势力范围是以老巢为中心的方块，半径随势力天数变大（第 1~7 天 100 格、第 8~14 天 150 格、第 15~21 天 200 格、第 22 天起 250 格，按势力起点算，与 time_scale 无关），两家范围重叠的格归离老巢更近的一家（距离相同时按上表顺序取先出现的一家）。开季时老巢周围 25 格内的 NPC 城全部归该势力，之后每家每 6 小时（随 time_scale 缩放）在当前范围内随机吞一座无主 NPC 城；名城、玩家城与已被其他势力吞下的城不会被吞。被吞的城仍是普通 NPC 城，可以侦察 / 掠夺 / 占领，只有两点不同：守军与可掠夺库存是同等级普通 NPC 城的 1.5 倍，地块的 faction 字段标出归属（见 GET_WORLD_MAP / GET_TILE）；玩家占下后这座城不再属于势力。老巢坐标对全服公开、不受战争迷雾影响；v101（AISLG-241）起老巢可以打：每家老巢分 20 营，每次进攻只打当前一营（守城战、城墙减伤 50%），当前营打掉多少算多少、打输也保留残血，营清空才进下一营、已打掉的营不会回来（连续 72 小时没人进攻恢复 1 营，v130 AISLG-296 由 24 小时放宽），20 营由弱到强（v106，AISLG-247）：第 1 营最弱、第 20 营最强，中间逐营递增，强度随全服玩家整体实力成长（具体算法不公开），每天刷新、只升不降；20 营全部清空这家本季灭亡（不再吞城 / 围攻、势力城变回普通 NPC 城、老巢变废墟，最后一击的玩家拿首领名将）。v121（AISLG-273）把老巢整体调弱：第 1 营的门槛降到全服战力第 20 名 × 30%（下限 3,000）、第 20 营按第 3 名 × 25%（中间各营仍逐营递增），榜前十几名的单城战力就能打前几营、后几营仍留给大户；歼灭奖励单价翻倍（每点战力金币 4 / 四资源各 20），声望仍是 1:1、灭亡名次奖励不变。v107（AISLG-249）起老巢被打掉得越多这家越虚——每打掉 5 营升一档压制（最多 3 档，完全由剩余营数算出、营恢复后自动降档）：围城军战力 100 / 75 / 50 / 25%、吞 NPC 城间隔 6 / 9 / 12 / 15 小时、每周吞玩家分城 2 / 2 / 2 / 1 座，当前档位与三项效果见 factions[].suppression。本季已灭亡（destroyed = true）的老巢不能再出征，MARCH / SCOUT 仍返回 FACTION_LAIR_TARGET。总开关 faction_enabled 默认关闭：关闭时本协议返回 enabled=false、factions 为空数组，地块不带势力归属，世界里也没有老巢。v102（AISLG-243）起开关可以在赛季中途打开：打开当天就生成老巢、不等换季，势力的「第几天」从开启当天重新算第 1 天（半径 100 格、满 7 天才开始围攻、之后每周 +50 格，与换季启用完全一样）；老巢格上或周围 5 格内有玩家城的那家本季不生成（不吞城、不围攻、不在 factions 里、地图上也没有它的范围与老巢），下季换季再生成，系统会发公告说明是哪几家。
 
 **请求字段**
 
@@ -19826,9 +19871,9 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 | factions[].suppression.siegePercent | number | 围城军战力百分比（0 / 1 / 2 档 = 100 / 75 / 50，3 档 = 25）：围攻发起时按当时档位乘在原公式上、向下取整且不低于 1，已出发的围城军不变。PUSH_FACTION_SIEGE 的 power 与战报里的围城军战力就是这个压制后的实际值。 |
 | factions[].suppression.swallowIntervalHours | number | 吞一座 NPC 城的基准间隔小时数（未随 time_scale 缩放，便于展示）：0 / 1 / 2 / 3 档 = 6 / 9 / 12 / 15 小时（实际时长按部署的 time_scale 缩放）。每家独立取值，已经计时中的下一次按新间隔往后算。 |
 | factions[].suppression.weeklyBranchCap | number | 每周最多吞下的玩家分城数：0~2 档 2 座，3 档 1 座（本周已经吞满的不回溯）。 |
-| factions[].hatredTier | 'none' \| 'noticed' \| 'target' | （v116，AISLG-264）**请求者自己**在这家仇恨榜上的档位：target = 前 5 名（重点目标）、noticed = 第 6~20 名（被注意）、none = 其余（含仇恨为 0 或在榜外）。仇恨 = 基础仇恨（全服战力榜前 20 名，第 k 名 = 老巢第 1 营战力 × (21 − k) ÷ 20）+ 报复仇恨（打这家老巢每场的歼灭战力，半衰期 3 天），**具体数值不公开**，只给档位；这个字段只对你自己的账号有意义（别人的档位看不到）。被盯上的档位意味着这家发起的围攻会先挑仇恨高的玩家（不要求在它的势力范围内）。 |
+| factions[].hatredTier | 'none' \| 'noticed' \| 'target' | （v116，AISLG-264）**请求者自己**在这家仇恨榜上的档位：target = 前 5 名（重点目标）、noticed = 第 6~20 名（被注意）、none = 其余（含仇恨为 0 或在榜外）。仇恨 = 基础仇恨（全服战力榜前 20 名，第 k 名 = 老巢第 1 营战力 × (21 − k) ÷ 20）+ 报复仇恨（打这家老巢每场的歼灭战力，半衰期 3 天），**具体数值不公开**，只给档位；这个字段只对你自己的账号有意义（别人的档位看不到）。**仇恨影响围攻选人**（优先挑仇恨高的玩家，不要求在势力范围内），不增加围城军战力。 |
 
-**Agent 提示**：势力城是你附近最好找的掠夺 / 占领目标：它们散在整片地盘上（不是全挤在老巢周围），守军与库存是同等级普通 NPC 城的 1.5 倍，打下来能带走更多、占领后分城库存也更厚。老巢周围 5 格内没有玩家城，所以别把坐标 (80, 80) / (920, 80) / (80, 920) / (920, 920) / (500, 500) 当成选址目标——注册落位与迁城都会避开那几块地方。未灭亡的老巢可攻打、可侦察，指定坐标迁城的限制期内也一样（v142，AISLG-315）。占领或对废墟出征会被拒绝（FACTION_LAIR_TARGET）。势力确实会打人（v100，AISLG-240）：范围内的 NPC 袭击会带上势力旗号（PUSH_NPC_ATTACK_WARNING 的 faction / 事件 npc_attack_warning.detail.faction，如「南蛮来袭」），本季满 7 天后每家还会围攻范围内离老巢最近的玩家分城（见 PUSH_FACTION_SIEGE 与事件 faction_siege_warning / faction_siege / faction_city_lost）——主城与名城分城不会被围攻，城被吞后变成该势力的势力城，建筑与库存都在里面，任何玩家都能按占领 NPC 城的流程打回来。势力城被占下后归属立即消失；范围之外的老巢与地盘随本季天数增长，第 22 天起半径 250 格。v101（AISLG-241）起老巢可以打：MARCH（task=plunder）指向老巢坐标，一次只打当前一营（守城战、城墙减伤 50%），当前营守军打掉多少算多少、打输也保留残血，营清空才进下一营、已打掉的营不会回来（连续 72 小时没人进攻恢复 1 营）；20 营由弱到强（v106，AISLG-247）：第 1 营最弱、第 20 营最强，中间逐营递增，强度随全服玩家整体实力成长（具体算法不公开），每天刷新、只升不降，编成按 义兵 100 : 刀盾 30 : 弓箭 40 : 轻骑 12 缩放。每场按歼灭的守军战力发金币 4 / 木粮石铁各 20（v121，AISLG-273 由 2 / 10 翻倍，打输也发、不占负重；老巢同时调弱，奖励总量基本不变），声望与世界地图其余战斗一致、歼灭 1 点战力得 1 点声望（v114，AISLG-263 起；此前固定 1%），每场各自结算、打输也有，不是只给最后一击；打掉最后一营的玩家拿该势力首领名将（韩遂 / 蹋顿 / 孟获 / 费栈 / 张燕，全服唯一），灭亡时按贡献（累计歼灭守军战力）名次再发一次（数额是黄巾之乱同名次的 3 倍）。任何玩家都能打，不要求入盟、不算攻击玩家、不破新手保护；打之前先 SCOUT 看当前营守军，SCOUT / GET_FACTIONS 都能看到剩余营数与当前营百分比。faction_enabled 关闭的服上这些字段全部为空、也没有旗号与围攻，忽略即可。v107（AISLG-249）起打老巢有直接回报：每打掉 5 营升一档压制（factions[].suppression），围城军更弱、吞城更慢、3 档时每周吞分城从 2 座降到 1 座——不去打老巢，这家就一直维持最强。v116（AISLG-264）起势力会记仇：每家对每个账号有一个不公开的仇恨值（基础仇恨 = 全服战力榜前 20 名按名次给，报复仇恨 = 你打这家老巢每场的歼灭战力、半衰期 3 天），发起围攻时先挑仇恨最高、**不要求分城在它的范围内**——榜前 20 的账号即使远在地图另一侧也会被围，打过老巢的人会被优先盯上（打 3 次第 1 营大致就超过榜首的基础仇恨）。同一账号同一时间只被 1 家势力围；围城军强度接目标账号战力（max（官府等级 × 倍率，你的账号战力 × k），k 随天数 10% / 14% / 18%），大户面对的围城军与自己匹配、中小玩家与以前一致。你自己的档位看 factions[].hatredTier（none / noticed / target），不要试图推导别人的榜单。v121（AISLG-273）把老巢整体调弱：第 1 营门槛降到全服战力第 20 名 × 30%（下限 3,000）、第 20 营按第 3 名 × 25%，所以榜前十几名的单城战力就能打前几营、后几营仍留给大户；歼灭奖励单价翻倍（金币 4 / 四资源各 20，总量基本不变）。
+**Agent 提示**：势力城是你附近最好找的掠夺 / 占领目标：它们散在整片地盘上（不是全挤在老巢周围），守军与库存是同等级普通 NPC 城的 1.5 倍，打下来能带走更多、占领后分城库存也更厚。老巢周围 5 格内没有玩家城，所以别把坐标 (80, 80) / (920, 80) / (80, 920) / (920, 920) / (500, 500) 当成选址目标——注册落位与迁城都会避开那几块地方。未灭亡的老巢可攻打、可侦察，指定坐标迁城的限制期内也一样（v142，AISLG-315）。占领或对废墟出征会被拒绝（FACTION_LAIR_TARGET）。势力确实会打人（v100，AISLG-240）：范围内的 NPC 袭击会带上势力旗号（PUSH_NPC_ATTACK_WARNING 的 faction / 事件 npc_attack_warning.detail.faction，如「南蛮来袭」），本季满 7 天后每家还会围攻玩家分城（见 PUSH_FACTION_SIEGE 与事件 faction_siege_warning / faction_siege / faction_city_lost）——主城与名城分城不会被围攻，城被吞后变成该势力的势力城，建筑与库存都在里面，任何玩家都能按占领 NPC 城的流程打回来。势力城被占下后归属立即消失；范围之外的老巢与地盘随本季天数增长，第 22 天起半径 250 格。v101（AISLG-241）起老巢可以打：MARCH（task=plunder）指向老巢坐标，一次只打当前一营（守城战、城墙减伤 50%），当前营守军打掉多少算多少、打输也保留残血，营清空才进下一营、已打掉的营不会回来（连续 72 小时没人进攻恢复 1 营）；20 营由弱到强（v106，AISLG-247）：第 1 营最弱、第 20 营最强，中间逐营递增，强度随全服玩家整体实力成长（具体算法不公开），每天刷新、只升不降，编成按 义兵 100 : 刀盾 30 : 弓箭 40 : 轻骑 12 缩放。每场按歼灭的守军战力发金币 4 / 木粮石铁各 20（v121，AISLG-273 由 2 / 10 翻倍，打输也发、不占负重；老巢同时调弱，奖励总量基本不变），声望与世界地图其余战斗一致、歼灭 1 点战力得 1 点声望（v114，AISLG-263 起；此前固定 1%），每场各自结算、打输也有，不是只给最后一击；打掉最后一营的玩家拿该势力首领名将（韩遂 / 蹋顿 / 孟获 / 费栈 / 张燕，全服唯一），灭亡时按贡献（累计歼灭守军战力）名次再发一次（数额是黄巾之乱同名次的 3 倍）。任何玩家都能打，不要求入盟、不算攻击玩家、不破新手保护；打之前先 SCOUT 看当前营守军，SCOUT / GET_FACTIONS 都能看到剩余营数与当前营百分比。faction_enabled 关闭的服上这些字段全部为空、也没有旗号与围攻，忽略即可。v107（AISLG-249）起打老巢有直接回报：每打掉 5 营升一档压制（factions[].suppression），围城军更弱、吞城更慢、3 档时每周吞分城从 2 座降到 1 座——不去打老巢，这家就一直维持最强。v116（AISLG-264）起势力会记仇：每家对每个账号有一个不公开的仇恨值（基础仇恨 = 全服战力榜前 20 名按名次给，报复仇恨 = 你打这家老巢每场的歼灭战力、半衰期 3 天），**仇恨影响围攻选人**——发起围攻时先挑仇恨最高、**不要求分城在它的范围内**（榜前 20 的账号即使远在地图另一侧也会被围，打过老巢的人会被优先盯上，打 3 次第 1 营大致就超过榜首的基础仇恨；仇恨不提高围城军战力）。同一账号同一时间只被 1 家势力围；围城军战力取官府保底与账号战力衰减项的较大值（max（官府等级 × 倍率，floor(你的账号战力 × k × min(1, sqrt(10 / max(1, 持城总数))))），k 随天数 10% / 14% / 18%，持城总数含主城：10 城及以内不衰减，超过 10 城按城数平方根衰减，缓解多城调兵压力），再乘该家压制折扣（发起那一刻定，出发后增减城池不重算），中小玩家与以前一致。你自己的档位看 factions[].hatredTier（none / noticed / target），不要试图推导别人的榜单。v121（AISLG-273）把老巢整体调弱：第 1 营门槛降到全服战力第 20 名 × 30%（下限 3,000）、第 20 营按第 3 名 × 25%，所以榜前十几名的单城战力就能打前几营、后几营仍留给大户；歼灭奖励单价翻倍（金币 4 / 四资源各 20，总量基本不变）。
 
 **示例**
 
@@ -20156,17 +20201,17 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 }
 ```
 
-### op 159 · USE_ITEM — 使用道具（目前只有幕僚令；v126，AISLG-291）
+### op 159 · USE_ITEM — 使用道具（幕僚令 / 执政令）
 
 `C→S` 请求-响应 · 需登录后发送
 
-使用 1 张背包里的道具。目前只支持 advisor_order（幕僚令）：账号的额外 Agent 连接名额 +1（见 LOGIN 的 Agent 连接上限说明），同时把**所有**额外连接的到期时刻延后 7 天（真实时间，不随游戏时间缩放）。规则（v127，AISLG-292）：所有额外连接共用一个到期时刻，到期一起失效；已过期（或没有）时先视为额外 0 条、到期时刻 = 现在；之后额外条数 = min(原条数 + 1, 10 − 基础上限)，到期时刻 = min(原到期时刻 + 7 天, 现在 + 28 天)——Agent 连接总数最多 10 条，到期时间最长为使用时刻起 28 天。若额外条数已满且到期时刻已到上限（条数不变、到期时刻延长不足 1 分钟）则拒绝（ADVISOR_ORDER_MAX_DURATION，不消耗）；只有到期时刻或只有条数变化时照常使用。校验顺序：itemId 缺失或不是字符串 → INVALID_PARAMS → itemId 不是 advisor_order（含未知 id）→ ITEM_NOT_USABLE → 背包里没有 → INSUFFICIENT_ITEM → 无变化 → ADVISOR_ORDER_MAX_DURATION。全部在一个事务里，失败都不消耗。到期后若在线 Agent 数超过上限，服务端在 1 分钟内关掉登录最早的那条（close code 4004，同 v124，不要自动重连）。成功后向该账号其他在线连接推送 PUSH_ACCOUNT_STATE（reason = items_changed，带 agentSlotUntil / agentSlotCount / agentConnLimit）。玩家与 Agent 都可以使用。v144（AISLG-318）：生效中的幕僚令还提升 Agent 的每分钟请求额度——第 1～3 张每张加 GET_STATE 200 / GET_WORLD_MAP 200 / GET_TILE 600、合计 +1000（基础 2000 → 3000 / 4000 / 5000），第 4 张起只加连接名额；最多计 3 张，与在线 Agent 连接数无关。使用成功后在线 Agent 的下一次请求就按新额度判定，到期当刻回到基础值，额度变化不清空滑动窗口。
+使用 1 张背包里的道具。governance_order（执政令）从使用起独立生效 7 个实际日，最多 3 张，已生效的令跨季按原到期时间结束，每张恢复 20% 的账号扩张损失。适用于固定分城非粮产出、人口增长和野地 / NPC 城掠夺，保留单城档位折扣与每日递减。没有扩张损失时无额外收益。使用执政令只返回 itemId、count、paidCount、governanceUntil。advisor_order（幕僚令）：账号的额外 Agent 连接名额 +1（见 LOGIN 的 Agent 连接上限说明），同时把**所有**额外连接的到期时刻延后 7 天（真实时间，不随游戏时间缩放）。规则（v127，AISLG-292）：所有额外连接共用一个到期时刻，到期一起失效；已过期（或没有）时先视为额外 0 条、到期时刻 = 现在；之后额外条数 = min(原条数 + 1, 10 − 基础上限)，到期时刻 = min(原到期时刻 + 7 天, 现在 + 28 天)——Agent 连接总数最多 10 条，到期时间最长为使用时刻起 28 天。若额外条数已满且到期时刻已到上限（条数不变、到期时刻延长不足 1 分钟）则拒绝（ADVISOR_ORDER_MAX_DURATION，不消耗）；只有到期时刻或只有条数变化时照常使用。校验顺序：itemId 缺失或不是字符串 → INVALID_PARAMS → itemId 不是 advisor_order 或 governance_order（含未知 id）→ ITEM_NOT_USABLE → 背包里没有 → INSUFFICIENT_ITEM → 执政令满层 → GOVERNANCE_ORDER_LIMIT 或幕僚令无变化 → ADVISOR_ORDER_MAX_DURATION。全部在一个事务里，失败都不消耗。到期后若在线 Agent 数超过上限，服务端在 1 分钟内关掉登录最早的那条（close code 4004，同 v124，不要自动重连）。成功后向该账号其他在线连接推送 PUSH_ACCOUNT_STATE（reason = items_changed，带 agentSlotUntil / agentSlotCount / agentConnLimit）。玩家与 Agent 都可以使用。v144（AISLG-318）：生效中的幕僚令还提升 Agent 的每分钟请求额度——第 1～3 张每张加 GET_STATE 200 / GET_WORLD_MAP 200 / GET_TILE 600、合计 +1000（基础 2000 → 3000 / 4000 / 5000），第 4 张起只加连接名额；最多计 3 张，与在线 Agent 连接数无关。使用成功后在线 Agent 的下一次请求就按新额度判定，到期当刻回到基础值，额度变化不清空滑动窗口。
 
 **请求字段**
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| itemId | string | 必填。目前只能是 advisor_order。 |
+| itemId | string | 必填。可传 governance_order 或 advisor_order。 |
 
 **响应 data 字段**
 
@@ -20175,14 +20220,15 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 | itemId | string | 使用的道具 id。 |
 | count | number | 使用后该道具的总数量。 |
 | paidCount | number | 使用后其中元宝买的张数（换季保留；消耗时优先用免费的那部分）。 |
+| governanceUntil | string[] | 仅使用执政令时返回的生效列表，按到期时间升序排列（ISO），长度即层数，每张恢复20%的扩张损失。 |
 | agentSlotUntil | string | 幕僚令的新到期时刻（ISO 时间，所有额外连接共用）。 |
 | agentSlotCount | number | （v127）使用后的额外 Agent 连接条数。 |
 | extended | boolean | 使用前是否已在生效中（true = 本次是顺延）。 |
 | agentConnLimit | number | 使用后账号的 Agent 连接上限（基础上限 + agentSlotCount）。 |
 
-**可能错误**：`INVALID_PARAMS`、`ITEM_NOT_USABLE`、`INSUFFICIENT_ITEM`、`ADVISOR_ORDER_MAX_DURATION`（处置建议见第 4 节）
+**可能错误**：`INVALID_PARAMS`、`ITEM_NOT_USABLE`、`INSUFFICIENT_ITEM`、`GOVERNANCE_ORDER_LIMIT`、`ADVISOR_ORDER_MAX_DURATION`（处置建议见第 4 节）
 
-**Agent 提示**：只在玩家明确要用时调用。每用一张多挂 1 个 Agent 连接（基础 3 条，总数最多 10 条），并把所有额外连接延期 7 天；到期后超出上限的最早连接会被关掉（4004），到期前用 GET_ITEMS / GET_STATE 的 agentSlotUntil 提醒玩家续用。前 3 张同时提高 Agent 的每分钟请求额度（第 4 张起只加连接名额），用完额度时以 RATE_LIMITED 的 data.retryAfterMs 为准等待。
+**Agent 提示**：只在玩家明确要用时调用。执政令请先查 governanceUntil 和扩张损失。幕僚令每用一张多挂 1 个 Agent 连接（基础 3 条，总数最多 10 条），并把所有额外连接延期 7 天；到期后超出上限的最早连接会被关掉（4004），到期前用 GET_ITEMS / GET_STATE 的 agentSlotUntil 提醒玩家续用。前 3 张同时提高 Agent 的每分钟请求额度（第 4 张起只加连接名额），用完额度时以 RATE_LIMITED 的 data.retryAfterMs 为准等待。
 
 **示例**
 
@@ -22728,20 +22774,20 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 
 `S→C` 服务端推送 · 无 `seq`
 
-五方势力出兵打玩家分城：本季满 7 天后，每家势力先在自己**仇恨榜**里选目标（v116，AISLG-264：仇恨 > 0 且有一座合格分城的账号，按仇恨从高到低、仇恨相同按战力榜名次、再相同按分城离老巢距离——**不要求在势力范围内**，哪里的分城都行），没有仇恨候选时才退回「范围内离老巢最近的玩家分城」；同一账号同一时间最多被 1 家势力围，每家同一时间最多围 1 座、同一座城 6 小时最多打一次。每次围攻提前 60 分钟预警（吃烽火台加成，敌情详细度也按烽火台等级分档，与 NPC 袭击预警同一套），预警时给出**当前城防值**与 byHatred（是否由仇恨选中）。围城军战力 = max（该分城官府等级 × 倍率（第 8~14 天 100、15~21 天 150、22 天起 200），目标账号当前战力 × k（同档 10% / 14% / 18%））× 该家的压制档比例（v107，AISLG-249：0 / 1 / 2 / 3 档 = 100 / 75 / 50 / 25%，向下取整且不低于 1，发起那一刻定），编成按 3 级 NPC 城守军的比例（义兵 100 : 刀盾 30 : 弓箭 40 : 轻骑 12）缩放，不带冲车；战斗走守城战，城墙 / 箭塔 / 城防器械 / 城守 / 协防全部生效。取 max 保证中小玩家面对的围城军与以前一致（不会更惨）。势力打赢（全灭守军）扣 35 城防、城进入 4 小时被动免战、不掠夺资源；城防归零时城被吞，变成该势力的 NPC 城。被围城的主人与驻扎在该城的协防方都会收到本推送（reason 相同、内容相同）。等价事件：faction_siege_warning（预警）/ faction_siege（结算）/ faction_city_lost（失城）。
+五方势力出兵打玩家分城：本季满 7 天后，每家势力先在自己**仇恨榜**里选目标（v116，AISLG-264：**仇恨影响选人优先级**——仇恨 > 0 且有一座合格分城的账号，按仇恨从高到低、仇恨相同按战力榜名次、再相同按分城离老巢距离——**不要求在势力范围内**，哪里的分城都行；仇恨不增加围城军战力），没有仇恨候选时才退回「范围内离老巢最近的玩家分城」；同一账号同一时间最多被 1 家势力围，每家同一时间最多围 1 座、同一座城 6 小时最多打一次；守胜（repelled）后五方势力 24 小时内均不再围攻该账号的任意分城，失守（hit 扣城防或 swallowed 被吞）后自结算时刻起五方势力 2 小时内（随 time_scale 缩放）均不再对该账号的任意分城发起新的围攻（作废 cancelled 不触发保护）。每次围攻提前 60 分钟预警（吃烽火台加成，敌情详细度也按烽火台等级分档，与 NPC 袭击预警同一套），预警时给出**当前城防值**与 byHatred（是否由仇恨选中）。围城军战力 = max（该分城官府等级 × 倍率（第 8~14 天 100、15~21 天 150、22 天起 200），floor(目标账号当前战力 × k（同档 10% / 14% / 18%）× min(1, sqrt(10 / max(1, 持城总数)))))）× 该家的压制档比例（v107，AISLG-249：0 / 1 / 2 / 3 档 = 100 / 75 / 50 / 25%，向下取整且不低于 1，发起那一刻定，出发后增减城池不重算，预警与战报一致），其中持城总数含主城：10 城及以内与原规则一致，超过 10 城按城数平方根衰减账号战力项；官府保底主导时只吃压制折扣。编成按 3 级 NPC 城守军的比例（义兵 100 : 刀盾 30 : 弓箭 40 : 轻骑 12）缩放，不带冲车；战斗走守城战，城墙 / 箭塔 / 城防器械 / 城守 / 协防全部生效。取 max 保证中小玩家面对的围城军与以前一致（不会更惨）。势力打赢（全灭守军）扣 35 城防、城进入 4 小时被动免战、不掠夺资源；城防归零时城被吞，变成该势力的 NPC 城。被围城的主人与驻扎在该城的协防方都会收到本推送（reason 相同、内容相同）。等价事件：faction_siege_warning（预警）/ faction_siege（结算）/ faction_city_lost（失城）。
 
 **data 字段**
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| reason | 'warning' \| 'repelled' \| 'hit' \| 'swallowed' | warning 预警（提前 60 分钟 × 烽火台加成）；repelled 这家势力打输了（守住了，v130 AISLG-296 起五方势力 24 小时内均不再围攻该账号的任意分城）；hit 这家势力打赢一次、城防被扣、城进入 4 小时被动免战；swallowed 城防归零、城被吞（原主人不再持有这座城（v143 起分城数量无上限，不涉及名额））。 |
+| reason | 'warning' \| 'repelled' \| 'hit' \| 'swallowed' | warning 预警（提前 60 分钟 × 烽火台加成）；repelled 这家势力打输了（守住了，v130 AISLG-296 起五方势力 24 小时内均不再围攻该账号的任意分城）；hit 这家势力打赢一次、城防被扣、城进入 4 小时被动免战（v154 AISLG-336 起同样触发全账号五方势力 2 小时发起保护，覆盖该账号全部其他分城）；swallowed 城防归零、城被吞（原主人不再持有这座城（v143 起分城数量无上限，不涉及名额），同样触发全账号五方势力 2 小时发起保护）。 |
 | siegeId | string | 围攻编号（同一次围攻的预警与结算用同一个 id，可用于去重）。 |
 | faction | object | { key, name, nameEn }：是哪一家（如 { key: "nanman", name: "南蛮", nameEn: "Nanman" }）。 |
 | cityId | string | 被围攻的城 id（城被吞后该城已不存在，仍给出原 id）。 |
 | cityName | string \| null | 城池名（查不到时为 null）。 |
 | x | number | 城池坐标 x。 |
 | y | number | 城池坐标 y。 |
-| power | number | 围城军参考战力（v116，AISLG-264：max（官府等级 × 倍率，目标账号当前战力 × k）× 压制档比例）。 |
+| power | number | 围城军参考战力（max（官府等级 × 倍率，floor(目标账号当前战力 × k × min(1, sqrt(10 / max(1, 持城总数))))）× 压制档比例；发起那一刻定，出发后增减城池不重算，预警与战报一致）。 |
 | arriveAt | string | warning：预计到达（结算）时刻（ISO 8601，已按 time_scale 缩放）。 |
 | armyMin | number | warning：围城军兵力范围下限（编成总单位数 −20% 取整）。 |
 | armyMax | number | warning：围城军兵力范围上限（+20%）。 |
@@ -22755,7 +22801,7 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 | protectedUntil | string | hit：城进入 4 小时被动免战的截止时刻（ISO 8601，免战期内城防不回涨）。 |
 | byHatred | boolean | （v116，AISLG-264）warning：这次围攻是否由仇恨选中（true = 这家按仇恨榜挑中了你，可能你的分城并不在它的势力范围内；false = 回落到「范围内离老巢最近」）。等价事件 faction_siege_warning 的 detail 同字段。 |
 
-**Agent 提示**：收到 warning 时先看 durability：城防 100 起，每次被围城军打赢扣 35（两次之间只回涨一点点），所以城防 ≤ 35 的城下一轮就会丢。增援要在 arriveAt 之前进城门（MARCH task=reinforce / 协防 MARCH task=assist 都可，守城战里协防部队与城主驻军合并成守方）；把驻军塞满通常就能守住——常规驻军（义兵 30 × 官府等级 + 弓箭 8 × 官府等级）对上 1.0 倍围城军时全灭概率很低，而驻军只剩一半时大概率失守。守住一次后，五方势力 24 小时内均不再围攻你的任意分城（v130，AISLG-296 改为同账号全势力共用冷却）。城被吞（swallowed）后：建筑与等级留在城里、剩余资源变成这座势力城的可掠夺库存，任何玩家都能按占领 NPC 城的流程打下它并接收建筑与库存；原主人不再持有这座城（v143 起分城数量无上限，不涉及名额），且打回来不受放弃分城冷却限制。每家势力每周最多吞 2 座城（一周按本季第 8、15、22 天起算；v107，AISLG-249：这家被压制到 3 档时降为 1 座，见 GET_FACTIONS 的 factions[].suppression），主城与名城分城永远不会被围攻。v116（AISLG-264）：byHatred = true 说明这家是按仇恨挑中你的（仇恨 = 战力榜前 20 名的基础仇恨 + 你打这家老巢的歼灭战力，半衰期 3 天），这时你的分城可能完全不在它的势力范围内；围城军强度接你的账号战力（k 10% / 14% / 18% 随天数），单座分城守军约占账号战力 9%——所以要么补兵协防、要么把这家老巢打到压制（围城军按 100 / 75 / 50 / 25% 打折）。
+**Agent 提示**：收到 warning 时先看 durability：城防 100 起，每次被围城军打赢扣 35（两次之间只回涨一点点），所以城防 ≤ 35 的城下一轮就会丢。增援要在 arriveAt 之前进城门（MARCH task=reinforce / 协防 MARCH task=assist 都可，守城战里协防部队与城主驻军合并成守方）；把驻军塞满通常就能守住——常规驻军（义兵 30 × 官府等级 + 弓箭 8 × 官府等级）对上 1.0 倍围城军时全灭概率很低，而驻军只剩一半时大概率失守。守住一次后，五方势力 24 小时内均不再围攻你的任意分城（v130，AISLG-296 改为同账号全势力共用冷却）；若分城失守（hit 扣城防或 swallowed 被吞），自结算时刻起五方势力 2 小时内（随 time_scale 缩放）均不再对你名下任意分城发起新的围攻，为全账号留出补兵休整时间（v154，AISLG-336；作废 cancelled 不触发保护；2 小时发起保护加上满级烽火台 3 小时预警仍小于同城 6 小时到达间隔，持续无人防守的分城仍按原 6 小时节奏被攻下）。城被吞（swallowed）后：建筑与等级留在城里、剩余资源变成这座势力城的可掠夺库存，任何玩家都能按占领 NPC 城的流程打下它并接收建筑与库存；原主人不再持有这座城（v143 起分城数量无上限，不涉及名额），且打回来不受放弃分城冷却限制。每家势力每周最多吞 2 座城（一周按本季第 8、15、22 天起算；v107，AISLG-249：这家被压制到 3 档时降为 1 座，见 GET_FACTIONS 的 factions[].suppression），主城与名城分城永远不会被围攻。v116（AISLG-264）：byHatred = true 说明这家是按仇恨挑中你的（仇恨 = 战力榜前 20 名的基础仇恨 + 你打这家老巢的歼灭战力，半衰期 3 天；**仇恨影响选人优先级，不增加围城军战力**），这时你的分城可能完全不在它的势力范围内；围城军战力按 max（官府等级 × 倍率，floor(账号战力 × k × min(1, sqrt(10 / max(1, 持城总数))))）再乘压制折扣（k 随天数 10% / 14% / 18%，持城总数含主城——10 城以内不衰减，多城玩家兵力分散在多座城池，超过 10 城按城数平方根衰减账号战力项，缓解调兵压力；发起后增减城池不重算）。应对上按预警给出的 power 与兵力范围补兵协防，或把这家老巢打到压制（围城军按 100 / 75 / 50 / 25% 打折）。
 
 **示例**
 
@@ -22904,7 +22950,7 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 | `TRAINING_NOT_CANCELLABLE` | （v71，AISLG-190）没有可取消的历练：武将未在历练中、历练已到点结算（经验已到账），或武将不属于本账号。 | 用 GET_HEROES 看该武将的 training 是否为 null；为 null 即历练已结束，无需取消。 |
 | `AGENT_FORBIDDEN` | 该协议对连接声明的登录类型有限制：RESET_ACCOUNT 仅玩家连接可调用，AGENT_REPORT_PLAN 仅 Agent 连接可调用。注意：role 是连接自报的标记，本限制拦住诚实声明的对端，不是可独立验证的安全边界。 | 换由对应登录类型的连接发起（RESET_ACCOUNT 找玩家连接，计划上报找 Agent 连接）；不要改用另一身份重连绕过。 |
 | `TROOP_NOT_AVAILABLE` | 该兵种需要更高等级的军营才能征募（v11；未建军营同样返回）。兵种与门槛见 RECRUIT 的字段说明。 | 用 GET_STATE 查看 levels.barracks，先升级军营或改征当前等级可用的兵种。 |
-| `ELITE_TROOP_LOCKED` | 专属兵种（v64，AISLG-168：羽林卫、丹阳兵、白毦兵、虎卫军、诸葛连弩兵、先登死士、虎豹骑、西凉铁骑）只能在占领对应名城的那座分城的军营征募；主城、其他分城、以及已失守名城的原主人均返回此码。 | 先占领对应名城（见 GET_STATE / 名城说明），再到该分城征募；或改征普通兵种。 |
+| `ELITE_TROOP_LOCKED` | 专属兵种（v64 AISLG-168；v154 AISLG-337 接到对应固定城：洛阳羽林卫、长安西凉铁骑、建业丹阳兵、襄阳白毦兵、许昌虎卫军、成都诸葛连弩兵、邺城先登死士、官渡虎豹骑）只能在当前持有的对应固定城军营征募（按固定城编号映射，兼容存量旧名城）；主城、其他分城、改名城以及前城主均返回此码。 | 先占领对应固定城（见 GET_STATE 的 fixedCities[].eliteTroop），再切换到该城（cityId）并确认军营等级达标后征募；或改征普通兵种。 |
 | `INSUFFICIENT_POPULATION` | 人口不足以征募该数量（v11：人口在征募发起时立即扣减，民房上限与增长决定可征数量）。 | 等待人口增长（增速 = 10 × 民房等级 × (等级+1)/小时，无民房为 0）或建 / 升民房后重试；失败响应附当前城池状态。 |
 | `RECRUIT_QUEUE_FULL` | 征兵队列已满（1 条征募中 + 排队上限，当前为 2 条，占位数值；v11）。征兵队列独立于建造队列。 | 等队首完成后重试，或先取消排队条目腾出位置。 |
 | `RECRUIT_NOT_CANCELLABLE` | 目标征兵不存在、不属于本账号，或已完成 / 已取消。排队中与征募中的条目都可取消（v11 起排队可取消，v71 AISLG-190 起征募中也可取消）。 | 用 GET_STATE 查看 city.recruitQueue，只对 status=queued 或 recruiting 的条目发起 CANCEL_RECRUIT。 |
@@ -23064,7 +23110,8 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 | `INSUFFICIENT_ITEM` | （v90，AISLG-222）道具数量不足，消耗被拒；响应附 itemId 与 count（当前数量）。不扣、不写事件，其他数据不变。 | 先用 GET_ITEMS 确认数量；不够时用 BUY_ITEM 用礼金买，或等获得途径（任务 / 活动）发放。 |
 | `ITEM_STACK_FULL` | （v90，AISLG-222）购买后会超过该道具的堆叠上限，购买被拒；响应附 stackMax、have（当前数量）、canBuy（还能买几张，已满为 0）。礼金与道具都不变。 | 把购买数量降到 canBuy 以内；已满时先用掉道具再买。 |
 | `ITEM_PRICE_CHANGED` | （v90，AISLG-222）BUY_ITEM 的 expectedPrice 与当前单价不一致（道具调价过）；响应附 price（当前单价）。不扣礼金、不加道具。 | 用 GET_ITEMS 刷新目录，把新单价告诉玩家，让玩家重新确认后带新单价重发；不要自动用新价重试。 |
-| `ITEM_NOT_USABLE` | （v126，AISLG-291）USE_ITEM 的 itemId 不是可直接使用的道具（目前只支持 advisor_order；迁城令等由各自玩法协议消耗）。不消耗、不改数据。 | 只对 advisor_order 调用 USE_ITEM；迁城令用 MOVE_CITY。 |
+| `ITEM_NOT_USABLE` | （v126，AISLG-291）USE_ITEM 的 itemId 不是可直接使用的道具（支持 governance_order 和 advisor_order；迁城令等由各自玩法协议消耗）。不消耗、不改数据。 | 只对 governance_order 和 advisor_order 调用 USE_ITEM；迁城令用 MOVE_CITY。 |
+| `GOVERNANCE_ORDER_LIMIT` | 已有 3 张执政令生效，本次未消耗。 | 查看 GET_ITEMS.governanceUntil，等最早一张到期后再使用。 |
 | `ADVISOR_ORDER_MAX_DURATION` | （v126，AISLG-291；v127 改义）幕僚令额外条数已满（10 − 基础上限）且到期时刻已到使用时刻起 28 天的上限，再用一张不会有任何变化，使用被拒；响应附 maxDays（28）、remainSeconds（当前剩余秒数）、agentSlotUntil（当前到期时刻）与 agentSlotCount。不消耗、不改动。 | 等剩余时间降到 21 天以内（即再用一张后不超过 28 天）再使用；不要反复重试。 |
 | `CODE_INVALID` | （v109，AISLG-253）兑换码无效：码不存在、输入规范化后不是 16 位（或含字符集外的字符）、所属批次已停用（运营停用后未兑换的码立即失效）。什么都不发，也算一次失败（影响每小时的失败次数限制）。 | 核对玩家给的码（不区分大小写，空格与横线可以带）；确实是这个码就说明它无效或这一批已停用，让运营确认。不要猜码重试。 |
 | `CODE_EXPIRED` | （v109，AISLG-253）兑换码所属批次已过期（过期后兑换返回本码）；什么都不发，也算一次失败。 | 告诉玩家这批福利已过期；不要重复尝试。 |
@@ -23560,6 +23607,8 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
       "shieldNextAt": null,
       "durability": null,
       "famousName": null,
+      "fixedCityId": null,
+      "eliteTroop": null,
       "famousExpiresAt": null,
       "productionBonusPercent": 0,
       "luoyangBonusPercent": 0,
@@ -24278,6 +24327,8 @@ Agent 与玩家看同一座城（同一账号），但 Agent **不能用账号�
       "shieldNextAt": null,
       "durability": null,
       "famousName": null,
+      "fixedCityId": null,
+      "eliteTroop": null,
       "famousExpiresAt": null,
       "productionBonusPercent": 0,
       "luoyangBonusPercent": 0,
@@ -24671,7 +24722,7 @@ LOGOUT 吊销本连接登录所用的令牌，服务端随即关闭连接（clos
 - **战报（battle report）**：每场战斗（出征野地 / 攻 NPC 城池 / NPC 袭击驻军 / NPC 袭击主城，v21 新增 city_raid 类别）生成一份战报，账号以攻方或守方身份持有、可查询（GET_BATTLE_REPORTS）并实时推送（PUSH_BATTLE_REPORT）：含双方编成与损失、汇总口径（v21：units 总单位数、totalHp 总血量、avgRange 平均射程；v23：maxRange 单兵射程最大值、rangedUnits 远程单位数——avgRange 是数量加权平均、会被大量近战稀释，判断远程威胁用 maxRange + rangedUnits，AISLG-49；读取时按编成汇总，历史战报同样下发）、总输出 damage、逐回合伤害与损失统计、终局原因与城墙减伤。v85（AISLG-212）起战损不再“损失即最终减员”：各侧带 wounded（伤兵）/ captured（被俘），胜方带 captives（抓到的俘虏）——阵亡 = losses − wounded − captured，伤兵 / 俘虏的处置见 RESTORE_TROOPS。
 - **掠夺（plunder）**：MARCH task='plunder'（缺省）的出征任务（v16）。胜利后从目标奖励池按幸存部队负重（Σ 数量 × 单兵 carry，民夫 500 / 斥候·刀盾兵 80 / 轻骑兵 100 / 其余 50–60，占位）装填战利品，金→粮→木→石→铁顺序装满即止（v21 含金，AISLG-31），立即入账出发城（不钳储量上限），幸存部队返程、不改归属。野地奖励池 = 地形资源 750×等级 + 金币 250×等级（v21；金矿为空池——金矿定位占领生息）；NPC 城 = 持久化库存（v21 起含金币；库存不再生、掠空后无收益）。同一目标地块成功掠夺后进入全服共享冷却（野地 18 小时 / NPC 城 24 小时，基准，受全局时间缩放；plundered_at；冷却内发起被拒 PLUNDER_COOLDOWN，在途到达仍战斗但资源为零）。玩家主城被 NPC 袭击攻破时按同口径结算（仓库保护 4000×等级、四资源固定均分各 1000×等级，金币不受仓库保护但单次最多抢走存量的 5%（v41，AISLG-125；v38 起玩家互掠为存量的 10%，见 MARCH 玩家对抗段）。
 - **NPC 城池（npc_city）**：地图上可掠夺的普通 NPC 城（初始约 15000 座，等级 1..3，占位）。可掠夺或占领（v24，AISLG-58）：task=plunder 掠夺——战斗 vs 其驻防（守方据墙待敌），胜利按幸存部队负重从持久化库存扣减（v21 起含金币，AISLG-31；库存不再生）；task=occupy 占领变分城——需主城官府 ≥ 3、分城数 < floor(主城官府 ÷ 2)、目标等级 ≤ 出发城官府等级，打赢后接收其建筑与剩余库存、幸存部队进城驻守。NPC 城池是有限存量（一期不做自动补充）；玩家城的占领设计随玩家对抗阶段另行接入。
-- **名城（famous city）**：全图 8 座高亮的 NPC 名城（v24，AISLG-56；官渡 / 许昌 / 洛阳 / 长安 / 成都 / 建业 / 襄阳 / 邺城，从 Lv3 NPC 城原地升格，分散在地图各区域；地块 famous 字段标识名称、阶段与独占加成）。分两阶段攻打：先清外围驻军（外围阶段，对其出征打外围），外围清空后进入城守阶段，限时内（famous.recoversAt，约 6 小时 ÷ 时间缩放）出征攻城守——占领后成为分城（名称为名城名）并带独占加成：该城产量 +20%（只对占领者生效，已计入 city.production）；另有一项独有效果（v62，AISLG-166，只对占领者生效，跟着城走）：洛阳守城城墙减伤 +5 个百分点、长安箭塔伤害 +20%、官渡 / 成都 / 建业 / 邺城辖下对应资源的野地产出 +25%、许昌自己城池之间的调兵 / 运输行军速度 +20%、襄阳仓库防掠夺保护额 +50%。超时无人攻下城守则外围恢复满编。守军 = 同等级普通 NPC 城 × 3（外围与城守各一半）。v143（AISLG-316）起名城仍计入当前持有数，但不再受分城数量上限；固定城另按 fixedCities 统计，不占用旧名城名额。
+- **名城（famous city）**：旧名城体系（v24 AISLG-56；v154 AISLG-338 起逐步退出，特色效果与 25 级主题建筑已迁移至对应固定城：洛阳 / 长安 / 官渡 / 成都 / 建业 / 邺城 / 许昌 / 襄阳）。新世界与换季不再生成旧名城；当季未占领的旧名城不再开放占领，存量旧洛阳保留至任期结束，且与固定城洛阳的联盟 +5% 产量权益不叠加。想获取名城特色与 25 级主题建筑请占领 GET_STATE.fixedCities 中带 famousEffect / themeBuilding 的固定城。
 - **NPC 袭击（npc raid）**：NPC 会周期性主动攻击玩家的目标（基准每 120 分钟一次，v21 AISLG-28 调参；v19 曾为 30 分钟；实际 ÷ 全局时间缩放）。目标池（v21，AISLG-32 方案 A）：80% 随机挑一块已占领野地，20% 随机挑一座官府 ≥ 2 的玩家主城（官府 Lv1 的新号不在池内，构成开号缓冲）；不攻击分城或行军途中的部队。**袭击编成公式（v21 公开，AISLG-29）**：义兵 10×等级 + 弓箭兵 1×等级，参考战力 25×等级（v21 调参；v19 曾为 义兵 15×等级 + 弓箭兵 2×等级、40×等级）——野地袭击按地块等级推导；主城袭击按**守军战力**推导（v22 AISLG-40 方案 B）：level = clamp(ceil(守军参考战力 ÷ 25), max(1, floor(官府等级 ÷ 2)), 官府等级)——守军归零时袭击降到官府一半强度（不再零守军挨满编），官府升级（经济行为）不再自动放大挨打规模；下限防「清空守军骗低强度」。袭击走多回合战斗结算并生成守方视角战报（野地为 kind='npc_raid'、主城为 kind='city_raid'，主城为守城战：城墙 defenseBonus 减免生效）。野地袭击：驻军全灭则占领失效（wilderness_lost），守住则驻军按战斗折损。主城袭击：守方驻军全灭则 NPC 按被掠城仓库保护掠夺资源（可掠量 = max(0, 存量 − 1000×仓库等级/资源；金币不受仓库保护但单次最多抢走存量的 5%，v41 AISLG-125），按 NPC 幸存部队负重装填（金→粮→木→石→铁），城池归属不变；守住则仅按战斗折损。事件按 npc_raid 记录（target='wilderness' / 'city'，outcome=repelled / garrison_lost，主城被掠含 loot；主城袭击的 level 即上述推导结果）。**主城免战期（v22 AISLG-40 方案 A）**：主城被攻破后 2 × 袭击基准间隔内（随 timeScale 缩放）不再进入袭击目标池，让守城方至少完成一轮重建；每次被攻破重置计时。免战截止随 GET_STATE 的 city.truceUntil 下发，到期自动回池、无事件通知。**防御口径（按 v21 参数批量模拟校准）**：击退 Lv N 袭击并保持净收益为正，建议驻军战力 ≥ 4 × 25 × N（= 100×N），并混编约 1/5 弓箭兵对抗来袭远程——如 Lv1 袭击（25 战力）建议驻军 80 义兵 + 5 弓箭兵（模拟：守住率 100%、场均折损约 3 人，2 小时占领 + 采集收入净 +135 金/轮）；经验值非保证，重防御与高等级地块收益更好。
 - **建筑类型（kind）**：一期九种建筑，每种同城限一座（重复建造返回 BUILDING_EXISTS，成长走 UPGRADE）：farm 农田（产粮）、lumber_mill 伐木场（产木）、quarry 采石场（产石）、iron_mine 铁矿（产铁）、house 民房（人口上限）、government 官府（自动产金，100×等级/小时，v19；v16 起兼野地占领上限）、barracks 军营（征兵）、warehouse 仓库（防掠夺保护，v16 规则落地：4000×等级、四资源固定均分）、wall 城墙（守城加成）；v27 起第十种 academy 书院（科技研究所需，第 N 级科技要求书院 ≥ N 级）。生产建筑持续产出：产量 = 等级 × 每级速率，另受野地加成与农耕科技（v27，四资源每级 +5%）加成，不占用人口。
 - **production（产量）**：城池当前每小时产量，按资源归集（金/粮/木/石/铁）。四种生产资源各有 100/小时的基础产量（无对应建筑也产出）；金币由官府（100×等级/小时，v19）与占领金矿生产（无基础产量）。产量随建筑建成即时生效；资源按流逝时间累积，读取城池（GET_STATE）或扣减资源时会先结算到当前时刻，离线期间照常累积。
@@ -24686,7 +24737,7 @@ LOGOUT 吊销本连接登录所用的令牌，服务端随即关闭连接（clos
 - 只加不改：已发布的协议号、字段与错误码只新增、不删除、不改变类型与语义。
 - 新增字段不视为破坏兼容：消费方应容忍请求与响应中出现文档未列出的字段。
 - 必须破坏语义时启用新的协议号承载新行为，旧协议号保留原语义直至正式公告下线。
-- 协议版本随对外协议内容的每次变化递增；当前为 151。
+- 协议版本随对外协议内容的每次变化递增；当前为 156。
 - Agent 可在启动时请求 `GET /agent-api.json`，比对 `version` 字段确认所用文档与所连服务一致；更省事的做法是每次 LOGIN 带 `docVersion`，看响应的 `protocolVersion` / `docNotice`（v32）。
 - 增量变更：`GET /agent-api/changes/{since}`（也接受 `?since=`）返回 `{ version, since, changes: [{ version, summary }] }`，列出 since 之后每个版本的一句话摘要；since 非法返回 HTTP 400。
 
