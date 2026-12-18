@@ -51,6 +51,8 @@ export interface PlunderDailyView {
   count: number;
   /** 下一次掠夺（野地或 NPC 城）的收益倍数：100 / 20 */
   lootPercent: number;
+  /** 扩张后保留的百分比，缺省 100，与每日倍数相乘。 */
+  expansionPercent?: number;
   /** 次数清零时刻（ISO 8601） */
   resetAt: string;
 }

@@ -1264,4 +1264,5 @@
  * v151（AISLG-332）：野地全服共享掠夺冷却由 24 小时缩短为 18 小时，NPC 城仍为 24 小时；
  *   原有掠夺时间按新时长计算，储量恢复与每日收益递减不变。MARCH 冷却重试秒数按实际时间倍率返回。
  */
-export const PROTOCOL_VERSION = 151;
+// v152 AISLG-333 野地和 NPC 城掠夺按账号扩张规模递减。GET_STATE.plunderDaily、成功事件和战报新增 expansionPercent（扩张后保留百分比，缺省 100），与每日 lootPercent 相乘。
+export const PROTOCOL_VERSION = 152;
