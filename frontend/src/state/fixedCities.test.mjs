@@ -24,7 +24,7 @@ function row(patch = {}) {
 test('normalizeFixedCities：字段缺省按 NPC 处理，城名缺失用编号兜底，等级缺失按 A', () => {
   const list = normalizeFixedCities([{ id: 7, x: 10, y: 20, ownerId: null, ownerName: null }]);
   assert.equal(list.length, 1);
-  assert.deepEqual(list[0], { id: 7, name: '#7', tier: 'A', x: 10, y: 20, ownerId: null, ownerName: null, mine: false });
+  assert.deepEqual(list[0], { id: 7, name: '#7', tier: 'A', x: 10, y: 20, ownerId: null, ownerName: null, mine: false, eliteTroop: null });
 });
 
 test('normalizeFixedCities：mine 缺省按 false，ownerId 缺失时丢弃 ownerName（脏数据不谎报城主）', () => {
@@ -75,7 +75,7 @@ test('isOwnFixedCity / mineFixedCityCount：mine 优先，缺省时按 ownerId �
   assert.equal(isOwnFixedCity(list[2], 'acc-1'), false);
   assert.equal(mineFixedCityCount(list, 'acc-1'), 2);
   assert.equal(mineFixedCityCount(list, null), 1, '账号 id 未知时只能信 mine');
-  assert.equal(FIXED_CITY_TOTAL, 50);
+  assert.equal(FIXED_CITY_TOTAL, 51);
 });
 
 test('canOccupyNpc：普通 NPC 城只能掠夺；只有固定城可以占领', () => {
@@ -96,4 +96,17 @@ test('ownerHue：同一账号稳定、落在 0..359，两个账号通常不同�
   assert.notEqual(ownerHue('acc-1'), ownerHue('acc-2'));
   assert.equal(ownerHue(null), null);
   assert.equal(ownerHue(''), null);
+});
+
+test('normalizeFixedCities（AISLG-337）：保留合法 eliteTroop，缺省或非法兵种归为 null', () => {
+  const list = normalizeFixedCities([
+    row({ id: 21, name: '长安', tier: 'SSS', x: 322, y: 393, eliteTroop: 'xiliang_cavalry' }),
+    row({ id: 51, name: '官渡', tier: 'S', x: 547, y: 366, eliteTroop: 'hubao_cavalry' }),
+    row({ id: 1, name: '襄平', tier: 'A', x: 949, y: 50, eliteTroop: 'unknown_troop' }),
+    row({ id: 2, name: '蓟城', tier: 'S', x: 650, y: 118 }),
+  ]);
+  assert.equal(list.find((c) => c.id === 21)?.eliteTroop, 'xiliang_cavalry');
+  assert.equal(list.find((c) => c.id === 51)?.eliteTroop, 'hubao_cavalry');
+  assert.equal(list.find((c) => c.id === 1)?.eliteTroop, null);
+  assert.equal(list.find((c) => c.id === 2)?.eliteTroop, null);
 });

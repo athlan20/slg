@@ -6,12 +6,26 @@
 //  - ownerHue：城主旗帜色相，按账号 id 稳定散列，同一座城反复易主不改变「谁是什么颜色」。
 // 这里只放纯函数（不依赖 React / DOM），单测见 state/fixedCities.test.mjs。
 
-import type { FixedCityTier, FixedCityView } from '../api/protocol';
+import type { FixedCityTier, FixedCityView, TroopKind } from '../api/protocol';
 
-/** 本季固定城总数（配置表固定 50 座；接口给多少就按多少显示，不拿这个常量裁剪） */
-export const FIXED_CITY_TOTAL = 50;
+/** 本季固定城总数（配置表固定 51 座，含第 51 座官渡；接口给多少就按多少显示，不拿这个常量裁剪） */
+export const FIXED_CITY_TOTAL = 51;
 
 const TIER_SET: ReadonlySet<string> = new Set<FixedCityTier>(['A', 'S', 'SS', 'SSS']);
+const ELITE_TROOP_SET: ReadonlySet<string> = new Set<TroopKind>([
+  'yulin_guard',
+  'danyang_soldier',
+  'baimao_soldier',
+  'huwei_guard',
+  'zhuge_crossbow',
+  'xiandeng_warrior',
+  'hubao_cavalry',
+  'xiliang_cavalry',
+]);
+
+function asEliteTroop(value: unknown): TroopKind | null {
+  return typeof value === 'string' && ELITE_TROOP_SET.has(value) ? (value as TroopKind) : null;
+}
 
 /** 非负整数坐标；缺失 / 越界返回 null */
 function asCoord(value: unknown): number | null {
@@ -63,6 +77,7 @@ export function normalizeFixedCities(raw: unknown): FixedCityView[] {
       // 有名字没归属是脏数据：按无主处理，免得详情写成「NPC 驻守」却又显示某人的名字
       ownerName: ownerId === null ? null : asText(row.ownerName),
       mine: row.mine === true,
+      eliteTroop: asEliteTroop(row.eliteTroop),
     });
   }
   out.sort((a, b) => a.id - b.id);
