@@ -1266,4 +1266,5 @@
  */
 // v152 AISLG-333 野地和 NPC 城掠夺按账号扩张规模递减。GET_STATE.plunderDaily、成功事件和战报新增 expansionPercent（扩张后保留百分比，缺省 100），与每日 lootPercent 相乘。
 // v153 AISLG-334 新增执政令 governance_order。GET_ITEMS、完整 GET_STATE 和背包推送返回 governanceUntil 到期时间数组。USE_ITEM 支持独立生效 7 天、最多 3 张，每张恢复两成扩张损失。
-export const PROTOCOL_VERSION = 153;
+// v154 AISLG-337 固定城解锁八种专属兵（增设第 51 座固定城官渡 x=547,y=366）：按固定城编号映射解锁（洛阳羽林卫、长安西凉铁骑、建业丹阳兵、襄阳白毦兵、许昌虎卫军、成都诸葛连弩兵、邺城先登死士、官渡虎豹骑，兼容存量旧名城）。GET_STATE.city / GET_CITIES_STATE.cities[] 新增 fixedCityId 与 eliteTroop，GET_STATE.fixedCities[] 新增 eliteTroop；八种专属兵单兵成本校准为常规底版 ×1.5（与耗粮/时长同档），参考战力同步校准。
+export const PROTOCOL_VERSION = 154;

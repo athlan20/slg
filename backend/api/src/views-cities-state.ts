@@ -16,7 +16,8 @@ import { popCap } from '../../common/src/rules';
 import { storageCaps } from '../../common/src/production';
 import { deployLimit, isGovernmentCapped } from '../../common/src/building-effects';
 import { guardProductionPercent } from '../../common/src/hero';
-import { famousEffectView } from '../../common/src/famous-effects';
+import { eliteTroopOf, famousEffectView } from '../../common/src/famous-effects';
+import { eliteTroopOfFixedCity } from '../../common/src/fixed-cities';
 import { FAMOUS_PRODUCTION_BONUS_PERCENT } from '../../common/src/famous-city';
 import { selfTruceNextAvailableAt, settleDurability } from '../../common/src/protection';
 import { repairPercent } from '../../common/src/tech';
@@ -80,6 +81,8 @@ export function toCitiesStateResponse(loaded: LoadedCitiesState): GetCitiesState
       x: row.x,
       y: row.y,
       famousName: row.famous_name,
+      fixedCityId: snap.fixedCityId,
+      eliteTroop: eliteTroopOfFixedCity(snap.fixedCityId) ?? eliteTroopOf(row.famous_name),
       famousExpiresAt: row.famous_name && row.famous_expires_at ? row.famous_expires_at.toISOString() : null,
       productionBonusPercent,
       famousEffect: famousEffectView(row.famous_name),

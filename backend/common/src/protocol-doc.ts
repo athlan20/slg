@@ -240,8 +240,8 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     action: '用 GET_STATE 查看 levels.barracks，先升级军营或改征当前等级可用的兵种。',
   },
   ELITE_TROOP_LOCKED: {
-    desc: '专属兵种（v64，AISLG-168：羽林卫、丹阳兵、白毦兵、虎卫军、诸葛连弩兵、先登死士、虎豹骑、西凉铁骑）只能在占领对应名城的那座分城的军营征募；主城、其他分城、以及已失守名城的原主人均返回此码。',
-    action: '先占领对应名城（见 GET_STATE / 名城说明），再到该分城征募；或改征普通兵种。',
+    desc: '专属兵种（v64 AISLG-168；v154 AISLG-337 接到对应固定城：洛阳羽林卫、长安西凉铁骑、建业丹阳兵、襄阳白毦兵、许昌虎卫军、成都诸葛连弩兵、邺城先登死士、官渡虎豹骑）只能在当前持有的对应固定城军营征募（按固定城编号映射，兼容存量旧名城）；主城、其他分城、改名城以及前城主均返回此码。',
+    action: '先占领对应固定城（见 GET_STATE 的 fixedCities[].eliteTroop），再切换到该城（cityId）并确认军营等级达标后征募；或改征普通兵种。',
   },
   INSUFFICIENT_POPULATION: {
     desc: '人口不足以征募该数量（v11：人口在征募发起时立即扣减，民房上限与增长决定可征数量）。',

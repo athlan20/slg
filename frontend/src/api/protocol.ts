@@ -924,14 +924,14 @@ export const TROOP_INFO: Record<
   supply_wagon: { cost: { gold: 200, wood: 300, food: 60, stone: 0, iron: 40 }, population: 6, unitSeconds: 30, barracksLevel: 3, foodUse: 10, carry: 5000 },
   ballista: { cost: { gold: 350, wood: 300, food: 80, stone: 0, iron: 120 }, population: 3, unitSeconds: 45, barracksLevel: 7, foodUse: 8, carry: 0 },
   siege_ram: { cost: { gold: 400, wood: 400, food: 80, stone: 100, iron: 100 }, population: 5, unitSeconds: 35, barracksLevel: 8, foodUse: 10, carry: 0 },
-  yulin_guard: { cost: { gold: 360, wood: 120, food: 240, stone: 0, iron: 160 }, population: 2, unitSeconds: 38, barracksLevel: 7, foodUse: 9, carry: 80 },
-  danyang_soldier: { cost: { gold: 360, wood: 120, food: 240, stone: 0, iron: 160 }, population: 2, unitSeconds: 38, barracksLevel: 7, foodUse: 9, carry: 80 },
-  baimao_soldier: { cost: { gold: 300, wood: 160, food: 200, stone: 0, iron: 100 }, population: 2, unitSeconds: 30, barracksLevel: 6, foodUse: 8, carry: 60 },
-  huwei_guard: { cost: { gold: 300, wood: 160, food: 200, stone: 0, iron: 100 }, population: 2, unitSeconds: 30, barracksLevel: 6, foodUse: 8, carry: 60 },
-  zhuge_crossbow: { cost: { gold: 400, wood: 240, food: 200, stone: 0, iron: 120 }, population: 2, unitSeconds: 45, barracksLevel: 8, foodUse: 9, carry: 50 },
-  xiandeng_warrior: { cost: { gold: 400, wood: 240, food: 200, stone: 0, iron: 120 }, population: 2, unitSeconds: 45, barracksLevel: 8, foodUse: 9, carry: 50 },
-  hubao_cavalry: { cost: { gold: 600, wood: 160, food: 300, stone: 0, iron: 200 }, population: 2, unitSeconds: 60, barracksLevel: 9, foodUse: 18, carry: 100 },
-  xiliang_cavalry: { cost: { gold: 600, wood: 160, food: 300, stone: 0, iron: 200 }, population: 2, unitSeconds: 60, barracksLevel: 9, foodUse: 18, carry: 100 },
+  yulin_guard: { cost: { gold: 270, wood: 90, food: 180, stone: 0, iron: 120 }, population: 2, unitSeconds: 38, barracksLevel: 7, foodUse: 9, carry: 80 },
+  danyang_soldier: { cost: { gold: 270, wood: 90, food: 180, stone: 0, iron: 120 }, population: 2, unitSeconds: 38, barracksLevel: 7, foodUse: 9, carry: 80 },
+  baimao_soldier: { cost: { gold: 225, wood: 120, food: 150, stone: 0, iron: 75 }, population: 2, unitSeconds: 30, barracksLevel: 6, foodUse: 8, carry: 60 },
+  huwei_guard: { cost: { gold: 225, wood: 120, food: 150, stone: 0, iron: 75 }, population: 2, unitSeconds: 30, barracksLevel: 6, foodUse: 8, carry: 60 },
+  zhuge_crossbow: { cost: { gold: 300, wood: 180, food: 150, stone: 0, iron: 90 }, population: 2, unitSeconds: 45, barracksLevel: 8, foodUse: 9, carry: 50 },
+  xiandeng_warrior: { cost: { gold: 300, wood: 180, food: 150, stone: 0, iron: 90 }, population: 2, unitSeconds: 45, barracksLevel: 8, foodUse: 9, carry: 50 },
+  hubao_cavalry: { cost: { gold: 450, wood: 120, food: 225, stone: 0, iron: 150 }, population: 2, unitSeconds: 60, barracksLevel: 9, foodUse: 18, carry: 100 },
+  xiliang_cavalry: { cost: { gold: 450, wood: 120, food: 225, stone: 0, iron: 150 }, population: 2, unitSeconds: 60, barracksLevel: 9, foodUse: 18, carry: 100 },
 };
 
 /** 名城 → 专属兵种（v64，AISLG-168）：镜像 backend/common/src/famous-effects.ts 的 FAMOUS_ELITE_TROOP */
@@ -1030,6 +1030,8 @@ export interface CityView {
   name: string;
   /** 名城分城标记（v24 AISLG-56）：占领名城得到的分城带名城名；普通城为 null */
   famousName: string | null;
+  fixedCityId?: number | null;
+  eliteTroop?: TroopKind | null;
   /** 名城任期到期时刻（v111，AISLG-259）：名城的分城才有值，到期该城重归无主；普通城为 null */
   famousExpiresAt: string | null;
   /** 该城的独占产量加成百分数（v24 AISLG-56：名城分城 +20%，已计入 production）；普通城为 0 */

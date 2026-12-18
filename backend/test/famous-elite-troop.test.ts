@@ -5,6 +5,14 @@ import test from 'node:test';
 import { TROOP_KINDS, type TroopKind } from '../common/src/protocol';
 import { FAMOUS_CITY_NAMES } from '../common/src/famous-city';
 import { FAMOUS_ELITE_TROOP, eliteTroopOf, famousCityOfEliteTroop } from '../common/src/famous-effects';
+import {
+  FIXED_CITIES,
+  FIXED_CITY_ELITE_TROOP,
+  eliteTroopOfFixedCity,
+  fixedCityById,
+  fixedCityIdOfEliteTroop,
+  fixedCityOfEliteTroop,
+} from '../common/src/fixed-cities';
 import { TROOP_INFO, startRecruit, MAX_ACTIVE_RECRUITS, RECRUIT_QUEUE_CAPACITY } from '../common/src/troops';
 import { TROOP_STATS } from '../common/src/battle-engine';
 import { TROOP_POWER } from '../common/src/battle';
@@ -47,7 +55,7 @@ test('专属兵数值表齐全：属性、人口、成本、时长、耗粮、�
   }
 });
 
-test('专属兵相对同类普通兵：成本 ×2、人口 ×2、时长 ×1.5、耗粮 ×1.5、军营门槛 +3', () => {
+test('专属兵相对同类普通兵：成本 ×1.5（AISLG-337 校准）、人口 ×2、时长 ×1.5、耗粮 ×1.5、军营门槛 +3', () => {
   for (const troop of ELITE) {
     const base = TROOP_INFO[BASE_OF[troop]];
     const elite = TROOP_INFO[troop];
@@ -56,7 +64,7 @@ test('专属兵相对同类普通兵：成本 ×2、人口 ×2、时长 ×1.5、
     assert.ok(Math.abs(elite.foodUse - base.foodUse * 1.5) <= 0.5, `${troop} 耗粮`);
     assert.equal(elite.barracksLevel, base.barracksLevel + 3, `${troop} 军营门槛`);
     for (const key of ['gold', 'wood', 'food', 'iron'] as const) {
-      assert.equal(elite.cost[key], base.cost[key] * 2, `${troop} 成本 ${key}`);
+      assert.equal(elite.cost[key], Math.round(base.cost[key] * 1.5), `${troop} 成本 ${key}`);
     }
   }
 });
@@ -130,4 +138,41 @@ test('专长：专属兵计入对应兵种类（英雄专长对专属兵生效�
   assert.ok(SPECIALTY_RULES.cavalry.troops.includes('xiliang_cavalry'));
   assert.ok(SPECIALTY_RULES.infantry.troops.includes('yulin_guard'));
   assert.ok(SPECIALTY_RULES.ranged.troops.includes('zhuge_crossbow'));
+});
+
+test('固定城解锁八种专属兵（AISLG-337）：8 城编号映射完备（含第 51 座官渡），按固定城编号解锁且不依赖 famousName', () => {
+  const expected: Array<[number, string, TroopKind]> = [
+    [11, '洛阳', 'yulin_guard'],
+    [21, '长安', 'xiliang_cavalry'],
+    [44, '建业', 'danyang_soldier'],
+    [33, '襄阳', 'baimao_soldier'],
+    [12, '许昌', 'huwei_guard'],
+    [28, '成都', 'zhuge_crossbow'],
+    [4, '邺城', 'xiandeng_warrior'],
+    [51, '官渡', 'hubao_cavalry'],
+  ];
+  assert.equal(Object.keys(FIXED_CITY_ELITE_TROOP).length, 8);
+  assert.ok(FIXED_CITIES.some((c) => c.id === 51 && c.name === '官渡'));
+  for (const [id, name, troop] of expected) {
+    const def = fixedCityById(id);
+    assert.ok(def && def.name === name, `固定城 #${id} 应为 ${name}`);
+    assert.equal(eliteTroopOfFixedCity(id), troop);
+    assert.equal(fixedCityIdOfEliteTroop(troop), id);
+    assert.equal(fixedCityOfEliteTroop(troop)?.name, name);
+    // 占领该固定城（famousName=null, fixedCityId=id）且军营等级达标可征募
+    const ok = startRecruit(troop, 1, RICH, 100, TROOP_INFO[troop].barracksLevel, 0, 0, null, id);
+    assert.ok(ok.ok && ok.mode === 'start', `${name}(#${id}) 应能征募 ${troop}`);
+    // 军营等级差 1 级报 TROOP_NOT_AVAILABLE
+    const low = startRecruit(troop, 1, RICH, 100, TROOP_INFO[troop].barracksLevel - 1, 0, 0, null, id);
+    assert.ok(!low.ok && low.code === 'TROOP_NOT_AVAILABLE');
+    // 普通固定城（#1 襄平）或非固定城（null）拒绝
+    const wrongFixed = startRecruit(troop, 1, RICH, 100, 20, 0, 0, null, 1);
+    assert.ok(!wrongFixed.ok && wrongFixed.code === 'ELITE_TROOP_LOCKED');
+    const plain = startRecruit(troop, 1, RICH, 100, 20, 0, 0, null, null);
+    assert.ok(!plain.ok && plain.code === 'ELITE_TROOP_LOCKED');
+  }
+  // 长安(#21) 军营 9 级可练西凉铁骑，8 级拒绝
+  assert.ok(startRecruit('xiliang_cavalry', 5, RICH, 100, 9, 0, 0, null, 21).ok);
+  const changanLow = startRecruit('xiliang_cavalry', 5, RICH, 100, 8, 0, 0, null, 21);
+  assert.ok(!changanLow.ok && changanLow.code === 'TROOP_NOT_AVAILABLE');
 });

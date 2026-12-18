@@ -1,7 +1,8 @@
 // 固定城的对外视图（AISLG-316）：静态配置与落位 / 登记在 fixed-cities.ts 与 fixed-cities-db.ts
 // （同事负责）；本文件只把 fixed_cities 行 + 归属查询组装成 GET_STATE 的 fixedCities 项。
 // 归属不写进 fixed_cities：被占领的固定城是 world_tiles.kind='city' + cities 行，按坐标关联。
-import type { FixedCityDef } from './fixed-cities';
+import { eliteTroopOfFixedCity, type FixedCityDef } from './fixed-cities';
+import type { TroopKind } from './protocol';
 
 /** fixed_cities 表的一行（仅本季已刷出的城；归属按坐标 JOIN 得到） */
 export type FixedCityRow = FixedCityDef;
@@ -14,6 +15,8 @@ export interface FixedCityView extends FixedCityDef {
   ownerName: string | null;
   /** 请求账号是否持有这座城（ownerId === 请求账号 id） */
   mine: boolean;
+  /** 占领该固定城后在当地军营可招募的专属兵种（AISLG-337；无专属兵为 null） */
+  eliteTroop: TroopKind | null;
 }
 
 /** 把 fixed_cities + 归属查询结果组装成对外的固定城视图 */
@@ -31,5 +34,6 @@ export function fixedCityView(
     ownerId,
     ownerName: ownerId ? (row.owner_name ?? null) : null,
     mine: ownerId !== null && ownerId === accountId,
+    eliteTroop: eliteTroopOfFixedCity(row.id),
   };
 }

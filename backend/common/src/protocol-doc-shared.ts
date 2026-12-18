@@ -152,6 +152,8 @@ export function exampleCity(overrides: Partial<CityView> = {}): CityView {
     shieldNextAt: null,
     durability: null,
     famousName: null,
+    fixedCityId: null,
+    eliteTroop: null,
     famousExpiresAt: null,
     productionBonusPercent: 0,
     luoyangBonusPercent: 0,

@@ -68,7 +68,9 @@ import { cityInBattle } from '../../common/src/city-battle';
 import { projectStarvation } from '../../common/src/starvation';
 import { loadCityExpansion, type CityExpansion } from '../../common/src/city-economy';
 import { deployLimit, isGovernmentCapped, towerStats } from '../../common/src/building-effects';
-import { famousEffectView, famousTowerPercent, famousWallExtraPercent } from '../../common/src/famous-effects';
+import { eliteTroopOf, famousEffectView, famousTowerPercent, famousWallExtraPercent } from '../../common/src/famous-effects';
+import { eliteTroopOfFixedCity } from '../../common/src/fixed-cities';
+import { loadFixedCityByCityId } from '../../common/src/fixed-city-db';
 import { constructionReductionPercent, defenseExtraPercent, repairPercent, type TechLevels } from '../../common/src/tech';
 import { defenseCap } from '../../common/src/city-defense';
 import {
@@ -253,6 +255,8 @@ export interface CitySnapshot {
   /** 洛阳之主联盟的全员产量加成（v79，AISLG-200；0 或 5） */
   luoyangBonusPercent: number;
   famousName: string | null;
+  /** 固定城编号（AISLG-337）：位于固定城坐标时有值；普通城为 null */
+  fixedCityId: number | null;
   /** 名城任期到期时刻（v111，AISLG-259）：名城的分城才有值；普通城为 null */
   famousExpiresAt: Date | null;
   /** 城守产量加成（百分数，v36 AISLG-115：四资源非金）与城守武将；未任为 0 / null */
@@ -323,6 +327,8 @@ export async function lockCitySnapshot(
   const guard = await loadCityGuard(client, row.id);
   // AISLG-317：固定分城折扣（展示与结算同一个出口，粮食不受影响）
   const expansion = await loadCityExpansion(client, row.id);
+  // AISLG-337：按坐标识别本城是否为固定城（用于专属兵解锁与视图展示，不写 famous_name）
+  const fixedCity = await loadFixedCityByCityId(client, row.id);
   const settled = await settleCityProduction(
     client,
     row,
@@ -397,6 +403,7 @@ export async function lockCitySnapshot(
     mainCityId,
     mutinyNextAt: row.mutiny_next_at,
     famousName: row.famous_name,
+    fixedCityId: fixedCity ? fixedCity.id : null,
     famousExpiresAt: row.famous_name ? row.famous_expires_at : null,
     productionBonusPercent: row.famous_name ? FAMOUS_PRODUCTION_BONUS_PERCENT : 0,
     luoyangBonusPercent: accountRow?.luoyang_holder ? 5 : 0,
@@ -501,6 +508,8 @@ export function toCityView(snap: CitySnapshot): CityView {
           ? Math.max(0, Math.min(100, Number(snap.durability ?? 100)))
           : settleDurability(snap.durability, snap.durabilitySettledAt, snap.truceUntil, new Date(), repairPercent(snap.techs)),
     famousName: snap.famousName,
+    fixedCityId: snap.fixedCityId,
+    eliteTroop: eliteTroopOfFixedCity(snap.fixedCityId) ?? eliteTroopOf(snap.famousName),
     famousExpiresAt: snap.famousExpiresAt ? snap.famousExpiresAt.toISOString() : null,
     productionBonusPercent: snap.productionBonusPercent,
     luoyangBonusPercent: snap.luoyangBonusPercent,

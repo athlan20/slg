@@ -65,6 +65,7 @@ export const EXTRA_MAP = {
     title: (name: string) => `固定城池 · ${name}`,
     tierRow: (tier: string) => `固定城池 等级 ${tier}`,
     ownerRow: (owner: string) => `当前城主：${owner}`,
+    eliteTroopRow: (troopName: string, barracksLevel: number) => `专属兵：${troopName}（占领后本城军营 Lv${barracksLevel} 可募）`,
     ownerYou: '你',
     ownerNpc: 'NPC 守城',
     ownerUnknown: '未知城主',
