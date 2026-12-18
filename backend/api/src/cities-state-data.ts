@@ -68,6 +68,7 @@ export interface RawCitiesData {
   techs: TechLevels;
   mainCityId: string;
   fixedById: Map<string, string>;
+  fixedCityIdByCity: Map<string, number>;
   expansionWeight: number;
   rows: BatchCityRow[];
   levelsByCity: Map<string, BuildingLevels>;
@@ -170,6 +171,15 @@ export async function fetchRawCitiesData(
   const fixed = await loadAccountFixedCities(client, accountId);
   const fixedById = new Map(fixed.map((row) => [row.id, row.tier]));
   const expansionWeight = expansionTotalWeight(fixed.map((row) => row.tier));
+  const fixedIdRes = await client.query(
+    `SELECT c.id AS city_id, f.id AS fixed_id
+     FROM cities c JOIN fixed_cities f ON f.x = c.x AND f.y = c.y
+     WHERE c.id = ANY($1::uuid[])`,
+    [ids],
+  );
+  const fixedCityIdByCity = new Map<string, number>(
+    (fixedIdRes.rows as Array<{ city_id: string; fixed_id: number }>).map((r) => [r.city_id, Number(r.fixed_id)]),
+  );
 
   // 同一个事务连接上顺序执行集合查询（不并发共用 client，避免 pg 驱动并发查询告警）
   const buildingRes = await client.query(
@@ -305,6 +315,7 @@ export async function fetchRawCitiesData(
       techs,
       mainCityId: account.main_city_id,
       fixedById,
+      fixedCityIdByCity,
       expansionWeight,
       rows: orderedRows,
       levelsByCity,

@@ -860,7 +860,7 @@ const ERRORS = {
   },
   recruit: {
     troopNotAvailable: '该兵种需要更高等级的军营',
-    eliteTroopLocked: '该兵种是名城专属，只能在占领对应名城的分城军营征募',
+    eliteTroopLocked: '该兵种为固定城专属，只能在占领对应固定城后的当地军营征募',
     insufficientResources: '资源不足以支付本次征募（当前资源见顶栏）',
     insufficientPopulation: '人口不足以征募该数量（人口随时间增长，民房提高上限）',
     queueFull: '征兵队列已满，等队首完成后可再发起',

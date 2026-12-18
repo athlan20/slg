@@ -1,5 +1,5 @@
 {
-  "version": 154,
+  "version": 155,
   "title": "SLG Agent API 参考",
   "compatPolicy": [
     "只加不改：已发布的协议号、字段与错误码只新增、不删除、不改变类型与语义。",
@@ -698,6 +698,8 @@
           "shieldNextAt": null,
           "durability": null,
           "famousName": null,
+          "fixedCityId": null,
+          "eliteTroop": null,
           "famousExpiresAt": null,
           "productionBonusPercent": 0,
           "luoyangBonusPercent": 0,
@@ -885,7 +887,7 @@
                 "role": "player",
                 "sessionToken": "session-example-token-for-doc-0000000000000",
                 "expiresAt": "2026-10-25T08:00:00.000Z",
-                "protocolVersion": 154,
+                "protocolVersion": 155,
                 "docNotice": null,
                 "season": {
                   "id": 2,
@@ -934,7 +936,7 @@
                 "role": "player",
                 "sessionToken": "session-example-token-for-doc-0000000000000",
                 "expiresAt": "2026-10-25T08:00:00.000Z",
-                "protocolVersion": 154,
+                "protocolVersion": 155,
                 "docNotice": null,
                 "season": {
                   "id": 2,
@@ -954,14 +956,14 @@
           ]
         },
         {
-          "caption": "Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/151 补读增量）",
+          "caption": "Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/152 补读增量）",
           "request": {
             "op": 1,
             "seq": 1,
             "data": {
               "token": "session-example-token-for-doc-0000000000000",
               "asAgent": true,
-              "docVersion": 151,
+              "docVersion": 152,
               "agentModel": "claude-opus-5-5"
             }
           },
@@ -976,8 +978,8 @@
                 "role": "agent",
                 "sessionToken": "session-example-token-for-doc-0000000000000",
                 "expiresAt": null,
-                "protocolVersion": 154,
-                "docNotice": "接口文档已从 v151 更新到 v154：请 GET /agent-api/changes/151 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
+                "protocolVersion": 155,
+                "docNotice": "接口文档已从 v152 更新到 v155：请 GET /agent-api/changes/152 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
                 "season": {
                   "id": 2,
                   "endsAt": "2026-11-22T00:00:00.000Z"
@@ -1186,7 +1188,7 @@
         {
           "name": "city.army",
           "type": "object",
-          "desc": "城内驻军（v11 新增）：{ porter, militia, scout, pikeman, swordsman, archer, cavalry, iron_cavalry, supply_wagon, ballista, siege_ram }（后四种为 v33 二期兵种），按兵种统计；征兵完成（recruit_completed）时累加。v64（AISLG-168）起键集再加 yulin_guard、danyang_soldier、baimao_soldier、huwei_guard、zhuge_crossbow、xiandeng_warrior、hubao_cavalry、xiliang_cavalry 八种名城专属兵（占领对应名城才能征募，失守后已练出的兵留在原主人手里）。"
+          "desc": "城内驻军（v11 新增）：{ porter, militia, scout, pikeman, swordsman, archer, cavalry, iron_cavalry, supply_wagon, ballista, siege_ram }（后四种为 v33 二期兵种），按兵种统计；征兵完成（recruit_completed）时累加。v64（AISLG-168）起键集再加 yulin_guard、danyang_soldier、baimao_soldier、huwei_guard、zhuge_crossbow、xiandeng_warrior、hubao_cavalry、xiliang_cavalry 八种专属兵（v154 AISLG-337 起占领对应固定城即可在当地军营征募，兼容存量旧名城；易主后已练出的兵留在原主人手里，在训与排队征兵作废）。"
         },
         {
           "name": "city.armyFoodUsePerHour",
@@ -1247,6 +1249,11 @@
           "name": "city.luoyangBonusPercent（v79 洛阳之主联盟 +5%，已计入 production）/ city.famousName / city.productionBonusPercent / city.famousExpiresAt",
           "type": "string | null / number",
           "desc": "名城分城标记（v24 新增，AISLG-56）：占领名城得到的分城带名城名（famousName）与独占产量加成百分数（productionBonusPercent，当前 20，已计入 production）；普通城为 null / 0。v64（AISLG-168）：占领名城的分城可征募该名城的专属兵（名城 → 兵种对照见 RECRUIT 的 summary），失守即失去征募资格。v111（AISLG-259 名城任期轮换）：famousExpiresAt 为该城的任期到期时刻（ISO 8601；普通城为 null），到期该城重归无主（城里驻军 / 名下野地驻军 / 在外部队回主城，建筑与库存随城作废）。"
+        },
+        {
+          "name": "city.fixedCityId / city.eliteTroop",
+          "type": "number | null / string | null",
+          "desc": "v154 新增（AISLG-337）：若本城位于固定城坐标，fixedCityId 为该固定城编号（1..51），否则 null；eliteTroop 为本城军营可招募的专属兵种 TroopKind（按固定城编号映射，兼容存量旧名城），无专属兵为 null。"
         },
         {
           "name": "city.famousEffect",
@@ -1366,7 +1373,7 @@
         {
           "name": "fixedCities",
           "type": "array",
-          "desc": "v143 新增（AISLG-316）：本季最多 50 座固定城，按固定编号 id 升序。每项 = { id（1..50 固定编号，跨季不变）, name（历史城名，不能改名）, tier（城池等级 A / S / SS / SSS：决定固定分城基础非粮〔木/石/铁/金币〕产出与人口增长系数——SSS 100% / SS 80% / S 60% / A 40%，即 SSS 为 A 的 2.5 倍、SS 为 2 倍、S 为 1.5 倍；粮食产出、征兵、仓储与城防不受影响；账号名下固定分城系数之和 W > 3 后所有固定分城非粮产出与人口增长统一乘扩张折扣 1 / (1 + 0.1 × (W − 3))；另对应无主 NPC 守军档位 A→Lv1 / S→Lv2 / SS·SSS→Lv3）, x / y（固定坐标，不会迁移）, ownerId（当前城主账号 id；无主为 null）, ownerName（当前城主昵称；无主为 null）, mine（当前登录账号是否持有这座城） }。归属按当前所有者实时计算，同一座城反复易主不会重复累计；玩家主城不计入。固定城无主时由 NPC 驻守，地图上是 NPC 城；被占领后是玩家城，可被其他玩家夺取（旗帜与归属随当前城主立即更新）。"
+          "desc": "v143 新增（AISLG-316；v155 AISLG-337 增设第 51 座官渡并接入八种专属兵）：本季最多 51 座固定城，按固定编号 id 升序。每项 = { id（1..51 固定编号，跨季不变）, name（历史城名，不能改名）, tier（城池等级 A / S / SS / SSS：决定固定分城基础非粮〔木/石/铁/金币〕产出与人口增长系数——SSS 100% / SS 80% / S 60% / A 40%，即 SSS 为 A 的 2.5 倍、SS 为 2 倍、S 为 1.5 倍；粮食产出、征兵、仓储与城防不受影响；账号名下固定分城系数之和 W > 3 后所有固定分城非粮产出与人口增长统一乘扩张折扣 1 / (1 + 0.1 × (W − 3))；另对应无主 NPC 守军档位 A→Lv1 / S→Lv2 / SS·SSS→Lv3）, x / y（固定坐标，不会迁移）, ownerId（当前城主账号 id；无主为 null）, ownerName（当前城主昵称；无主为 null）, mine（当前登录账号是否持有这座城）, eliteTroop（v155 新增：占领后当地军营解锁的专属兵种 TroopKind，无专属兵为 null；洛阳 yulin_guard、长安 xiliang_cavalry、建业 danyang_soldier、襄阳 baimao_soldier、许昌 huwei_guard、成都 zhuge_crossbow、邺城 xiandeng_warrior、官渡 hubao_cavalry） }。归属按当前所有者实时计算，同一座城反复易主不会重复累计；玩家主城不计入。固定城无主时由 NPC 驻守，地图上是 NPC 城；被占领后是玩家城，可被其他玩家夺取（旗帜与归属随当前城主立即更新）。"
         },
         {
           "name": "capitalSwap",
@@ -1790,6 +1797,8 @@
                   "shieldNextAt": null,
                   "durability": null,
                   "famousName": null,
+                  "fixedCityId": null,
+                  "eliteTroop": null,
                   "famousExpiresAt": null,
                   "productionBonusPercent": 0,
                   "luoyangBonusPercent": 0,
@@ -2236,6 +2245,8 @@
                   "shieldNextAt": null,
                   "durability": null,
                   "famousName": null,
+                  "fixedCityId": null,
+                  "eliteTroop": null,
                   "famousExpiresAt": null,
                   "productionBonusPercent": 0,
                   "luoyangBonusPercent": 0,
@@ -2718,6 +2729,8 @@
                   "shieldNextAt": null,
                   "durability": null,
                   "famousName": null,
+                  "fixedCityId": null,
+                  "eliteTroop": null,
                   "famousExpiresAt": null,
                   "productionBonusPercent": 0,
                   "luoyangBonusPercent": 0,
@@ -3168,6 +3181,8 @@
                   "shieldNextAt": null,
                   "durability": null,
                   "famousName": null,
+                  "fixedCityId": null,
+                  "eliteTroop": null,
                   "famousExpiresAt": null,
                   "productionBonusPercent": 0,
                   "luoyangBonusPercent": 0,
@@ -3375,13 +3390,13 @@
       "name": "GET_AGENT_INFO",
       "title": "查询 Agent 信息",
       "preAuth": false,
-      "summary": "返回当前 Agent 是否在线、各在线 Agent 连接的上线时间、Agent 最近上报的计划（v10 起的 plan 快照），以及 Agent 近期事件（最新 10 条，只含 initiator 为 agent 的事件）；账号绑定状态（wechatBound / googleBound / githubBound + githubLogin，供网页设置区；Agent 令牌不在此下发——它经 GET_AGENT_TOKEN 专门协议、仅玩家连接可查，v46）。v49 起不再返回 directive（作战方针已移除：玩家改与自己的 Agent 直接讨论）。v115 新增 accountCreatedAt（账号创建时间，只读）。",
+      "summary": "返回当前 Agent 是否在线、各在线 Agent 连接的上线时间、Agent 最近上报的计划（v10 起的 plan 快照），以及 Agent 近期事件（最新 10 条，只含 initiator 为 agent 的事件）；账号绑定状态（wechatBound / googleBound / githubBound + githubLogin，供网页设置区；Agent 令牌不在此下发——它经 GET_AGENT_TOKEN 专门协议、仅玩家连接可查，v46）。v49 起不再返回 directive（作战方针已移除：玩家改与自己的 Agent 直接讨论）。v116 新增 accountCreatedAt（账号创建时间，只读）。",
       "requestFields": [],
       "dataFields": [
         {
           "name": "accountCreatedAt",
           "type": "string",
-          "desc": "账号第一次创建的时间（ISO 8601，v115 新增）：取账号表已有的 accounts.created_at，玩家连接与 Agent 连接取到的值相同。纯只读字段，不参与任何游戏规则。"
+          "desc": "账号第一次创建的时间（ISO 8601，v116 新增）：取账号表已有的 accounts.created_at，玩家连接与 Agent 连接取到的值相同。纯只读字段，不参与任何游戏规则。"
         },
         {
           "name": "agentOnline",
@@ -4753,6 +4768,8 @@
                   "shieldNextAt": null,
                   "durability": null,
                   "famousName": null,
+                  "fixedCityId": null,
+                  "eliteTroop": null,
                   "famousExpiresAt": null,
                   "productionBonusPercent": 0,
                   "luoyangBonusPercent": 0,
@@ -4943,7 +4960,7 @@
       "name": "RECRUIT",
       "title": "发起征兵（军营征募一期兵种）",
       "preAuth": false,
-      "summary": "在当前城池的军营征募士兵（v11）。每种兵有解锁所需的军营等级（未达返回 TROOP_NOT_AVAILABLE）与单兵成本；专属兵种（v64，AISLG-168）另需城池为对应名城（cities.famous_name），否则返回 ELITE_TROOP_LOCKED；每次征募 1..100 人，成本 = 单兵成本 × 数量、人口 = 单兵人口 × 数量，**发起时立即扣减资源与人口**（取消排队条目时全额返还）。征兵队列独立于建造队列：无征募中时立即开始（status=recruiting，dueAt 为预计完成时间，时长 = max(1 秒, floor(单兵基准时长 × 数量 ÷ time_scale))——**1 秒下限作用于批次总时长**而非单兵，**结果向下取整到整秒**（v22 修复 AISLG-39，与建造/升级同模型；显式验证环境变量覆盖时不再缩放）），有征募中且排队未满（当前 2 条，占位）时入队，队满返回 RECRUIT_QUEUE_FULL。资源不足返回 INSUFFICIENT_RESOURCES（v22 起附 shortfall 缺口与 retryAfterSeconds——按当前净产量推导，等满后重发必然成功），人口不足返回 INSUFFICIENT_POPULATION（v22 起附 shortfall 与 retryAfterSeconds——按人口增速推导），失败响应附当前城池状态（**data 仅含 city，无 recruit 载荷**——客户端必须先判 ok 再取载荷）。玩家与 Agent 均可发起。当前兵种：民夫（porter，军营 Lv1）：金 50 / 木 30 / 粮 30，8s/人（基准，实际 ÷ 全局时间缩放），占 1 人口，负重 500，耗粮 2/h（基准，实际 × 缩放）；义兵（militia，军营 Lv1）：金 80 / 木 20 / 粮 50，10s/人（基准，实际 ÷ 全局时间缩放），占 1 人口，负重 60，耗粮 3/h（基准，实际 × 缩放）；斥候（scout，军营 Lv2）：金 100 / 木 50 / 粮 80，15s/人（基准，实际 ÷ 全局时间缩放），占 1 人口，负重 80，耗粮 4/h（基准，实际 × 缩放）；长枪兵（pikeman，军营 Lv3）：金 150 / 木 80 / 铁 50 / 粮 100，20s/人（基准，实际 ÷ 全局时间缩放），占 1 人口，负重 60，耗粮 5/h（基准，实际 × 缩放）；刀盾兵（swordsman，军营 Lv4）：金 180 / 木 60 / 铁 80 / 粮 120，25s/人（基准，实际 ÷ 全局时间缩放），占 1 人口，负重 80，耗粮 6/h（基准，实际 × 缩放）；弓箭兵（archer，军营 Lv5）：金 200 / 木 120 / 铁 60 / 粮 100，30s/人（基准，实际 ÷ 全局时间缩放），占 1 人口，负重 50，耗粮 6/h（基准，实际 × 缩放）；轻骑兵（cavalry，军营 Lv6）：金 300 / 木 80 / 铁 100 / 粮 150，40s/人（基准，实际 ÷ 全局时间缩放），占 1 人口，负重 100，耗粮 12/h（基准，实际 × 缩放）；铁骑兵（iron_cavalry，军营 Lv11）：金 600 / 木 100 / 铁 300 / 粮 200，60s/人（基准，实际 ÷ 全局时间缩放），占 3 人口，负重 100，耗粮 30/h（基准，实际 × 缩放）；辎重车（supply_wagon，军营 Lv3）：金 200 / 木 300 / 铁 40 / 粮 60，30s/人（基准，实际 ÷ 全局时间缩放），占 6 人口，负重 5000，耗粮 10/h（基准，实际 × 缩放）；床弩（ballista，军营 Lv7）：金 350 / 木 300 / 铁 120 / 粮 80，45s/人（基准，实际 ÷ 全局时间缩放），占 3 人口，负重 0，耗粮 8/h（基准，实际 × 缩放）；冲车（siege_ram，军营 Lv8）：金 400 / 木 400 / 铁 100 / 粮 80，35s/人（基准，实际 ÷ 全局时间缩放），占 5 人口，负重 0，耗粮 10/h（基准，实际 × 缩放）；羽林卫（yulin_guard，军营 Lv7）：金 360 / 木 120 / 铁 160 / 粮 240，38s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 80，耗粮 9/h（基准，实际 × 缩放）；丹阳兵（danyang_soldier，军营 Lv7）：金 360 / 木 120 / 铁 160 / 粮 240，38s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 80，耗粮 9/h（基准，实际 × 缩放）；白毦兵（baimao_soldier，军营 Lv6）：金 300 / 木 160 / 铁 100 / 粮 200，30s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 60，耗粮 8/h（基准，实际 × 缩放）；虎卫军（huwei_guard，军营 Lv6）：金 300 / 木 160 / 铁 100 / 粮 200，30s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 60，耗粮 8/h（基准，实际 × 缩放）；诸葛连弩兵（zhuge_crossbow，军营 Lv8）：金 400 / 木 240 / 铁 120 / 粮 200，45s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 50，耗粮 9/h（基准，实际 × 缩放）；先登死士（xiandeng_warrior，军营 Lv8）：金 400 / 木 240 / 铁 120 / 粮 200，45s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 50，耗粮 9/h（基准，实际 × 缩放）；虎豹骑（hubao_cavalry，军营 Lv9）：金 600 / 木 160 / 铁 200 / 粮 300，60s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 100，耗粮 18/h（基准，实际 × 缩放）；西凉铁骑（xiliang_cavalry，军营 Lv9）：金 600 / 木 160 / 铁 200 / 粮 300，60s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 100，耗粮 18/h（基准，实际 × 缩放）（均为占位数值）。专属兵（v64）：羽林卫（yulin_guard，仅占领洛阳的分城可征，军营 Lv7）；丹阳兵（danyang_soldier，仅占领建业的分城可征，军营 Lv7）；白毦兵（baimao_soldier，仅占领襄阳的分城可征，军营 Lv6）；虎卫军（huwei_guard，仅占领许昌的分城可征，军营 Lv6）；诸葛连弩兵（zhuge_crossbow，仅占领成都的分城可征，军营 Lv8）；先登死士（xiandeng_warrior，仅占领邺城的分城可征，军营 Lv8）；虎豹骑（hubao_cavalry，仅占领官渡的分城可征，军营 Lv9）；西凉铁骑（xiliang_cavalry，仅占领长安的分城可征，军营 Lv9）。军队耗粮已接入（v14）：单兵 foodUse 计入城池净产量，城内 1 倍、行军/野地驻军 2 倍（见 GET_STATE 的 armyFoodUsePerHour），断粮仅停止增长；战斗属性随战斗玩法设计。",
+      "summary": "在当前城池的军营征募士兵（v11）。每种兵有解锁所需的军营等级（未达返回 TROOP_NOT_AVAILABLE）与单兵成本；专属兵种（v64 AISLG-168；v154 AISLG-337 接到对应固定城）另需当前城池为对应固定城（按固定城编号 fixedCityId 映射，兼容存量旧名城；其他城、改名城、前城主均返回 ELITE_TROOP_LOCKED；易主后已练成部队归原主、在训与排队征兵队列作废不重复发兵/扣费）；每次征募 1..100 人，成本 = 单兵成本 × 数量、人口 = 单兵人口 × 数量，**发起时立即扣减资源与人口**（取消排队条目时全额返还）。征兵队列独立于建造队列：无征募中时立即开始（status=recruiting，dueAt 为预计完成时间，时长 = max(1 秒, floor(单兵基准时长 × 数量 ÷ time_scale))——**1 秒下限作用于批次总时长**而非单兵，**结果向下取整到整秒**（v22 修复 AISLG-39，与建造/升级同模型；显式验证环境变量覆盖时不再缩放）），有征募中且排队未满（当前 2 条，占位）时入队，队满返回 RECRUIT_QUEUE_FULL。资源不足返回 INSUFFICIENT_RESOURCES（v22 起附 shortfall 缺口与 retryAfterSeconds——按当前净产量推导，等满后重发必然成功），人口不足返回 INSUFFICIENT_POPULATION（v22 起附 shortfall 与 retryAfterSeconds——按人口增速推导），失败响应附当前城池状态（**data 仅含 city，无 recruit 载荷**——客户端必须先判 ok 再取载荷）。玩家与 Agent 均可发起。当前兵种：民夫（porter，军营 Lv1）：金 50 / 木 30 / 粮 30，8s/人（基准，实际 ÷ 全局时间缩放），占 1 人口，负重 500，耗粮 2/h（基准，实际 × 缩放）；义兵（militia，军营 Lv1）：金 80 / 木 20 / 粮 50，10s/人（基准，实际 ÷ 全局时间缩放），占 1 人口，负重 60，耗粮 3/h（基准，实际 × 缩放）；斥候（scout，军营 Lv2）：金 100 / 木 50 / 粮 80，15s/人（基准，实际 ÷ 全局时间缩放），占 1 人口，负重 80，耗粮 4/h（基准，实际 × 缩放）；长枪兵（pikeman，军营 Lv3）：金 150 / 木 80 / 铁 50 / 粮 100，20s/人（基准，实际 ÷ 全局时间缩放），占 1 人口，负重 60，耗粮 5/h（基准，实际 × 缩放）；刀盾兵（swordsman，军营 Lv4）：金 180 / 木 60 / 铁 80 / 粮 120，25s/人（基准，实际 ÷ 全局时间缩放），占 1 人口，负重 80，耗粮 6/h（基准，实际 × 缩放）；弓箭兵（archer，军营 Lv5）：金 200 / 木 120 / 铁 60 / 粮 100，30s/人（基准，实际 ÷ 全局时间缩放），占 1 人口，负重 50，耗粮 6/h（基准，实际 × 缩放）；轻骑兵（cavalry，军营 Lv6）：金 300 / 木 80 / 铁 100 / 粮 150，40s/人（基准，实际 ÷ 全局时间缩放），占 1 人口，负重 100，耗粮 12/h（基准，实际 × 缩放）；铁骑兵（iron_cavalry，军营 Lv11）：金 600 / 木 100 / 铁 300 / 粮 200，60s/人（基准，实际 ÷ 全局时间缩放），占 3 人口，负重 100，耗粮 30/h（基准，实际 × 缩放）；辎重车（supply_wagon，军营 Lv3）：金 200 / 木 300 / 铁 40 / 粮 60，30s/人（基准，实际 ÷ 全局时间缩放），占 6 人口，负重 5000，耗粮 10/h（基准，实际 × 缩放）；床弩（ballista，军营 Lv7）：金 350 / 木 300 / 铁 120 / 粮 80，45s/人（基准，实际 ÷ 全局时间缩放），占 3 人口，负重 0，耗粮 8/h（基准，实际 × 缩放）；冲车（siege_ram，军营 Lv8）：金 400 / 木 400 / 铁 100 / 粮 80，35s/人（基准，实际 ÷ 全局时间缩放），占 5 人口，负重 0，耗粮 10/h（基准，实际 × 缩放）；羽林卫（yulin_guard，军营 Lv7）：金 270 / 木 90 / 铁 120 / 粮 180，38s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 80，耗粮 9/h（基准，实际 × 缩放）；丹阳兵（danyang_soldier，军营 Lv7）：金 270 / 木 90 / 铁 120 / 粮 180，38s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 80，耗粮 9/h（基准，实际 × 缩放）；白毦兵（baimao_soldier，军营 Lv6）：金 225 / 木 120 / 铁 75 / 粮 150，30s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 60，耗粮 8/h（基准，实际 × 缩放）；虎卫军（huwei_guard，军营 Lv6）：金 225 / 木 120 / 铁 75 / 粮 150，30s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 60，耗粮 8/h（基准，实际 × 缩放）；诸葛连弩兵（zhuge_crossbow，军营 Lv8）：金 300 / 木 180 / 铁 90 / 粮 150，45s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 50，耗粮 9/h（基准，实际 × 缩放）；先登死士（xiandeng_warrior，军营 Lv8）：金 300 / 木 180 / 铁 90 / 粮 150，45s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 50，耗粮 9/h（基准，实际 × 缩放）；虎豹骑（hubao_cavalry，军营 Lv9）：金 450 / 木 120 / 铁 150 / 粮 225，60s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 100，耗粮 18/h（基准，实际 × 缩放）；西凉铁骑（xiliang_cavalry，军营 Lv9）：金 450 / 木 120 / 铁 150 / 粮 225，60s/人（基准，实际 ÷ 全局时间缩放），占 2 人口，负重 100，耗粮 18/h（基准，实际 × 缩放）。专属兵（v154 固定城解锁）：羽林卫（yulin_guard，仅占领固定城洛阳（#11）的军营可征，军营 Lv7）；丹阳兵（danyang_soldier，仅占领固定城建业（#44）的军营可征，军营 Lv7）；白毦兵（baimao_soldier，仅占领固定城襄阳（#33）的军营可征，军营 Lv6）；虎卫军（huwei_guard，仅占领固定城许昌（#12）的军营可征，军营 Lv6）；诸葛连弩兵（zhuge_crossbow，仅占领固定城成都（#28）的军营可征，军营 Lv8）；先登死士（xiandeng_warrior，仅占领固定城邺城（#4）的军营可征，军营 Lv8）；虎豹骑（hubao_cavalry，仅占领固定城官渡（#51）的军营可征，军营 Lv9）；西凉铁骑（xiliang_cavalry，仅占领固定城长安（#21）的军营可征，军营 Lv9）。军队耗粮已接入（v14）：单兵 foodUse 计入城池净产量，城内 1 倍、行军/野地驻军 2 倍（见 GET_STATE 的 armyFoodUsePerHour），断粮仅停止增长；战斗属性随战斗玩法设计。",
       "requestFields": [
         {
           "name": "troop",
@@ -5566,7 +5583,7 @@
           ]
         }
       ],
-      "agentNote": "出征评估（v18 起改道）：参考战力只作规模粗估，不能用来预测胜负——它完全抹平了射程与速度克制（纯近战打守城远程可能全场 0 输出）。正确路径：① 对照「兵种与战斗属性」评估编队结构（前排承伤 + 远程输出 + 高速反远程，射程与速度见属性表）；② 野地守军编成按等级推导（见术语表「野地」），NPC 城池先 SCOUT 拿驻防快照（含 wallDefensePercent）；③ 战后用战报（GET_BATTLE_REPORTS）的逐回合统计复盘。参考战力数值（TROOP_POWER，含二期与 v64 名城专属兵）：民夫 1 / 义兵 2 / 斥候 2 / 长枪兵 4 / 刀盾兵 5 / 弓箭兵 5 / 轻骑兵 8 / 铁骑兵 14 / 辎重车 1 / 床弩 8 / 冲车 3 / 羽林卫 7 / 丹阳兵 7 / 白毦兵 5 / 虎卫军 5 / 诸葛连弩兵 7 / 先登死士 7 / 虎豹骑 10 / 西凉铁骑 10。"
+      "agentNote": "出征评估（v18 起改道）：参考战力只作规模粗估，不能用来预测胜负——它完全抹平了射程与速度克制（纯近战打守城远程可能全场 0 输出）。正确路径：① 对照「兵种与战斗属性」评估编队结构（前排承伤 + 远程输出 + 高速反远程，射程与速度见属性表）；② 野地守军编成按等级推导（见术语表「野地」），NPC 城池先 SCOUT 拿驻防快照（含 wallDefensePercent）；③ 战后用战报（GET_BATTLE_REPORTS）的逐回合统计复盘。参考战力数值（TROOP_POWER，含二期与 v64 名城专属兵）：民夫 1 / 义兵 2 / 斥候 2 / 长枪兵 4 / 刀盾兵 5 / 弓箭兵 5 / 轻骑兵 8 / 铁骑兵 14 / 辎重车 1 / 床弩 8 / 冲车 3 / 羽林卫 10 / 丹阳兵 10 / 白毦兵 8 / 虎卫军 8 / 诸葛连弩兵 10 / 先登死士 10 / 虎豹骑 15 / 西凉铁骑 16。"
     },
     {
       "op": 32,
@@ -9519,14 +9536,14 @@
                     "supply_wagon": 1,
                     "ballista": 8,
                     "siege_ram": 3,
-                    "yulin_guard": 7,
-                    "danyang_soldier": 7,
-                    "baimao_soldier": 5,
-                    "huwei_guard": 5,
-                    "zhuge_crossbow": 7,
-                    "xiandeng_warrior": 7,
-                    "hubao_cavalry": 10,
-                    "xiliang_cavalry": 10
+                    "yulin_guard": 10,
+                    "danyang_soldier": 10,
+                    "baimao_soldier": 8,
+                    "huwei_guard": 8,
+                    "zhuge_crossbow": 10,
+                    "xiandeng_warrior": 10,
+                    "hubao_cavalry": 15,
+                    "xiliang_cavalry": 16
                   },
                   "slots": 3,
                   "dailyChallenges": 5,
@@ -9799,14 +9816,14 @@
                     "supply_wagon": 1,
                     "ballista": 8,
                     "siege_ram": 3,
-                    "yulin_guard": 7,
-                    "danyang_soldier": 7,
-                    "baimao_soldier": 5,
-                    "huwei_guard": 5,
-                    "zhuge_crossbow": 7,
-                    "xiandeng_warrior": 7,
-                    "hubao_cavalry": 10,
-                    "xiliang_cavalry": 10
+                    "yulin_guard": 10,
+                    "danyang_soldier": 10,
+                    "baimao_soldier": 8,
+                    "huwei_guard": 8,
+                    "zhuge_crossbow": 10,
+                    "xiandeng_warrior": 10,
+                    "hubao_cavalry": 15,
+                    "xiliang_cavalry": 16
                   },
                   "slots": 3,
                   "dailyChallenges": 5,
@@ -11599,6 +11616,8 @@
                   "shieldNextAt": null,
                   "durability": null,
                   "famousName": null,
+                  "fixedCityId": null,
+                  "eliteTroop": null,
                   "famousExpiresAt": null,
                   "productionBonusPercent": 0,
                   "luoyangBonusPercent": 0,
@@ -12314,6 +12333,8 @@
                   "shieldNextAt": null,
                   "durability": null,
                   "famousName": null,
+                  "fixedCityId": null,
+                  "eliteTroop": null,
                   "famousExpiresAt": null,
                   "productionBonusPercent": 0,
                   "luoyangBonusPercent": 0,
@@ -13139,6 +13160,8 @@
                   "shieldNextAt": null,
                   "durability": null,
                   "famousName": null,
+                  "fixedCityId": null,
+                  "eliteTroop": null,
                   "famousExpiresAt": null,
                   "productionBonusPercent": 0,
                   "luoyangBonusPercent": 0,
@@ -13837,6 +13860,8 @@
                   "shieldNextAt": null,
                   "durability": null,
                   "famousName": null,
+                  "fixedCityId": null,
+                  "eliteTroop": null,
                   "famousExpiresAt": null,
                   "productionBonusPercent": 0,
                   "luoyangBonusPercent": 0,
@@ -18424,6 +18449,8 @@
                   "shieldNextAt": null,
                   "durability": null,
                   "famousName": null,
+                  "fixedCityId": null,
+                  "eliteTroop": null,
                   "famousExpiresAt": null,
                   "productionBonusPercent": 0,
                   "luoyangBonusPercent": 0,
@@ -18989,6 +19016,8 @@
                   "shieldNextAt": null,
                   "durability": null,
                   "famousName": null,
+                  "fixedCityId": null,
+                  "eliteTroop": null,
                   "famousExpiresAt": null,
                   "productionBonusPercent": 0,
                   "luoyangBonusPercent": 0,
@@ -19452,6 +19481,8 @@
                   "shieldNextAt": null,
                   "durability": null,
                   "famousName": null,
+                  "fixedCityId": null,
+                  "eliteTroop": null,
                   "famousExpiresAt": null,
                   "productionBonusPercent": 0,
                   "luoyangBonusPercent": 0,
@@ -19974,6 +20005,8 @@
                   "shieldNextAt": null,
                   "durability": null,
                   "famousName": null,
+                  "fixedCityId": null,
+                  "eliteTroop": null,
                   "famousExpiresAt": null,
                   "productionBonusPercent": 0,
                   "luoyangBonusPercent": 0,
@@ -25099,8 +25132,8 @@
       "action": "用 GET_STATE 查看 levels.barracks，先升级军营或改征当前等级可用的兵种。"
     },
     "ELITE_TROOP_LOCKED": {
-      "desc": "专属兵种（v64，AISLG-168：羽林卫、丹阳兵、白毦兵、虎卫军、诸葛连弩兵、先登死士、虎豹骑、西凉铁骑）只能在占领对应名城的那座分城的军营征募；主城、其他分城、以及已失守名城的原主人均返回此码。",
-      "action": "先占领对应名城（见 GET_STATE / 名城说明），再到该分城征募；或改征普通兵种。"
+      "desc": "专属兵种（v64 AISLG-168；v154 AISLG-337 接到对应固定城：洛阳羽林卫、长安西凉铁骑、建业丹阳兵、襄阳白毦兵、许昌虎卫军、成都诸葛连弩兵、邺城先登死士、官渡虎豹骑）只能在当前持有的对应固定城军营征募（按固定城编号映射，兼容存量旧名城）；主城、其他分城、改名城以及前城主均返回此码。",
+      "action": "先占领对应固定城（见 GET_STATE 的 fixedCities[].eliteTroop），再切换到该城（cityId）并确认军营等级达标后征募；或改征普通兵种。"
     },
     "INSUFFICIENT_POPULATION": {
       "desc": "人口不足以征募该数量（v11：人口在征募发起时立即扣减，民房上限与增长决定可征数量）。",
@@ -26433,6 +26466,8 @@
                 "shieldNextAt": null,
                 "durability": null,
                 "famousName": null,
+                "fixedCityId": null,
+                "eliteTroop": null,
                 "famousExpiresAt": null,
                 "productionBonusPercent": 0,
                 "luoyangBonusPercent": 0,
@@ -27143,6 +27178,8 @@
                 "shieldNextAt": null,
                 "durability": null,
                 "famousName": null,
+                "fixedCityId": null,
+                "eliteTroop": null,
                 "famousExpiresAt": null,
                 "productionBonusPercent": 0,
                 "luoyangBonusPercent": 0,

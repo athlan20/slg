@@ -1,5 +1,7 @@
-// 固定城池静态配置（AISLG-316）：全服共用的 50 座有名字的三国城池，坐标写死、跨季复用。
+// 固定城池静态配置（AISLG-316；AISLG-337 增设第 51 座官渡并接入八种专属兵映射）：
+// 全服共用的 51 座有名字的三国城池，坐标写死、跨季复用。
 // 本文件是**唯一**的城池名单来源：API / Worker / 换季生成 / 前端都从这里取，不得各自抄一份。
+import type { TroopKind } from './protocol';
 //
 // 约定（需求见 AISLG-316）：
 // - 同一季内全服共用这 50 座；坐标不随地图种子变化，换季复用同一份编号、城名与坐标。
@@ -77,10 +79,49 @@ export const FIXED_CITIES: readonly FixedCityDef[] = [
   { id: 48, name: '柴桑', tier: 'A', x: 630, y: 627 },
   { id: 49, name: '南昌', tier: 'A', x: 630, y: 674 },
   { id: 50, name: '武昌', tier: 'A', x: 586, y: 589 },
+  { id: 51, name: '官渡', tier: 'S', x: 547, y: 366 },
 ];
 
-/** 全服固定城数量（50） */
+/** 全服固定城数量（51） */
 export const FIXED_CITY_COUNT = FIXED_CITIES.length;
+
+/**
+ * 固定城编号 → 专属兵种（AISLG-337）：8 座固定城各解锁一种专属兵，只能在占领该固定城的军营招募。
+ * 按固定城编号映射（不复用旧名城 cities.famous_name），避免引入任期、爵位和围攻豁免等旧名城副作用。
+ */
+export const FIXED_CITY_ELITE_TROOP: Readonly<Record<number, TroopKind>> = {
+  11: 'yulin_guard', // 洛阳
+  21: 'xiliang_cavalry', // 长安
+  44: 'danyang_soldier', // 建业
+  33: 'baimao_soldier', // 襄阳
+  12: 'huwei_guard', // 许昌
+  28: 'zhuge_crossbow', // 成都
+  4: 'xiandeng_warrior', // 邺城
+  51: 'hubao_cavalry', // 官渡
+};
+
+const eliteTroopToFixedId = new Map<TroopKind, number>(
+  Object.entries(FIXED_CITY_ELITE_TROOP).map(([id, troop]) => [troop, Number(id)]),
+);
+
+/** 固定城编号对应的专属兵种（无专属兵返回 null） */
+export function eliteTroopOfFixedCity(fixedCityId: number | null | undefined): TroopKind | null {
+  if (fixedCityId == null || !Number.isInteger(fixedCityId)) {
+    return null;
+  }
+  return FIXED_CITY_ELITE_TROOP[fixedCityId] ?? null;
+}
+
+/** 专属兵种对应的固定城编号（普通兵返回 null） */
+export function fixedCityIdOfEliteTroop(troop: TroopKind): number | null {
+  return eliteTroopToFixedId.get(troop) ?? null;
+}
+
+/** 专属兵种对应的固定城定义（普通兵返回 null） */
+export function fixedCityOfEliteTroop(troop: TroopKind): FixedCityDef | null {
+  const id = fixedCityIdOfEliteTroop(troop);
+  return id === null ? null : fixedCityById(id);
+}
 
 /** 分级 → 现有 NPC 城等级档位（守军 / 库存 / 建筑复用 NPC_CITY_PROFILE，占位口径，平衡后再调） */
 export const FIXED_CITY_LEVEL: Readonly<Record<FixedCityTier, number>> = { A: 1, S: 2, SS: 3, SSS: 3 };

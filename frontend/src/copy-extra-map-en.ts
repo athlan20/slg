@@ -49,6 +49,7 @@ export const EXTRA_MAP_EN = {
     title: (name: string) => `Fixed City · ${name}`,
     tierRow: (tier: string) => `Fixed City tier ${tier}`,
     ownerRow: (owner: string) => `Current owner: ${owner}`,
+    eliteTroopRow: (troopName: string, barracksLevel: number) => `Exclusive troop: ${troopName} (Barracks Lv${barracksLevel} after capture)`,
     ownerYou: 'you',
     ownerNpc: 'NPC garrison',
     ownerUnknown: 'unknown owner',

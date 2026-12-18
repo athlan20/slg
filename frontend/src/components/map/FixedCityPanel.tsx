@@ -3,7 +3,7 @@
  *  卡片标题右侧是本人持有数（如 11/50，只按当前归属统计，同一座城反复易主不重复累计）。
  *  GET_STATE 未下发 fixedCities（旧服务端 / 本季尚未刷城）时整块不渲染，地图与详情同样按「没有固定城」处理。 */
 
-import type { FixedCityView } from '../../api/protocol';
+import { TROOP_INFO, type FixedCityView } from '../../api/protocol';
 import { useCopy } from '../../i18n/bundle';
 import { tName } from '../../i18n/names';
 import { isOwnFixedCity, mineFixedCityCount } from '../../state/fixedCities';
@@ -20,7 +20,7 @@ interface FixedCityPanelProps {
 }
 
 export function FixedCityPanel({ cities, accountId, onPick }: FixedCityPanelProps) {
-  const { EXTRA_MAP } = useCopy();
+  const { EXTRA_MAP, TROOP_LABEL } = useCopy();
   const F = EXTRA_MAP.fixedCity;
   const jumpToMap = useMapJump();
   if (cities.length === 0) {
@@ -83,6 +83,11 @@ export function FixedCityPanel({ cities, accountId, onPick }: FixedCityPanelProp
                 >
                   {F.ownerRow(owner)}
                 </span>
+                {city.eliteTroop ? (
+                  <span role="固定城面板-专属兵" className="col-span-2 truncate text-[10.5px] text-dim">
+                    {F.eliteTroopRow(TROOP_LABEL[city.eliteTroop].name, TROOP_INFO[city.eliteTroop].barracksLevel)}
+                  </span>
+                ) : null}
               </button>
             </div>
           );

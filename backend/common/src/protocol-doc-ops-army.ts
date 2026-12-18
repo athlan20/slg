@@ -3,7 +3,7 @@
 // 城池管理类见 protocol-doc-ops-city.ts；共用示例常量见 protocol-doc-shared.ts。
 
 import { Op, TROOP_KINDS, type ArmyCounts } from './protocol';
-import { famousCityOfEliteTroop } from './famous-effects';
+import { fixedCityOfEliteTroop } from './fixed-cities';
 import { DISBAND_REFUND_PERCENT, TROOP_INFO, RECRUIT_COUNT_MAX, disbandRefund } from './troops';
 import type { PushOpDoc, RequestOpDoc } from './protocol-doc';
 import { CITY_ID, exampleCity } from './protocol-doc-shared';
@@ -11,12 +11,13 @@ import { EMPTY_ARMY } from './protocol-doc-army-consts';
 
 const TROOP_TYPE = TROOP_KINDS.map((kind) => `'${kind}'`).join(' | ');
 
-/** 名城专属兵种（v64）：占领对应名城的分城才能征募 */
-const ELITE_TROOPS = TROOP_KINDS.filter((kind) => famousCityOfEliteTroop(kind) !== null);
+/** 固定城专属兵种（v64 AISLG-168；v154 AISLG-337 接到对应固定城）：占领对应固定城的军营才能征募 */
+const ELITE_TROOPS = TROOP_KINDS.filter((kind) => fixedCityOfEliteTroop(kind) !== null);
 /** 专属兵一览（summary 引用） */
-const ELITE_TROOP_SUMMARY = ELITE_TROOPS.map(
-  (kind) => `${TROOP_INFO[kind].label}（${kind}，仅占领${famousCityOfEliteTroop(kind)}的分城可征，军营 Lv${TROOP_INFO[kind].barracksLevel}）`,
-).join('；');
+const ELITE_TROOP_SUMMARY = ELITE_TROOPS.map((kind) => {
+  const city = fixedCityOfEliteTroop(kind);
+  return `${TROOP_INFO[kind].label}（${kind}，仅占领固定城${city?.name ?? ''}（#${city?.id ?? ''}）的军营可征，军营 Lv${TROOP_INFO[kind].barracksLevel}）`;
+}).join('；');
 
 /** 兵种一览（summary 引用，保持与 troops.ts 同步） */
 const TROOP_SUMMARY = TROOP_KINDS.map(
@@ -55,7 +56,7 @@ export const REQUEST_RECRUIT: RequestOpDoc = {
   name: 'RECRUIT',
   title: '发起征兵（军营征募一期兵种）',
   preAuth: false,
-  summary: `在当前城池的军营征募士兵（v11）。每种兵有解锁所需的军营等级（未达返回 TROOP_NOT_AVAILABLE）与单兵成本；专属兵种（v64，AISLG-168）另需城池为对应名城（cities.famous_name），否则返回 ELITE_TROOP_LOCKED；每次征募 1..${RECRUIT_COUNT_MAX} 人，成本 = 单兵成本 × 数量、人口 = 单兵人口 × 数量，**发起时立即扣减资源与人口**（取消排队条目时全额返还）。征兵队列独立于建造队列：无征募中时立即开始（status=recruiting，dueAt 为预计完成时间，时长 = max(1 秒, floor(单兵基准时长 × 数量 ÷ time_scale))——**1 秒下限作用于批次总时长**而非单兵，**结果向下取整到整秒**（v22 修复 AISLG-39，与建造/升级同模型；显式验证环境变量覆盖时不再缩放）），有征募中且排队未满（当前 2 条，占位）时入队，队满返回 RECRUIT_QUEUE_FULL。资源不足返回 INSUFFICIENT_RESOURCES（v22 起附 shortfall 缺口与 retryAfterSeconds——按当前净产量推导，等满后重发必然成功），人口不足返回 INSUFFICIENT_POPULATION（v22 起附 shortfall 与 retryAfterSeconds——按人口增速推导），失败响应附当前城池状态（**data 仅含 city，无 recruit 载荷**——客户端必须先判 ok 再取载荷）。玩家与 Agent 均可发起。当前兵种：${TROOP_SUMMARY}（均为占位数值）。专属兵（v64）：${ELITE_TROOP_SUMMARY}。军队耗粮已接入（v14）：单兵 foodUse 计入城池净产量，城内 1 倍、行军/野地驻军 2 倍（见 GET_STATE 的 armyFoodUsePerHour），断粮仅停止增长；战斗属性随战斗玩法设计。`,
+  summary: `在当前城池的军营征募士兵（v11）。每种兵有解锁所需的军营等级（未达返回 TROOP_NOT_AVAILABLE）与单兵成本；专属兵种（v64 AISLG-168；v154 AISLG-337 接到对应固定城）另需当前城池为对应固定城（按固定城编号 fixedCityId 映射，兼容存量旧名城；其他城、改名城、前城主均返回 ELITE_TROOP_LOCKED；易主后已练成部队归原主、在训与排队征兵队列作废不重复发兵/扣费）；每次征募 1..${RECRUIT_COUNT_MAX} 人，成本 = 单兵成本 × 数量、人口 = 单兵人口 × 数量，**发起时立即扣减资源与人口**（取消排队条目时全额返还）。征兵队列独立于建造队列：无征募中时立即开始（status=recruiting，dueAt 为预计完成时间，时长 = max(1 秒, floor(单兵基准时长 × 数量 ÷ time_scale))——**1 秒下限作用于批次总时长**而非单兵，**结果向下取整到整秒**（v22 修复 AISLG-39，与建造/升级同模型；显式验证环境变量覆盖时不再缩放）），有征募中且排队未满（当前 2 条，占位）时入队，队满返回 RECRUIT_QUEUE_FULL。资源不足返回 INSUFFICIENT_RESOURCES（v22 起附 shortfall 缺口与 retryAfterSeconds——按当前净产量推导，等满后重发必然成功），人口不足返回 INSUFFICIENT_POPULATION（v22 起附 shortfall 与 retryAfterSeconds——按人口增速推导），失败响应附当前城池状态（**data 仅含 city，无 recruit 载荷**——客户端必须先判 ok 再取载荷）。玩家与 Agent 均可发起。当前兵种：${TROOP_SUMMARY}。专属兵（v154 固定城解锁）：${ELITE_TROOP_SUMMARY}。军队耗粮已接入（v14）：单兵 foodUse 计入城池净产量，城内 1 倍、行军/野地驻军 2 倍（见 GET_STATE 的 armyFoodUsePerHour），断粮仅停止增长；战斗属性随战斗玩法设计。`,
   requestFields: [
     { name: 'troop', type: TROOP_TYPE, desc: '必填。兵种（一期七种 + v33 二期四种：铁骑兵 iron_cavalry 军营 11 级 / 辎重车 supply_wagon 军营 3 级 / 床弩 ballista 军营 7 级 / 冲车 siege_ram 军营 8 级；v64 名城专属八种见 RECRUIT 的 summary）；缺失或不是已知兵种返回 INVALID_PARAMS。' },
     { name: 'count', type: 'number', desc: `必填。征募数量，1..${RECRUIT_COUNT_MAX} 的整数（占位上限）；越界或非整数返回 INVALID_PARAMS。` },

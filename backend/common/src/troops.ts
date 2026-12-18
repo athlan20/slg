@@ -8,6 +8,7 @@
 import { RESOURCE_KEYS, TROOP_KINDS, type Resources, type TroopKind } from './protocol';
 import { scaledSeconds } from './time-scale';
 import { famousCityOfEliteTroop } from './famous-effects';
+import { fixedCityIdOfEliteTroop } from './fixed-cities';
 import { TROOP_POPULATION } from './troop-counter';
 
 export interface TroopInfo {
@@ -142,12 +143,14 @@ export const TROOP_INFO: Record<TroopKind, TroopInfo> = {
     foodUse: 10,
     carry: 0,
   },
-  // ---- v64 名城专属兵种（AISLG-168，占位数值）：以对应普通兵为底——成本 ×2、人口 ×2、单兵时长 ×1.5、耗粮 ×1.5、
-  // 军营门槛 +3；属性见 battle-engine.ts 的 TROOP_STATS。只能在占领对应名城的分城军营征募（famousCityOfEliteTroop）。
+  // ---- 固定城专属兵种（v64 AISLG-168；AISLG-337 接到对应固定城并按同资源/同人口校准成本）：
+  // 以对应普通兵为底——成本 ×1.5（由原 ×2 下调至与耗粮/时长同档，使同资源实战稳定优于常规兵）、
+  // 人口 ×2、单兵时长 ×1.5、耗粮 ×1.5、军营门槛 +3；属性见 battle-engine.ts 的 TROOP_STATS。
+  // 只能在占领对应固定城（按固定城编号 fixedCityId 映射；兼容存量旧名城 famousName）的军营征募。
   yulin_guard: {
     troop: 'yulin_guard',
     label: '羽林卫',
-    cost: { gold: 360, wood: 120, food: 240, stone: 0, iron: 160 },
+    cost: { gold: 270, wood: 90, food: 180, stone: 0, iron: 120 },
     population: TROOP_POPULATION.yulin_guard,
     unitSeconds: 38,
     barracksLevel: 7,
@@ -157,7 +160,7 @@ export const TROOP_INFO: Record<TroopKind, TroopInfo> = {
   danyang_soldier: {
     troop: 'danyang_soldier',
     label: '丹阳兵',
-    cost: { gold: 360, wood: 120, food: 240, stone: 0, iron: 160 },
+    cost: { gold: 270, wood: 90, food: 180, stone: 0, iron: 120 },
     population: TROOP_POPULATION.danyang_soldier,
     unitSeconds: 38,
     barracksLevel: 7,
@@ -167,7 +170,7 @@ export const TROOP_INFO: Record<TroopKind, TroopInfo> = {
   baimao_soldier: {
     troop: 'baimao_soldier',
     label: '白毦兵',
-    cost: { gold: 300, wood: 160, food: 200, stone: 0, iron: 100 },
+    cost: { gold: 225, wood: 120, food: 150, stone: 0, iron: 75 },
     population: TROOP_POPULATION.baimao_soldier,
     unitSeconds: 30,
     barracksLevel: 6,
@@ -177,7 +180,7 @@ export const TROOP_INFO: Record<TroopKind, TroopInfo> = {
   huwei_guard: {
     troop: 'huwei_guard',
     label: '虎卫军',
-    cost: { gold: 300, wood: 160, food: 200, stone: 0, iron: 100 },
+    cost: { gold: 225, wood: 120, food: 150, stone: 0, iron: 75 },
     population: TROOP_POPULATION.huwei_guard,
     unitSeconds: 30,
     barracksLevel: 6,
@@ -187,7 +190,7 @@ export const TROOP_INFO: Record<TroopKind, TroopInfo> = {
   zhuge_crossbow: {
     troop: 'zhuge_crossbow',
     label: '诸葛连弩兵',
-    cost: { gold: 400, wood: 240, food: 200, stone: 0, iron: 120 },
+    cost: { gold: 300, wood: 180, food: 150, stone: 0, iron: 90 },
     population: TROOP_POPULATION.zhuge_crossbow,
     unitSeconds: 45,
     barracksLevel: 8,
@@ -197,7 +200,7 @@ export const TROOP_INFO: Record<TroopKind, TroopInfo> = {
   xiandeng_warrior: {
     troop: 'xiandeng_warrior',
     label: '先登死士',
-    cost: { gold: 400, wood: 240, food: 200, stone: 0, iron: 120 },
+    cost: { gold: 300, wood: 180, food: 150, stone: 0, iron: 90 },
     population: TROOP_POPULATION.xiandeng_warrior,
     unitSeconds: 45,
     barracksLevel: 8,
@@ -207,7 +210,7 @@ export const TROOP_INFO: Record<TroopKind, TroopInfo> = {
   hubao_cavalry: {
     troop: 'hubao_cavalry',
     label: '虎豹骑',
-    cost: { gold: 600, wood: 160, food: 300, stone: 0, iron: 200 },
+    cost: { gold: 450, wood: 120, food: 225, stone: 0, iron: 150 },
     population: TROOP_POPULATION.hubao_cavalry,
     unitSeconds: 60,
     barracksLevel: 9,
@@ -217,7 +220,7 @@ export const TROOP_INFO: Record<TroopKind, TroopInfo> = {
   xiliang_cavalry: {
     troop: 'xiliang_cavalry',
     label: '西凉铁骑',
-    cost: { gold: 600, wood: 160, food: 300, stone: 0, iron: 200 },
+    cost: { gold: 450, wood: 120, food: 225, stone: 0, iron: 150 },
     population: TROOP_POPULATION.xiliang_cavalry,
     unitSeconds: 60,
     barracksLevel: 9,
@@ -349,11 +352,17 @@ export function startRecruit(
   activeRecruits: number,
   queuedRecruits: number,
   famousName: string | null,
+  fixedCityId: number | null = null,
 ): StartRecruitVerdict {
-  // v64（AISLG-168）：专属兵种只能在占领对应名城的分城征募（名城标记 cities.famous_name，失守即失去资格）
+  // AISLG-337：专属兵种只能在占领对应固定城（按固定城编号映射，兼容存量旧名城 famous_name）的军营征募，失守即失去资格
+  const requiredFixedId = fixedCityIdOfEliteTroop(troop);
   const eliteCity = famousCityOfEliteTroop(troop);
-  if (eliteCity && famousName !== eliteCity) {
-    return { ok: false, code: 'ELITE_TROOP_LOCKED' };
+  if (requiredFixedId !== null || eliteCity !== null) {
+    const matchedFixed = requiredFixedId !== null && fixedCityId === requiredFixedId;
+    const matchedFamous = eliteCity !== null && famousName === eliteCity;
+    if (!matchedFixed && !matchedFamous) {
+      return { ok: false, code: 'ELITE_TROOP_LOCKED' };
+    }
   }
   if (barracksLevel < TROOP_INFO[troop].barracksLevel) {
     return { ok: false, code: 'TROOP_NOT_AVAILABLE' };
