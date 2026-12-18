@@ -968,8 +968,12 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     action: '用 GET_ITEMS 刷新目录，把新单价告诉玩家，让玩家重新确认后带新单价重发；不要自动用新价重试。',
   },
   ITEM_NOT_USABLE: {
-    desc: '（v126，AISLG-291）USE_ITEM 的 itemId 不是可直接使用的道具（目前只支持 advisor_order；迁城令等由各自玩法协议消耗）。不消耗、不改数据。',
-    action: '只对 advisor_order 调用 USE_ITEM；迁城令用 MOVE_CITY。',
+    desc: '（v126，AISLG-291）USE_ITEM 的 itemId 不是可直接使用的道具（支持 governance_order 和 advisor_order；迁城令等由各自玩法协议消耗）。不消耗、不改数据。',
+    action: '只对 governance_order 和 advisor_order 调用 USE_ITEM；迁城令用 MOVE_CITY。',
+  },
+  GOVERNANCE_ORDER_LIMIT: {
+    desc: '已有 3 张执政令生效，本次未消耗。',
+    action: '查看 GET_ITEMS.governanceUntil，等最早一张到期后再使用。',
   },
   ADVISOR_ORDER_MAX_DURATION: {
     desc: '（v126，AISLG-291；v127 改义）幕僚令额外条数已满（10 − 基础上限）且到期时刻已到使用时刻起 28 天的上限，再用一张不会有任何变化，使用被拒；响应附 maxDays（28）、remainSeconds（当前剩余秒数）、agentSlotUntil（当前到期时刻）与 agentSlotCount。不消耗、不改动。',

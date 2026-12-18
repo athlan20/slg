@@ -66,7 +66,7 @@ export async function settlePlunderLoot(
   // 冷却内不计数（打输根本走不到这里，调用方只在攻方获胜后结算）
   const daily = args.inCooldown ? null : await consumePlunderDaily(client, args.accountId, now);
   const lootPercent = daily ? daily.lootPercent : 100;
-  const expansionPercent = daily ? await loadPlunderExpansionPercent(client, args.accountId) : 100;
+  const expansionPercent = daily ? await loadPlunderExpansionPercent(client, args.accountId, now) : 100;
   const carried = scaleLoot(loaded, lootPercent, expansionPercent);
   const carriedView = toResources(carried);
   let credited = emptyResources();

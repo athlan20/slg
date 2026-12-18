@@ -26,15 +26,17 @@ interface ItemsModalProps {
   gift: GiftView | null;
   ingot: number | null;
   /** 幕僚令生效到的时刻（ISO；null = 未生效） */
+  governanceUntil: string[];
   agentSlotUntil: string | null;
   /** 幕僚令额外条数与账号 Agent 连接上限（v127） */
   agentSlotCount: number;
   agentConnLimit: number | null;
 }
 
-export function ItemsModal({ session, topup, redeem, counts, paidCounts, gift, ingot, agentSlotUntil, agentSlotCount, agentConnLimit }: ItemsModalProps) {
+export function ItemsModal({ session, topup, redeem, counts, paidCounts, gift, ingot, governanceUntil, agentSlotUntil, agentSlotCount, agentConnLimit }: ItemsModalProps) {
   const { ITEM_COPY } = useCopy();
   const catalog = session.catalog ?? [];
+  const orders = governanceUntil.filter(iso => Date.parse(iso) > Date.now());
   const shop = catalog.filter((def) => def.shopPrice !== null || def.ingotPrice !== null);
   const ownedOf = (id: ItemId) => counts?.[id] ?? 0;
   const paidOf = (id: ItemId) => paidCounts?.[id] ?? 0;
@@ -65,6 +67,11 @@ export function ItemsModal({ session, topup, redeem, counts, paidCounts, gift, i
             {tabButton('bag', '背包商店-页签-背包', ITEM_COPY.tabBag)}
             {tabButton('shop', '背包商店-页签-商店', ITEM_COPY.tabShop)}
           </div>
+          {orders.length > 0 ? (
+            <p role="背包商店-执政令生效" className="shrink-0 text-[11.5px] leading-snug text-st-online">
+              {ITEM_COPY.governanceActive(orders.length)} {orders.map(formatAdvisorUntil).join(' · ')}
+            </p>
+          ) : null}
           {session.tab === 'bag' ? (
             <PagedList<ItemDefView>
               role="背包商店-背包列表"
@@ -78,7 +85,7 @@ export function ItemsModal({ session, topup, redeem, counts, paidCounts, gift, i
                 <div role="背包商店-背包行" className="flex items-center gap-2 rounded border border-line-soft px-2.5 py-1.5">
                   <div className="min-w-0 flex-1">
                     <b className="block truncate text-[13px]">{ITEM_COPY.names[def.id]}</b>
-                    <small className="block truncate text-[11.5px] text-dim">{ITEM_COPY.descs[def.id]}</small>
+                    <small className="block text-[11.5px] text-dim" title={ITEM_COPY.descs[def.id]}>{ITEM_COPY.descs[def.id]}</small>
                   </div>
                   {def.id === 'advisor_order' && agentSlotUntil && new Date(agentSlotUntil).getTime() > Date.now() ? (
                     <span role="背包商店-背包行-幕僚令生效" className="shrink-0 text-[11.5px] text-st-online">
@@ -93,11 +100,11 @@ export function ItemsModal({ session, topup, redeem, counts, paidCounts, gift, i
                   <span role="背包商店-背包行-数量" className="shrink-0 font-mono text-[13px] tabular-nums">
                     ×{ownedOf(def.id)}
                   </span>
-                  {def.id === 'advisor_order' ? (
+                  {def.id === 'advisor_order' || def.id === 'governance_order' ? (
                     <button
                       type="button"
                       role="背包商店-背包行-使用"
-                      disabled={session.busy || ownedOf(def.id) <= 0}
+                      disabled={session.busy || ownedOf(def.id) <= 0 || (def.id === 'governance_order' && orders.length >= 3)}
                       onClick={() => void session.use(def.id)}
                       className="shrink-0 cursor-pointer rounded border border-accent-dim bg-accent-soft px-2.5 py-1 text-[12px] text-accent disabled:cursor-not-allowed disabled:opacity-40"
                     >

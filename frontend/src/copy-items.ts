@@ -8,12 +8,16 @@ export const ITEM_COPY = {
   tabShop: '商店',
   /** 余额条：礼金（换季清零） */
   balanceGift: (balance: number) => `礼金 ${balance}（换季清零）`,
+  governanceUsed: '执政令已生效',
+  governanceActive: (n: number) => `执政令 ${n}/3 · 恢复${n * 20}%的扩张损失 · 到期时间（北京时间）`,
   names: {
+    governance_order: '执政令',
     city_order: '迁城令',
     city_order_adv: '高级迁城令',
     advisor_order: '幕僚令',
   },
   descs: {
+    governance_order: '7天内恢复20%的扩张损失，适用于分城非粮产出、人口增长和账号掠夺。最多3张，独立计时。',
     city_order: '消耗 1 张，随机迁城一次。',
     city_order_adv: '消耗 1 张，指定坐标迁城一次。',
     advisor_order: '使用后 Agent 连接上限 +1，Agent 请求额度提升一档（最多计 3 张），并把所有额外连接延期 7 天；Agent 连接总数最多 10 条，到期时间最长为 28 天后。',
@@ -56,6 +60,7 @@ export const ITEM_COPY = {
     INSUFFICIENT_ITEM: '道具数量不足',
     ITEM_STACK_FULL: '该道具已达堆叠上限，请减少数量',
     ITEM_PRICE_CHANGED: '道具单价已变化，请刷新后重新确认',
+    GOVERNANCE_ORDER_LIMIT: '已有3张执政令生效，请等其中一张到期后再用',
     ITEM_NOT_USABLE: '这个道具不能直接使用',
     ADVISOR_ORDER_MAX_DURATION: '幕僚令已达上限：额外连接已满、到期时间也已到 28 天，现在再用不会有变化',
     fallback: '操作失败，请稍后再试',
