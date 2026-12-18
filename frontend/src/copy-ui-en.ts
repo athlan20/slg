@@ -29,6 +29,8 @@ export const NAV_COPY_EN = {
   },
   cityLoading: 'Loading…',
   cityMain: 'Main City',
+  citySearch: 'City name or coordinates',
+  cityNoMatch: 'No matching cities',
   cityBranch: 'Branch City',
   cityFamous: 'Famous City',
   citySwitching: 'Switching…',
