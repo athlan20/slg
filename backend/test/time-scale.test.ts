@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { buildSeconds, DEFAULT_BUILD_SECONDS, populationGrowthPerHour, upgradeSeconds } from '../common/src/rules';
 import { recruitBatchSeconds, recruitUnitSeconds, TROOP_INFO } from '../common/src/troops';
 import { marchTravelSeconds } from '../common/src/world';
-import { inPlunderCooldown, PLUNDER_COOLDOWN_MS, plunderCooldownMs } from '../common/src/plunder';
+import { inPlunderCooldown, plunderCooldownMs } from '../common/src/plunder';
 import { productionPerHour } from '../common/src/production';
 import { atBaseTimeScale, DEFAULT_TIME_SCALE, getTimeScale, scaledMs, scaledRate, scaledSeconds, setTimeScaleCache } from '../common/src/time-scale';
 
@@ -21,7 +21,7 @@ test('scaledSeconds / scaledMs：÷ scale 钳 1 秒下限；scaledRate × scale'
   assert.equal(scaledSeconds(60), 1, '60s ÷ 50 = 1.2 → floor 1');
   assert.equal(scaledSeconds(300), 6);
   assert.equal(scaledSeconds(10), 1, '钳 1 秒下限');
-  assert.equal(scaledMs(PLUNDER_COOLDOWN_MS), 24 * 60 * 60 * 1000 / 50);
+  assert.equal(plunderCooldownMs('npc_city'), 24 * 60 * 60 * 1000 / 50);
   assert.equal(scaledMs(1000), 1000, '毫秒类同样钳 1 秒');
   assert.equal(scaledRate(120), 6000, '速率 × scale');
 
@@ -90,13 +90,13 @@ test('升级 / 行军：缩放与 1 秒下限作用于总时长（AISLG-38 复�
 
 test('掠夺冷却窗口随缩放：判定时刻取当前值', () => {
   setTimeScaleCache(50);
-  const windowMs = PLUNDER_COOLDOWN_MS / 50;
-  assert.equal(plunderCooldownMs(), windowMs);
   const now = new Date('2026-09-30T12:00:00Z');
-  const at = new Date(now.getTime() - windowMs + 60_000);
-  assert.equal(inPlunderCooldown(at, now), true, '缩放窗口内 → 冷却中');
-  const early = new Date(now.getTime() - windowMs - 60_000);
-  assert.equal(inPlunderCooldown(early, now), false, '缩放窗口外 → 已过');
+  for (const [kind, hours] of [['wilderness', 18], ['npc_city', 24]] as const) {
+    const windowMs = hours * 60 * 60 * 1000 / 50;
+    assert.equal(plunderCooldownMs(kind), windowMs);
+    assert.equal(inPlunderCooldown(new Date(now.getTime() - windowMs + 1), now, kind), true);
+    assert.equal(inPlunderCooldown(new Date(now.getTime() - windowMs), now, kind), false);
+  }
 });
 
 test('产出与人口增速随缩放（结算与下发同源出口）', () => {

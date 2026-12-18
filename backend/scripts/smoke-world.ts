@@ -139,7 +139,7 @@ async function main(): Promise<void> {
     check(list.some((event) => event.type === 'wilderness_occupied'), '事件流记录 wilderness_occupied');
   }
 
-  step('v16 掠夺野地（缺省 task=plunder）：负重回携、不改归属、24 小时冷却');
+  step('v16 掠夺野地（缺省 task=plunder）：负重回携、不改归属、18 小时冷却');
   const usedTiles: Array<{ x: number; y: number }> = [{ x: targetA.x, y: targetA.y }];
   {
     await prepareMilitia(playerA, 30);
@@ -187,7 +187,7 @@ async function main(): Promise<void> {
     check(detail.owner === null, '地块保持无主');
     check(detail.plunderedAt !== null, 'GET_TILE 下发掠夺冷却时间（plunderedAt 非空）');
 
-    // 冷却复核：24 小时内再次掠夺被拒（PLUNDER_COOLDOWN）
+    // 冷却复核：冷却期内再次掠夺被拒（PLUNDER_COOLDOWN）
     const denied = await playerA.request(Op.MARCH, { x: targetC.x, y: targetC.y, troops: { militia: 5 } });
     check(denied.ok === false && denied.error?.code === 'PLUNDER_COOLDOWN', '冷却内再次掠夺被拒（PLUNDER_COOLDOWN）');
 

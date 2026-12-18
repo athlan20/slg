@@ -48,6 +48,18 @@ export const EXTRA_MAP = {
   },
   /** 固定城池（AISLG-316）：50 座全服共用的城；旗色与旗上字表示城主，无主显示 NPC */
   fixedCity: {
+    realm: {
+      title: '天下大势',
+      map: '势力地图',
+      list: '城池列表',
+      fit: '全图',
+      go: '前往',
+      other: '他人',
+      close: '关闭',
+      larger: '放大',
+      smaller: '缩小',
+      gained: '新占',
+    },
     panelTitle: '固定城池',
     panelMeta: (mine: number, total: number) => `持有 ${mine}/${total}`,
     title: (name: string) => `固定城池 · ${name}`,

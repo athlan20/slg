@@ -231,7 +231,7 @@ export interface TileDetailView extends TileView {
   /** NPC 城池情报快照时间（v13；v23 AISLG-62 起任意侦察过的地块都返回，未侦察为 null） */
   scoutedAt: string | null;
   /**
-   * 最近一次成功掠夺（攻方胜利）的时间（v16，ISO 8601）：距其 24 小时内该地块处于
+   * 最近一次成功掠夺（攻方胜利）的时间（v16，ISO 8601）：野地距其 18 小时、NPC 城距其 24 小时内该地块处于
    * 掠夺冷却（MARCH task='plunder' 被拒；在途部队到达仍战斗但资源为零）；从未被掠为 null
    */
   plunderedAt: string | null;

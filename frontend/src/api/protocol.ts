@@ -5,7 +5,7 @@ import type { CityGuardView } from './protocol-hero';
 import type { CityStratagemView } from './protocol-stratagem';
 import { RESOURCE_KEYS } from './protocol-wire';
 
-export const PROTOCOL_VERSION = 150;
+export const PROTOCOL_VERSION = 151;
 
 /** v125（AISLG-289）：同账号有新的网页登录，本连接被服务端顶替关闭的 close code；收到后不要自动重连 */
 export const PLAYER_REPLACED_CLOSE_CODE = 4005;
@@ -960,7 +960,8 @@ export {
   warehouseProtectionPerResource,
   WAREHOUSE_PROTECTION_TOTAL_PER_LEVEL,
   WAREHOUSE_PROTECTION_SPLIT,
-  PLUNDER_COOLDOWN_HOURS,
+  WILDERNESS_PLUNDER_COOLDOWN_HOURS,
+  NPC_CITY_PLUNDER_COOLDOWN_HOURS,
   PLUNDER_DAILY_FULL_LIMIT,
   type PlunderDailyView,
 } from './protocol-plunder';

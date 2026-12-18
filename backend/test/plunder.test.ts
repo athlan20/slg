@@ -15,7 +15,7 @@ import {
 } from '../common/src/world';
 import {
   NPC_CITY_GOLD_SHARE,
-  PLUNDER_COOLDOWN_MS,
+  plunderCooldownMs,
   PLUNDER_LOAD_ORDER,
   WAREHOUSE_PROTECTION_TOTAL_PER_LEVEL,
   cityPlunderPool,
@@ -104,16 +104,18 @@ test('plunderableAmount：可掠量 = max(0, 存量 − 保护额)', () => {
   assert.equal(plunderableAmount(5000, -100), 5000, '负保护额按 0 计');
 });
 
-test('掠夺冷却：24 小时，胜利即记录 plundered_at；空值与超期不冷却', () => {
-  assert.equal(PLUNDER_COOLDOWN_MS, 24 * 60 * 60 * 1000);
+test('掠夺冷却：野地 18 小时、NPC 城 24 小时；边界与已有掠夺时间', () => {
   const now = new Date('2026-09-28T12:00:00Z');
-  const at = new Date('2026-09-28T00:00:00Z');
-  assert.equal(inPlunderCooldown(at, now), true, '12 小时前被掠 → 冷却中');
-  const early = new Date('2026-09-27T11:00:00Z');
-  assert.equal(inPlunderCooldown(early, now), false, '25 小时前被掠 → 冷却已过');
-  assert.equal(inPlunderCooldown(null, now), false, '从未被掠');
-  assert.equal(inPlunderCooldown(at.toISOString(), now), true, 'ISO 字符串输入同样判定');
-  assert.equal(inPlunderCooldown('not-a-date', now), false, '非法时间按未冷却处理');
+  for (const [kind, hours] of [['wilderness', 18], ['npc_city', 24]] as const) {
+    const windowMs = hours * 60 * 60 * 1000;
+    assert.equal(plunderCooldownMs(kind), windowMs);
+    const at = new Date(now.getTime() - windowMs + 1);
+    assert.equal(inPlunderCooldown(at, now, kind), true, '冷却满前 1ms 仍受限');
+    assert.equal(inPlunderCooldown(at.toISOString(), now, kind), true, 'ISO 字符串同口径');
+    assert.equal(inPlunderCooldown(new Date(now.getTime() - windowMs), now, kind), false, '刚好到期即解除');
+    assert.equal(inPlunderCooldown(null, now, kind), false, '从未被掠');
+    assert.equal(inPlunderCooldown('not-a-date', now, kind), false, '非法时间按未冷却处理');
+  }
 });
 
 test('territoryLimit：占领上限 = 官府等级（v16 决策）', () => {
