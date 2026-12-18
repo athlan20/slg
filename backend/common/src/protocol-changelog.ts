@@ -162,6 +162,7 @@ export const PROTOCOL_CHANGELOG: readonly ProtocolChange[] = [
   { version: 149, summary: '新增 GET_CITIES_STATE（op 161，AISLG-328，只加不改）：账号内多城经营状态批量查询，data.cityIds 省略查全部城、显式 1..100 个本账号城 UUID；响应 account 只下发一次账号公共信息（nobility / techs / timeScale / luoyangBonusPercent / newbieUntil / shieldUntil / shieldNextAt），cities[] 含资源、人口、建筑、建造与征兵队列、驻军、出征队列与断粮预警等 GET_STATE 同口径经营字段。集合查询、单事务按确定性顺序锁定所选城；每批与 GET_STATE 共用 1 份 op 10 额度并占 1 次总量，非法参数也计 1 份、限流拒绝不扣费。' },
   { version: 150, summary: 'GET_STATE 可选仅单城模式（AISLG-329，只加不改，不新增 op）：新增可选请求字段 data.cityOnly（boolean，缺省 / false 保留完整响应与 cityId 语义）。cityOnly=true 时只返回 data.city，跳过并省略账号级公共查询与字段（cities / branch / fixedCities / capitalSwap / plunderDaily / gift / giftSeasonGrant / items / paidCounts / ingot / agentSlotUntil / agentSlotCount / agentConnLimit / moveCity），单城 city 字段与完整模式一致；非布尔值返回 INVALID_PARAMS，非本账号 / 非法 cityId 校验不变。账号级字段可复用上一次完整 GET_STATE，首次登录 / 重连、换季 / 重置、城池或固定城归属变化、背包 / 礼金 / 元宝 / 幕僚令变化、迁城前后、成功掠夺后或跨日时刷新。' },
   { version: 151, summary: '野地全服共享掠夺冷却由 24 小时缩短为 18 小时（AISLG-332），NPC 城仍为 24 小时；已有 plunderedAt 按新时长计算，储量恢复、在途到达处理与每日收益递减不变。MARCH 被冷却拦截时的 retryAfterSeconds 按实际时间倍率返回。' },
+  { version: 152, summary: 'AISLG-333 野地和 NPC 城掠夺按账号扩张规模递减。GET_STATE.plunderDaily、成功事件和战报新增 expansionPercent（扩张后保留百分比，缺省 100），与每日 lootPercent 相乘。' },
 ];
 
 /** 增量变更的 HTTP 路径（与 /agent-api.md 同域名；since 为调用方手上文档的版本号） */

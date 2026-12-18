@@ -5,6 +5,7 @@
 // 冷却与库存扣减、事件与返程。
 
 import pg from 'pg';
+import { loadPlunderExpansionPercent } from '../../common/src/city-economy';
 import type { Resources } from '../../common/src/protocol';
 import { emptyResources, resourcesTotal } from '../../common/src/loot-cap';
 import {
@@ -48,6 +49,7 @@ export interface PlunderLootOutcome {
   wasted: Resources;
   /** 本次收益倍数（100 / 20） */
   lootPercent: number;
+  expansionPercent: number;
 }
 
 /**
@@ -64,7 +66,8 @@ export async function settlePlunderLoot(
   // 冷却内不计数（打输根本走不到这里，调用方只在攻方获胜后结算）
   const daily = args.inCooldown ? null : await consumePlunderDaily(client, args.accountId, now);
   const lootPercent = daily ? daily.lootPercent : 100;
-  const carried = scaleLoot(loaded, lootPercent);
+  const expansionPercent = daily ? await loadPlunderExpansionPercent(client, args.accountId) : 100;
+  const carried = scaleLoot(loaded, lootPercent, expansionPercent);
   const carriedView = toResources(carried);
   let credited = emptyResources();
   let wasted = emptyResources();
@@ -81,6 +84,6 @@ export async function settlePlunderLoot(
     }
   }
   // 战报在战斗结算时已落库，战利品相关的倍数与作废量在这里补写
-  await patchBattleReportLoot(client, args.reportId, { lootPercent, wasted });
-  return { carried: carriedView, credited, wasted, lootPercent };
+  await patchBattleReportLoot(client, args.reportId, { lootPercent, expansionPercent, wasted });
+  return { carried: carriedView, credited, wasted, lootPercent, expansionPercent };
 }

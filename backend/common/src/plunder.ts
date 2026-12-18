@@ -170,14 +170,16 @@ export function plunderLootPercent(dayCount: number): number {
 }
 
 /** 战利品按倍数打折（纯函数）：每种资源乘 percent ÷ 100、向下取整 */
-export function scaleLoot(loot: PlunderLoot, percent: number): PlunderLoot {
+export function scaleLoot(loot: PlunderLoot, percent: number, expansionPercent = 100): PlunderLoot {
   const p = Math.max(0, Math.floor(percent));
-  if (p === 100) {
+  // 扩张百分比精确到 0.01%，装车量只在最后向下取整一次。
+  const basis = Math.round(expansionPercent * 100);
+  if (p === 100 && basis === 10000) {
     return { ...loot };
   }
   const scaled = {} as PlunderLoot;
   for (const key of PLUNDERABLE_KEYS) {
-    scaled[key] = Math.max(0, Math.floor((Math.max(0, Math.floor(loot[key] ?? 0)) * p) / 100));
+    scaled[key] = Math.max(0, Math.floor((Math.max(0, Math.floor(loot[key] ?? 0)) * p * basis) / 1_000_000));
   }
   return scaled;
 }
@@ -188,6 +190,8 @@ export interface PlunderDailyView {
   count: number;
   /** 下一次掠夺（野地或 NPC 城）的收益倍数（100 / 20） */
   lootPercent: number;
+  /** 扩张后保留的百分比，缺省 100，与每日倍数相乘。 */
+  expansionPercent?: number;
   /** 次数清零时刻（ISO 8601） */
   resetAt: string;
 }

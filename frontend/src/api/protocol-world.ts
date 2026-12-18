@@ -322,6 +322,8 @@ export interface BattleReportView {
   /** 本次掠夺的收益倍数（v118，AISLG-270；v122 起野地与 NPC 城合计同一档；v130 起两档）：100 / 20，
    *  只有掠夺（野地 / NPC 城）会低于 100；缺省视同 100 */
   lootPercent?: number;
+  /** 扩张后保留的百分比，缺省 100，与每日倍数相乘。 */
+  expansionPercent?: number;
   /** 因城池储量上限作废的资源（v118）：缺省 = 没有作废 */
   wasted?: Resources;
   /** 本场获得的战功（v129，AISLG-302）：仅攻方视角的玩家城战报；缺省 = 无 */

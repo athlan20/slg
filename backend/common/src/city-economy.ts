@@ -210,3 +210,11 @@ export async function loadCityExpansion(q: pg.Pool | pg.PoolClient, cityId: stri
 export async function loadAccountExpansionWeight(q: pg.Pool | pg.PoolClient, accountId: string): Promise<number> {
   return expansionTotalWeight((await loadAccountFixedCities(q, accountId)).map((city) => city.tier));
 }
+/** 账号所有出发城共享。只传递扩张损失的三成，不传递单城档位折扣。 */
+export function plunderExpansionPercent(weight: number): number {
+  return Math.round(7000 + 3000 * expansionDecayMultiplier(weight)) / 100;
+}
+
+export async function loadPlunderExpansionPercent(q: pg.Pool | pg.PoolClient, accountId: string): Promise<number> {
+  return plunderExpansionPercent(await loadAccountExpansionWeight(q, accountId));
+}

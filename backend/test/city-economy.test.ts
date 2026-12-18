@@ -109,3 +109,9 @@ test('档位只影响非粮：同一座城在 A / S / SS / SSS 四种折扣下�
   const foods = weights.map((weight) => productionPerHour(levels, undefined, 0, undefined, 0, expansionDecayMultiplier(weight)).food);
   assert.deepEqual(new Set(foods), new Set([productionPerHour(levels).food]));
 });
+import { plunderExpansionPercent } from '../common/src/city-economy';
+test('掠夺扩张折扣有上限，前三座等效城无损失', () => {
+  assert.equal(plunderExpansionPercent(3), 100);
+  assert.equal(plunderExpansionPercent(13), 85);
+  assert.equal(plunderExpansionPercent(1000000), 70);
+});
