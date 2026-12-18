@@ -1,0 +1,356 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f8f2e6;
+  color: #303337;
+  font:
+    16px "PingFang SC",
+    sans-serif;
+  --red: #ab3528;
+  --line: #d9cbb2;
+}
+body:before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: url(04-landscape.png) bottom center/100% auto no-repeat;
+  mask-image: linear-gradient(
+    transparent calc(100% - 29vw),
+    black calc(100% - 15vw)
+  );
+  z-index: -1;
+}
+header,
+nav,
+main,
+.actions,
+.brand {
+  display: flex;
+  align-items: center;
+}
+header {
+  height: 84px;
+  padding: 0 5%;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+a,
+button {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+a:hover,
+button:hover {
+  color: var(--red);
+}
+.brand {
+  font: bold 33px Georgia;
+  gap: 10px;
+}
+.seal {
+  font:
+    bold 29px/40px STSong,
+    serif;
+  background: var(--red);
+  color: #fff;
+  width: 40px;
+  text-align: center;
+  border-radius: 5px;
+  outline: 1px solid #fff9;
+  outline-offset: -4px;
+}
+nav {
+  gap: 42px;
+}
+.small,
+.actions a {
+  border: 1px solid #a29276;
+  border-radius: 5px;
+  padding: 9px 22px;
+}
+main {
+  margin: clamp(32px, 7vh, 100px) auto 0;
+  width: 90%;
+  max-width: 1800px;
+  justify-content: space-between;
+}
+.copy {
+  width: 38%;
+  padding-bottom: 4vw;
+}
+.kicker,
+footer {
+  font-size: 14px;
+  letter-spacing: 2px;
+  color: #796b58;
+}
+.kicker {
+  color: var(--red);
+}
+.kicker:before {
+  content: "";
+  display: inline-block;
+  background: currentColor;
+  width: 34px;
+  height: 1px;
+  vertical-align: middle;
+  margin-right: 13px;
+}
+h1 {
+  font:
+    bold min(4.85vw, 96px)/1.24 "Songti SC",
+    STSong,
+    serif;
+  margin: 24px 0;
+  letter-spacing: -0.04em;
+}
+em {
+  color: var(--red);
+  font: inherit;
+}
+p {
+  font-size: clamp(16px, 1.25vw, 23px);
+  line-height: 1.95;
+  color: #60584e;
+}
+.actions {
+  gap: 16px;
+  margin-top: 32px;
+}
+.actions a {
+  padding: 14px 26px;
+  font-size: 18px;
+  background: #faf6ec;
+}
+.actions a:first-child {
+  color: white;
+  background: var(--red);
+  border-color: var(--red);
+}
+button {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+}
+.viewer {
+  width: 60%;
+  padding: 7px;
+  background: #faf5e9;
+  border: 1px solid #baa683;
+  border-radius: 6px;
+  box-shadow:
+    0 16px 45px #47392336,
+    0 3px 6px #47392312;
+}
+.stage {
+  aspect-ratio: 16/9;
+  background: #101e1c;
+  position: relative;
+}
+.stage > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  position: absolute;
+  inset: 0;
+}
+.poster {
+  background: url(realm-cover.jpg) center/cover;
+}
+.poster:before {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  height: 17%;
+  aspect-ratio: 1;
+  border: 1px solid #ffe7b8;
+  border-radius: 50%;
+  background: #982b20ec;
+  box-shadow:
+    0 0 0 5px #fff4cf42,
+    0 3px 18px #1d120948;
+  transition: scale 0.2s;
+}
+.poster:hover:before {
+  background: #be3928;
+}
+.poster:after {
+  content: "";
+  position: absolute;
+  left: 48.9%;
+  top: 47%;
+  width: 3%;
+  height: 6%;
+  background: #fff7dc;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+figcaption {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 12px 10px 5px;
+  color: #665945;
+  font: 15px var(--song);
+}
+figcaption strong {
+  margin-right: auto;
+  color: #3b372f;
+  letter-spacing: 0.1em;
+}
+figure {
+  margin: 0;
+}
+[hidden] {
+  display: none !important;
+}
+main {
+  margin-top: clamp(40px, 12vh, 150px);
+}
+@media (max-width: 900px) {
+  nav {
+    display: none;
+  }
+  main {
+    display: block;
+    margin: 38px auto 24vw;
+  }
+  .viewer,
+  .copy {
+    width: 100%;
+  }
+  .viewer {
+    padding: 4px;
+  }
+  .actions {
+    margin: 20px 0;
+  }
+  .actions a {
+    font-size: 16px;
+    padding: 12px 20px;
+  }
+  header {
+    height: 68px;
+  }
+  figcaption {
+    font-size: 13px;
+    padding: 9px 5px 5px;
+    gap: 9px;
+  }
+}
+
+@font-face {
+  font-family: Ink;
+  src: url("fonts/ma-shan-zheng.ttf") format("truetype");
+  font-display: swap;
+}
+:root {
+  --song: "Songti SC", STSong, "Noto Serif CJK SC", serif;
+  --brush: Ink, "Kaiti SC", KaiTi, var(--song);
+}
+header,
+.kicker,
+.actions {
+  font-family: var(--song);
+  font-weight: 600;
+}
+nav {
+  font-size: 17px;
+  letter-spacing: 1px;
+}
+.seal {
+  font: 34px/40px var(--brush);
+  transform: rotate(-4deg);
+}
+.kicker {
+  letter-spacing: 0.27em;
+}
+h1 {
+  position: relative;
+  color: #222723;
+  font: 400 min(5.62vw, 112px)/1.08 var(--brush);
+  letter-spacing: -0.092em;
+  transform: rotate(-2.2deg);
+  margin: 0.26em 0 0.4em -0.05em;
+  white-space: nowrap;
+}
+h1 em {
+  font:
+    italic 700 0.86em/1 Georgia,
+    serif;
+  letter-spacing: -0.075em;
+  margin-left: 0.08em;
+}
+h1:after {
+  content: "天下\A 大势";
+  white-space: pre;
+  position: absolute;
+  bottom: 0.75em;
+  margin-left: 0.48em;
+  letter-spacing: 0;
+  color: #aa3326;
+  font: 400 0.18em/1 var(--brush);
+  padding: 0.08em;
+  border: 2px solid;
+  border-radius: 13%;
+  transform: rotate(5deg);
+}
+h1 svg {
+  position: absolute;
+  left: 2%;
+  bottom: -0.2em;
+  width: 88%;
+  height: 0.34em;
+  fill: currentColor;
+  opacity: 0.82;
+  pointer-events: none;
+}
+.copy p {
+  font-family: var(--song);
+  font-weight: 600;
+  color: #423e35;
+  letter-spacing: 0.025em;
+}
+.actions a:first-child {
+  font: 400 22px/1.2 var(--brush);
+  padding: 13px 22px;
+  white-space: nowrap;
+}
+@media (max-width: 1150px) {
+  .actions {
+    gap: 10px;
+  }
+  .actions a:first-child {
+    padding: 11px 12px;
+    font-size: 17px;
+  }
+  .copy p {
+    font-size: 15px;
+    letter-spacing: 0;
+  }
+}
+@media (max-width: 900px) {
+  h1 {
+    font-size: min(14.3vw, 90px);
+  }
+  .copy p {
+    font-size: clamp(13px, 3.95vw, 18px);
+  }
+  .actions a:first-child {
+    font-size: 20px;
+  }
+  .actions {
+    margin-top: 22px;
+  }
+}
+@media (max-width: 370px) {
+  .actions a:first-child {
+    font-size: 16px;
+    padding: 10px 8px;
+  }
+}

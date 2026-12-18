@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>SLG · 让你的 AI 替你征战三国</title>
+    <meta
+      name="description"
+      content="从一座城开始，建城练兵、攻城略地。亲自统兵，或把日常城务交给 AI。"
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="player.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand"><span class="seal">策</span>SLG</div>
+      <nav aria-label="视频章节">
+        <button data-time="0">天下大势</button
+        ><button data-time="12">城池建设</button
+        ><button data-time="17">挥师出征</button
+        ><button data-time="22">AI 军师</button>
+      </nav>
+      <a class="small" href="https://slg.yuntianyou.cc/">进入游戏 ↗</a>
+    </header>
+    <main>
+      <section class="copy">
+        <div class="kicker">三国策略网页游戏</div>
+        <h1>
+          让你的 <em>AI</em><br />替你征战三国<svg
+            viewBox="0 0 500 36"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M5 27Q164 0 413 9L388 10 480 16 419 15 453 18Q240 10 40 30L66 26 19 31 29 27Z"
+            />
+            <path
+              d="M73 30Q249 9 498 21Q258 12 73 32M0 23Q134 2 280 6Q151 5 0 23"
+            />
+          </svg>
+        </h1>
+        <p>
+          从一座城开始，建农田、练兵马、争夺城池。<br />你可以亲自统兵，也可以交给
+          AI 打理。
+        </p>
+        <div class="actions">
+          <a href="https://slg.yuntianyou.cc/">进入游戏　→</a>
+        </div>
+      </section>
+      <figure class="viewer" id="trailer">
+        <div class="stage">
+          <button class="poster" aria-label="播放《天下大势》宣传片"></button>
+        </div>
+        <figcaption>
+          <strong>天下大势 · 宣传片</strong
+          ><button id="fallback" hidden>本地播放</button
+          ><a href="https://youtu.be/bt2rLyNgg2Y" target="_blank" rel="noopener"
+            >YouTube ↗</a
+          >
+        </figcaption>
+      </figure>
+    </main>
+  </body>
+</html>
