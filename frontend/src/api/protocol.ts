@@ -5,7 +5,7 @@ import type { CityGuardView } from './protocol-hero';
 import type { CityStratagemView } from './protocol-stratagem';
 import { RESOURCE_KEYS } from './protocol-wire';
 
-export const PROTOCOL_VERSION = 152;
+export const PROTOCOL_VERSION = 153;
 
 /** v125（AISLG-289）：同账号有新的网页登录，本连接被服务端顶替关闭的 close code；收到后不要自动重连 */
 export const PLAYER_REPLACED_CLOSE_CODE = 4005;
@@ -261,7 +261,7 @@ export const Op = {
   OAUTH_AUTH_START: 157,
   /** 用平台令牌握手后换取会话令牌（v113，AISLG-261）：Linux.do 微应用登录 */
   MAPP_LOGIN: 158,
-  /** 使用道具（v126，AISLG-291）：data.itemId，目前只支持 advisor_order 幕僚令（Agent 连接上限 +1，7 天） */
+  /** 使用道具（v126，AISLG-291）：data.itemId，支持 governance_order 和 advisor_order 幕僚令（Agent 连接上限 +1，7 天） */
   USE_ITEM: 159,
   /** 用一次性登录码换会话令牌（v45）：data.code；OAuth 回跳进页面时使用 */
   OAUTH_REDEEM: 63,
@@ -520,6 +520,7 @@ export type ErrorCode =
   /** 该道具不能直接使用（v126，AISLG-291） */
   | 'ITEM_NOT_USABLE'
   /** 幕僚令顺延后剩余超过 28 天（v126，AISLG-291；响应附 maxDays / remainSeconds / agentSlotUntil） */
+  | 'GOVERNANCE_ORDER_LIMIT'
   | 'ADVISOR_ORDER_MAX_DURATION'
   /** 元宝不足（v108，AISLG-251；响应附 balance / cost） */
   | 'INSUFFICIENT_INGOT'

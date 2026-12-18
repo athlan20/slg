@@ -206,7 +206,7 @@ const REQUEST_GET_STATE: RequestOpDoc = {
     { name: 'city.defenseBonus', type: 'number', desc: '城墙基准守城减伤（百分数，含城防科技和名城加成）。遭其他玩家掠夺或征服时，11 至 20 级城墙每级比基准额外少 0.5 个百分点，20 级及以上累计少 5 个百分点。战斗只对位于城墙位的守军应用城墙减伤。' },
     { name: 'city.marches', type: 'array', desc: '本城进行中的行军（v12 新增）：status=marching 的出征与返程条目，按到达时间排序；到达结算后不在其中（结果见 march_completed 事件与推送）。' },
     { name: 'city.territory', type: 'array', desc: '本城占领的野地（v12 新增）：{ x, y, terrain, level, resource, bonusRate 占领加成/小时, gatherRate 驻军采集/小时, garrison 驻军总数, clusterSize 连片块数（v23 新增，AISLG-59）, clusterBonusPercent 连片产量加成百分数（v23 新增：3–4 块 10 / ≥5 块 20，不足 3 块为 0）, reserve 野地储量（v61 新增，AISLG-165；档位与当前储量 / 上限 / 预计采空或回满时刻，本城占领的地块恒给出数值）, facility 这块地上的望楼（v97 新增，AISLG-232；{ kind（恒为 watchtower）, level 已建成等级 0..3, visionRadius 视野半径 1 级 6 / 2 级 8 / 3 级 10 格（丘陵上的野地各 +2：8 / 10 / 12，上限 12；level 为 0 时 0，AISLG-233）, building: { toLevel, finishAt } | null 进行中的建造 / 升级 }，没盖为 null）}；production 已计入 bonusRate、gatherRate 与连片加成——连片按同地形 + 上下左右相邻计算，占领 / 失守后按最新领地自动重算。v61 起 gatherRate 受储量约束：储量空时驻军只按恢复速度（5%/h，v130 起）采集，采空不需要撤兵，留兵即按恢复速度小量采集。' },
-    { name: 'plunderDaily', type: 'object', desc: '（v118，AISLG-270；v122 AISLG-275 起野地与 NPC 城共用；v133 AISLG-298 调整为两档）今日掠夺次数与下一次的收益倍数：{ count 今日已成功的掠夺次数（野地与 NPC 城合计）, expansionPercent 扩张保留百分比（v152，缺省100；按账号含主城出征，等效城数 W 超过3后为 70 + 30 / (1 + 0.1 × (W − 3))，保留两位小数；事件与战报同名字段，装车量乘两项百分比后向下取整），lootPercent 下一次掠夺（野地或 NPC 城）的每日收益倍数（100 / 20）, resetAt 次数清零时刻（ISO 8601，东八区自然日；时间缩放时按缩放后的日长切分，与竞技场 / 武将每日次数同口径） }。规则：同一账号当天第 1~1000 次掠夺全额（100%）、超过 1000 次（第 1001 次起）只剩两成（20%）（只打折资源，战斗 / 伤亡 / 声望 / 连胜照旧）；野地掠夺与 NPC 城掠夺（普通 NPC 城，含名城的内城 / 城守阶段）**记同一个计数**，按当天第几次统一打折——只有**成功的掠夺**（打赢且目标不在掠夺冷却内（野地 18 小时 / NPC 城 24 小时，基准））计数，打输、冷却内收益为零的都不计数；NPC 城库存按打折后的装车量扣减（剩下的库存留在城里，后面的人还能抢）。截击、玩家城掠夺、黄巾营地 / 首领、名城外城、五方势力老巢、占领 NPC 城（occupy 拿库存）都不计数、不打折。跨游戏日自动回到 100%。' },
+    { name: 'plunderDaily', type: 'object', desc: '（v118，AISLG-270；v122 AISLG-275 起野地与 NPC 城共用；v133 AISLG-298 调整为两档）今日掠夺次数与下一次的收益倍数：{ count 今日已成功的掠夺次数（野地与 NPC 城合计）, expansionPercent 扩张保留百分比（v152，缺省100；按账号含主城出征，等效城数 W 超过3后为 70 + 30 / (1 + 0.1 × (W − 3))，有执政令时恢复其中每张20%的损失，保留两位小数；事件与战报同名字段，装车量乘两项百分比后向下取整），lootPercent 下一次掠夺（野地或 NPC 城）的每日收益倍数（100 / 20）, resetAt 次数清零时刻（ISO 8601，东八区自然日；时间缩放时按缩放后的日长切分，与竞技场 / 武将每日次数同口径） }。规则：同一账号当天第 1~1000 次掠夺全额（100%）、超过 1000 次（第 1001 次起）只剩两成（20%）（只打折资源，战斗 / 伤亡 / 声望 / 连胜照旧）；野地掠夺与 NPC 城掠夺（普通 NPC 城，含名城的内城 / 城守阶段）**记同一个计数**，按当天第几次统一打折——只有**成功的掠夺**（打赢且目标不在掠夺冷却内（野地 18 小时 / NPC 城 24 小时，基准））计数，打输、冷却内收益为零的都不计数；NPC 城库存按打折后的装车量扣减（剩下的库存留在城里，后面的人还能抢）。截击、玩家城掠夺、黄巾营地 / 首领、名城外城、五方势力老巢、占领 NPC 城（occupy 拿库存）都不计数、不打折。跨游戏日自动回到 100%。' },
     ...GIFT_STATE_FIELDS,
     ...ITEMS_STATE_FIELDS,
     ...INGOT_STATE_FIELDS,
@@ -516,7 +516,7 @@ export const OP_DOC: Record<Op, OpDoc> = {
   // 充值（v108，AISLG-251）：仅玩家连接，不进 Agent 文档（见 protocol-doc-ops-topup.ts 的 TOPUP_AGENT_HIDDEN_OPS）
   [Op.CREATE_TOPUP]: REQUEST_CREATE_TOPUP,
   [Op.BUY_ITEM]: REQUEST_BUY_ITEM,
-  // 使用道具（v126，AISLG-291）：目前只有幕僚令；玩家与 Agent 通用
+  // 使用道具（v126，AISLG-291）：执政令与幕僚令；玩家与 Agent 通用
   [Op.USE_ITEM]: REQUEST_USE_ITEM,
   // 兑换码（v109，AISLG-253）：玩家与 Agent 通用（不进隐藏列表，MCP 会生成对应工具）
   [Op.REDEEM_CODE]: REQUEST_REDEEM_CODE,

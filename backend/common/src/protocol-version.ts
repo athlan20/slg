@@ -1265,4 +1265,5 @@
  *   原有掠夺时间按新时长计算，储量恢复与每日收益递减不变。MARCH 冷却重试秒数按实际时间倍率返回。
  */
 // v152 AISLG-333 野地和 NPC 城掠夺按账号扩张规模递减。GET_STATE.plunderDaily、成功事件和战报新增 expansionPercent（扩张后保留百分比，缺省 100），与每日 lootPercent 相乘。
-export const PROTOCOL_VERSION = 152;
+// v153 AISLG-334 新增执政令 governance_order。GET_ITEMS、完整 GET_STATE 和背包推送返回 governanceUntil 到期时间数组。USE_ITEM 支持独立生效 7 天、最多 3 张，每张恢复两成扩张损失。
+export const PROTOCOL_VERSION = 153;
