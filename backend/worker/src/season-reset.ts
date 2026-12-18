@@ -10,7 +10,6 @@ import { getCurrentSeason, notifySeasonEvent, setMaintenance, type SeasonRow } f
 import { seasonLengthDays } from '../../common/src/season-seed';
 import { generateWorldTiles, WORLD_SEED, WORLD_SIZE } from '../../common/src/world';
 import { insertWorldTiles } from '../../common/src/world-db';
-import { ensureFamousCities } from '../../common/src/famous-city-db';
 import { ensureFixedCities } from '../../common/src/fixed-cities-db';
 import { ensureFactions } from '../../common/src/faction-db';
 import { getFactionEnabled } from '../../common/src/faction-config';
@@ -157,7 +156,7 @@ export async function runSeasonReset(pool: pg.Pool, options: SeasonResetOptions 
             fixed.skipped.map((skip) => `${skip.id} ${skip.name} (${skip.reason})`).join(', '),
         );
       }
-      await ensureFamousCities(client);
+      // AISLG-338 旧名城平滑退出：新赛季彻底停用旧名城生成，全部名城特色/主题建筑/专属兵归口到固定城体系
       // 五方势力（v99，AISLG-239）：开关打开时按新世界重新放老巢并吞下开季 25 格（factions 已随 RESET_TABLES 清空）
       await ensureFactions(client);
       await placeWildFamousIn(client);

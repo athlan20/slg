@@ -4,6 +4,7 @@
 
 import type { FixedCityView } from '../../api/protocol';
 import { useCopy } from '../../i18n/bundle';
+import { famousEffectText } from '../famousEffectText';
 
 interface FixedCityNoteProps {
   fixed: FixedCityView;
@@ -14,9 +15,11 @@ interface FixedCityNoteProps {
 }
 
 export function FixedCityNote({ fixed, own, holding }: FixedCityNoteProps) {
-  const { EXTRA_MAP } = useCopy();
+  const { BUILDING_LABEL, CITY_COPY, EXTRA_MAP, RESOURCE_LABEL } = useCopy();
   const F = EXTRA_MAP.fixedCity;
   const owner = own ? F.ownerYou : fixed.ownerId === null ? F.ownerNpc : (fixed.ownerName ?? F.ownerUnknown);
+  const effectText = fixed.famousEffect ? famousEffectText(fixed.famousEffect, CITY_COPY.famous.effect, RESOURCE_LABEL) : null;
+  const themeLabel = fixed.themeBuilding ? BUILDING_LABEL[fixed.themeBuilding].name : null;
   return (
     <div role="世界地图详情区-固定城池" className="flex flex-col gap-0.5 rounded border border-line-soft bg-panel-2 px-2 py-1 text-[11.5px]">
       <p role="世界地图详情区-固定城池-等级" className="truncate text-gold">
@@ -25,6 +28,16 @@ export function FixedCityNote({ fixed, own, holding }: FixedCityNoteProps) {
       <p role="世界地图详情区-固定城池-城主" className={`truncate ${own ? 'text-accent' : fixed.ownerId === null ? 'text-dim' : 'text-warn'}`}>
         {F.ownerRow(owner)}
       </p>
+      {effectText ? (
+        <p role="世界地图详情区-固定城池-特色效果" title={effectText} className="truncate text-[11px] text-gold">
+          {F.specialtyEffectRow(effectText)}
+        </p>
+      ) : null}
+      {themeLabel ? (
+        <p role="世界地图详情区-固定城池-主题建筑" className="truncate text-[11px] text-fg">
+          {F.themeBuildingRow(themeLabel)}
+        </p>
+      ) : null}
       {holding ? (
         <p role="世界地图详情区-固定城池-持有数" className="truncate font-mono text-[11px] text-faint">
           {F.holdingRow(holding.mine, holding.total)}

@@ -164,6 +164,7 @@ export const PROTOCOL_CHANGELOG: readonly ProtocolChange[] = [
   { version: 151, summary: '野地全服共享掠夺冷却由 24 小时缩短为 18 小时（AISLG-332），NPC 城仍为 24 小时；已有 plunderedAt 按新时长计算，储量恢复、在途到达处理与每日收益递减不变。MARCH 被冷却拦截时的 retryAfterSeconds 按实际时间倍率返回。' },
   { version: 152, summary: 'AISLG-333 野地和 NPC 城掠夺按账号扩张规模递减。GET_STATE.plunderDaily、成功事件和战报新增 expansionPercent（扩张后保留百分比，缺省 100），与每日 lootPercent 相乘。' },
   { version: 153, summary: 'AISLG-334 新增执政令 governance_order。GET_ITEMS、完整 GET_STATE 和背包推送返回 governanceUntil 到期时间数组。USE_ITEM 支持独立生效 7 天、最多 3 张，每张恢复两成扩张损失。' },
+  { version: 154, summary: 'AISLG-338 固定城继承名城特色效果与 25 级主题建筑上限（增设第 51 座固定城官渡；8 座对应固定城：洛阳城墙+5百分点/城墙25、长安箭塔+20%/箭塔25、官渡野地粮+25%/农田25、成都野地铁石+25%/铁矿25、建业野地木+25%/伐木场25、邺城野地金+25%/官府25、许昌调兵运输+20%/驿站25、襄阳仓库保护+50%/仓库25），保留固定城分级经济规则；GET_STATE.fixedCities[] 新增 famousEffect 与 themeBuilding；旧名城平滑退出（新世界与换季不再生成旧名城，存量旧洛阳保留至任期结束且与固定城洛阳的联盟 +5% 权益不叠加）。' },
 ];
 
 /** 增量变更的 HTTP 路径（与 /agent-api.md 同域名；since 为调用方手上文档的版本号） */

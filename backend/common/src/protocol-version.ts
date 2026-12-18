@@ -1266,4 +1266,5 @@
  */
 // v152 AISLG-333 野地和 NPC 城掠夺按账号扩张规模递减。GET_STATE.plunderDaily、成功事件和战报新增 expansionPercent（扩张后保留百分比，缺省 100），与每日 lootPercent 相乘。
 // v153 AISLG-334 新增执政令 governance_order。GET_ITEMS、完整 GET_STATE 和背包推送返回 governanceUntil 到期时间数组。USE_ITEM 支持独立生效 7 天、最多 3 张，每张恢复两成扩张损失。
-export const PROTOCOL_VERSION = 153;
+// v154 AISLG-338 固定城继承名城特色效果与 25 级主题建筑上限（洛阳城墙+5%减伤/城墙25、长安箭塔+20%伤害/箭塔25、官渡野地粮+25%/农田25、成都野地铁石+25%/铁矿25、建业野地木+25%/伐木场25、邺城野地金+25%/官府25、许昌自城调兵运输+20%/驿站25、襄阳仓库保护+50%/仓库25），保留固定城分级经济规则。GET_STATE.fixedCities[] 新增 famousEffect 与 themeBuilding；旧名城平滑退出（换季停用旧名城生成，存量旧洛阳保留至任期结束且与固定城洛阳的联盟权益不叠加）。
+export const PROTOCOL_VERSION = 154;

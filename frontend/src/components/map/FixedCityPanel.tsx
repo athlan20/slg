@@ -6,6 +6,7 @@
 import type { FixedCityView } from '../../api/protocol';
 import { useCopy } from '../../i18n/bundle';
 import { tName } from '../../i18n/names';
+import { famousEffectText } from '../famousEffectText';
 import { isOwnFixedCity, mineFixedCityCount } from '../../state/fixedCities';
 import { useMapJump } from '../chat/useMapJump';
 import { Card } from '../ui/Card';
@@ -19,7 +20,7 @@ interface FixedCityPanelProps {
 }
 
 export function FixedCityPanel({ cities, accountId, onPick }: FixedCityPanelProps) {
-  const { EXTRA_MAP } = useCopy();
+  const { BUILDING_LABEL, CITY_COPY, EXTRA_MAP, RESOURCE_LABEL } = useCopy();
   const F = EXTRA_MAP.fixedCity;
   const jumpToMap = useMapJump();
   if (cities.length === 0) {
@@ -66,6 +67,14 @@ export function FixedCityPanel({ cities, accountId, onPick }: FixedCityPanelProp
               >
                 {F.ownerRow(owner)}
               </span>
+              {city.famousEffect || city.themeBuilding ? (
+                <span role="固定城面板-特色" className="col-start-3 col-end-5 truncate text-[10.5px] text-gold">
+                  {[
+                    city.famousEffect ? famousEffectText(city.famousEffect, CITY_COPY.famous.effect, RESOURCE_LABEL) : null,
+                    city.themeBuilding ? F.themeBuildingShort(BUILDING_LABEL[city.themeBuilding].name) : null,
+                  ].filter(Boolean).join(' · ')}
+                </span>
+              ) : null}
             </button>
           );
         }}

@@ -39,6 +39,7 @@ import { fetchRawCitiesData, type BatchAccountRow, type BatchCityRow, type Batch
 export interface BatchCitySnapshot {
   row: BatchCityRow;
   isMain: boolean;
+  effectName: string | null;
   levels: BuildingLevels;
   territory: TerritoryRow[];
   guard: BatchGuardRow | null;
@@ -202,6 +203,7 @@ export async function loadCitiesState(
       snapshots.push({
         row,
         isMain,
+        effectName: data.effectNameByCity.get(row.id) ?? null,
         levels,
         territory,
         guard,

@@ -82,7 +82,7 @@ export function toCitiesStateResponse(loaded: LoadedCitiesState): GetCitiesState
       famousName: row.famous_name,
       famousExpiresAt: row.famous_name && row.famous_expires_at ? row.famous_expires_at.toISOString() : null,
       productionBonusPercent,
-      famousEffect: famousEffectView(row.famous_name),
+      famousEffect: famousEffectView(snap.effectName),
       resources: snap.resources,
       buildings: records.buildings,
       levels: records.levels,

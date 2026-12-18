@@ -15,6 +15,8 @@ import {
 import { loadTechLevels } from '../../common/src/tech-db';
 import type { TechLevels } from '../../common/src/tech';
 import { loadTerritory } from '../../common/src/world-db';
+import { effectiveFamousEffectName } from '../../common/src/fixed-cities';
+import { loadFixedCityByCityId } from '../../common/src/fixed-city-db';
 import { currentCityId } from './city-scope';
 import { loadCityArmy } from './views';
 
@@ -23,6 +25,7 @@ export interface MarchCitySnapshot {
   x: number | null;
   y: number | null;
   famousName: string | null;
+  effectName: string | null;
   levels: BuildingLevels;
   techs: TechLevels;
   resources: Resources;
@@ -56,6 +59,8 @@ export async function lockCityForMarch(
     db_now: Date;
   };
   const levels = await loadBuildingLevels(client, row.id);
+  const fixedCity = await loadFixedCityByCityId(client, row.id);
+  const effectName = effectiveFamousEffectName(row.famous_name, fixedCity ? fixedCity.id : null);
   const techs = await loadTechLevels(client, accountId);
   const territory = await loadTerritory(client, row.id);
   const armyFoodUsePerHour = await loadArmyFoodUsePerHour(client, row.id);
@@ -73,6 +78,7 @@ export async function lockCityForMarch(
     x: row.x,
     y: row.y,
     famousName: row.famous_name,
+    effectName,
     levels,
     techs,
     resources: settled.resources,

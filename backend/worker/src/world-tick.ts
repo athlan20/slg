@@ -56,6 +56,7 @@ import { loadTechLevels } from '../../common/src/tech-db';
 import { defenseExtraPercent, scoutDetailOf } from '../../common/src/tech';
 import { degradeDefenses, loadCityDefenses } from '../../common/src/city-defense-db';
 import { famousWallExtraPercent } from '../../common/src/famous-effects';
+import { loadFamousName } from '../../common/src/famous-effects-db';
 import { loadBuildingLevels } from '../../common/src/production';
 import { applyScoutDeception, withDeceptionMark } from './scout-deception';
 import { settleAttackExpansionTargets, settleConquestTargets, settlePvpTarget, settleTransportTarget } from './world-tick-targets';
@@ -367,12 +368,13 @@ async function settleScoutArrival(
       }
     }
     const levels = await loadBuildingLevels(client, tile.owner_city_id);
-    const ownerRes = await client.query(`SELECT account_id, famous_name FROM cities WHERE id = $1`, [tile.owner_city_id]);
-    const ownerCity = ownerRes.rows[0] as { account_id: string; famous_name: string | null } | undefined;
-    // v62（AISLG-166）：守方名城（洛阳）城墙额外减伤与侦察口径一致
+    const ownerRes = await client.query(`SELECT account_id FROM cities WHERE id = $1`, [tile.owner_city_id]);
+    const ownerCity = ownerRes.rows[0] as { account_id: string } | undefined;
+    const effectName = await loadFamousName(client, tile.owner_city_id);
+    // v62（AISLG-166；AISLG-338 迁移至对应固定城）：守方洛阳城墙额外减伤与侦察口径一致
     pvpWallPercent = pvpWallDefensePercent(
       levels.wall ?? 0,
-      (ownerCity ? defenseExtraPercent(await loadTechLevels(client, ownerCity.account_id)) : 0) + famousWallExtraPercent(ownerCity?.famous_name),
+      (ownerCity ? defenseExtraPercent(await loadTechLevels(client, ownerCity.account_id)) : 0) + famousWallExtraPercent(effectName),
     );
     defenseStock = await loadCityDefenses(client, tile.owner_city_id);
   } else {
