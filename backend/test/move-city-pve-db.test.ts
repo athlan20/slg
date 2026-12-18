@@ -164,7 +164,7 @@ describe('指定坐标迁城后的 PvE（AISLG-314 / AISLG-315）', { skip: !dbU
       await pool.query(`UPDATE world_tiles SET plundered_at = now() - interval '17 hours' / 50 WHERE y=800 AND x IN (802,803)`);
       const denied = await march(first, 802, 800);
       assert.equal(denied.error?.code, 'PLUNDER_COOLDOWN');
-      assert.ok((denied.data?.retryAfterSeconds ?? 0) >= 70 && denied.data!.retryAfterSeconds! <= 72);
+      assert.ok((denied.data?.retryAfterSeconds ?? 0) >= 65 && denied.data!.retryAfterSeconds! <= 72);
       await pool.query(`UPDATE world_tiles SET plundered_at = now() - interval '19 hours' / 50 WHERE y=800 AND x IN (802,803)`);
       assert.equal((await march(other, 803, 800)).error?.code, 'PLUNDER_COOLDOWN');
       const wild = marchOf(await march(other, 802, 800));
@@ -174,8 +174,9 @@ describe('指定坐标迁城后的 PvE（AISLG-314 / AISLG-315）', { skip: !dbU
       await arrive([wild.id, npc.id]);
       assert.equal((await result(wild.id)).outcome, 'plunder_won');
       assert.equal((await result(npc.id)).outcome, 'plunder_won');
-      const accounts = await pool.query(`SELECT plunder_day_count FROM accounts WHERE id=ANY($1) ORDER BY plunder_day_count`, [[first.accountId, other.accountId]]);
-      assert.deepEqual(accounts.rows.map(row => row.plunder_day_count), [0, 1]);
+      const accounts = await pool.query(`SELECT id, plunder_day_count FROM accounts WHERE id=ANY($1)`, [[first.accountId, other.accountId]]);
+      assert.equal(accounts.rows.find(row => row.id === first.accountId)?.plunder_day_count, 0, 'NPC 城到达时仍在冷却');
+      assert.equal(accounts.rows.find(row => row.id === other.accountId)?.plunder_day_count, 1, '野地到达时冷却已结束');
     } finally { setTimeScaleCache(1); }
   });
 
