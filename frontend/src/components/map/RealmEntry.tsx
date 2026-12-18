@@ -26,8 +26,9 @@ export function RealmEntry({ cities, accountId }: Props) {
   const count = mineFixedCityCount(cities, accountId);
   return <>
     <button type="button" role="世界地图视图-固定城池开关" className="realm-entry"
+      title={F.realm.title} aria-label={`${F.realm.title} ${count}/${cities.length}`}
       aria-expanded={open} onClick={() => setOpen(true)}>
-      ⚑ {F.realm.title} <b key={[...captures.keys()].join()} className={captures.size ? 'realm-flash' : ''}>{count}/{cities.length}</b>
+      ⚑ <b key={[...captures.keys()].join()} className={captures.size ? 'realm-flash' : ''}>{count}/{cities.length}</b>
     </button>
     {open && createPortal(<RealmDialog cities={cities} accountId={accountId} close={() => setOpen(false)}/>, document.body)}
   </>;
