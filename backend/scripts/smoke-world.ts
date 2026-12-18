@@ -139,7 +139,7 @@ async function main(): Promise<void> {
     check(list.some((event) => event.type === 'wilderness_occupied'), '事件流记录 wilderness_occupied');
   }
 
-  step('v16 掠夺野地（缺省 task=plunder）：负重回携、不改归属、24 小时冷却');
+  step('v16 掠夺野地（缺省 task=plunder）：负重回携、不改归属、18 小时冷却');
   const usedTiles: Array<{ x: number; y: number }> = [{ x: targetA.x, y: targetA.y }];
   {
     await prepareMilitia(playerA, 30);
