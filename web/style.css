@@ -199,10 +199,8 @@ figcaption {
   color: #665945;
   font: 15px var(--song);
 }
-figcaption strong {
-  margin-right: auto;
-  color: #3b372f;
-  letter-spacing: 0.1em;
+.viewer figcaption a {
+  margin-left: auto;
 }
 figure {
   margin: 0;
