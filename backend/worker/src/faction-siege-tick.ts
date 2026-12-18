@@ -3,7 +3,8 @@
 //   （仇恨 > 0 的账号排在前面，不要求在势力范围内，见 faction-hatred-db.ts），没有仇恨候选时回落到
 //   「范围内离老巢最近的玩家分城」（主城 / 名城 / 保护中 / 免战中的不入池）；同一账号同一时间只被 1 家围。
 //   每次提前 60 分钟（× 烽火台加成）发预警；
-// - 围城军强度（v116）：max（官府等级 × 倍率，目标账号当前战力 × k），再乘压制档比例；
+// - 围城军强度（v116；AISLG-335 超过 10 城按城数平方根衰减账号战力项）：
+//   max（官府等级 × 倍率，floor(目标账号当前战力 × k × min(1, sqrt(10 / 城数)))），再乘压制档比例；
 // - 每周上限：第 8、15、22 天起算的一周里，每家最多吞下 2 座玩家分城（v107 / AISLG-249：老巢被打掉 15 营
 //   以上的 3 档降为 1 座）；
 // - 到达结算不在这里：见 faction-siege-battle.ts（守城战 + 城防值 + 吞城）。
@@ -187,16 +188,22 @@ async function startOneSiege(pool: pg.Pool, plan: SiegeStartPlan, now: Date, sea
       return false;
     }
     const byHatred = !!hatred;
-    // v116（AISLG-264）围城军强度 = max（官府等级 × 周倍率，目标账号当前战力 × k），
+    // v116（AISLG-264）围城军强度 = max（官府等级 × 周倍率，账号战力项），
+    // AISLG-335 起账号战力项超过 10 城按 sqrt(10 / 持城总数) 衰减；
     // v107（AISLG-249）再乘压制档比例，向下取整、不低于 1。
-    // 发起这一刻定，已出发的围城军不受之后升 / 降档影响（预警 / 战报里的 power 就是这个实际值）
+    // 发起这一刻定，已出发的围城军不受之后增减城池或升 / 降档影响（预警 / 战报里的 power 就是这个实际值）
     const targetPower = await accountServerPower(client, target.accountId);
+    const cityCountRes = await client.query(`SELECT COUNT(*)::int AS n FROM cities WHERE account_id = $1`, [
+      target.accountId,
+    ]);
+    const cityCount = (cityCountRes.rows[0] as { n: number } | undefined)?.n ?? 1;
     const power = factionSiegeSuppressedPower(
       factionSiegeStrength({
         governmentLevel: target.governmentLevel,
         multiplier: plan.multiplier,
         targetPower,
         day: plan.day,
+        cityCount,
       }),
       suppressionSiegePercent(plan.suppressionLevel),
     );
