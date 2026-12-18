@@ -9,7 +9,7 @@ import type { BuildingCounts } from './protocol';
 import type { RecruitView } from './protocol-army';
 import type { MarchView } from './protocol-world';
 import type { TechLevels } from './tech';
-import type { Resources, ArmyCounts } from './protocol';
+import type { Resources, ArmyCounts, TroopKind } from './protocol';
 
 /** GET_CITIES_STATE（op 161，v149）请求载荷：cityIds 省略 = 账号全部城；指定时 1..100 个本账号城池 UUID */
 export interface GetCitiesStateRequestData {
@@ -42,6 +42,8 @@ export interface CityOperatingStateView {
   x: number | null;
   y: number | null;
   famousName: string | null;
+  fixedCityId: number | null;
+  eliteTroop: TroopKind | null;
   famousExpiresAt: string | null;
   productionBonusPercent: number;
   famousEffect: FamousEffectView | null;

@@ -15,6 +15,10 @@ import {
 } from '../common/src/city-economy';
 import { emptyBuildingLevels, expansionRateFactor, productionPerHour } from '../common/src/production';
 import { setTimeScaleCache } from '../common/src/time-scale';
+import {
+  FIXED_CITY_EXPANSION_FREE_WEIGHT as FRONTEND_FREE_WEIGHT,
+  FIXED_CITY_TIER_WEIGHT as FRONTEND_TIER_WEIGHT,
+} from '../../frontend/src/state/fixedCities';
 
 // 断言未加速基准值（与 production.test.ts 同口径）
 setTimeScaleCache(1);
@@ -114,4 +118,9 @@ test('掠夺扩张折扣有上限，前三座等效城无损失', () => {
   assert.equal(plunderExpansionPercent(3), 100);
   assert.equal(plunderExpansionPercent(13), 85);
   assert.equal(plunderExpansionPercent(1000000), 70);
+});
+
+test('前端档位权重与免折等效城数与后端 city-economy.ts 完全一致', () => {
+  assert.deepEqual(FRONTEND_TIER_WEIGHT, FIXED_CITY_TIER_WEIGHT);
+  assert.equal(FRONTEND_FREE_WEIGHT, EXPANSION_FREE_WEIGHT);
 });

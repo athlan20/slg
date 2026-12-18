@@ -69,6 +69,7 @@ export interface FactionView {
 /**
  * 玩家在某家势力仇恨榜上的档位（v116，AISLG-264）：仇恨 = 基础仇恨（全服战力榜前 20 名）+ 报复仇恨
  * （打这家老巢的歼灭战力，半衰期 3 天）。只给档位，不给数值；仇恨为 0 一律 none。
+ * 仇恨用于决定围攻优先选谁（不看势力范围），不影响围城军战力公式。
  */
 export type FactionHatredTier = 'none' | 'noticed' | 'target';
 
@@ -159,7 +160,7 @@ export interface FactionSiegePushData {
   cityName: string | null;
   x: number;
   y: number;
-  /** 围城军参考战力 */
+  /** 围城军参考战力（发起时按官府保底与账号战力衰减项取大再乘压制折扣，出发后增减城池不重算） */
   power: number;
   /** 预警：预计到达时刻（ISO 8601） */
   arriveAt?: string;

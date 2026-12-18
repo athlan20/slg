@@ -68,8 +68,8 @@ import { cityInBattle } from '../../common/src/city-battle';
 import { projectStarvation } from '../../common/src/starvation';
 import { loadCityExpansion, type CityExpansion } from '../../common/src/city-economy';
 import { deployLimit, isGovernmentCapped, towerStats } from '../../common/src/building-effects';
-import { famousEffectView, famousTowerPercent, famousWallExtraPercent } from '../../common/src/famous-effects';
-import { effectiveFamousEffectName } from '../../common/src/fixed-cities';
+import { eliteTroopOf, famousEffectView, famousTowerPercent, famousWallExtraPercent } from '../../common/src/famous-effects';
+import { effectiveFamousEffectName, eliteTroopOfFixedCity } from '../../common/src/fixed-cities';
 import { loadFixedCityByCityId } from '../../common/src/fixed-city-db';
 import { constructionReductionPercent, defenseExtraPercent, repairPercent, type TechLevels } from '../../common/src/tech';
 import { defenseCap } from '../../common/src/city-defense';
@@ -255,6 +255,8 @@ export interface CitySnapshot {
   /** 洛阳之主联盟的全员产量加成（v79，AISLG-200；0 或 5） */
   luoyangBonusPercent: number;
   famousName: string | null;
+  /** 固定城编号（AISLG-337）：位于固定城坐标时有值；普通城为 null */
+  fixedCityId: number | null;
   /** 生效的名城特色 / 25 级主题建筑名（AISLG-338：固定城编号优先，回落存量旧名城 famousName） */
   effectName: string | null;
   /** 名城任期到期时刻（v111，AISLG-259）：名城的分城才有值；普通城为 null */
@@ -327,7 +329,7 @@ export async function lockCitySnapshot(
   const guard = await loadCityGuard(client, row.id);
   // AISLG-317：固定分城折扣（展示与结算同一个出口，粮食不受影响）
   const expansion = await loadCityExpansion(client, row.id);
-  // AISLG-338：按坐标识别固定城编号，解析特色效果与 25 级主题建筑归属（不写 famous_name，保留固定城经济规则）
+  // AISLG-337/338：按坐标识别固定城编号，解析专属兵、特色效果与 25 级主题建筑归属（不写 famous_name，保留固定城经济规则）
   const fixedCity = await loadFixedCityByCityId(client, row.id);
   const effectName = effectiveFamousEffectName(row.famous_name, fixedCity ? fixedCity.id : null);
   const settled = await settleCityProduction(
@@ -404,6 +406,7 @@ export async function lockCitySnapshot(
     mainCityId,
     mutinyNextAt: row.mutiny_next_at,
     famousName: row.famous_name,
+    fixedCityId: fixedCity ? fixedCity.id : null,
     effectName,
     famousExpiresAt: row.famous_name ? row.famous_expires_at : null,
     productionBonusPercent: row.famous_name ? FAMOUS_PRODUCTION_BONUS_PERCENT : 0,
@@ -509,6 +512,8 @@ export function toCityView(snap: CitySnapshot): CityView {
           ? Math.max(0, Math.min(100, Number(snap.durability ?? 100)))
           : settleDurability(snap.durability, snap.durabilitySettledAt, snap.truceUntil, new Date(), repairPercent(snap.techs)),
     famousName: snap.famousName,
+    fixedCityId: snap.fixedCityId,
+    eliteTroop: eliteTroopOfFixedCity(snap.fixedCityId) ?? eliteTroopOf(snap.famousName),
     famousExpiresAt: snap.famousExpiresAt ? snap.famousExpiresAt.toISOString() : null,
     productionBonusPercent: snap.productionBonusPercent,
     luoyangBonusPercent: snap.luoyangBonusPercent,

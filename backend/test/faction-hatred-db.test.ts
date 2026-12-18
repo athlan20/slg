@@ -6,7 +6,7 @@ import { after, before, describe, test } from 'node:test';
 import { chebyshevDistance } from '../common/src/faction';
 import { factionHatredDecayedRetaliation } from '../common/src/faction-hatred';
 import { loadFactionView } from '../common/src/faction-db';
-import { factionSiegeLossCooldownMs } from '../common/src/faction-siege';
+import { factionSiegeDefeatCooldownMs, factionSiegeLossCooldownMs } from '../common/src/faction-siege';
 import {
   FACTION_HATRED_RANKS_KEY,
   addFactionHatred,
@@ -97,14 +97,15 @@ describe('仇恨选目标与档位（需 TEST_DATABASE_URL）', { skip: dbUrl ? 
   let raiderId: string;
   let raiderBranchId: string;
   const g1 = 10000;
-  const siegeArgs = (): Parameters<typeof pickHatredSiegeTarget>[1] => ({
+  const siegeArgs = (now: Date = new Date()): Parameters<typeof pickHatredSiegeTarget>[1] => ({
     faction: NANMAN.key,
     lair: NANMAN.lair,
     g1,
     intervalMs: 6 * HOUR,
     maxLeadMs: 0,
     lossCooldownMs: factionSiegeLossCooldownMs(),
-    now: new Date(),
+    defeatCooldownMs: factionSiegeDefeatCooldownMs(),
+    now,
   });
 
   before(async () => {
@@ -249,6 +250,45 @@ describe('仇恨选目标与档位（需 TEST_DATABASE_URL）', { skip: dbUrl ? 
       const pickAfter = await pickHatredSiegeTarget(fx.pool, siegeArgs());
       assert.equal(pickAfter?.candidate.accountId, farAccountId, '24 小时后南蛮可再次选中该账号');
       assert.equal(pickAfter?.candidate.cityId, farNearBranchId);
+    } finally {
+      await fx.pool.query(`DELETE FROM faction_sieges WHERE id = $1`, [rowId]);
+    }
+  });
+
+  test('失守保护（AISLG-336）：hit / swallowed 后 2 小时内仇恨路径跳过该账号（含跨势力、其他分城）选下一人，到期恢复，cancelled 不触发', async () => {
+    // 清理上一条测试里山越对 raiderId 的在围行，让南蛮仇恨榜上 raiderId(第1) 与 farAccountId(第2) 都可用
+    await fx.pool.query(`DELETE FROM faction_sieges WHERE account_id IN ($1, $2)`, [raiderId, farAccountId]);
+    const now = new Date();
+    const resolvedAt = new Date(now.getTime() - 1 * HOUR);
+    const city = (await fx.pool.query(`SELECT x, y FROM cities WHERE id = $1`, [raiderBranchId])).rows[0] as { x: number; y: number };
+    const rowId = (
+      await fx.pool.query(
+        `INSERT INTO faction_sieges (faction, city_id, account_id, x, y, level, army, power, arrive_at, resolved_at, outcome, week_index)
+         VALUES ('shanyue', $1, $2, $3, $4, 5, '{}'::jsonb, 500, $5, $5, 'hit', 0)
+         RETURNING id`,
+        [raiderBranchId, raiderId, city.x, city.y, resolvedAt],
+      )
+    ).rows[0].id as string;
+    try {
+      // 1. hit 后 1 小时内：南蛮仇恨选目标跳过第 1 名 raiderId，改选第 2 名 farAccountId
+      const pickHit = await pickHatredSiegeTarget(fx.pool, siegeArgs(now));
+      assert.equal(pickHit?.candidate.accountId, farAccountId, 'hit 后 2 小时内仇恨路径跳过 raiderId 选下一名');
+      assert.equal(pickHit?.candidate.cityId, farNearBranchId);
+
+      // 2. swallowed 后 1 小时内：同样跳过 raiderId 选下一名
+      await fx.pool.query(`UPDATE faction_sieges SET outcome = 'swallowed' WHERE id = $1`, [rowId]);
+      const pickSwallowed = await pickHatredSiegeTarget(fx.pool, siegeArgs(now));
+      assert.equal(pickSwallowed?.candidate.accountId, farAccountId, 'swallowed 后 2 小时内仇恨路径跳过 raiderId 选下一名');
+
+      // 3. 边界：resolved_at + 2h - 1s 仍跳过，resolved_at + 2h 到期恢复选中 raiderId
+      const beforeExpiry = new Date(resolvedAt.getTime() + 2 * HOUR - 1000);
+      const exactExpiry = new Date(resolvedAt.getTime() + 2 * HOUR);
+      assert.equal((await pickHatredSiegeTarget(fx.pool, siegeArgs(beforeExpiry)))?.candidate.accountId, farAccountId);
+      assert.equal((await pickHatredSiegeTarget(fx.pool, siegeArgs(exactExpiry)))?.candidate.accountId, raiderId);
+
+      // 4. cancelled 不触发保护
+      await fx.pool.query(`UPDATE faction_sieges SET outcome = 'cancelled' WHERE id = $1`, [rowId]);
+      assert.equal((await pickHatredSiegeTarget(fx.pool, siegeArgs(now)))?.candidate.accountId, raiderId);
     } finally {
       await fx.pool.query(`DELETE FROM faction_sieges WHERE id = $1`, [rowId]);
     }

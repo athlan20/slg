@@ -3,6 +3,7 @@
 // 城 City → C、名 Famous → F、巾 Yellow Turban camp → Y、巢 Lair → L、
 // 寇 Bandits → B、商 caravan/Trader → T、敌 Enemy → E、野 Wilderness → W、免 Truce → T。
 
+import type { FixedCityTier } from './api/protocol';
 import { EXTRA_MAP } from './copy-extra-map';
 
 export const EXTRA_MAP_EN = {
@@ -48,6 +49,7 @@ export const EXTRA_MAP_EN = {
     title: (name: string) => `Fixed City · ${name}`,
     tierRow: (tier: string) => `Fixed City tier ${tier}`,
     ownerRow: (owner: string) => `Current owner: ${owner}`,
+    eliteTroopRow: (troopName: string, barracksLevel: number) => `Exclusive troop: ${troopName} (Barracks Lv${barracksLevel} after capture)`,
     specialtyEffectRow: (effect: string) => `City bonus: ${effect}`,
     themeBuildingRow: (building: string) => `Theme building: ${building} cap Lv25`,
     themeBuildingShort: (building: string) => `${building} Lv25`,
@@ -65,6 +67,32 @@ export const EXTRA_MAP_EN = {
     plunderOnly: 'Regular NPC cities can only be plundered; they cannot become a branch city',
     occupyHint: (minGovernment: number) =>
       `To occupy as a branch city: Main City Government Hall ≥ ${minGovernment} and target level ≤ origin Government Hall level; occupying counts toward your 50-city holdings`,
+    tierGuide: {
+      iconAria: (tier: FixedCityTier) => `View tier ${tier} city output info`,
+      popoverTitle: (cityName: string, tier: FixedCityTier) => `${cityName} · Tier ${tier} City`,
+      summary: {
+        SSS: (ratio: string) =>
+          `Top-tier imperial city with abundant resources and fast population growth. With the same buildings and bonuses, wood, stone, iron, gold output and population growth are ${ratio}x those of a Tier A city.`,
+        SS: (ratio: string) =>
+          `Prosperous strategic hub with rich resources, ideal for priority development. With the same buildings and bonuses, wood, stone, iron, gold output and population growth are ${ratio}x those of a Tier A city.`,
+        S: (ratio: string) =>
+          `Wealthy city well suited for steady growth. With the same buildings and bonuses, wood, stone, iron, gold output and population growth are ${ratio}x those of a Tier A city.`,
+        A: (_ratio: string) =>
+          'Standard city, suited for expanding territory, garrisoning troops, and stockpiling food. This is the baseline tier (40% base capacity); higher tiers scale non-food output and population growth proportionally.',
+      } as Record<FixedCityTier, (ratio: string) => string>,
+      scaleTitle: 'Base capacity by tier (baseline factor, not an extra bonus)',
+      scaleItem: (tier: FixedCityTier, percent: number) => `${tier} ${percent}%`,
+      actualRule: 'Base vs. actual: base capacity is the tier baseline factor (100% means full baseline output, not +100% extra); actual yield also depends on building levels, tech, and bonuses.',
+      foodAndDecayRule: (freeWeight: number) =>
+        `Food production is unaffected by city tier. Once your fixed branch holdings exceed ${freeWeight} equivalent cities, non-food output and population growth of fixed cities are scaled down.`,
+      mapTipLine: (tier: FixedCityTier, percent: number) => `Fixed City · Tier ${tier} (${percent}% base)`,
+      mapTipNote: {
+        SSS: (ratio: string) => `Wood/stone/iron/gold & pop ${ratio}x Tier A; food unaffected; expansion decay applies`,
+        SS: (ratio: string) => `Wood/stone/iron/gold & pop ${ratio}x Tier A; food unaffected; expansion decay applies`,
+        S: (ratio: string) => `Wood/stone/iron/gold & pop ${ratio}x Tier A; food unaffected; expansion decay applies`,
+        A: (_ratio: string) => 'Baseline tier (40%); food unaffected by tier; expansion decay applies',
+      } as Record<FixedCityTier, (ratio: string) => string>,
+    },
   },
   layers: {
     marches: 'Marches',
@@ -266,7 +294,7 @@ export const EXTRA_MAP_EN = {
     campRemaining: (percent: number) => `current camp ${percent}%`,
     destroyed: 'Destroyed',
     suppressionHint: 'Every 5 lair camps knocked out raises the suppression level by one: siege armies get weaker, NPC cities are swallowed more slowly, and at level 3 the weekly branch-city cap drops from 2 to 1. Levels drop again as camps recover',
-    hatredHint: 'This faction holds grudges: players with high hatred are besieged first, even if their branch city is outside the faction territory. Exact numbers are not disclosed',
+    hatredHint: 'This faction holds grudges: hatred affects who gets targeted first (even if your branch city is outside its territory), without raising siege army power. Exact numbers are not disclosed',
     hatredLabel: 'Hatred',
     hatredTier: (tier: 'none' | 'noticed' | 'target'): string =>
       tier === 'target' ? 'Priority target' : tier === 'noticed' ? 'Noticed' : 'None',
@@ -300,7 +328,7 @@ export const EXTRA_MAP_EN = {
       alert: (name: string, cityName: string) => `${name} siege · ${cityName}`,
       raidAlert: (name: string, target: string) => `${name} attack · ${target}`,
       targetBranch: 'your branch city',
-      advice: 'Each time the garrison is wiped out the city loses 35 defense; at 0 the city is swallowed. If you have time: reinforce the garrison or ask allies to assist. Hold once and all five factions leave your branch cities alone for 24 hours.',
+      advice: 'Each time the garrison is wiped out the city loses 35 defense; at 0 the city is swallowed. Siege strength takes the higher of city floor and account power (attenuated by √(10/cities) above 10 cities), discounted by lair suppression. If you have time: reinforce the garrison or ask allies to assist. Hold once and all five factions leave your branch cities alone for 24 hours; even if a branch city takes a hit or is swallowed, all five factions wait at least 2 hours before launching another siege on your branch cities.',
       warning: (name: string, where: string, arriveAt: string, mins: string, armyMin: string, armyMax: string, durability: string) =>
         `Scouts report: a ${name} siege army is marching toward ${where}, arriving ${arriveAt}${mins}, army about ${armyMin}-${armyMax}, city defense ${durability}`,
       durabilityLine: (durability: string) => `city defense ${durability}`,

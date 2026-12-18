@@ -52,10 +52,13 @@ export function RecruitForm({ city, connection, recruitError, onStartRecruit, on
   }
 
   const info = troop ? TROOP_INFO[troop] : null;
-  /** 名城专属兵（v64）：占领对应名城的分城才能征募；失守即失去资格 */
+  /** 固定城专属兵（v64 AISLG-168；v154 AISLG-337 接到对应固定城）：占领对应固定城（兼容存量旧名城）的军营才能征募；失守即失去资格 */
   const eliteBlocked = (kind: TroopKind): boolean => {
     const name = famousCityOfEliteTroop(kind);
-    return name !== undefined && city?.famousName !== name;
+    if (name === undefined) {
+      return false;
+    }
+    return city?.eliteTroop !== kind && city?.famousName !== name;
   };
   const validCount = Number.isInteger(count) && count >= 1 && count <= RECRUIT_COUNT_MAX;
   const locked = info !== null && barracks < info.barracksLevel;

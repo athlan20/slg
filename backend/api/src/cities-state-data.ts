@@ -69,6 +69,7 @@ export interface RawCitiesData {
   techs: TechLevels;
   mainCityId: string;
   fixedById: Map<string, string>;
+  fixedCityIdByCity: Map<string, number>;
   effectNameByCity: Map<string, string | null>;
   expansionWeight: number;
   rows: BatchCityRow[];
@@ -318,6 +319,7 @@ export async function fetchRawCitiesData(
       techs,
       mainCityId: account.main_city_id,
       fixedById,
+      fixedCityIdByCity,
       effectNameByCity,
       expansionWeight,
       rows: orderedRows,

@@ -196,8 +196,10 @@ export async function pickHatredSiegeTarget(
     intervalMs: number;
     /** 最长预警提前量（毫秒，已按缩放；满级烽火台） */
     maxLeadMs: number;
-    /** 打输（守方守住）后同一座城的冷却（毫秒，已按缩放；24 小时） */
+    /** 打输（守方守住）后同账号全势力共用的冷却（毫秒，已按缩放；24 小时） */
     lossCooldownMs: number;
+    /** 守方失守（hit / swallowed）后同账号全势力共用的保护（毫秒，已按缩放；2 小时，v154 AISLG-336） */
+    defeatCooldownMs: number;
     now: Date;
     seasonStart?: Date | null;
   },
@@ -218,6 +220,7 @@ export async function pickHatredSiegeTarget(
     intervalMs: args.intervalMs,
     maxLeadMs: args.maxLeadMs,
     lossCooldownMs: args.lossCooldownMs,
+    defeatCooldownMs: args.defeatCooldownMs,
     now: args.now,
   });
   if (cities.length === 0) {
