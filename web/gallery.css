@@ -1,0 +1,136 @@
+:root {
+  --bar: 84px;
+}
+header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #f8f2e6f7;
+}
+nav a {
+  padding: 10px 0;
+  border-bottom: 2px solid transparent;
+}
+nav a[aria-current] {
+  color: var(--red);
+  border-color: currentColor;
+}
+.hero {
+  min-height: calc(100svh - var(--bar));
+  align-items: flex-start;
+  margin: 0 auto;
+  padding: clamp(40px, 12vh, 150px) 0 6vw;
+}
+.hero .copy {
+  align-self: flex-start;
+  margin-top: clamp(0px, 2vw, 40px);
+}
+.gallery {
+  background: #f8f2e6;
+  border-top: 1px solid var(--line);
+  padding: clamp(35px, 6vw, 90px) 0 0;
+  font-family: var(--song);
+}
+.scene,
+.endnote {
+  width: min(90%, max(680px, calc(160svh - 385px)), 1240px);
+  margin: auto;
+}
+.scene {
+  scroll-margin-top: calc(var(--bar) + 24px);
+  margin-bottom: clamp(48px, 7vw, 108px);
+}
+.scene figcaption {
+  display: flex;
+  align-items: center;
+  padding: 0 0 18px;
+  gap: 22px;
+}
+.scene h2 {
+  font-size: clamp(25px, 2.3vw, 38px);
+  letter-spacing: 0.08em;
+  margin: 0;
+  color: #292c29;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.scene h2 span {
+  font: 500 18px/1.6 var(--song);
+  letter-spacing: 0;
+  color: #fff6df;
+  background: var(--red);
+  text-align: center;
+  width: 1.6em;
+  outline: 1px solid #f9e7cc;
+  outline-offset: -3px;
+  border-radius: 3px;
+  transform: rotate(-3deg);
+}
+.scene p {
+  margin: 0;
+  font: 16px/1.6 var(--song);
+}
+.scene figcaption a {
+  margin-left: auto;
+  color: var(--red);
+  white-space: nowrap;
+}
+.screen {
+  display: block;
+  padding: 6px;
+  border: 1px solid #bfa885;
+  background: #fffaf0;
+  box-shadow: 0 12px 24px #52330e16;
+  cursor: zoom-in;
+}
+.screen img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.endnote {
+  border-top: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  padding: 22px 0 36px;
+  color: #756754;
+  font-size: 14px;
+}
+@media (max-width: 900px) {
+  :root {
+    --bar: 110px;
+  }
+  header {
+    height: var(--bar);
+    flex-wrap: wrap;
+    padding-top: 9px;
+  }
+  nav {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+    gap: 0;
+    font-size: clamp(13px, 3.7vw, 17px);
+    letter-spacing: 0;
+  }
+  .hero {
+    padding: 25px 0 24vw;
+  }
+  .scene figcaption {
+    flex-wrap: wrap;
+    gap: 9px;
+    padding-bottom: 12px;
+  }
+  .scene p {
+    width: 100%;
+    order: 3;
+    font-size: clamp(13px, 3.65vw, 16px);
+  }
+  .screen {
+    padding: 3px;
+  }
+  .endnote {
+    font-size: 12px;
+  }
+}

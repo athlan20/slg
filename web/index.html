@@ -9,56 +9,156 @@
       content="从一座城开始，建城练兵、攻城略地。亲自统兵，或把日常城务交给 AI。"
     />
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="gallery.css" />
     <script src="player.js" defer></script>
+    <script src="gallery.js" defer></script>
   </head>
-  <body>
+  <body id="top">
     <header>
-      <div class="brand"><span class="seal">策</span>SLG</div>
-      <nav aria-label="视频章节">
-        <button data-time="0">天下大势</button
-        ><button data-time="12">城池建设</button
-        ><button data-time="17">挥师出征</button
-        ><button data-time="22">AI 军师</button>
+      <a href="#top" class="brand" aria-label="返回首页"
+        ><span class="seal">策</span>SLG</a
+      >
+      <nav aria-label="实机截图">
+        <a href="#realm">天下大势</a><a href="#city">城池建设</a
+        ><a href="#march">挥师出征</a><a href="#agent">AI 军师</a>
       </nav>
       <a class="small" href="https://slg.yuntianyou.cc/">进入游戏 ↗</a>
     </header>
     <main>
-      <section class="copy">
-        <div class="kicker">三国策略网页游戏</div>
-        <h1>
-          让你的 <em>AI</em><br />替你征战三国<svg
-            viewBox="0 0 500 36"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M5 27Q164 0 413 9L388 10 480 16 419 15 453 18Q240 10 40 30L66 26 19 31 29 27Z"
-            />
-            <path
-              d="M73 30Q249 9 498 21Q258 12 73 32M0 23Q134 2 280 6Q151 5 0 23"
-            />
-          </svg>
-        </h1>
-        <p>
-          从一座城开始，建农田、练兵马、争夺城池。<br />你可以亲自统兵，也可以交给
-          AI 打理。
-        </p>
-        <div class="actions">
-          <a href="https://slg.yuntianyou.cc/">进入游戏　→</a>
+      <div class="hero">
+        <section class="copy">
+          <div class="kicker">三国策略网页游戏</div>
+          <h1>
+            让你的 <em>AI</em><br />替你征战三国<svg
+              viewBox="0 0 500 36"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M5 27Q164 0 413 9L388 10 480 16 419 15 453 18Q240 10 40 30L66 26 19 31 29 27Z"
+              />
+              <path
+                d="M73 30Q249 9 498 21Q258 12 73 32M0 23Q134 2 280 6Q151 5 0 23"
+              />
+            </svg>
+          </h1>
+          <p>
+            从一座城开始，建农田、练兵马、争夺城池。<br />你可以亲自统兵，也可以交给
+            AI 打理。
+          </p>
+          <div class="actions">
+            <a href="https://slg.yuntianyou.cc/">进入游戏　→</a>
+          </div>
+        </section>
+        <figure class="viewer" id="trailer">
+          <div class="stage">
+            <button class="poster" aria-label="播放《天下大势》宣传片"></button>
+          </div>
+          <figcaption>
+            <strong>天下大势 · 宣传片</strong
+            ><button id="fallback" hidden>本地播放</button
+            ><a
+              href="https://youtu.be/bt2rLyNgg2Y"
+              target="_blank"
+              rel="noopener"
+              >YouTube ↗</a
+            >
+          </figcaption>
+        </figure>
+      </div>
+      <section class="gallery" aria-label="宣纸主题实机截图">
+        <figure id="realm" class="scene">
+          <figcaption>
+            <h2><span>壹</span>天下大势</h2>
+            <p>纵览五十一座固定城，从战旗辨认城池归属。</p>
+            <a href="screenshots/realm.png" target="_blank" rel="noopener"
+              >查看原图 ↗</a
+            >
+          </figcaption>
+          <a
+            href="screenshots/realm.png"
+            target="_blank"
+            rel="noopener"
+            class="screen"
+            aria-label="放大查看天下大势截图"
+            ><img
+              loading="lazy"
+              width="1440"
+              height="900"
+              src="screenshots/realm.png"
+              alt="包含官渡在内的五十一座固定城与各方战旗"
+          /></a>
+        </figure>
+        <figure id="city" class="scene">
+          <figcaption>
+            <h2><span>贰</span>城池建设</h2>
+            <p>经营农田与矿场，扩建军营，解锁更多兵种。</p>
+            <a href="screenshots/city.png" target="_blank" rel="noopener"
+              >查看原图 ↗</a
+            >
+          </figcaption>
+          <a
+            href="screenshots/city.png"
+            target="_blank"
+            rel="noopener"
+            class="screen"
+            aria-label="放大查看城池建设截图"
+            ><img
+              loading="lazy"
+              width="1440"
+              height="900"
+              src="screenshots/city.png"
+              alt="云中城的资源产量、建筑等级与军营升级条件"
+          /></a>
+        </figure>
+        <figure id="march" class="scene">
+          <figcaption>
+            <h2><span>叁</span>挥师出征</h2>
+            <p>兵临官渡，选择兵种与兵力，查看行军时间。</p>
+            <a href="screenshots/march.png" target="_blank" rel="noopener"
+              >查看原图 ↗</a
+            >
+          </figcaption>
+          <a
+            href="screenshots/march.png"
+            target="_blank"
+            rel="noopener"
+            class="screen"
+            aria-label="放大查看挥师出征截图"
+            ><img
+              loading="lazy"
+              width="1440"
+              height="900"
+              src="screenshots/march.png"
+              alt="世界地图上选中官渡，配置出征兵力和占领目标"
+          /></a>
+        </figure>
+        <figure id="agent" class="scene">
+          <figcaption>
+            <h2><span>肆</span>AI 军师</h2>
+            <p>查看军师的下一步计划、操作记录与离线日报。</p>
+            <a href="screenshots/agent.png" target="_blank" rel="noopener"
+              >查看原图 ↗</a
+            >
+          </figcaption>
+          <a
+            href="screenshots/agent.png"
+            target="_blank"
+            rel="noopener"
+            class="screen"
+            aria-label="放大查看AI 军师截图"
+            ><img
+              loading="lazy"
+              width="1440"
+              height="900"
+              src="screenshots/agent.png"
+              alt="AI 军师的官渡侦察计划和云中军报"
+          /></a>
+        </figure>
+        <div class="endnote">
+          <span>宣纸主题实机截图 · 演示数据</span><a href="#top">返回顶部 ↑</a>
         </div>
       </section>
-      <figure class="viewer" id="trailer">
-        <div class="stage">
-          <button class="poster" aria-label="播放《天下大势》宣传片"></button>
-        </div>
-        <figcaption>
-          <strong>天下大势 · 宣传片</strong
-          ><button id="fallback" hidden>本地播放</button
-          ><a href="https://youtu.be/bt2rLyNgg2Y" target="_blank" rel="noopener"
-            >YouTube ↗</a
-          >
-        </figcaption>
-      </figure>
     </main>
   </body>
 </html>

@@ -11,10 +11,11 @@ body {
   --red: #ab3528;
   --line: #d9cbb2;
 }
-body:before {
+main::before {
   content: "";
-  position: fixed;
-  inset: 0;
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100svh;
   background: url(04-landscape.png) bottom center/100% auto no-repeat;
   mask-image: linear-gradient(
     transparent calc(100% - 29vw),
@@ -24,7 +25,7 @@ body:before {
 }
 header,
 nav,
-main,
+.hero,
 .actions,
 .brand {
   display: flex;
@@ -71,7 +72,7 @@ nav {
   border-radius: 5px;
   padding: 9px 22px;
 }
-main {
+.hero {
   margin: clamp(32px, 7vh, 100px) auto 0;
   width: 90%;
   max-width: 1800px;
@@ -209,14 +210,11 @@ figure {
 [hidden] {
   display: none !important;
 }
-main {
+.hero {
   margin-top: clamp(40px, 12vh, 150px);
 }
 @media (max-width: 900px) {
-  nav {
-    display: none;
-  }
-  main {
+  .hero {
     display: block;
     margin: 38px auto 24vw;
   }
