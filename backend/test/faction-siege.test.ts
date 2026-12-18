@@ -5,17 +5,24 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { setTimeScaleCache } from '../common/src/time-scale';
 import {
+  FACTION_SIEGE_DEFEAT_COOLDOWN_MS,
+  FACTION_SIEGE_INTERVAL_MS,
   FACTION_SIEGE_LOSS_COOLDOWN_MS,
   FACTION_SIEGE_WEEKLY_CAP,
   FACTION_SIEGE_WARNING_MS,
   factionSiegeArmy,
+  factionSiegeArrival,
+  factionSiegeDefeatCooldownMs,
   factionSiegeDenial,
+  factionSiegeIntervalMs,
   factionSiegeLossCooldownMs,
+  factionSiegeMaxLeadMs,
   factionSiegeMultiplierForDay,
   factionSiegePower,
   factionSiegeWeekOf,
 } from '../common/src/faction-siege';
 import { DURABILITY_DAMAGE_PER_WIN, DURABILITY_MAX, PVP_CITY_TRUCE_MS, settleDurability, siegeDamage } from '../common/src/protection';
+import { repairPercent } from '../common/src/tech';
 import { armyPower, resolveBattle, wallDefensePercent } from '../common/src/battle';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -156,14 +163,78 @@ describe('势力围攻的纯规则（无需数据库）', () => {
     assert.equal(factionSiegeDenial({ ...base, cityTruceUntil: new Date(now.getTime() - HOUR) }), null, '免战已过');
   });
 
-  test('节奏常数：预警 60 分钟、同城 6 小时、击退冷却 24 小时（账号级全势力共用）、每周 2 座（随缩放）', () => {
+  test('节奏常数：预警 60 分钟、同城 6 小时、击退冷却 24 小时、失守保护 2 小时（均随缩放）、每周 2 座', () => {
     assert.equal(FACTION_SIEGE_WARNING_MS, HOUR);
+    assert.equal(FACTION_SIEGE_INTERVAL_MS, 6 * HOUR);
     assert.equal(FACTION_SIEGE_LOSS_COOLDOWN_MS, 24 * HOUR);
+    assert.equal(FACTION_SIEGE_DEFEAT_COOLDOWN_MS, 2 * HOUR);
     assert.equal(FACTION_SIEGE_WEEKLY_CAP, 2);
     setTimeScaleCache(1);
     assert.equal(factionSiegeLossCooldownMs(), 24 * HOUR);
+    assert.equal(factionSiegeDefeatCooldownMs(), 2 * HOUR);
     setTimeScaleCache(50);
     assert.equal(factionSiegeLossCooldownMs(), Math.floor((24 * HOUR) / 50));
+    assert.equal(factionSiegeDefeatCooldownMs(), Math.floor((2 * HOUR) / 50));
     setTimeScaleCache(1);
+  });
+
+  test('2 小时失守保护 + 满级 20 级烽火台（3h 预警）+ 10 级维修科技（+50%）：不突破 6h 到达间隔，无人防守分城仍可被攻下', () => {
+    setTimeScaleCache(1);
+    const defeatMs = factionSiegeDefeatCooldownMs();
+    const maxLeadMs = factionSiegeMaxLeadMs();
+    const intervalMs = factionSiegeIntervalMs();
+    assert.equal(defeatMs, 2 * HOUR);
+    assert.equal(maxLeadMs, 3 * HOUR);
+    assert.equal(intervalMs, 6 * HOUR);
+    assert.ok(defeatMs + maxLeadMs < intervalMs, '2h 失守保护 + 3h 满级预警 = 5h < 6h 到达间隔');
+
+    // 到 50 倍速同样满足比例关系
+    setTimeScaleCache(50);
+    assert.ok(factionSiegeDefeatCooldownMs() + factionSiegeMaxLeadMs() < factionSiegeIntervalMs());
+    setTimeScaleCache(1);
+
+    // 2h 保护结束后（resolved_at + 2h），尚未到达 6h - 3h = 3h 的发起窗，到 3h 准时发起、6h 到达
+    const resolvedAt = new Date('2026-11-08T00:00:00Z');
+    assert.equal(
+      factionSiegeArrival({
+        now: new Date(resolvedAt.getTime() + defeatMs),
+        leadMs: maxLeadMs,
+        intervalMs,
+        lastArriveAt: resolvedAt,
+      }),
+      null,
+      '失守保护刚满 2h 时距下次到达还有 4h > 3h 预警，仍等满 3h 窗',
+    );
+    assert.equal(
+      factionSiegeArrival({
+        now: new Date(resolvedAt.getTime() + intervalMs - maxLeadMs),
+        leadMs: maxLeadMs,
+        intervalMs,
+        lastArriveAt: resolvedAt,
+      })?.getTime(),
+      resolvedAt.getTime() + intervalMs,
+      '满级烽火台在 3h 窗准时发起，到达间隔仍严格为 6h',
+    );
+
+    // 10 级维修科技（每小时 15 点，4h 免战期不回涨，剩余 2h 回涨 30 点 < 35 点扣防）：每次净扣 5 点，最终仍归零被吞
+    const bonus = repairPercent({ repair: 10 });
+    assert.equal(bonus, 50);
+    let durability = DURABILITY_MAX;
+    let settledAt: Date | null = null;
+    let truceUntil: Date | null = null;
+    let hits = 0;
+    for (let i = 0; i < 20; i += 1) {
+      const now = new Date(resolvedAt.getTime() + i * intervalMs);
+      const before = settleDurability(durability, settledAt, truceUntil, now, bonus);
+      durability = Math.max(0, before - DURABILITY_DAMAGE_PER_WIN);
+      settledAt = now;
+      truceUntil = new Date(now.getTime() + PVP_CITY_TRUCE_MS);
+      hits += 1;
+      if (durability === 0) {
+        break;
+      }
+    }
+    assert.equal(durability, 0, '持续无人防守分城在 10 级维修科技下仍会被攻下');
+    assert.equal(hits, 14, '100 → 65(+30=95) → … → 35 → 0 共 14 次');
   });
 });

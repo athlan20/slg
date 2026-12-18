@@ -1,4 +1,4 @@
-// 势力围攻分城（AISLG-240，v100）的规则与数值：入池条件、节奏（6 小时一次 / 每周上限 / 打输 24 小时）、
+// 势力围攻分城（AISLG-240，v100）的规则与数值：入池条件、节奏（6 小时一次 / 每周上限 / 守胜 24 小时 / 失守 2 小时）、
 // 围城军战力与编成、预警提前量、城防结算口径。纯函数，不碰数据库与协议运行时，
 // Worker（发起 / 到达结算）与 API（视图与文档）共用，两侧不得各算一套。
 // 数据库读写见 faction-siege-db.ts，结算流程见 worker/src/faction-siege-battle.ts。
@@ -67,6 +67,9 @@ export const FACTION_SIEGE_INTERVAL_MS = 6 * 60 * 60 * 1000;
 /** 玩家守住一次（任意势力打输）后，同账号跨 5 势力多少小时内不再围攻其任意分城：24 小时（v130 AISLG-296；随缩放） */
 export const FACTION_SIEGE_LOSS_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
+/** 玩家分城失守（被势力打赢扣城防 hit 或城被吞 swallowed）后，同账号跨 5 势力多少小时内不再发起新围攻：2 小时（v154 AISLG-336；随缩放） */
+export const FACTION_SIEGE_DEFEAT_COOLDOWN_MS = 2 * 60 * 60 * 1000;
+
 /** 围攻预警提前量基准：60 分钟（随缩放，再吃烽火台加成） */
 export const FACTION_SIEGE_WARNING_MS = 60 * 60 * 1000;
 
@@ -78,6 +81,11 @@ export function factionSiegeIntervalMs(): number {
 /** 击退围攻后同账号全势力共用的冷却时长（毫秒，随全局时间缩放） */
 export function factionSiegeLossCooldownMs(): number {
   return scaledMs(FACTION_SIEGE_LOSS_COOLDOWN_MS);
+}
+
+/** 分城失守（hit / swallowed）后同账号全势力共用的发起保护时长（毫秒，随全局时间缩放） */
+export function factionSiegeDefeatCooldownMs(): number {
+  return scaledMs(FACTION_SIEGE_DEFEAT_COOLDOWN_MS);
 }
 
 /** 预警提前量（毫秒，随全局时间缩放；烽火台加成由调用方另乘） */

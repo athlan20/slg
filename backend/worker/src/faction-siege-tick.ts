@@ -22,6 +22,7 @@ import { destroyedFactionKeys, loadFactionLairRow } from '../../common/src/facti
 import {
   factionSiegeArmy,
   factionSiegeArrival,
+  factionSiegeDefeatCooldownMs,
   factionSiegeIntervalMs,
   factionSiegeLossCooldownMs,
   factionSiegeMaxLeadMs,
@@ -167,6 +168,7 @@ async function startOneSiege(pool: pg.Pool, plan: SiegeStartPlan, now: Date, sea
       intervalMs: factionSiegeIntervalMs(),
       maxLeadMs: factionSiegeMaxLeadMs(),
       lossCooldownMs: factionSiegeLossCooldownMs(),
+      defeatCooldownMs: factionSiegeDefeatCooldownMs(),
       now,
       seasonStart,
     });
@@ -176,10 +178,11 @@ async function startOneSiege(pool: pg.Pool, plan: SiegeStartPlan, now: Date, sea
         faction: plan.def.key,
         lair: plan.def.lair,
         radius: plan.radius,
-        // 同城两次到达至少隔 6 小时；守方守住（势力打输）后 24 小时内不再打这座城
+        // 同城两次到达至少隔 6 小时；守方守住后 24 小时、失守（hit / swallowed）后 2 小时全账号跨势力不发起
         intervalMs: factionSiegeIntervalMs(),
         maxLeadMs: factionSiegeMaxLeadMs(),
         lossCooldownMs: factionSiegeLossCooldownMs(),
+        defeatCooldownMs: factionSiegeDefeatCooldownMs(),
         now,
       }));
     if (!target) {
