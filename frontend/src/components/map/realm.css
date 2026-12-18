@@ -35,11 +35,11 @@
   margin-right: 10px; vertical-align: middle;
 }
 .realm nav:not([hidden]) { display: flex; gap: 3px; margin-left: auto; }
-.realm :is(nav,aside) button, .realm > header > button {
+.realm :is(nav,aside) > button, .realm > header > button {
   padding: 7px 14px; border: 1px solid #d9b97066; border-radius: 3px; cursor: pointer;
   font-weight: bold; min-width: 34px;
 }
-.realm nav button:is(:hover,[aria-pressed=true]), .realm > aside button:first-of-type {
+.realm nav button:is(:hover,[aria-pressed=true]), .realm > aside > button:first-of-type {
   background: var(--silk); color: var(--ink);
 }
 .realm > footer { padding-bottom: max(8px, env(safe-area-inset-bottom)); min-height: 54px; }
@@ -114,7 +114,8 @@
   .realm > header nav { order: 3; width: 100%; }
   .realm > header nav button { flex: 1; }
   .realm > header > button { margin-left: auto; }
-  .realm :is(nav,aside) button { padding-inline: 8px; }
+  .realm :is(nav,aside) > button { padding-inline: 8px; }
+  .realm > aside { flex-wrap: wrap; row-gap: 6px; }
   .realm > footer { padding-inline: 7px; gap: 6px; }
   .realm-list { inset: 120px 0 78px; }
 }
