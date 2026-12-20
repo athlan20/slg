@@ -1,5 +1,5 @@
 {
-  "version": 156,
+  "version": 157,
   "title": "SLG Agent API 参考",
   "compatPolicy": [
     "只加不改：已发布的协议号、字段与错误码只新增、不删除、不改变类型与语义。",
@@ -887,7 +887,7 @@
                 "role": "player",
                 "sessionToken": "session-example-token-for-doc-0000000000000",
                 "expiresAt": "2026-10-25T08:00:00.000Z",
-                "protocolVersion": 156,
+                "protocolVersion": 157,
                 "docNotice": null,
                 "season": {
                   "id": 2,
@@ -936,7 +936,7 @@
                 "role": "player",
                 "sessionToken": "session-example-token-for-doc-0000000000000",
                 "expiresAt": "2026-10-25T08:00:00.000Z",
-                "protocolVersion": 156,
+                "protocolVersion": 157,
                 "docNotice": null,
                 "season": {
                   "id": 2,
@@ -956,14 +956,14 @@
           ]
         },
         {
-          "caption": "Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/153 补读增量）",
+          "caption": "Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/154 补读增量）",
           "request": {
             "op": 1,
             "seq": 1,
             "data": {
               "token": "session-example-token-for-doc-0000000000000",
               "asAgent": true,
-              "docVersion": 153,
+              "docVersion": 154,
               "agentModel": "claude-opus-5-5"
             }
           },
@@ -978,8 +978,8 @@
                 "role": "agent",
                 "sessionToken": "session-example-token-for-doc-0000000000000",
                 "expiresAt": null,
-                "protocolVersion": 156,
-                "docNotice": "接口文档已从 v153 更新到 v156：请 GET /agent-api/changes/153 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
+                "protocolVersion": 157,
+                "docNotice": "接口文档已从 v154 更新到 v157：请 GET /agent-api/changes/154 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
                 "season": {
                   "id": 2,
                   "endsAt": "2026-11-22T00:00:00.000Z"
@@ -7452,6 +7452,11 @@
           "desc": "本账号的 { rank, value, nobility, nobilityName }；快照里没有本账号为 null；kind=model 恒为 null；kind=alliance 时为我所在联盟的 { rank, value }（势力），没有联盟或未上榜为 null。"
         },
         {
+          "name": "myAlliance",
+          "type": "object | null",
+          "desc": "仅 kind=alliance（v157）：当前联盟 { id, name, memberCount }。未入盟为 null，未上榜或暂无快照时仍返回当前联盟，me 为 null。"
+        },
+        {
           "name": "allianceEntries",
           "type": "array",
           "desc": "仅 kind=alliance（v70）：联盟榜条目 { rank 名次, allianceId, name 联盟名, leader{accountId,username} 盟主, memberCount 成员数, value 势力 }，前 50 名，按 rank 升序。"
@@ -7576,6 +7581,11 @@
                 "me": {
                   "rank": 2,
                   "value": 812
+                },
+                "myAlliance": {
+                  "id": "0e9d8c7b-6a5f-4e3d-8c2b-1a0f9e8d7c6b",
+                  "name": "江东盟",
+                  "memberCount": 6
                 },
                 "allianceEntries": [
                   {
