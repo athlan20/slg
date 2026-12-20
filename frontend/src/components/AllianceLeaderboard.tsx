@@ -1,5 +1,5 @@
 // 联盟榜（AISLG-185，F2）：排行榜弹窗的「联盟榜」页签。顶部固定「我的联盟」一行（名次与势力来自 GET_LEADERBOARD 的 me，
-// 名称取自我的联盟状态）；下方分页列出前 50 个联盟，点一条进入它的公开信息（公告、成员）——复用联盟面板的 DetailView，
+// 名称取自同一响应的 myAlliance）；下方分页列出前 50 个联盟，点一条进入它的公开信息（公告、成员）——复用联盟面板的 DetailView，
 // 在弹窗内切换视图，不叠第二层弹窗。没有联盟的玩家也能看，只是不出「申请加入」（已有联盟的看别的联盟同样不出）。
 
 import { allianceErrorText } from '../api/errorText';
@@ -14,13 +14,12 @@ const ROW_GRID = 'grid grid-cols-[2.5rem_minmax(0,1fr)_auto] gap-2';
 
 interface AllianceBoardListProps {
   view: GetLeaderboardResponseData;
-  alliance: AllianceSession;
   onOpen: (allianceId: string) => void;
 }
 
-export function AllianceBoardList({ view, alliance, onOpen }: AllianceBoardListProps) {
+export function AllianceBoardList({ view, onOpen }: AllianceBoardListProps) {
   const { ALLIANCE_COPY: COPY } = useCopy();
-  const mine = alliance.state?.alliance ?? null;
+  const mine = view.myAlliance;
   const me = view.me;
   const entries = view.allianceEntries ?? [];
   return (
@@ -35,7 +34,7 @@ export function AllianceBoardList({ view, alliance, onOpen }: AllianceBoardListP
               {!me && mine.memberCount < ALLIANCE_RANK_MIN_MEMBERS ? <span className="ml-1.5 text-faint">{COPY.board.unrankedHint(ALLIANCE_RANK_MIN_MEMBERS)}</span> : null}
             </>
           ) : (
-            <span className="text-faint">{COPY.board.noAlliance}</span>
+            <span className="text-faint">{me ? COPY.board.myAlliance : COPY.board.noAlliance}</span>
           )}
         </span>
         <span className="text-right font-mono text-accent">{me ? me.value : '—'}</span>

@@ -190,6 +190,12 @@ describe('联盟榜与联盟信息（需 TEST_DATABASE_URL）', { skip: baseUrl 
     assert.equal((await computeAlliancePowers(pool, [])).size, 0);
   });
 
+  test('榜单：暂无快照时仍返回当前联盟', async () => {
+    await handleGetLeaderboard(ctx, connOf(dragonMember, 'player'), Op.GET_LEADERBOARD, 1, { kind: 'alliance' });
+    assert.equal(last().data?.me, null);
+    assert.deepEqual(last().data?.myAlliance, { id: dragonId, name: 'Dragon', memberCount: 5 });
+  });
+
   test('榜单：成员不足 5 人不上榜；按势力降序，同势力按联盟名稳定排序；快照里有名次', async () => {
     await refreshLeaderboards(pool);
     sent.length = 0;
@@ -212,13 +218,21 @@ describe('联盟榜与联盟信息（需 TEST_DATABASE_URL）', { skip: baseUrl 
     });
     assert.deepEqual(data.allianceEntries[2].value, 26);
     assert.equal(ALLIANCE_RANK_MIN_MEMBERS, 5);
+    assert.deepEqual(last().data?.myAlliance, { id: dragonId, name: 'Dragon', memberCount: 5 });
     assert.deepEqual(data.me, { rank: 2, value: 26 }, '我所在的 Dragon 为第 2 名');
+  });
+
+  test('榜单：人数不足时有联盟但没有名次', async () => {
+    await handleGetLeaderboard(ctx, connOf(ghostMember, 'player'), Op.GET_LEADERBOARD, 1, { kind: 'alliance' });
+    assert.deepEqual(last().data?.myAlliance, { id: ghostId, name: 'Ghost', memberCount: 4 });
+    assert.equal(last().data?.me, null);
   });
 
   test('榜单：没有联盟的账号 me 为 null；玩家三榜照常有数据', async () => {
     sent.length = 0;
     await handleGetLeaderboard(ctx, connOf(outsider, 'player'), Op.GET_LEADERBOARD, 2, { kind: 'alliance' });
-    assert.equal((last().data as { me: unknown }).me, null);
+    assert.equal(last().data?.me, null);
+    assert.equal(last().data?.myAlliance, null);
 
     sent.length = 0;
     await handleGetLeaderboard(ctx, connOf(dragonMember, 'player'), Op.GET_LEADERBOARD, 3, { kind: 'power' });

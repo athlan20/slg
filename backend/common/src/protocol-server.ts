@@ -176,6 +176,8 @@ export interface GetLeaderboardResponseData {
   modelEntries?: ModelLeaderboardEntryView[];
   /** 联盟榜条目（仅 kind=alliance 返回，v70），前 50 名，按 rank 升序 */
   allianceEntries?: AllianceLeaderboardEntryView[];
+  /** 仅联盟榜，未入盟为 null，未上榜仍返回当前联盟（v157） */
+  myAlliance?: { id: string; name: string; memberCount: number } | null;
 }
 
 /** 全服播报视图（GET_SERVER_BROADCASTS / PUSH_SERVER_BROADCAST 共用） */
