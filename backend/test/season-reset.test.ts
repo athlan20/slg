@@ -126,7 +126,8 @@ describe('换季重置端到端（需 TEST_DATABASE_URL）', { skip: dbUrl ? fal
     await pool.query(`INSERT INTO star_tower_progress (account_id, best_floor) VALUES ($1, 7)`, [accountA]);
     await pool.query(`INSERT INTO arena_entries (account_id, rank, best_rank) VALUES ($1, 21, 21)`, [accountA]);
     await pool.query(
-      `UPDATE accounts SET plunder_total = 500, agent_model = 'claude-opus-5-5', agent_last_seen_at = now() WHERE id = $1`,
+      `UPDATE accounts SET plunder_total = 500, plunder_day = 20807, plunder_day_count = 32010,
+          agent_model = 'claude-opus-5-5', agent_last_seen_at = now() WHERE id = $1`,
       [accountA],
     );
     // 注册时已为每个账号发了 Agent 令牌（agent_tokens.account_id 唯一），此处不再另建
@@ -248,11 +249,13 @@ describe('换季重置端到端（需 TEST_DATABASE_URL）', { skip: dbUrl ? fal
   });
 
   test('账号、令牌、会话保留；账号赛季字段重置', async () => {
-    const accounts = (await pool.query(`SELECT id, username, agent_model, season_id, plunder_total, newbie_until FROM accounts ORDER BY username`)).rows;
+    const accounts = (await pool.query(`SELECT id, username, agent_model, season_id, plunder_total, plunder_day, plunder_day_count, newbie_until FROM accounts ORDER BY username`)).rows;
     assert.equal(accounts.length, 3);
     for (const row of accounts) {
       assert.equal(row.season_id, null, '账号待惰性加入');
       assert.equal(Number(row.plunder_total), 0);
+      assert.equal(row.plunder_day, null);
+      assert.equal(row.plunder_day_count, 0);
       assert.equal(row.newbie_until, null);
     }
     const a = accounts.find((row) => row.id === accountA);
