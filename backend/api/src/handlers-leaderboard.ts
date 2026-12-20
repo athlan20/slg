@@ -8,7 +8,6 @@
 // me 给出我所在联盟的名次与势力（查询时按 membership 取，快照里没有则为 null）。
 
 import { LEADERBOARD_KINDS, type LeaderboardKind } from '../../common/src/protocol';
-import { getMembership } from '../../common/src/alliance-db';
 import { honorTitleOf, loadHonorTitles } from '../../common/src/honor-title';
 import { nobilityName } from '../../common/src/nobility';
 import { getFogEnabled } from '../../common/src/fog-config';
@@ -105,6 +104,15 @@ async function respondAllianceLeaderboard(
   seq: number | undefined,
 ): Promise<void> {
   const pool = readPoolOf(ctx);
+  // 同一次成员查询确定置顶行和名次归属。即使没有快照或联盟未上榜，也能区分未入盟。
+  const membership = await pool.query<{ id: string; name: string; memberCount: number }>(
+    `SELECT a.id, a.name,
+            (SELECT count(*)::int FROM alliance_members WHERE alliance_id = a.id) AS "memberCount"
+     FROM alliance_members m JOIN alliances a ON a.id = m.alliance_id
+     WHERE m.account_id = $1`,
+    [conn.accountId],
+  );
+  const myAlliance = membership.rows[0] ?? null;
   const latest = await pool.query(`SELECT max(computed_at) AS computed_at FROM alliance_leaderboard_snapshots`);
   const computedAt = latest.rows[0]?.computed_at as Date | null;
   if (!computedAt) {
@@ -113,6 +121,7 @@ async function respondAllianceLeaderboard(
       updatedAt: new Date().toISOString(),
       entries: [],
       me: null,
+      myAlliance,
       allianceEntries: [],
     });
     return;
@@ -141,13 +150,13 @@ async function respondAllianceLeaderboard(
     value: Number(row.value),
   }));
   // 我所在联盟的名次从同一份快照里取（快照存全量名次，与玩家榜的「我的名次」同理）
-  const membership = await getMembership(pool, conn.accountId as string);
-  const mine = membership ? ranked.find((entry) => entry.allianceId === membership.allianceId) : undefined;
+  const mine = myAlliance ? ranked.find((entry) => entry.allianceId === myAlliance.id) : undefined;
   respondOk(ctx.registry, conn, op, seq, {
     kind: 'alliance' as const,
     updatedAt: computedAt.toISOString(),
     entries: [],
     me: mine ? { rank: mine.rank, value: mine.value } : null,
+    myAlliance,
     allianceEntries: ranked.slice(0, LEADERBOARD_TOP),
   });
 }

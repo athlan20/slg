@@ -57,6 +57,8 @@ export interface GetLeaderboardResponseData {
   modelEntries?: ModelLeaderboardEntryView[];
   /** 联盟榜条目（仅 kind=alliance，v70） */
   allianceEntries?: AllianceLeaderboardEntryView[];
+  /** 仅联盟榜，未入盟为 null，未上榜仍返回当前联盟（v157） */
+  myAlliance?: { id: string; name: string; memberCount: number } | null;
 }
 
 /** 排行榜弹窗的数据视图（当前榜 + 快照） */

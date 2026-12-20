@@ -135,7 +135,7 @@ export function LeaderboardModal({ view, loading, onClose, onSelectKind, hall, h
           </div>
           )}
           {isAllianceView ? (
-            allianceOpen === null && view ? <AllianceBoardList view={view} alliance={alliance} onOpen={setAllianceOpen} /> : null
+            allianceOpen === null && view ? <AllianceBoardList view={view} onOpen={setAllianceOpen} /> : null
           ) : isModelView ? (
             <PagedList
               role="模型榜-列表"
