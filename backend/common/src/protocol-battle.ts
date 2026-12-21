@@ -119,6 +119,8 @@ export interface BattleReportView {
   pvpMerit?: number;
   /** v135：攻破本应计战功，但同一攻方对同一守方账号当日已计过，不再计分（夺城加成不受影响） */
   pvpMeritCapped?: boolean;
+  /** v158（AISLG-340）：pvp_conquest 攻方胜利时目标城本次结算的保护截止（ISO 8601）；无被动免战为 null，其他战斗及旧战报缺省。 */
+  protectedUntil?: string | null;
   /** 报告持有方在本场战斗中的角色（攻方 = 出征者；守方 = 被袭击的驻军主） */
   role: 'attacker' | 'defender';
   /** 报告持有方是否获胜 */

@@ -488,7 +488,7 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     action: '等保护期结束后再打（按 retryAfterSeconds 睡满后重发），或换目标。新手玩家主动侦察 / 攻击其他玩家会立即失去保护。',
   },
   TARGET_IN_TRUCE: {
-    desc: '（v38，AISLG-122）目标处于免战期：城被攻破 / 被抢后的被动免战（4 小时基准）或目标自己开启的主动免战（12 小时基准），玩家与 NPC 都不能再攻击。data.until / data.retryAfterSeconds 为截止时刻与剩余秒数。',
+    desc: '（v38，AISLG-122）目标处于免战期：城被攻破后的城级被动免战（玩家占领攻破分城未易主时按官府等级分档，见 MARCH）或目标自己开启的主动免战（12 小时基准），玩家与 NPC 都不能再攻击。data.until / data.retryAfterSeconds 为截止时刻与剩余秒数。',
     action: '按 retryAfterSeconds 睡满后重发，或换目标；在途部队到达时若目标进入免战会扑空返程（事件 outcome=aborted 并附 cause）。',
   },
   SELF_TRUCE_ACTIVE: {
@@ -508,7 +508,7 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     action: '无需处理；city.shieldUntil 为空即无主动免战。',
   },
   PASSIVE_TRUCE_NOT_CANCELLABLE: {
-    desc: '（v71，AISLG-190）城池处于被动免战中（被攻破 / 被抢后 4 小时基准），被动免战不能主动解除；CANCEL_TRUCE 只解除账号级的主动免战。data.until / data.retryAfterSeconds 为被动免战截止时刻与剩余秒数。',
+    desc: '（v71，AISLG-190）城池处于被动免战中（城池被攻破后的城级保护），被动免战不能主动解除；CANCEL_TRUCE 只解除账号级的主动免战。data.until / data.retryAfterSeconds 为被动免战截止时刻与剩余秒数。',
     action: '等被动免战结束（city.truceUntil）后再行动；期间可开启主动免战（TRUCE）不影响被动免战。',
   },
   TILE_PROTECTED: {

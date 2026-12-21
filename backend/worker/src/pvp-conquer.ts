@@ -3,8 +3,8 @@
 // 设计：
 // - 守城战与掠夺同口径（城墙 + 城防科技 + 箭塔 + 守方城守 + 攻方随队武将）；
 // - 打赢（守军全灭）不掠夺资源：按 settleDurability 结算回涨后扣城防伤害
-//   （基础 35 + 冲车占比加成最多 +15），城防 > 0 时只降值并进入 4 小时被动免战
-//   （免战期内不回涨，结束后每小时回涨 10——占一座分城至少打 3 次隔 8 小时）；
+//   （基础 35 + 冲车占比加成最多 +15），城防 > 0 时只降值并按目标城官府等级分档进入被动免战
+//   （免战期内不回涨，结束后每小时回涨 10）；
 // - 城防归零且攻方名额仍有空：当场换主（transferCityOwnership）；名额没了照打、
 //   只降城防值不换主（occupied=false / denial=TERRITORY_LIMIT）；城防是城自己的，
 //   补刀者得城；打输：守方续占、攻方残部返程；
@@ -36,7 +36,7 @@ import { detachCityFromOwner } from './city-detach';
 import {
   CITY_CONQUEST_PROTECTION_MS,
   DURABILITY_MAX,
-  PVP_CITY_TRUCE_MS,
+  conquestTruceMs,
   inNewbieProtection,
   inTruce,
   siegeDamage,
@@ -185,13 +185,14 @@ export async function resolvePvpConquestArrival(
     tile.x, tile.y, result, attackerName, defenderName, wall, notifies, hero?.report ?? null, guardView,
     null, null, conquestCasualties,
   );
+  const reportIds = [attackerReportId, defenderReportId];
   // v74：协防方各收到一份战报（assistLosses 给出自己那部分损失）
   for (const party of assistLosses) {
-    await saveBattleReport(
+    reportIds.push(await saveBattleReport(
       client, party.accountId, 'defender', !result.attackerWon, 'pvp_conquest',
       tile.x, tile.y, result, attackerName, defenderName, wall, notifies, hero?.report ?? null, guardView, party.losses,
       null, conquestCasualties,
-    );
+    ));
   }
   const heroSettle = await settleMarchHero(client, march, result, notifies);
   // 守方城守经验（守不住减半；与守城战同口径）
@@ -274,7 +275,7 @@ export async function resolvePvpConquestArrival(
 
   // 到达复核攻方名额（发起后可能经他城占领 / 失守变化）：名额没了照打、只降城防值
   const fromLevels = await loadBuildingLevels(client, march.from_city_id);
-  const targetLevel = (await loadBuildingLevels(client, city.id)).government;
+  const targetLevel = levels.government;
   // v143（AISLG-316）：固定城不走旧名城限制，也不再有分城数量上限
   const fixed = (await loadFixedCityByCityId(client, city.id)) !== null;
   const ordinary = !fixed && city.famous_name === null;
@@ -298,21 +299,23 @@ export async function resolvePvpConquestArrival(
     rounds: result.rounds, captured: after <= 0 && !denial, attackerReportId, now,
   });
 
-  if (after > 0) {
-    // 只降城防值：写新值与结算时刻，城进入 4 小时被动免战（免战期内不回涨）
-    // v79（AISLG-200）：洛阳没有被动免战（窗口外由开放窗口拦截）
-    const truceUntil = luoyangDurability ? null : new Date(now.getTime() + scaledMs(PVP_CITY_TRUCE_MS));
+  await markMarchArrived(client, march.id);
+  if (after > 0 || denial) {
+    // v158（AISLG-340）：未易主时按结算时已建成的官府等级分档，免战期内不回涨。
+    // v79（AISLG-200）：洛阳没有被动免战（窗口外由开放窗口拦截）。
+    const truceUntil = luoyangDurability ? null : new Date(now.getTime() + scaledMs(conquestTruceMs(targetLevel)));
     await client.query(
       `UPDATE cities SET durability = $2, durability_settled_at = $3, truce_until = $4 WHERE id = $1`,
       [city.id, after, now, truceUntil],
     );
-    await markMarchArrived(client, march.id);
+    const protectedUntil = truceUntil?.toISOString() ?? null;
+    await recordConquestProtection(client, reportIds, protectedUntil);
     const returning = await createReturnMarch(client, march, result.attacker.survivors, settled, march.initiator);
     await completeMarchEvent(client, march, 'battle_won', {
       ...base,
       occupied: false,
       ...(denial ? { denial } : {}),
-      conquest: { before, damage, ramBonus, after, protectedUntil: truceUntil ? truceUntil.toISOString() : null },
+      conquest: { before, damage, ramBonus, after, protectedUntil },
       returning,
     });
     await insertEvent(client, {
@@ -324,7 +327,7 @@ export async function resolvePvpConquestArrival(
         x: tile.x, y: tile.y, target: 'city',
         outcome: 'garrison_lost',
         attacker: { username: attackerNaming?.username ?? null, cityId: march.from_city_id, cityName: attackerNaming?.cityName ?? null },
-        conquest: { before, damage, ramBonus, after, protectedUntil: truceUntil ? truceUntil.toISOString() : null },
+        conquest: { before, damage, ramBonus, after, protectedUntil },
         losses: result.defender.losses,
         rounds: result.rounds,
         attackerPower, defenderPower,
@@ -333,60 +336,35 @@ export async function resolvePvpConquestArrival(
     });
     notifies.push({ reason: 'march_resolved', accountId: march.account_id, marchId: march.id });
     notifies.push({ reason: 'tile_changed', accountId: city.account_id, x: tile.x, y: tile.y, tileReason: 'city_durability_hit' });
-    return;
-  }
-
-  // 城防归零：名额没了只降到 0（下一次可打时回涨后仍为 0 起），有名额当场换主
-  await markMarchArrived(client, march.id);
-  if (denial) {
-    const truceUntil = luoyangDurability ? null : new Date(now.getTime() + scaledMs(PVP_CITY_TRUCE_MS));
-    await client.query(
-      `UPDATE cities SET durability = 0, durability_settled_at = $2, truce_until = $3 WHERE id = $1`,
-      [city.id, now, truceUntil],
-    );
-    const returning = await createReturnMarch(client, march, result.attacker.survivors, settled, march.initiator);
-    await completeMarchEvent(client, march, 'battle_won', {
-      ...base,
-      occupied: false,
-      denial,
-      conquest: { before, damage, ramBonus, after: 0, protectedUntil: truceUntil ? truceUntil.toISOString() : null },
-      returning,
-    });
-    await insertEvent(client, {
-      accountId: city.account_id,
-      cityId: city.id,
-      type: EventType.PVP_RAID,
-      initiator: null,
-      detail: {
-        x: tile.x, y: tile.y, target: 'city',
-        outcome: 'garrison_lost',
-        attacker: { username: attackerNaming?.username ?? null, cityId: march.from_city_id, cityName: attackerNaming?.cityName ?? null },
-        conquest: { before, damage, ramBonus, after: 0, protectedUntil: truceUntil ? truceUntil.toISOString() : null },
-        losses: result.defender.losses,
-        rounds: result.rounds,
-        attackerPower, defenderPower,
-        reportId: defenderReportId,
-      },
-    });
-    notifies.push({ reason: 'march_resolved', accountId: march.account_id, marchId: march.id });
+    notifies.push({ reason: 'tile_changed', accountId: march.account_id, x: tile.x, y: tile.y, tileReason: 'city_durability_hit' });
     return;
   }
 
   // ---- 换主 ----
   const conquest = await transferCityOwnership(client, march, city.id, result.attacker.survivors, tile, now, notifies);
+  const protectedUntil = conquest.protectedUntil.toISOString();
+  await recordConquestProtection(client, reportIds, protectedUntil);
   await completeMarchEvent(client, march, 'battle_won', {
     ...base,
     occupied: true,
     conquest: {
       before, damage, ramBonus, after: 0,
       durability: DURABILITY_MAX,
-      protectedUntil: conquest.protectedUntil.toISOString(),
+      protectedUntil,
       transferred: true,
     },
   });
   notifies.push({ reason: 'march_resolved', accountId: march.account_id, marchId: march.id });
   notifies.push({ reason: 'tile_changed', accountId: march.account_id, x: tile.x, y: tile.y, tileReason: 'city_conquered' });
   notifies.push({ reason: 'tile_changed', accountId: city.account_id, x: tile.x, y: tile.y, tileReason: 'city_conquered' });
+}
+
+/** 所有参战者的战报保留本次结算写入的保护截止，与城池和事件共用同一时刻。 */
+async function recordConquestProtection(client: pg.PoolClient, reportIds: number[], protectedUntil: string | null): Promise<void> {
+  await client.query(
+    `UPDATE battle_reports SET detail = detail || $2::jsonb WHERE id = ANY($1::bigint[])`,
+    [reportIds, JSON.stringify({ protectedUntil })],
+  );
 }
 
 /** 换主事务（调用方事务内）：资产移交 + 清理 + 双方通知 + 全服播报。

@@ -270,6 +270,12 @@ export function BattleReportModal({ report, onClose, onShare, onLocate }: Battle
         </p>
       ) : null}
 
+      {report.protectedUntil ? (
+        <p role="战报弹窗-城池保护" className="shrink-0 rounded border border-line-soft bg-panel-2 px-2.5 py-1 text-[12px] text-dim">
+          {COPY.battleReport.conquestProtectedUntil(formatReportTime(report.protectedUntil))}
+        </p>
+      ) : null}
+
       {report.pvpMerit || report.pvpMeritCapped ? (
         <p
           role="战报弹窗-战功"
