@@ -17,6 +17,7 @@ export interface CitiesStateAccountView {
   newbieUntil: string | null;
   shieldUntil: string | null;
   shieldNextAt: string | null;
+  itemTruceNextAt?: string | null;
 }
 
 /** 逐城经营状态（与 GET_STATE 的 city 同名字段同口径；不含 territory / costs / defenses 等明细） */
@@ -43,6 +44,7 @@ export interface CityOperatingStateView {
   inBattle: boolean;
   deploy: CityView['deploy'];
   truceUntil: string | null;
+  itemTruceUntil?: string | null;
   durability: number | null;
   starveAt: string | null;
   mutinyNextAt: string | null;

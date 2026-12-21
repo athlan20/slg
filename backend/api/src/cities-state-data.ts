@@ -48,6 +48,9 @@ export interface BatchAccountRow {
   newbie_until: Date | null;
   self_truce_until: Date | null;
   self_truce_used_at: Date | null;
+  item_truce_city_id: string | null;
+  item_truce_until: Date | null;
+  item_truce_next_at: Date | null;
   nobility: number;
   luoyang_holder: boolean;
   main_city_id: string | null;
@@ -133,7 +136,7 @@ export async function fetchRawCitiesData(
   selection: CitiesStateSelection,
 ): Promise<RawCitiesLoadResult> {
   const accountRes = await client.query(
-    `SELECT a.newbie_until, a.self_truce_until, a.self_truce_used_at, a.nobility,
+    `SELECT a.newbie_until, a.self_truce_until, a.self_truce_used_at, a.nobility, a.item_truce_city_id, a.item_truce_until, a.item_truce_next_at,
             COALESCE(al.luoyang_holder, false) AS luoyang_holder,
             (SELECT c.id FROM cities c WHERE c.account_id = a.id ORDER BY c.created_at, c.id LIMIT 1) AS main_city_id
      FROM accounts a

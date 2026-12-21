@@ -4,6 +4,7 @@
  */
 
 import { useMemo } from 'react';
+import { formatClock } from '../../../api/format';
 import { carryBonusPercent, marchBonusPercent, marchTravelSeconds } from '../../../api/marchPlan';
 import { BRANCH_MIN_GOVERNMENT } from '../../../copy-cities';
 import { PLUNDER_DAILY_FULL_LIMIT } from '../../../api/protocol';
@@ -18,7 +19,7 @@ export type MarchAct = 'plunder' | 'occupy' | 'clear' | 'reinforce' | 'transfer'
 export function MarchForm({ ctx, act }: { ctx: TargetCtx; act: MarchAct }) {
   const copy = useCopy();
   const { COPY, CITY_COPY, DEFENSE_COPY, PLUNDER_DAILY_COPY } = copy;
-  const { world, city, x, y, detail, origin, fixed, plunderDaily, hero, troops, setTroops, busy, run } = ctx;
+  const { world, city, x, y, detail, origin, fixed, branch, plunderDaily, hero, troops, setTroops, busy, run } = ctx;
   const deployBlocked = useDeployBlockedText(DEFENSE_COPY.deploy.full);
   const total = troopTotal(troops);
   const isNpc = detail?.kind === 'npc_city';
@@ -63,11 +64,24 @@ export function MarchForm({ ctx, act }: { ctx: TargetCtx; act: MarchAct }) {
           ? isNpc
             ? fixed
               ? copy.EXTRA_MAP.fixedCity.occupyHint(BRANCH_MIN_GOVERNMENT)
-              : CITY_COPY.famous.hintKeeper
+              : CITY_COPY.worldMap.occupyOrdinaryHint(branch?.minGovernment ?? BRANCH_MIN_GOVERNMENT)
             : COPY.worldMap.taskOccupyHint(city.levels.government ?? 0, city.territory.length)
           : act === 'reinforce'
             ? COPY.worldMap.attackHintOwn
             : COPY.worldMap.transferHint;
+
+  const occupyPreview = act === 'occupy' ? detail?.cityOccupy : null;
+  const ordinaryTarget = occupyPreview?.kind === 'ordinary';
+  const accountDenial = ordinaryTarget && branch?.ordinaryDenial !== undefined
+    ? branch.ordinaryDenial : occupyPreview?.denial;
+  const denial = accountDenial ?? (occupyPreview?.denial !== 'BRANCH_LIMIT' && occupyPreview?.denial !== 'GOVERNMENT_TOO_LOW' ? occupyPreview?.denial : null);
+  const occupyBlocked = denial === 'GOVERNMENT_TOO_LOW' ? CITY_COPY.errors.governmentTooLow
+    : denial === 'BRANCH_LIMIT' ? CITY_COPY.errors.ordinaryFull
+    : denial === 'FAMOUS_LIMIT' ? CITY_COPY.famous.unbannedRow
+    : denial === 'FAMOUS_BANNED' ? (detail?.bannedUntil ? CITY_COPY.famous.bannedRow(formatClock(detail.bannedUntil)) : CITY_COPY.famous.unbannedRow)
+    : denial === 'DISCARD_COOLDOWN' ? CITY_COPY.errors.discardCooldown
+    : occupyPreview && occupyPreview.targetGovernment > (city.levels.government ?? 0) ? CITY_COPY.errors.targetLevelTooHigh
+    : null;
 
   const label =
     act === 'assist'
@@ -128,7 +142,7 @@ export function MarchForm({ ctx, act }: { ctx: TargetCtx; act: MarchAct }) {
         label={label}
         busy={busy}
         disabledReason={
-          deployBlocked ??
+          occupyBlocked ?? deployBlocked ??
           (total <= 0 ? COPY.worldMap.troopPickHint : null)
         }
         onClick={() => void submit()}

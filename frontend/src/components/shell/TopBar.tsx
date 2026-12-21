@@ -29,6 +29,7 @@ interface TopBarProps {
   /** 开启主动免战（v38 AISLG-122）：成功返回 null，失败返回人读错误 */
   onStartTruce: () => Promise<string | null>;
   onCancelTruce: () => Promise<string | null>;
+  onCancelCityTruce?: (cityId: string) => Promise<string | null>;
   /** 当前赛季（v65 AISLG-134）：常驻赛季胶囊；未登录 / 未取到为 null */
   season: SeasonInfo | null;
   /** 城池列表与切换（AISLG-191）：手机顶栏城池胶囊用，与侧栏共用同一份数据 */
@@ -59,6 +60,7 @@ export function TopBar({
   onExchange,
   onStartTruce,
   onCancelTruce,
+  onCancelCityTruce,
   season,
   cityList,
   onSelectCity,
@@ -124,8 +126,12 @@ export function TopBar({
             newbieUntil={city.newbieUntil}
             shieldUntil={city.shieldUntil}
             shieldNextAt={city.shieldNextAt}
+            cityId={city.id}
+            itemTruceUntil={city.itemTruceUntil ?? null}
+            itemTruceNextAt={city.itemTruceNextAt ?? cityList.itemTruceNextAt ?? null}
             onStartTruce={onStartTruce}
             onCancelTruce={onCancelTruce}
+            onCancelCityTruce={onCancelCityTruce}
           />
         </div>
       ) : null}

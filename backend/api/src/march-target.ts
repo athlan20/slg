@@ -13,7 +13,7 @@ import { isEmptyArmy } from '../../common/src/battle';
 import { inPlunderCooldown, territoryLimit } from '../../common/src/plunder';
 import type { NpcCitySnapshot } from '../../common/src/world';
 import type { TileRow } from '../../common/src/world-db';
-import { checkOccupyNpcCity, type OccupyCityDenial } from '../../common/src/branch-city';
+import { checkOccupyNpcCity, npcCityOccupyKind, type OccupyCityDenial } from '../../common/src/branch-city';
 import { famousStage } from '../../common/src/famous-city';
 import { isLuoyangName, luoyangWindowOpen, nextLuoyangOpen } from '../../common/src/luoyang';
 import { loadBuildingLevels } from '../../common/src/production';
@@ -264,11 +264,11 @@ export async function resolveMarchTarget(
     }
     // v24（AISLG-58）：占领 NPC 城变分城——主城官府 ≥ 3、目标等级 ≤ 出发城官府等级；
     // 到达时 Worker 在锁内复核。占领不受掠夺冷却限制。
-    // v143（AISLG-316）：普通随机 NPC 城不再能转分城（只能掠夺）；本季固定城可占领，
-    // 且不走旧名城限制（每账号 1 座 / 任期 / 封禁 / 爵位门槛）；旧名城的两阶段掠夺保留。
+    // AISLG-341：随机 NPC 城恢复占领并计入普通分城名额；固定城独立，特殊 NPC 沿用限制。
     const fixed = await loadFixedCityAt(client, tile.x, tile.y);
     const famous = fixed ? undefined : (tile.npc as NpcCitySnapshot).famous;
-    const occupiable = fixed !== null;
+    const occupyKind = npcCityOccupyKind(fixed !== null, tile.npc as NpcCitySnapshot);
+    const occupiable = occupyKind === 'fixed' || occupyKind === 'ordinary';
     const outerStage = famous !== undefined && famousStage(famous, dbNow) === 'outer';
     if (task === 'occupy' && !occupiable) {
       return { purpose: null, reason: 'NPC_CITY_NOT_OCCUPIABLE' };
@@ -279,6 +279,7 @@ export async function resolveMarchTarget(
         mainGovernment: standing.mainGovernment,
         fromGovernment: governmentLevel,
         occupiable,
+        ordinaryCount: occupyKind === 'ordinary' ? standing.ordinaryCount : undefined,
         targetLevel: tile.level,
         discardCooldown: await loadDiscardCooldownActive(client, accountId, tile.x, tile.y),
         now: dbNow,
@@ -295,7 +296,8 @@ export async function resolveMarchTarget(
     return { purpose: null, reason: 'TARGET_NOT_ATTACKABLE' };
   }
   const cityRes = await client.query(
-    `SELECT c.id, c.account_id, c.truce_until, c.famous_name, a.newbie_until, a.self_truce_until
+    `SELECT c.id, c.account_id, c.truce_until, c.famous_name, a.newbie_until, a.self_truce_until,
+            CASE WHEN a.item_truce_city_id = c.id THEN a.item_truce_until END AS item_truce_until
      FROM cities c JOIN accounts a ON a.id = c.account_id
      WHERE c.id = $1`,
     [tile.owner_city_id],
@@ -305,7 +307,7 @@ export async function resolveMarchTarget(
   }
   const city = cityRes.rows[0] as {
     id: string; account_id: string; truce_until: Date | null; famous_name: string | null;
-    newbie_until: Date | null; self_truce_until: Date | null;
+    newbie_until: Date | null; self_truce_until: Date | null; item_truce_until: Date | null;
   };
   if (city.account_id === accountId) {
     if (task === 'assist') {
@@ -334,18 +336,22 @@ export async function resolveMarchTarget(
   if (task === 'assist') {
     return { purpose: null, reason: 'ASSIST_NOT_ALLY' };
   }
+  const cardUntil = city.item_truce_until;
+  if (cardUntil && cardUntil > dbNow) {
+    return { purpose: null, reason: 'TARGET_IN_TRUCE', protectedUntil: cardUntil };
+  }
   // 他人城池（v38 AISLG-122 开放掠夺；v40 AISLG-124 分城开放「占领」）
   if (task === 'occupy') {
     // 主城永远不能被占领（只能被掠夺）
     const mainRes = await client.query(
-      `SELECT id FROM cities WHERE account_id = $1 ORDER BY created_at LIMIT 1`,
+      `SELECT id FROM cities WHERE account_id = $1 ORDER BY created_at, id LIMIT 1`,
       [city.account_id],
     );
     if ((mainRes.rows[0] as { id: string } | undefined)?.id === city.id) {
       return { purpose: null, reason: 'TASK_INVALID_FOR_TARGET' };
     }
     // 分城：占领资格与 NPC 城同口径（主城官府 ≥3、目标等级 ≤ 出发城官府）；
-    // v143（AISLG-316）取消分城数量上限，名额不再参与判定。
+    // 普通分城共用 NPC 城名额；固定城与存量旧名城独立。
     // 固定城不走旧名城限制；旧名城仍受「每账号最多 1 座」与「到期封禁 48 小时」限制。
     const standing = await loadBranchStanding(client, accountId);
     const targetLevel = (await loadBuildingLevels(client, city.id)).government;
@@ -358,6 +364,7 @@ export async function resolveMarchTarget(
       mainGovernment: standing.mainGovernment,
       fromGovernment: governmentLevel,
       targetLevel,
+      ordinaryCount: !fixed && city.famous_name === null ? standing.ordinaryCount : undefined,
       famous: famousTenure,
       now: dbNow,
     });

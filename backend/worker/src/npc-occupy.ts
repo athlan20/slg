@@ -18,15 +18,15 @@ import { splitBattleCasualties } from '../../common/src/battle-casualties';
 import { recordPoolTroops } from '../../common/src/troop-pools-db';
 import { combatTechBonus } from '../../common/src/tech';
 import { loadTechLevels } from '../../common/src/tech-db';
-import { checkOccupyNpcCity } from '../../common/src/branch-city';
+import { checkOccupyNpcCity, npcCityOccupyKind } from '../../common/src/branch-city';
+import { famousStage } from '../../common/src/famous-city';
 import { famousTenureMs } from '../../common/src/famous-tenure';
 import { loadFamousTenureState } from '../../common/src/famous-tenure-db';
-import { famousStage } from '../../common/src/famous-city';
 import { FAMOUS_CITY_NOBILITY_INDEX } from '../../common/src/nobility';
 import { loadNobilityIndex } from '../../common/src/nobility-db';
 import { refreshLuoyangHolder } from '../../common/src/luoyang-db';
 import { DURABILITY_MAX } from '../../common/src/protection';
-import { loadBranchStanding, loadDiscardCooldownActive } from '../../common/src/branch-city-db';
+import { loadBranchStandingForOccupy, loadDiscardCooldownActive } from '../../common/src/branch-city-db';
 import { loadFixedCityAt } from '../../common/src/fixed-city-db';
 import { loadBuildingLevels } from '../../common/src/production';
 import { INITIAL_POPULATION } from '../../common/src/rules';
@@ -103,10 +103,11 @@ export async function resolveNpcOccupyArrival(
   const fixed = await loadFixedCityAt(client, tile.x, tile.y);
   const famous = fixed ? undefined : npc.famous;
   if (famous && famousStage(famous, new Date()) === 'outer') {
-    // 旧名城外围阶段：占领出征先清外围（发起时服务端已拒绝，此处兜底外围在途恢复的情形）
     await resolveFamousOuterArrival(client, march, troops, tile, settled, notifies);
     return;
   }
+  const occupyKind = npcCityOccupyKind(fixed !== null, npc);
+  const occupiable = occupyKind === 'fixed' || occupyKind === 'ordinary';
   const wall = wallDefensePercent((npc.buildings?.wall as number | undefined) ?? 0);
   // v36（AISLG-114）：随队武将加成（按部队规模折算）
   // v120（AISLG-272）：占领势力城时触发唯一名将的条件部分（普通 NPC 城 / 名城不触发）
@@ -167,20 +168,20 @@ export async function resolveNpcOccupyArrival(
     famous !== undefined && (await loadNobilityIndex(client, march.account_id)) < FAMOUS_CITY_NOBILITY_INDEX
       ? 'NOBILITY_TOO_LOW'
       : null;
-  const standing = await loadBranchStanding(client, march.account_id);
+  const standing = await loadBranchStandingForOccupy(client, march.account_id, occupyKind === 'ordinary');
   const fromLevels = await loadBuildingLevels(client, march.from_city_id);
   // v111（AISLG-259）：旧名城另核「每账号最多 1 座」与「到期封禁 48 小时」（发起后可能已占 / 刚被封）
   const famousTenure =
     famous !== undefined ? await loadFamousTenureState(client, march.account_id, famous.name, new Date()) : undefined;
-  // v143（AISLG-316）：普通随机 NPC 城不再能转分城（只能掠夺）；固定城可占且不受旧名城限制。
-  const ordinary = fixed === null;
+  // 目标可能在出征后变化；普通名额在锁内复核，固定城不受限制。
   const denial =
-    (ordinary ? 'NPC_CITY_NOT_OCCUPIABLE' : null) ??
+    (!occupiable ? 'NPC_CITY_NOT_OCCUPIABLE' : null) ??
     nobilityDenial ??
     checkOccupyNpcCity({
       mainGovernment: standing.mainGovernment,
       fromGovernment: fromLevels.government,
-      occupiable: !ordinary,
+      occupiable,
+      ordinaryCount: occupyKind === 'ordinary' ? standing.ordinaryCount : undefined,
       targetLevel: tile.level,
       discardCooldown: await loadDiscardCooldownActive(client, march.account_id, tile.x, tile.y),
       famous: famousTenure,
@@ -193,6 +194,7 @@ export async function resolveNpcOccupyArrival(
       occupied: false,
       denial,
       branchCount: standing.branchCount,
+      ordinaryCount: standing.ordinaryCount,
       mainGovernment: standing.mainGovernment,
       returning,
     });

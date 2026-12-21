@@ -263,6 +263,7 @@ export const Op = {
   MAPP_LOGIN: 158,
   /** 使用道具（v126，AISLG-291）：data.itemId，目前只支持 advisor_order 幕僚令（Agent 连接上限 +1，7 天） */
   USE_ITEM: 159,
+  CANCEL_CITY_TRUCE: 162,
   /** 用一次性登录码换会话令牌（v45）：data.code；OAuth 回跳进页面时使用 */
   OAUTH_REDEEM: 63,
   PUSH_BUILD_STATE: 2000,
@@ -387,7 +388,7 @@ export type ErrorCode =
   | 'TERRITORY_LIMIT'
   | 'GOVERNMENT_TOO_LOW'
   | 'BRANCH_LIMIT'
-  /** 普通随机 NPC 城不能再转分城（AISLG-316）：只能掠夺，仅固定城可占领 */
+  /** 特殊 NPC 城不可占领 */
   | 'NPC_CITY_NOT_OCCUPIABLE'
   | 'TARGET_LEVEL_TOO_HIGH'
   | 'OUTER_NOT_CLEARED'
@@ -421,6 +422,11 @@ export type ErrorCode =
   | 'TARGET_IN_TRUCE'
   | 'SELF_TRUCE_ACTIVE'
   | 'TRUCE_ALREADY_ACTIVE'
+  | 'ITEM_TRUCE_ACTIVE'
+  | 'ITEM_TRUCE_COOLDOWN'
+  | 'ITEM_TRUCE_INCOMING'
+  | 'ITEM_TRUCE_DURABILITY'
+  | 'ITEM_TRUCE_NOT_ACTIVE'
   | 'TRUCE_WEEKLY_USED'
   | 'TRUCE_NOT_ACTIVE'
   | 'PASSIVE_TRUCE_NOT_CANCELLABLE'
@@ -1078,8 +1084,10 @@ export interface CityView {
   /** 全局时间缩放（v20，AISLG-38）：本地折算时长（如掠夺冷却剩余）时使用，勿按文档基准硬算 */
   timeScale: number;
   /** 主城免战截止（v22，AISLG-40）：被 NPC 攻破后 2×袭击间隔（÷timeScale）内不再入袭击目标池；null = 不在免战。
-   *  v38（AISLG-122）起被玩家攻破 / 被抢后同样写入（4 小时基准），玩家与 NPC 共用 */
+   *  v38（AISLG-122）起被玩家掠夺攻破后同样写入（4 小时基准）；v158 玩家占领攻破分城未易主时按官府分档 */
   truceUntil: string | null;
+  itemTruceUntil?: string | null;
+  itemTruceNextAt?: string | null;
   /** 新手保护截止（v38 AISLG-122，账号级）：期内别人不能侦察 / 攻击；null = 已出保 */
   newbieUntil: string | null;
   /** 主动免战截止（v38 AISLG-122，账号级）：TRUCE 开启后 12 小时基准；null = 未开启 */

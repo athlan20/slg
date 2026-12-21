@@ -49,6 +49,7 @@ export function toCitiesStateResponse(loaded: LoadedCitiesState): GetCitiesState
     luoyangBonusPercent,
     newbieUntil: account.newbie_until ? account.newbie_until.toISOString() : null,
     shieldUntil: account.self_truce_until ? account.self_truce_until.toISOString() : null,
+    itemTruceNextAt: account.item_truce_next_at && account.item_truce_next_at > now ? account.item_truce_next_at.toISOString() : null,
     shieldNextAt: nextShield && nextShield.getTime() > nowMs ? nextShield.toISOString() : null,
   };
 
@@ -106,6 +107,7 @@ export function toCitiesStateResponse(loaded: LoadedCitiesState): GetCitiesState
         governmentCapped: isGovernmentCapped(levels.parade_ground, levels.government),
       },
       truceUntil: row.truce_until ? row.truce_until.toISOString() : null,
+      itemTruceUntil: account.item_truce_city_id === row.id && account.item_truce_until && account.item_truce_until > now ? account.item_truce_until.toISOString() : null,
       durability,
       starveAt: starvation.starveAtMs === null ? null : new Date(starvation.starveAtMs).toISOString(),
       mutinyNextAt: row.mutiny_next_at ? row.mutiny_next_at.toISOString() : null,

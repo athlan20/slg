@@ -55,6 +55,7 @@ export interface TileProtectionView {
   newbieUntil: string | null;
   /** 被动免战截止（城级：被攻破 / 被抢后；只保护城本身，不保护野地——野地为 null） */
   truceUntil: string | null;
+  itemTruceUntil?: string | null;
   /** 主动免战截止（账号级：开着时别人打不了他，含抢他的野地） */
   shieldUntil: string | null;
   /** 换主保护截止（地块级，v39：野地刚被抢占后的保护期内谁都不能再抢；城池为 null） */

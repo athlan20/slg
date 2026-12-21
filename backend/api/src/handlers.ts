@@ -82,6 +82,7 @@ import { handleCancelResearch, handleGetTechs, handleResearchTech } from './hand
 import { handleAssignHero, handleDismissHero, handleGetHeroes, handleRecruitHero } from './handlers-hero';
 import { routeHeroGrowthOp } from './handlers-hero-ops';
 import { handleCancelTruce, handleTruce } from './handlers-pvp';
+import { handleItemTruce } from './handlers-item-truce';
 import { handleArenaChallenge, handleGetArena, handleGetArenaReports, handleSetArenaLineup } from './handlers-arena';
 import { handleGetStarTower, handleGetStarTowerReports, handleStarTowerChallenge } from './handlers-star-tower';
 import {
@@ -103,7 +104,6 @@ import { handleChatOp } from './handlers-chat';
 import { handleClaimDaily, handleGetDaily, handleGetSignin, handleSignin } from './handlers-quest';
 import { handleClaimActivity, handleClaimQuest, handleGetActivities, handleGetQuests } from './handlers-quests';
 import { handleGetLeaderboard } from './handlers-leaderboard';
-import { effectiveLevelSql } from '../../common/src/production';
 import { handleAgentDailyReport, handleGetOfflineReport, markPlayerOffline } from './handlers-offline';
 import { touchActive } from '../../common/src/alliance-db';
 import { loadCityState } from './views';
@@ -124,7 +124,8 @@ import { handleCreateTopup } from './handlers-topup';
 import { handleMoveCity } from './handlers-move-city';
 import { loadMoveCityView } from '../../common/src/move-city-db';
 import { SEASON_GIFT } from '../../common/src/gift';
-import { BRANCH_MIN_GOVERNMENT, BRANCH_LIMIT_UNLIMITED } from '../../common/src/branch-city';
+import { loadBranchCities, branchStandingOf } from '../../common/src/branch-city-db';
+import { BRANCH_MIN_GOVERNMENT, BRANCH_LIMIT_UNLIMITED, ORDINARY_BRANCH_LIMIT, ordinaryBranchDenial } from '../../common/src/branch-city';
 import { loadFixedCities } from '../../common/src/fixed-city-db';
 import { FAMOUS_CITY_LIMIT } from '../../common/src/famous-tenure';
 import { handleGetSeason, handleGetHallOfFame, respondMaintenance } from './handlers-season';
@@ -581,6 +582,9 @@ async function dispatchOp(
       // v90（AISLG-222）：礼金买道具
       await handleBuyItem(ctx, conn, op, seq, data);
       break;
+    case Op.CANCEL_CITY_TRUCE:
+      await handleItemTruce(ctx, conn, op, seq, data, true);
+      return;
     case Op.USE_ITEM:
       // v126（AISLG-291）：使用道具（目前只有幕僚令）
       await handleUseItem(ctx, conn, op, seq, data);
@@ -793,30 +797,28 @@ async function handleGetState(
   }
   // v12：附带账号全部城池（主城在前；占领 NPC 城池后出现分城），供客户端定位与展示；
   // v24（AISLG-58）：level = 各城官府等级；branch 给出分城名额与占领门槛
-  const citiesRes = await ctx.pool.query(
-    `SELECT c.id, c.name, COALESCE(${effectiveLevelSql('g.level', "'government'", 'c.famous_name')}, 0)::int AS level, c.x, c.y,
-            c.famous_name
-     FROM cities c LEFT JOIN city_buildings g ON g.city_id = c.id AND g.kind = 'government'
-     WHERE c.account_id = $1 ORDER BY c.created_at`,
-    [accountId],
-  );
-  const cities = citiesRes.rows.map((row: { id: string; name: string; level: number; x: number | null; y: number | null; famous_name: string | null }, index: number) => ({
+  const branchCities = await loadBranchCities(ctx.pool, accountId);
+  const standing = branchStandingOf(branchCities);
+  const cities = branchCities.map((row, index) => ({
     id: row.id,
     name: row.name,
     level: row.level,
     x: row.x,
     y: row.y,
     isMain: index === 0,
+    kind: row.kind,
+    fixedCityId: row.fixed_city_id,
     title: cityTitle(row.level, index === 0),
     nobility: city?.nobility ?? { index: 0, name: '平民' },
   }));
   const branch = {
-    count: Math.max(0, cities.length - 1),
-    // v143（AISLG-316）：取消分城数量上限，-1 = 无限
+    count: standing.branchCount,
     limit: BRANCH_LIMIT_UNLIMITED,
+    ordinaryCount: standing.ordinaryCount,
+    ordinaryLimit: ORDINARY_BRANCH_LIMIT,
+    ordinaryDenial: ordinaryBranchDenial(standing.mainGovernment, standing.ordinaryCount),
     minGovernment: BRANCH_MIN_GOVERNMENT,
-    // v111（AISLG-259）：名城任期轮换——现有名城数与同时可占上限（前端据此在出征前提示「已占名城」）
-    famousCount: citiesRes.rows.filter((row: { famous_name: string | null }) => row.famous_name !== null).length,
+    famousCount: standing.famousCount,
     famousLimit: FAMOUS_CITY_LIMIT,
   };
   // v82（AISLG-205）：设为主城的冷却 / 来袭 / 逐城不可设原因，供前端置灰

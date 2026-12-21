@@ -82,9 +82,9 @@ export const EXTRA_MAP = {
     legend: '固定城池（旗色与旗上字即城主）',
     listHint: '点一行定位到该城；旗色与旗上字表示当前城主',
     rowHint: (name: string, x: number, y: number) => `${name} (${x},${y})：点击在地图上定位`,
-    plunderOnly: '普通 NPC 城只能掠夺，不能变成分城',
+    plunderOnly: '这座特殊 NPC 城只能掠夺',
     occupyHint: (minGovernment: number) =>
-      `占领为分城：主城官府 ≥ ${minGovernment} 级、目标城等级 ≤ 出发城官府等级；占领后计入 50 城归属`,
+      `占领为分城：主城官府 ≥ ${minGovernment} 级、目标城等级 ≤ 出发城官府等级；占领后计入固定城归属`,
     /** 城池等级产能说明（AISLG-339）：对齐 city-economy.ts 四档权重（100% / 80% / 60% / 40%） */
     tierGuide: {
       iconAria: (tier: FixedCityTier) => `查看 ${tier} 级城池产能说明`,

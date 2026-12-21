@@ -300,12 +300,12 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     action: '先升级主城官府到 3 级；或对该 NPC 城改用 task=plunder 掠夺。',
   },
   NPC_CITY_NOT_OCCUPIABLE: {
-    desc: '普通随机 NPC 城不能再转为本账号分城（v143，AISLG-316 / AISLG-317）：MARCH task=occupy 对普通 NPC 城发起时直接返回本码；在途到达时同样不建分城、幸存部队返程。普通 NPC 城仍可 task=plunder 掠夺；本季最多 50 座固定城不受影响，仍可占领。',
-    action: '想拿资源就改用 task=plunder（或不带 task）；想扩城请占 fixedCities 列表里的固定城。',
+    desc: '特殊 NPC 城（势力城）或已停用新增占领的旧名城不可转为本账号分城（v143 起，v158 AISLG-341 调整范围）：普通随机 NPC 城已恢复占领并计入普通分城名额；本季固定城同样可占且不占普通名额。',
+    action: '想拿资源就改用 task=plunder（或不带 task）；想扩城请占普通随机 NPC 城或 fixedCities 列表里的固定城。',
   },
   BRANCH_LIMIT: {
-    desc: '已停用（v143，AISLG-316）：分城数量上限取消，占领 NPC 城 / 夺取他人分城 / 设为主城都不再校验名额，GET_STATE 的 branch.limit 恒为 -1。保留错误码定义仅为旧客户端兼容，服务端不再返回。',
-    action: '无需处理；直接继续占领或设为主城即可。',
+    desc: '普通分城同时持有数已达上限（v158，AISLG-341 重新启用；ORDINARY_BRANCH_LIMIT = 5）：主城、固定城与旧名城不计入该名额。MARCH task=occupy 对普通 NPC 城或他人普通分城发起时初核，Worker 到达时在账号顾问锁内复核（NPC 城胜利后返程、事件记 occupied=false 与 denial=BRANCH_LIMIT；他人普通分城照打只降城防值不换主）。',
+    action: '先用 DISCARD_CITY 放弃一座普通分城腾出名额，或改占 fixedCities 列表里的固定城（不占普通分城名额）。',
   },
   TARGET_LEVEL_TOO_HIGH: {
     desc: '目标 NPC 城等级高于出发城的官府等级（v24：只能占领不高于出发城官府等级的城）。',
@@ -488,7 +488,7 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     action: '等保护期结束后再打（按 retryAfterSeconds 睡满后重发），或换目标。新手玩家主动侦察 / 攻击其他玩家会立即失去保护。',
   },
   TARGET_IN_TRUCE: {
-    desc: '（v38，AISLG-122）目标处于免战期：城被攻破 / 被抢后的被动免战（4 小时基准）或目标自己开启的主动免战（12 小时基准），玩家与 NPC 都不能再攻击。data.until / data.retryAfterSeconds 为截止时刻与剩余秒数。',
+    desc: '（v38，AISLG-122）目标处于免战期：城被攻破后的城级被动免战（玩家占领攻破分城未易主时按官府等级分档，见 MARCH）或目标自己开启的主动免战（12 小时基准），玩家与 NPC 都不能再攻击。data.until / data.retryAfterSeconds 为截止时刻与剩余秒数。',
     action: '按 retryAfterSeconds 睡满后重发，或换目标；在途部队到达时若目标进入免战会扑空返程（事件 outcome=aborted 并附 cause）。',
   },
   SELF_TRUCE_ACTIVE: {
@@ -499,6 +499,26 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     desc: '（v38，AISLG-122）主动免战已在生效中，重复开启 TRUCE 被拒。data.until 为截止时刻。',
     action: '无需处理；city.shieldUntil 可查当前免战截止。',
   },
+  ITEM_TRUCE_ACTIVE: {
+    desc: '（v158，AISLG-342）已有生效中的被动免战、免费主动免战或道具免战，不能再开启新的免战（USE_ITEM truce_card 或 TRUCE 被拒）。data.until 为现有免战截止时刻。',
+    action: '等待现有免战结束，或先提前解除免费免战（CANCEL_TRUCE）/ 道具免战（CANCEL_CITY_TRUCE）。',
+  },
+  ITEM_TRUCE_COOLDOWN: {
+    desc: '（v158，AISLG-342）免战牌处于账号共享冷却中（使用后 24 小时基准随缩放），不消耗道具。data.nextAvailableAt 为下次可用时刻。',
+    action: '查看 city.itemTruceNextAt 或 GET_ITEMS 的 itemTruceNextAt，等待冷却结束后再使用。',
+  },
+  ITEM_TRUCE_INCOMING: {
+    desc: '（v158，AISLG-342）目标城池正有其他玩家的进攻或侦察部队在途（不含迷雾盲打），暂时不能使用免战牌，不消耗道具。',
+    action: '先应对来袭部队，或在途进攻 / 侦察结算后再使用免战牌。',
+  },
+  ITEM_TRUCE_DURABILITY: {
+    desc: '（v158，AISLG-342）目标分城城防值未满 100，暂时不能使用免战牌，不消耗道具。data.durability 为当前城防值。',
+    action: '等待分城城防值恢复至 100 后再使用免战牌（主城不受此限制）。',
+  },
+  ITEM_TRUCE_NOT_ACTIVE: {
+    desc: '（v158，AISLG-342）指定城池没有生效中的道具免战可解除（未开启、已到期、已易主或不是当前挂牌城池）。',
+    action: '通过 GET_ITEMS 的 itemTruceCityId / itemTruceUntil 或 GET_STATE 的 city.itemTruceUntil 确认当前挂牌城池后再调用。',
+  },
   TRUCE_WEEKLY_USED: {
     desc: '（v38，AISLG-122）本周的主动免战已用过（每周一次免费，7 天基准随缩放）。data.nextAvailableAt / retryAfterSeconds 为下次可开启时刻与剩余秒数。提前解除（CANCEL_TRUCE）不返还本周次数。',
     action: '按 retryAfterSeconds 睡满后重发 TRUCE；city.shieldNextAt 可查下次可开时刻。',
@@ -508,7 +528,7 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     action: '无需处理；city.shieldUntil 为空即无主动免战。',
   },
   PASSIVE_TRUCE_NOT_CANCELLABLE: {
-    desc: '（v71，AISLG-190）城池处于被动免战中（被攻破 / 被抢后 4 小时基准），被动免战不能主动解除；CANCEL_TRUCE 只解除账号级的主动免战。data.until / data.retryAfterSeconds 为被动免战截止时刻与剩余秒数。',
+    desc: '（v71，AISLG-190）城池处于被动免战中（城池被攻破后的城级保护），被动免战不能主动解除；CANCEL_TRUCE 只解除账号级的主动免战。data.until / data.retryAfterSeconds 为被动免战截止时刻与剩余秒数。',
     action: '等被动免战结束（city.truceUntil）后再行动；期间可开启主动免战（TRUCE）不影响被动免战。',
   },
   TILE_PROTECTED: {
@@ -968,8 +988,8 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     action: '用 GET_ITEMS 刷新目录，把新单价告诉玩家，让玩家重新确认后带新单价重发；不要自动用新价重试。',
   },
   ITEM_NOT_USABLE: {
-    desc: '（v126，AISLG-291）USE_ITEM 的 itemId 不是可直接使用的道具（目前只支持 advisor_order；迁城令等由各自玩法协议消耗）。不消耗、不改数据。',
-    action: '只对 advisor_order 调用 USE_ITEM；迁城令用 MOVE_CITY。',
+    desc: '（v126，AISLG-291；v158 AISLG-342）USE_ITEM 的 itemId 不是可直接使用的道具（目前支持 advisor_order 与 truce_card；迁城令等由各自玩法协议消耗）。不消耗、不改数据。',
+    action: '仅对 advisor_order 或 truce_card 调用 USE_ITEM；迁城令用 MOVE_CITY。',
   },
   ADVISOR_ORDER_MAX_DURATION: {
     desc: '（v126，AISLG-291；v127 改义）幕僚令额外条数已满（10 − 基础上限）且到期时刻已到使用时刻起 28 天的上限，再用一张不会有任何变化，使用被拒；响应附 maxDays（28）、remainSeconds（当前剩余秒数）、agentSlotUntil（当前到期时刻）与 agentSlotCount。不消耗、不改动。',

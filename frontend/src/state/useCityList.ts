@@ -34,6 +34,10 @@ export interface ItemsUpdate {
   /** 幕僚令额外条数与账号 Agent 连接上限（v127）；缺省不改 */
   agentSlotCount?: number;
   agentConnLimit?: number;
+  /** 道具免战状态（v158，AISLG-342）；缺省不改 */
+  itemTruceCityId?: string | null;
+  itemTruceUntil?: string | null;
+  itemTruceNextAt?: string | null;
 }
 
 export interface CityList {
@@ -59,6 +63,10 @@ export interface CityList {
   agentSlotCount: number;
   /** 账号当前的 Agent 连接上限（v127；null = 未拉到） */
   agentConnLimit: number | null;
+  /** 道具免战状态（v158，AISLG-342） */
+  itemTruceCityId: string | null;
+  itemTruceUntil: string | null;
+  itemTruceNextAt: string | null;
   /** 城池迁移视图（v91，AISLG-220；GET_STATE 的 moveCity，未拉到为 null） */
   moveCity: MoveCityView | null;
   /** 今日掠夺次数（野地与 NPC 城合计）与下一次的收益倍数（v118，AISLG-270；v122 AISLG-275 起共用计数；GET_STATE 的 plunderDaily，未拉到为 null） */
@@ -96,6 +104,8 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
   const [agentSlotUntil, setAgentSlotUntil] = useState<string | null>(null);
   const [agentSlotCount, setAgentSlotCount] = useState(0);
   const [agentConnLimit, setAgentConnLimit] = useState<number | null>(null);
+  const [itemTruce, setItemTruce] = useState<{ cityId: string | null; until: string | null }>({ cityId: null, until: null });
+  const [itemTruceNextAt, setItemTruceNextAt] = useState<string | null>(null);
   const [moveCity, setMoveCity] = useState<MoveCityView | null>(null);
   const [plunderDaily, setPlunderDaily] = useState<PlunderDailyView | null>(null);
   const [activeCityId, setActive] = useState<string | null>(null);
@@ -167,6 +177,16 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
     const city = data?.city as CityView | undefined;
     if (city) {
       setActive(city.id);
+      if ('itemTruceNextAt' in city) {
+        setItemTruceNextAt(typeof city.itemTruceNextAt === 'string' ? city.itemTruceNextAt : null);
+      }
+      if ('itemTruceUntil' in city) {
+        if (typeof city.itemTruceUntil === 'string') {
+          setItemTruce({ cityId: city.id, until: city.itemTruceUntil });
+        } else {
+          setItemTruce((prev) => (prev.cityId === city.id ? { cityId: null, until: null } : prev));
+        }
+      }
     }
   }, []);
 
@@ -191,6 +211,15 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
     if (typeof update.agentConnLimit === 'number') {
       setAgentConnLimit(update.agentConnLimit);
     }
+    if (update.itemTruceCityId !== undefined || update.itemTruceUntil !== undefined) {
+      setItemTruce((prev) => ({
+        cityId: update.itemTruceCityId !== undefined ? update.itemTruceCityId : prev.cityId,
+        until: update.itemTruceUntil !== undefined ? update.itemTruceUntil : prev.until,
+      }));
+    }
+    if (update.itemTruceNextAt !== undefined) {
+      setItemTruceNextAt(update.itemTruceNextAt);
+    }
     if (typeof update.gift === 'number') {
       const balance = update.gift;
       // 每季额度来自 GET_STATE（giftSeasonGrant）；还没拉到时不凭空造数
@@ -209,6 +238,8 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
     setPaidCounts(null);
     setIngot(null);
     setAgentSlotUntil(null);
+    setItemTruce({ cityId: null, until: null });
+    setItemTruceNextAt(null);
     setMoveCity(null);
     setPlunderDaily(null);
     setActive(null);
@@ -242,6 +273,9 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
     agentSlotUntil,
     agentSlotCount,
     agentConnLimit,
+    itemTruceCityId: itemTruce.cityId,
+    itemTruceUntil: itemTruce.until,
+    itemTruceNextAt,
     moveCity,
     plunderDaily,
     activeCityId,

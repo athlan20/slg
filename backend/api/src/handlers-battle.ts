@@ -135,9 +135,33 @@ export async function handleScout(
     const visibility = await cellVisibility(client, accountId, x, y, scoutNow);
     const lockDenied = moveLock && tile && !(await isMoveLockOwnTile(client, accountId, tile)) &&
       !(await isMoveLockPveTarget(client, tile));
-    const verdict: Awaited<ReturnType<typeof scoutTargetVerdict>> = lockDenied
+    let verdict: Awaited<ReturnType<typeof scoutTargetVerdict>> = lockDenied
       ? { code: 'MOVE_CITY_ATTACK_LOCK', data: moveLock, pvpTarget: null }
       : await scoutTargetVerdict(client, accountId, tile, scoutNow);
+    if (!verdict.code && tile?.owner_city_id) {
+      const cardTarget = (await client.query(
+        `SELECT c.account_id, CASE WHEN a.item_truce_city_id = c.id THEN a.item_truce_until END AS until
+         FROM cities c JOIN accounts a ON a.id = c.account_id WHERE c.id = $1`, [tile.owner_city_id],
+      )).rows[0] as { account_id: string; until: Date | null } | undefined;
+      if (cardTarget && cardTarget.account_id !== accountId) {
+        const own = (await client.query(
+          `SELECT item_truce_until AS until FROM accounts WHERE id = $1 AND item_truce_city_id = $2`, [accountId, snap.cityId],
+        )).rows[0]?.until as Date | null | undefined;
+        const targetUntil = tile.kind === 'city' ? activeAt(cardTarget.until, scoutNow) : null;
+        const ownUntil = activeAt(own ?? null, scoutNow);
+        const until = targetUntil ?? ownUntil;
+        if (until) {
+          verdict = {
+            code: targetUntil ? 'TARGET_IN_TRUCE' : 'SELF_TRUCE_ACTIVE',
+            data: {
+              until: until.toISOString(),
+              retryAfterSeconds: Math.max(1, Math.ceil((until.getTime() - scoutNow.getTime()) / 1000)),
+            },
+            pvpTarget: null,
+          };
+        }
+      }
+    }
     // 迁城锁只根据实时可见性对外拒绝，历史快照不能验证当前目标。
     const hideTargetDenial = visibility === 'unknown' || (moveLock !== null && visibility === 'explored');
     if (verdict.code && !hideTargetDenial) {

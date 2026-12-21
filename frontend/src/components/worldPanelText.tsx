@@ -54,7 +54,7 @@ export function marchLabel(march: MarchView, now: number = Date.now()): string {
 /** 掠夺冷却剩余（v16；v20 起窗口随全局时间缩放 ÷ timeScale，与 CityView 同步下发）：人读剩余时长；否则 null */
 /** 对方城池 / 野地保护状态的剩余文本（v38 / v39）：任一截止未到即返回对应提示 */
 export function protectionLeftText(
-  protection: { newbieUntil: string | null; truceUntil: string | null; shieldUntil: string | null; ownerChangedUntil?: string | null } | null,
+  protection: { newbieUntil: string | null; truceUntil: string | null; shieldUntil: string | null; itemTruceUntil?: string | null; ownerChangedUntil?: string | null } | null,
   now: number,
 ): string | null {
   if (!protection) {
@@ -81,6 +81,10 @@ export function protectionLeftText(
   const shield = format(protection.shieldUntil);
   if (shield) {
     return COPY.worldMap.protectionShield(shield);
+  }
+  const itemTruce = format(protection.itemTruceUntil ?? null);
+  if (itemTruce) {
+    return COPY.worldMap.protectionItemTruce(itemTruce);
   }
   const truce = format(protection.truceUntil);
   if (truce) {

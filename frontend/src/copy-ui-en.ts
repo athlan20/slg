@@ -71,6 +71,7 @@ export const TOP_COPY_EN = {
   alertPlayer: (target: string) => `Player attack · ${target}`,
   alertNpcCity: 'Main City',
   alertTruce: (left: string) => `Truce ${left}`,
+  alertItemTruce: (left: string) => `Card ${left}`,
   loading: 'Loading…',
 } satisfies typeof TOP_COPY;
 
