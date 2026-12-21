@@ -562,7 +562,7 @@ export const ErrorCode = {
   TRUCE_WEEKLY_USED: 'TRUCE_WEEKLY_USED',
   /** 没有生效中的主动免战可解除（v71，AISLG-190） */
   TRUCE_NOT_ACTIVE: 'TRUCE_NOT_ACTIVE',
-  /** 城池处于被动免战（被攻破 / 被抢后 4 小时）中，不能主动解除（v71，AISLG-190；响应附 until 与 retryAfterSeconds） */
+  /** 城池处于被动免战（城池被攻破后的城级保护）中，不能主动解除（v71，AISLG-190；响应附 until 与 retryAfterSeconds） */
   PASSIVE_TRUCE_NOT_CANCELLABLE: 'PASSIVE_TRUCE_NOT_CANCELLABLE',
   /** 该野地刚换主人，处于保护期（v39，AISLG-123：被抢占后 1 小时基准随缩放，期间玩家与 NPC 都不能再抢），
    *  响应附 until 与 retryAfterSeconds */

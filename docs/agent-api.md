@@ -1,11 +1,11 @@
 # SLG Agent API 参考
 
-> 协议版本：**157** · 兼容策略：只加不改（见「版本与兼容」）
+> 协议版本：**158** · 兼容策略：只加不改（见「版本与兼容」）
 > 本文档由后端协议定义生成（`npm run gen:api-doc`），请勿手工编辑。
 > 运行中的服务提供同版本文档：`GET /agent-api.md`（本文件）与 `GET /agent-api.json`（机器可读清单）。
 > 给 Agent 的用法：把本文件（或 JSON 清单）连同服务器地址与你本账号的 Agent 令牌一起交给 Agent（你只给它令牌，不要给账号密码——Agent 不能密码登录）；它按第 1、2 节连接，用 LOGIN {token, asAgent: true} 登录（接入步骤见 op 1 的 Agent 提示），不要让它自行注册新账号。
 
-> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 157）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
+> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 158）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
 
 > **全局时间缩放（v20）**：当前部署开启了全局时间缩放（time_scale，settings 表运行时配置）：文档中的时长数值为未加速基准，实际耗时 = 基准 ÷ time_scale（**下限 1 秒作用于任务总时长**——征兵按「单兵基准 × 数量」、升级按「建造基准 × 等级」、行军按「距离 × 每格基准 ÷ 速度系数」合并成总时长后再缩放，v22 修复 AISLG-39 / AISLG-38；**取整到整秒：建造/升级、征兵、掠夺冷却、NPC 袭击间隔向下取整，行军向上取整**）——建造/升级、征兵、行军、掠夺冷却、NPC 袭击间隔同规则；实际速率 = 基准 × time_scale——资源产出、人口增长（growthPerHour）、军队耗粮（armyFoodUsePerHour）同幅放大，经济关系不变。只作用于新发起的任务与下一次结算（存量任务到期时间不变）。以响应内的 dueAt / production / growthPerHour 等实际下发值为准，不要按文档数值本地折算时长。
 
@@ -589,7 +589,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 157,
+    "protocolVersion": 158,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -655,7 +655,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 157,
+    "protocolVersion": 158,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -679,7 +679,7 @@
 }
 ```
 
-**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/154 补读增量）**
+**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/155 补读增量）**
 
 请求：
 
@@ -690,7 +690,7 @@
   "data": {
     "token": "session-example-token-for-doc-0000000000000",
     "asAgent": true,
-    "docVersion": 154,
+    "docVersion": 155,
     "agentModel": "claude-opus-5-5"
   }
 }
@@ -709,8 +709,8 @@
     "role": "agent",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": null,
-    "protocolVersion": 157,
-    "docNotice": "接口文档已从 v154 更新到 v157：请 GET /agent-api/changes/154 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
+    "protocolVersion": 158,
+    "docNotice": "接口文档已从 v155 更新到 v158：请 GET /agent-api/changes/155 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
     "season": {
       "id": 2,
       "endsAt": "2026-11-22T00:00:00.000Z"
@@ -861,7 +861,7 @@
 | city.starveAt | string \| null | 预计断粮时间（v34，AISLG-107；ISO 8601）：按当前粮食与净产量（粮毛产量 production.food − armyFoodUsePerHour）推算，已断粮 = 当前时刻，净产量不为负（不会断粮）为 null。距断粮不足 1 小时（缩放后）推送一次预警。大兵团跨城补粮优先从富余城池用 MARCH task=transport 派辎重车（supply_wagon，负重 5000 = 民夫 10 倍，行军速度 1.0 与民夫持平），运输到达即时入账且不钳仓库上限。 |
 | city.mutinyNextAt | string \| null | 下一次断粮哗变时刻（v34）：已断粮（粮食 0 且净产量为负）时有值——到点本城城内驻军每个兵种减 10%（向上取整、至少 1 个，在外部队不受影响、不强制召回；v85 AISLG-212 起减少的进本城逃兵营 city.deserters，断粮结束后可 50% 劝回）；否则 null。 |
 | city.timeScale | number | 当前部署的全局时间缩放（v20 新增，AISLG-38）：文档时长基准 ÷ 本值 = 实际耗时（钳 1 秒）、速率基准 × 本值。客户端需本地折算时长（如掠夺冷却剩余）时用本值，不要按文档数值硬算。 |
-| city.truceUntil | string \| null | 主城免战截止（v22 新增，AISLG-40）：主城被 NPC 袭击攻破后写入，免战期内（2 × 袭击基准间隔，随 timeScale 缩放）该主城不再进入袭击目标池；从未被攻破为 null。到期自动回到目标池，无事件通知——Agent 规划重建时可据此判断安全窗口。v38（AISLG-122）起被玩家攻破 / 被抢后同样写入（4 小时基准随缩放），玩家与 NPC 共用。 |
+| city.truceUntil | string \| null | 当前城池的被动免战截止（ISO 8601）。主城 NPC 袭击攻破后 2 × 袭击基准间隔，玩家掠夺攻破后 4 小时；v158（AISLG-340）起玩家占领攻破分城未易主时按目标分城已建成官府等级分档（见 MARCH），易主保护另按 6 小时。基准时长随 timeScale 缩放，所有来源共用该截止字段；从未受过保护为 null。到期自动失效，无事件通知。 |
 | city.newbieUntil | string \| null | 新手保护截止（v38，AISLG-122，账号级）：注册后 3 天或任一城官府升到 8 级（v42 校准：原 5 级在加速服几分钟即达，形同虚设），先到为准；期内别人不能侦察 / 攻击你（NEWBIE_PROTECTED），你自己侦察 / 攻击其他玩家会立即失效（事件 newbie_protection_ended，打野地 / NPC 不触发）。已出保为 null。 |
 | city.shieldUntil | string \| null | 主动免战截止（v38，AISLG-122，账号级）：TRUCE 开启后 12 小时基准随缩放；开着时别人打不了你（含 NPC 袭击目标池跳过）、你也不能出兵打玩家（SELF_TRUCE_ACTIVE，打野地 / NPC 不受限）。未开启为 null。 |
 | city.shieldNextAt | string \| null | 下一次可开启主动免战的时刻（v38，AISLG-122；每周一次，ISO 8601）；当前可开启为 null。 |
@@ -4889,7 +4889,7 @@ Agent 连接上报自己的当前计划，供玩家的托管监控界面展示�
 
 `C→S` 请求-响应 · 需登录后发送
 
-从账号主城派出部队前往目标地块，到达后由服务端自动结算。编队 troops 按兵种给出数量（至少一种 > 0），发起时立即从城内驻军扣减；行军时长 = Chebyshev 距离 × 每格秒数（基准 15 秒/格，占位）÷ **编队最慢兵种的行军速度系数**（斥候 ×2、轻骑兵 ×1.5、铁骑兵 ×1.2、辎重车与步兵等 ×1.0、床弩/冲车 ×0.6）÷（1 + 行军科技加成，v27 每级 +5%；v30 AISLG-83：自己城池之间的调兵 / 运输再加出发城**驿站**加成，每级 +10%、10 级翻倍，出征野地 / NPC 城等其他目标不受影响，运输往返与失效返程同吃出发城驿站），**总时长**再 ÷ 全局时间缩放、向上取整、最少 1 秒（见文档头部；不是先把每格缩放取整再乘格数）。以响应里的 arriveAt 为准。v16 新增可选 **task**：`plunder`（掠夺，**缺省值**）或 `occupy`（占领）——只作用于野地与 NPC 城目标，侦察 / 调兵 / 增援忽略 task。目标与结算：**无主野地**按 task 掠夺或占领（战斗 vs 原住守军）；**本账号占领的野地** = 增援驻军（不战斗）；**未被占领的 NPC 城池**可掠夺；v143（AISLG-316）起普通随机 NPC 城不能再转分城（task=occupy 返回 NPC_CITY_NOT_OCCUPIABLE），只有本季固定城可以占领变分城（战斗 vs 驻防、守方据墙待敌）；**本账号分城** = 调兵（不战斗，到达并入该城驻军）；**发起前校验校场（v30，AISLG-80；v117 AISLG-269 改取较小值；v130 AISLG-297 扩大 5 倍）**：本城同时在外的部队数（行军中含返程 + 驻守野地，不计城内驻军）已达上限（上限 = max(1, min(校场等级, 本城官府等级)) × 5，未建校场 / 未建官府按保底 5 支，每级 +5 支，满级 20 为 100 支）时返回 DEPLOY_LIMIT，SCOUT 同；玩家城池（他人的）、他人占领地块与出发主城本身不可作为目标（玩家对抗随后续阶段开放）。**v38（AISLG-122，玩家对抗一）开放掠夺他人城池**：主城与分城都能打、不用宣战，战斗与 NPC 打主城同口径的守城战（城墙、城防科技、箭塔、守方城守全部生效），发起即给守方推送来袭预警（PUSH_ATTACK_WARNING，预警窗口 = 行军时长，敌情按守方烽火台分档）；守方处于新手保护返回 NEWBIE_PROTECTED、免战中返回 TARGET_IN_TRUCE（均附 until / retryAfterSeconds），攻方自己的主动免战生效中返回 SELF_TRUCE_ACTIVE（打野地 / NPC 不受限）；**task=occupy 对他人分城开放（v40，AISLG-124，玩家对抗三）**：主城仍返回 TASK_INVALID_FOR_TARGET（永不可占领，只能被掠夺）。分城占领资格与占 NPC 城同口径（GOVERNMENT_TOO_LOW / TARGET_LEVEL_TOO_HIGH，目标等级 = 该城官府等级）；v143（AISLG-316）起取消分城数量上限，不再有 BRANCH_LIMIT，发起时初核、到达时复核其他条件，不满足则只降城防值不换主（事件 battle_won 记 occupied=false 与 denial）。守城战打赢一次（守军全灭）城防值 −35，攻方幸存冲车占比每 1% 再 +1.5（最多 +15）；**占领打赢不掠夺资源，掠夺打赢不降城防**；城防降到 0 且仍满足其他攻城条件时当场换主（详见「玩家对抗与城防值」一节与 GET_TILE 的 tile.durability）；每次打赢该城进入 4 小时（基准随缩放）被动免战，免战内城防不回涨、结束后每小时回涨 10 至满——占一座分城至少打 3 次、隔 8 小时以上，守方每次都有时间补兵 / 增援；在途到达时守方进入保护 / 免战则扑空返程（事件 outcome=aborted 附 cause）。**v39（AISLG-123，玩家对抗二）开放抢占他人占领的野地**：task='occupy'（缺省 plunder 返回 TASK_INVALID_FOR_TARGET——地里没有存货可抢）；野地战无城墙 / 箭塔 / 城守，守方 = 地块驻军，守方没留驻军不打、直接拿下（无战报）；发起即给守方推 PUSH_ATTACK_WARNING（target='wilderness'，敌情按其所属城烽火台分档），预警期间可向该地块增援（MARCH 打自己的地块 = 增援）；守方处于新手保护（NEWBIE_PROTECTED）或主动免战（TARGET_IN_TRUCE）时其全部野地不可被抢，但守方某座城的被动免战只保护城本身、不保护野地；地块处于换主保护期（被抢占后 1 小时基准随缩放）返回 TILE_PROTECTED；攻方自己的主动免战生效中同样不能抢（SELF_TRUCE_ACTIVE）。**抢占结算**：打赢且出发城占领名额（官府等级）有空 → 地块易主、幸存部队驻守并获得加成、地块进入换主保护（1 小时基准随缩放，玩家与 NPC 都不能再抢）；名额已满 → 守方照样失地（wilderness_lost cause=conquest）、地块变无主（不设保护）、攻方幸存返程（事件 battle_won 记 occupied=false / denial=TERRITORY_LIMIT）；打输 → 守方继续占领，攻方残部返程；战报 kind='pvp_wilderness' 攻守双方各一份。**到达复核口径（v39）**：到达时地块已无主（对方召回等）→ 扑空返程（aborted，cause=target_gone）；已易主第三人 → 扑空返程（aborted，cause=owner_changed）；已归本账号 → 转增援并入驻军。战斗为多回合推进结构（速度与射程影响接敌、城墙为守方提供受击减免；具体算法不对外公开，机制概览见术语表「战斗」、兵种数值见「兵种与战斗属性」）；攻方歼灭守方获胜、胜方幸存 ≥ 1，攻方战败（全灭或回合耗尽）时幸存部队撤回出发城。**兵力占比对称折算战损（v103 起，AISLG-244；v105 扩到所有战斗、攻守对称，AISLG-246）**：所有用战斗引擎结算的战斗都按同一条规则折算战损，攻守双方各算各的——对每一方，r = 本方参考战力 ÷ 对方参考战力，r ≤ 3 时不变，r > 3 时本方各兵种损失按 round(原损失 × 3 / r)（四舍五入、不多于原值），带越多兵战损越低（此前堆过 2 倍后战损几乎不再下降）；对方参考战力为 0（空守军）不折算。胜负 / 回合数 / 逐回合战报 / 战利品 / 掠夺与占领结算都不变，被碾压的一方 r < 1/3 战损不变，所以只会减少强者一方的损失。**掠夺结算（task=plunder）**：野地奖励池 = 地形对应资源 × 750 × 等级 + 金币 × 250 × 等级（v21 掠夺含金，AISLG-31；金矿 gold_mine 保持空池——金矿定位占领生息）；NPC 城 = 持久化库存（v21 起含金币；库存不再生、掠空后无收益）。实际带走量按**幸存部队负重**装填（Σ 数量 × 单兵 carry，v27 起再 × 负重科技加成（每级 +5%，向下取整）；运输任务的负重上限同口径：辎重车 5000（民夫 10 倍）、民夫 500、斥候/刀盾兵 80、轻骑兵 100，其余 60（床弩/冲车 0），占位），按**金→粮→木→石→铁**顺序装满即止，立即入账出发城（不钳储量上限）；不改归属、幸存部队返程；成功掠夺的地块进入全服共享冷却（v151，AISLG-332：野地 18 小时，NPC 城 24 小时；沿用已有 plunderedAt 计算，野地储量继续按原速率恢复）（基准，受全局时间缩放；发起时校验 PLUNDER_COOLDOWN——v22 起该失败附 retryAfterSeconds（冷却截止 − 当前时刻，等满后重发必然受理；在途到达仍战斗但资源为零）。**掠夺玩家城（v38，AISLG-122）**：可抢池 = 城内资源先扣仓库保护（粮/木/石/铁 各保护 1000×仓库等级，金币不受保护），再乘单次比例上限（四资源 45%、金币 15%，v42 AISLG-126 校准拍板）与等级差衰减（出发城官府比目标城官府高 5 级起每多 1 级收益 −15%、最低 25%——大号打小号不禁止但收益递减），最后仍按幸存部队负重装填；攻破（守军全灭）后该城进入 4 小时（基准，随缩放）被动免战，玩家与 NPC 都不能再打它（GET_TILE 的 tile.protection 可查）；战报 kind='pvp_raid'，攻守双方各得一份；玩家城不受地块掠夺冷却限制（免战即冷却）。**名城（v24，AISLG-56，GET_TILE / 地图的 famous 字段标识，全图 8 座）分两阶段**：外围阶段对其出征（掠夺 / 占领都一样）打的是外围驻军（野战无城墙），打赢 = 外围清空、名城进入城守阶段（事件 battle_won 含 stage='outer'、outerCleared=true、recoversAt），无战利品；城守阶段（限时，超时外围恢复满编）再出征攻城守——task=plunder 掠夺其库存，task=occupy 占领并变分城（以名城命名、产量 +20%；v143 起计入当前持有数但不再受分城数量上限）；外围未清时对其 task=occupy 返回 OUTER_NOT_CLEARED。名城守军 = 同等级普通 NPC 城 × 3（外围与城守各一半）。**名城任期轮换（v111，AISLG-259）**：每账号同一时间最多占 1 座名城（已有时 task=occupy 返回 FAMOUS_LIMIT），任期 7 天（按全局时间缩放；GET_STATE 的 city.famousExpiresAt 与地图 / GET_TILE 的 tile.famousExpiresAt 给出到期时刻）。任期届满该城重归无主 NPC 名城（外围满编 + 城守守军），城里驻军、该城名下野地驻军与在外部队回原主人主城，建筑、库存与建造 / 征兵 / 研究队列随城作废不退（与主动放弃分城一致）；到期前 24 小时 / 1 小时各推一次提醒（事件 famous_expiring，stage 1 / 2），到期写事件 famous_expired 与全服播报 famous_expired。到期失去这座城的原主人 48 小时内不能再占回它（新错误码 FAMOUS_BANNED，附 bannedUntil 与 retryAfterSeconds；tile.bannedUntil 可预查），但可以占其他名城，也可以打这座城的外围 / 掠夺。被玩家打下来不算到期：新主人任期重新从 7 天算，原主人不受封禁限制。**占领 NPC 城（task=occupy，v24；v143 AISLG-316 调整）**：普通随机 NPC 城不再能转分城（直接返回 NPC_CITY_NOT_OCCUPIABLE，仍可 task=plunder 掠夺）；本季固定城（GET_STATE 的 fixedCities）可占领，旧名城不再开放新增占领。可占领目标需同时满足——主城官府 ≥ 3 级（GOVERNMENT_TOO_LOW）；目标 NPC 城等级 ≤ 出发城的官府等级（TARGET_LEVEL_TOO_HIGH）；本账号不在该城的放弃冷却内（DISCARD_COOLDOWN）。v143 起取消按官府等级计算的分城数量上限（BRANCH_LIMIT 停用），已有多座分城仍可继续占领。固定城不走旧名城限制：不校验每账号 1 座名城、任期封禁与爵位门槛；旧名城的两阶段、每账号 1 座、到期封禁与爵位规则保持不变。发起时初核，Worker 到达时复核（不满足则胜利后不建分城、幸存部队返程，事件 battle_won 记录 occupied=false 与 denial）。打赢后该城成为分城：接收 NPC 城的建筑与**剩余库存**，幸存部队进城驻守，分城可独立建造 / 征兵 / 出征（城池类协议带 cityId）；固定城以配置里的历史城名建城，编号 / 名字 / 坐标不变；占领不受掠夺冷却限制，不另行掠夺（库存随城移交）。**占领野地结算（task=occupy 目标为野地）**：无一次性战利品；该城占领野地数低于官府等级（上限 = 官府等级，随官府升级提高）时改归属、幸存部队驻守并获得持续加成；发起时初核 TERRITORY_LIMIT，到达复核（超限则胜利后不改归属、幸存部队返程，事件记录 occupied=false / denial=TERRITORY_LIMIT）。**盟友不可攻击（v67，AISLG-182）**：目标城池 / 野地的主人与你同属一个联盟时，掠夺、抢占野地、占领分城一律返回 ALLY_NOT_ATTACKABLE（运输、增援、调兵不受影响）；出发后目标才成为盟友的，部队到达时不开战、原路返回（事件 outcome=aborted，cause=ALLY_NOT_ATTACKABLE）。**协防（v74，AISLG-194）**：task=assist 把部队派进盟友的主城 / 分城驻扎——行军时长与普通行军相同（驿站不加速）；每座城最多接收 5 支、同一账号对同一座城最多 1 支（在途也算，超限 ASSIST_LIMIT），任务占派出城校场名额、耗粮按野外 2 倍由出发城承担；守城战里与城主驻军合并成守方参战（各方科技只作用于各自部队，城守武将只加成城主部队），战后同一兵种伤亡按开战数量比例分摊（取整余数归城主），派出方会收到一份带 assistLosses 的战报；派出方随时可召回、城主可遣返（DISMISS_ASSIST），退盟 / 被踢 / 解散与分城易主时自动遣返。出发后才退盟的，到达按 ASSIST_NOT_ALLY 原路返回。每场战斗生成一份战报（GET_BATTLE_REPORTS 可查、PUSH_BATTLE_REPORT 推送）。 迷雾（v92，AISLG-224）：目标未探索且不在视野内时（只限 task = plunder / occupy），目标相关的校验（保护、免战、占领资格等）被拒绝也不报错：照常建立行军，响应结构与校验通过时完全一致，且不会向守方发来袭预警、不破除新手保护；到达后由服务端复核——守方仍受保护或目标已不是可打的对象时原路返回（aborted），否则按现有规则结算。兵力不足、出征上限等与目标无关的校验照旧报错。
+从账号主城派出部队前往目标地块，到达后由服务端自动结算。编队 troops 按兵种给出数量（至少一种 > 0），发起时立即从城内驻军扣减；行军时长 = Chebyshev 距离 × 每格秒数（基准 15 秒/格，占位）÷ **编队最慢兵种的行军速度系数**（斥候 ×2、轻骑兵 ×1.5、铁骑兵 ×1.2、辎重车与步兵等 ×1.0、床弩/冲车 ×0.6）÷（1 + 行军科技加成，v27 每级 +5%；v30 AISLG-83：自己城池之间的调兵 / 运输再加出发城**驿站**加成，每级 +10%、10 级翻倍，出征野地 / NPC 城等其他目标不受影响，运输往返与失效返程同吃出发城驿站），**总时长**再 ÷ 全局时间缩放、向上取整、最少 1 秒（见文档头部；不是先把每格缩放取整再乘格数）。以响应里的 arriveAt 为准。v16 新增可选 **task**：`plunder`（掠夺，**缺省值**）或 `occupy`（占领）——只作用于野地与 NPC 城目标，侦察 / 调兵 / 增援忽略 task。目标与结算：**无主野地**按 task 掠夺或占领（战斗 vs 原住守军）；**本账号占领的野地** = 增援驻军（不战斗）；**未被占领的 NPC 城池**可掠夺；v143（AISLG-316）起普通随机 NPC 城不能再转分城（task=occupy 返回 NPC_CITY_NOT_OCCUPIABLE），只有本季固定城可以占领变分城（战斗 vs 驻防、守方据墙待敌）；**本账号分城** = 调兵（不战斗，到达并入该城驻军）；**发起前校验校场（v30，AISLG-80；v117 AISLG-269 改取较小值；v130 AISLG-297 扩大 5 倍）**：本城同时在外的部队数（行军中含返程 + 驻守野地，不计城内驻军）已达上限（上限 = max(1, min(校场等级, 本城官府等级)) × 5，未建校场 / 未建官府按保底 5 支，每级 +5 支，满级 20 为 100 支）时返回 DEPLOY_LIMIT，SCOUT 同；玩家城池（他人的）、他人占领地块与出发主城本身不可作为目标（玩家对抗随后续阶段开放）。**v38（AISLG-122，玩家对抗一）开放掠夺他人城池**：主城与分城都能打、不用宣战，战斗与 NPC 打主城同口径的守城战（城墙、城防科技、箭塔、守方城守全部生效），发起即给守方推送来袭预警（PUSH_ATTACK_WARNING，预警窗口 = 行军时长，敌情按守方烽火台分档）；守方处于新手保护返回 NEWBIE_PROTECTED、免战中返回 TARGET_IN_TRUCE（均附 until / retryAfterSeconds），攻方自己的主动免战生效中返回 SELF_TRUCE_ACTIVE（打野地 / NPC 不受限）；**task=occupy 对他人分城开放（v40，AISLG-124，玩家对抗三）**：主城仍返回 TASK_INVALID_FOR_TARGET（永不可占领，只能被掠夺）。分城占领资格与占 NPC 城同口径（GOVERNMENT_TOO_LOW / TARGET_LEVEL_TOO_HIGH，目标等级 = 该城官府等级）；v143（AISLG-316）起取消分城数量上限，不再有 BRANCH_LIMIT，发起时初核、到达时复核其他条件，不满足则只降城防值不换主（事件 battle_won 记 occupied=false 与 denial）。守城战打赢一次（守军全灭）城防值 −35，攻方幸存冲车占比每 1% 再 +1.5（最多 +15）；**占领打赢不掠夺资源，掠夺打赢不降城防**；城防降到 0 且仍满足其他攻城条件时当场换主（详见「玩家对抗与城防值」一节与 GET_TILE 的 tile.durability）；v158（AISLG-340）起，打赢且未易主时，仅该城按结算时已建成的官府等级产生被动免战：1～3 级 30 分钟、4～6 级 1 小时、7～9 级 2 小时、10～12 级 3 小时、13 级及以上 4 小时（正常倍速基准，随 timeScale 缩放一次）。在建官府升级不计入等级，之后官府升级不改变已写入的截止，下次攻破时重新按新等级计算；已有保护仍按原截止。免战内城防不回涨、结束后每满一小时回涨 10 至满（受维修科技加成）。在途到达时守方进入保护 / 免战则扑空返程（事件 outcome=aborted 附 cause）。洛阳等特殊攻城窗口/免战例外和易主后 6 小时保护沿用原规则；普通掠夺、NPC 袭击和五方势力围攻时长不变。**v39（AISLG-123，玩家对抗二）开放抢占他人占领的野地**：task='occupy'（缺省 plunder 返回 TASK_INVALID_FOR_TARGET——地里没有存货可抢）；野地战无城墙 / 箭塔 / 城守，守方 = 地块驻军，守方没留驻军不打、直接拿下（无战报）；发起即给守方推 PUSH_ATTACK_WARNING（target='wilderness'，敌情按其所属城烽火台分档），预警期间可向该地块增援（MARCH 打自己的地块 = 增援）；守方处于新手保护（NEWBIE_PROTECTED）或主动免战（TARGET_IN_TRUCE）时其全部野地不可被抢，但守方某座城的被动免战只保护城本身、不保护野地；地块处于换主保护期（被抢占后 1 小时基准随缩放）返回 TILE_PROTECTED；攻方自己的主动免战生效中同样不能抢（SELF_TRUCE_ACTIVE）。**抢占结算**：打赢且出发城占领名额（官府等级）有空 → 地块易主、幸存部队驻守并获得加成、地块进入换主保护（1 小时基准随缩放，玩家与 NPC 都不能再抢）；名额已满 → 守方照样失地（wilderness_lost cause=conquest）、地块变无主（不设保护）、攻方幸存返程（事件 battle_won 记 occupied=false / denial=TERRITORY_LIMIT）；打输 → 守方继续占领，攻方残部返程；战报 kind='pvp_wilderness' 攻守双方各一份。**到达复核口径（v39）**：到达时地块已无主（对方召回等）→ 扑空返程（aborted，cause=target_gone）；已易主第三人 → 扑空返程（aborted，cause=owner_changed）；已归本账号 → 转增援并入驻军。战斗为多回合推进结构（速度与射程影响接敌、城墙为守方提供受击减免；具体算法不对外公开，机制概览见术语表「战斗」、兵种数值见「兵种与战斗属性」）；攻方歼灭守方获胜、胜方幸存 ≥ 1，攻方战败（全灭或回合耗尽）时幸存部队撤回出发城。**兵力占比对称折算战损（v103 起，AISLG-244；v105 扩到所有战斗、攻守对称，AISLG-246）**：所有用战斗引擎结算的战斗都按同一条规则折算战损，攻守双方各算各的——对每一方，r = 本方参考战力 ÷ 对方参考战力，r ≤ 3 时不变，r > 3 时本方各兵种损失按 round(原损失 × 3 / r)（四舍五入、不多于原值），带越多兵战损越低（此前堆过 2 倍后战损几乎不再下降）；对方参考战力为 0（空守军）不折算。胜负 / 回合数 / 逐回合战报 / 战利品 / 掠夺与占领结算都不变，被碾压的一方 r < 1/3 战损不变，所以只会减少强者一方的损失。**掠夺结算（task=plunder）**：野地奖励池 = 地形对应资源 × 750 × 等级 + 金币 × 250 × 等级（v21 掠夺含金，AISLG-31；金矿 gold_mine 保持空池——金矿定位占领生息）；NPC 城 = 持久化库存（v21 起含金币；库存不再生、掠空后无收益）。实际带走量按**幸存部队负重**装填（Σ 数量 × 单兵 carry，v27 起再 × 负重科技加成（每级 +5%，向下取整）；运输任务的负重上限同口径：辎重车 5000（民夫 10 倍）、民夫 500、斥候/刀盾兵 80、轻骑兵 100，其余 60（床弩/冲车 0），占位），按**金→粮→木→石→铁**顺序装满即止，立即入账出发城（不钳储量上限）；不改归属、幸存部队返程；成功掠夺的地块进入全服共享冷却（v151，AISLG-332：野地 18 小时，NPC 城 24 小时；沿用已有 plunderedAt 计算，野地储量继续按原速率恢复）（基准，受全局时间缩放；发起时校验 PLUNDER_COOLDOWN——v22 起该失败附 retryAfterSeconds（冷却截止 − 当前时刻，等满后重发必然受理；在途到达仍战斗但资源为零）。**掠夺玩家城（v38，AISLG-122）**：可抢池 = 城内资源先扣仓库保护（粮/木/石/铁 各保护 1000×仓库等级，金币不受保护），再乘单次比例上限（四资源 45%、金币 15%，v42 AISLG-126 校准拍板）与等级差衰减（出发城官府比目标城官府高 5 级起每多 1 级收益 −15%、最低 25%——大号打小号不禁止但收益递减），最后仍按幸存部队负重装填；攻破（守军全灭）后该城进入 4 小时（基准，随缩放）被动免战，玩家与 NPC 都不能再打它（GET_TILE 的 tile.protection 可查）；战报 kind='pvp_raid'，攻守双方各得一份；玩家城不受地块掠夺冷却限制（免战即冷却）。**名城（v24，AISLG-56，GET_TILE / 地图的 famous 字段标识，全图 8 座）分两阶段**：外围阶段对其出征（掠夺 / 占领都一样）打的是外围驻军（野战无城墙），打赢 = 外围清空、名城进入城守阶段（事件 battle_won 含 stage='outer'、outerCleared=true、recoversAt），无战利品；城守阶段（限时，超时外围恢复满编）再出征攻城守——task=plunder 掠夺其库存，task=occupy 占领并变分城（以名城命名、产量 +20%；v143 起计入当前持有数但不再受分城数量上限）；外围未清时对其 task=occupy 返回 OUTER_NOT_CLEARED。名城守军 = 同等级普通 NPC 城 × 3（外围与城守各一半）。**名城任期轮换（v111，AISLG-259）**：每账号同一时间最多占 1 座名城（已有时 task=occupy 返回 FAMOUS_LIMIT），任期 7 天（按全局时间缩放；GET_STATE 的 city.famousExpiresAt 与地图 / GET_TILE 的 tile.famousExpiresAt 给出到期时刻）。任期届满该城重归无主 NPC 名城（外围满编 + 城守守军），城里驻军、该城名下野地驻军与在外部队回原主人主城，建筑、库存与建造 / 征兵 / 研究队列随城作废不退（与主动放弃分城一致）；到期前 24 小时 / 1 小时各推一次提醒（事件 famous_expiring，stage 1 / 2），到期写事件 famous_expired 与全服播报 famous_expired。到期失去这座城的原主人 48 小时内不能再占回它（新错误码 FAMOUS_BANNED，附 bannedUntil 与 retryAfterSeconds；tile.bannedUntil 可预查），但可以占其他名城，也可以打这座城的外围 / 掠夺。被玩家打下来不算到期：新主人任期重新从 7 天算，原主人不受封禁限制。**占领 NPC 城（task=occupy，v24；v143 AISLG-316 调整）**：普通随机 NPC 城不再能转分城（直接返回 NPC_CITY_NOT_OCCUPIABLE，仍可 task=plunder 掠夺）；本季固定城（GET_STATE 的 fixedCities）可占领，旧名城不再开放新增占领。可占领目标需同时满足——主城官府 ≥ 3 级（GOVERNMENT_TOO_LOW）；目标 NPC 城等级 ≤ 出发城的官府等级（TARGET_LEVEL_TOO_HIGH）；本账号不在该城的放弃冷却内（DISCARD_COOLDOWN）。v143 起取消按官府等级计算的分城数量上限（BRANCH_LIMIT 停用），已有多座分城仍可继续占领。固定城不走旧名城限制：不校验每账号 1 座名城、任期封禁与爵位门槛；旧名城的两阶段、每账号 1 座、到期封禁与爵位规则保持不变。发起时初核，Worker 到达时复核（不满足则胜利后不建分城、幸存部队返程，事件 battle_won 记录 occupied=false 与 denial）。打赢后该城成为分城：接收 NPC 城的建筑与**剩余库存**，幸存部队进城驻守，分城可独立建造 / 征兵 / 出征（城池类协议带 cityId）；固定城以配置里的历史城名建城，编号 / 名字 / 坐标不变；占领不受掠夺冷却限制，不另行掠夺（库存随城移交）。**占领野地结算（task=occupy 目标为野地）**：无一次性战利品；该城占领野地数低于官府等级（上限 = 官府等级，随官府升级提高）时改归属、幸存部队驻守并获得持续加成；发起时初核 TERRITORY_LIMIT，到达复核（超限则胜利后不改归属、幸存部队返程，事件记录 occupied=false / denial=TERRITORY_LIMIT）。**盟友不可攻击（v67，AISLG-182）**：目标城池 / 野地的主人与你同属一个联盟时，掠夺、抢占野地、占领分城一律返回 ALLY_NOT_ATTACKABLE（运输、增援、调兵不受影响）；出发后目标才成为盟友的，部队到达时不开战、原路返回（事件 outcome=aborted，cause=ALLY_NOT_ATTACKABLE）。**协防（v74，AISLG-194）**：task=assist 把部队派进盟友的主城 / 分城驻扎——行军时长与普通行军相同（驿站不加速）；每座城最多接收 5 支、同一账号对同一座城最多 1 支（在途也算，超限 ASSIST_LIMIT），任务占派出城校场名额、耗粮按野外 2 倍由出发城承担；守城战里与城主驻军合并成守方参战（各方科技只作用于各自部队，城守武将只加成城主部队），战后同一兵种伤亡按开战数量比例分摊（取整余数归城主），派出方会收到一份带 assistLosses 的战报；派出方随时可召回、城主可遣返（DISMISS_ASSIST），退盟 / 被踢 / 解散与分城易主时自动遣返。出发后才退盟的，到达按 ASSIST_NOT_ALLY 原路返回。每场战斗生成一份战报（GET_BATTLE_REPORTS 可查、PUSH_BATTLE_REPORT 推送）。 迷雾（v92，AISLG-224）：目标未探索且不在视野内时（只限 task = plunder / occupy），目标相关的校验（保护、免战、占领资格等）被拒绝也不报错：照常建立行军，响应结构与校验通过时完全一致，且不会向守方发来袭预警、不破除新手保护；到达后由服务端复核——守方仍受保护或目标已不是可打的对象时原路返回（aborted），否则按现有规则结算。兵力不足、出征上限等与目标无关的校验照旧报错。
 
 **指定坐标迁城后的 PvE（v142，AISLG-315）**：指定坐标迁城后，出发城有基准 12 小时的限制（按全局时间缩放）。期间可掠夺 / 侦察普通 NPC 城、按原规则占领无主普通野地（v143 起普通随机 NPC 城不再能转分城，本季固定城仍可占领），也可攻打和侦察未灭亡的五方势力老巢（不可占领，废墟仍返回 FACTION_LAIR_TARGET）。可截击地图上的 NPC 运粮商队和流寇，按移动目标的路线和时刻校验与结算，经过玩家地块、老巢或遗迹时不攻击地块、不领遗迹。玩家交易商队不可截击。运输、调兵、增援自有野地和召回照常。对其他玩家的城池和野地、协防、战场入场，以及名城、势力城、活动中的黄巾营地或老巢、在野名将处所、未领取的遗迹仍受限。可见目标及与地图目标无关的限制返回 MOVE_CITY_ATTACK_LOCK，响应含 retryAfterSeconds 与 moveLockUntil（ISO 8601）。迷雾中对不在实时视野内的坐标发起掠夺、占领或侦察时（含已探索历史快照），目标相关拒绝隐藏在正常行军响应中，部队到达后安全返程。锁内放行的地块任务在到达时复核目标，锁即使已到期，若目标已成其他玩家领地、受限特殊目标或已灭亡的老巢也安全返程，不攻击、掠夺、占领或产出侦察情报。
 
@@ -5846,6 +5846,7 @@ Agent 连接上报自己的当前计划，供玩家的托管监控界面展示�
 | reports[].x / reports[].y | number | 战斗发生地块坐标。 |
 | reports[].kind | 'wilderness' \| 'npc_city' \| 'npc_raid' \| 'city_raid' \| 'intercept' \| 'yellow_turban' \| 'battlefield' | 战斗类别：野地遭遇战 / NPC 城池攻城战 / NPC 袭击驻军 / NPC 袭击主城（v21，守方为守城战）/ 截击移动目标（v28，AISLG-78，含扑空与目标消失）/ 黄巾营地与老巢（v29，AISLG-76，yellow_turban）/ 剧本战场据点（v75，AISLG-198，battlefield）。 |
 | reports[].pvpMerit | number | 本场获得的战功（v135，AISLG-302）：只出现在攻方视角的 pvp_raid / pvp_conquest 战报，攻破有守军的玩家城（回合数 > 0）基础 10、夺下玩家分城额外 +50，再乘官府等级差系数向下取整；空城 / 输 / 缺省表示无。战功计入战功榜（GET_LEADERBOARD kind=pvp）。 |
+| reports[].protectedUntil | string \| null \| undefined | v158（AISLG-340）：pvp_conquest 攻方获胜时目标城本次结算的保护截止（ISO 8601），与城池 truceUntil 以及事件 conquest.protectedUntil 一致；包括易主保护。洛阳等无被动免战时为 null，其他战斗和旧战报缺省。攻守及协防方战报均有相同值。 |
 | reports[].pvpMeritCapped | boolean | 本场攻破本应计战功，但同一攻方打同一守方账号当日（北京日）已计过一次，不再计攻破分（v135；夺城 +50 不受此限）；缺省表示未超限。 |
 | reports[].prestigeGained | number | 本场获得的声望（v76，AISLG-197）：按歼灭敌军参考战力 1:1；剧本战场按军功 1:1 另计。竞技场 / 将星塔不计，0 / 缺省表示无。 |
 | reports[].towerDamage | number \| undefined | 箭塔造成的总伤害（v30，AISLG-82）：仅守城战且守方有箭塔时 > 0（已含在 defender.damage 内）；无箭塔 / 历史战报为 undefined。逐回合见 roundLog[].towerDamage。 |
@@ -7627,7 +7628,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 
 `C→S` 请求-响应 · 需登录后发送
 
-开启账号级主动免战：持续 12 小时基准（随全局时间缩放），期间别的玩家打不了你（MARCH 打你返回 TARGET_IN_TRUCE）、NPC 袭击目标池也会跳过你；你自己也不能出兵攻打玩家（MARCH 打玩家返回 SELF_TRUCE_ACTIVE），打野地 / NPC 城池、侦察、运输、调兵均不受影响。每个账号每周（7 天基准，随缩放）可免费开一次；城被攻破 / 被抢后的被动免战（4 小时基准）与本免战相互独立、共用「免战中」的不可攻击效果。
+开启账号级主动免战：持续 12 小时基准（随全局时间缩放），期间别的玩家打不了你（MARCH 打你返回 TARGET_IN_TRUCE）、NPC 袭击目标池也会跳过你；你自己也不能出兵攻打玩家（MARCH 打玩家返回 SELF_TRUCE_ACTIVE），打野地 / NPC 城池、侦察、运输、调兵均不受影响。每个账号每周（7 天基准，随缩放）可免费开一次；城池被攻破后的被动免战（玩家占领攻破分城未易主时按官府分档，详见 MARCH）与本免战相互独立、共用「免战中」的不可攻击效果。
 
 **请求字段**
 
@@ -13860,7 +13861,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 
 `C→S` 请求-响应 · 需登录后发送
 
-提前解除生效中的账号级主动免战（TRUCE 开启的那段）：解除后立即恢复可被攻击，也可出兵攻打玩家（SELF_TRUCE_ACTIVE 不再拦你）。本周免费次数不返还，下一次可开启时刻（nextAvailableAt）不变。被动免战（城池被攻破 / 被抢后的 4 小时基准）不能主动解除，主动免战不在时若仍处被动免战返回 PASSIVE_TRUCE_NOT_CANCELLABLE；没有生效中的主动免战返回 TRUCE_NOT_ACTIVE。无参数。
+提前解除生效中的账号级主动免战（TRUCE 开启的那段）：解除后立即恢复可被攻击，也可出兵攻打玩家（SELF_TRUCE_ACTIVE 不再拦你）。本周免费次数不返还，下一次可开启时刻（nextAvailableAt）不变。被动免战（城池被攻破后的城级保护）不能主动解除，主动免战不在时若仍处被动免战返回 PASSIVE_TRUCE_NOT_CANCELLABLE；没有生效中的主动免战返回 TRUCE_NOT_ACTIVE。无参数。
 
 **请求字段**
 
@@ -22144,7 +22145,7 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 | army | object | （intel=exact）精确编成（按兵种的数量）。 |
 | arriveAt | string | 预计到达时刻（ISO 8601；即战斗结算时刻，以此为增援的截止线）。 |
 
-**Agent 提示**：收到预警先看 target 与 armyMax：城池目标比该城守军——守得住就原地不动（守城战有城墙 / 箭塔 / 城守加成），守不住就在 arriveAt 前把资源用掉（建造 / 征兵 / 研究锁定资源）、必要时从其他城调兵增援（MARCH 到自己的城 = 调兵），被攻破后该城进入 4 小时（基准）免战；野地目标（v39）看地块驻军——来得及就向该地块增援（MARCH 打自己的地块 = 增援，不战斗并入驻军），守不住可考虑主动召回（RECALL_GARRISON 弃守保兵，袭击 / 抢占随之作废）。
+**Agent 提示**：收到预警先看 target 与 armyMax：城池目标比该城守军——守得住就原地不动（守城战有城墙 / 箭塔 / 城守加成），守不住就在 arriveAt 前把资源用掉（建造 / 征兵 / 研究锁定资源）、必要时从其他城调兵增援（MARCH 到自己的城 = 调兵），被掠夺攻破后该城进入 4 小时（基准）免战，玩家占领攻破分城未易主时按目标城官府等级分档免战（见 MARCH，特殊城例外）；野地目标（v39）看地块驻军——来得及就向该地块增援（MARCH 打自己的地块 = 增援，不战斗并入驻军），守不住可考虑主动召回（RECALL_GARRISON 弃守保兵，袭击 / 抢占随之作废）。
 
 **示例**
 
@@ -23001,12 +23002,12 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 | `FAMOUS_CLAIMED` | （v54，AISLG-144；v104 AISLG-245 收窄）本账号已经拥有该名将——同一账号不能有两个同名名将；别的账号接手不影响本账号招揽。 | 换一名在野名将；GET_HEROES 的 famousClaims 可查归属。 |
 | `GUARD_ASSIGN_DENIED` | （v36，AISLG-115）城守不能同时出征；城守只能任命未随行出征的本账号武将。 | 先撤任（ASSIGN_HERO heroId=null）再出征，或换其他武将带队。 |
 | `NEWBIE_PROTECTED` | （v38，AISLG-122；门槛 v42 校准为 8 级）目标玩家处于新手保护期（注册后 3 天或任一城官府升到 8 级，先到为准），不能被侦察 / 攻击（SCOUT 与 MARCH 均返回本码）。data.until / data.retryAfterSeconds 为截止时刻与剩余秒数。 | 等保护期结束后再打（按 retryAfterSeconds 睡满后重发），或换目标。新手玩家主动侦察 / 攻击其他玩家会立即失去保护。 |
-| `TARGET_IN_TRUCE` | （v38，AISLG-122）目标处于免战期：城被攻破 / 被抢后的被动免战（4 小时基准）或目标自己开启的主动免战（12 小时基准），玩家与 NPC 都不能再攻击。data.until / data.retryAfterSeconds 为截止时刻与剩余秒数。 | 按 retryAfterSeconds 睡满后重发，或换目标；在途部队到达时若目标进入免战会扑空返程（事件 outcome=aborted 并附 cause）。 |
+| `TARGET_IN_TRUCE` | （v38，AISLG-122）目标处于免战期：城被攻破后的城级被动免战（玩家占领攻破分城未易主时按官府等级分档，见 MARCH）或目标自己开启的主动免战（12 小时基准），玩家与 NPC 都不能再攻击。data.until / data.retryAfterSeconds 为截止时刻与剩余秒数。 | 按 retryAfterSeconds 睡满后重发，或换目标；在途部队到达时若目标进入免战会扑空返程（事件 outcome=aborted 并附 cause）。 |
 | `SELF_TRUCE_ACTIVE` | （v38，AISLG-122）自己的主动免战生效中（TRUCE 开启后 12 小时基准），不能出兵攻打玩家；打野地 / NPC 城不受影响。data.until / data.retryAfterSeconds 为截止时刻与剩余秒数。 | 等免战结束（city.shieldUntil）再出兵打玩家，期间可正常打野地 / NPC / 运输 / 调兵。 |
 | `TRUCE_ALREADY_ACTIVE` | （v38，AISLG-122）主动免战已在生效中，重复开启 TRUCE 被拒。data.until 为截止时刻。 | 无需处理；city.shieldUntil 可查当前免战截止。 |
 | `TRUCE_WEEKLY_USED` | （v38，AISLG-122）本周的主动免战已用过（每周一次免费，7 天基准随缩放）。data.nextAvailableAt / retryAfterSeconds 为下次可开启时刻与剩余秒数。提前解除（CANCEL_TRUCE）不返还本周次数。 | 按 retryAfterSeconds 睡满后重发 TRUCE；city.shieldNextAt 可查下次可开时刻。 |
 | `TRUCE_NOT_ACTIVE` | （v71，AISLG-190）没有生效中的主动免战可解除（未开启、已到期，或已提前解除）。 | 无需处理；city.shieldUntil 为空即无主动免战。 |
-| `PASSIVE_TRUCE_NOT_CANCELLABLE` | （v71，AISLG-190）城池处于被动免战中（被攻破 / 被抢后 4 小时基准），被动免战不能主动解除；CANCEL_TRUCE 只解除账号级的主动免战。data.until / data.retryAfterSeconds 为被动免战截止时刻与剩余秒数。 | 等被动免战结束（city.truceUntil）后再行动；期间可开启主动免战（TRUCE）不影响被动免战。 |
+| `PASSIVE_TRUCE_NOT_CANCELLABLE` | （v71，AISLG-190）城池处于被动免战中（城池被攻破后的城级保护），被动免战不能主动解除；CANCEL_TRUCE 只解除账号级的主动免战。data.until / data.retryAfterSeconds 为被动免战截止时刻与剩余秒数。 | 等被动免战结束（city.truceUntil）后再行动；期间可开启主动免战（TRUCE）不影响被动免战。 |
 | `TILE_PROTECTED` | （v39，AISLG-123）该野地刚换主人（被玩家抢占），处于保护期（1 小时基准随缩放）：期间玩家与 NPC 都不能再抢。data.until / data.retryAfterSeconds 为截止时刻与剩余秒数。 | 按 retryAfterSeconds 睡满后重发，或换目标；GET_TILE 的 tile.protection.ownerChangedUntil 可查保护截止。 |
 | `WX_TICKET_INVALID` | （v43）微信扫码的 ticket 不存在、已过期、已被扫 / 已用过，或确认方不是扫码的那条连接。 | 网页端：重新 WX_QR_CREATE 生成新码；小游戏端：提示玩家回网页刷新二维码后重扫。Agent 不涉及。 |
 | `WX_CODE_INVALID` | （v43）微信 jscode2session 换 openid 失败：wx.login 的 code 已过期或已被使用。 | 小游戏端重新调 wx.login 拿新 code 再 WX_SCAN；code 不可复用。Agent 不涉及。 |
@@ -24725,7 +24726,7 @@ LOGOUT 吊销本连接登录所用的令牌，服务端随即关闭连接（clos
 - 只加不改：已发布的协议号、字段与错误码只新增、不删除、不改变类型与语义。
 - 新增字段不视为破坏兼容：消费方应容忍请求与响应中出现文档未列出的字段。
 - 必须破坏语义时启用新的协议号承载新行为，旧协议号保留原语义直至正式公告下线。
-- 协议版本随对外协议内容的每次变化递增；当前为 157。
+- 协议版本随对外协议内容的每次变化递增；当前为 158。
 - Agent 可在启动时请求 `GET /agent-api.json`，比对 `version` 字段确认所用文档与所连服务一致；更省事的做法是每次 LOGIN 带 `docVersion`，看响应的 `protocolVersion` / `docNotice`（v32）。
 - 增量变更：`GET /agent-api/changes/{since}`（也接受 `?since=`）返回 `{ version, since, changes: [{ version, summary }] }`，列出 since 之后每个版本的一句话摘要；since 非法返回 HTTP 400。
 
