@@ -300,7 +300,7 @@ export function marchErrorText(
   message: string | undefined,
   data?: Record<string, unknown>,
 ): string {
-  const { COPY, CITY_COPY, DEFENSE_COPY, HERO_COPY, EXTRA_STATE, EXTRA_MAP } = getCopy();
+  const { COPY, CITY_COPY, DEFENSE_COPY, HERO_COPY, EXTRA_STATE, EXTRA_MAP, ALLIANCE_COPY } = getCopy();
   switch (code) {
     case 'MOVE_CITY_ATTACK_LOCK':
       return moveCityErrorText(code, message, data);
@@ -338,6 +338,19 @@ export function marchErrorText(
       return EXTRA_STATE.errorText.itemTruceDurability;
     case 'ITEM_TRUCE_NOT_ACTIVE':
       return EXTRA_STATE.errorText.itemTruceNotActive;
+    case 'TRANSFER_NOT_FIXED_CITY':
+    case 'TRANSFER_NOT_SAME_ALLIANCE':
+    case 'TRANSFER_ALLY_TOO_SHORT':
+    case 'TRANSFER_COOLDOWN':
+    case 'TRANSFER_EXISTS':
+    case 'TRANSFER_NOT_FOUND':
+    case 'TRANSFER_EXPIRED':
+    case 'TRANSFER_TARGET_GOV_LOW':
+    case 'TRANSFER_DURABILITY_LOW':
+    case 'TRANSFER_UNDER_ATTACK':
+    case 'TRANSFER_IN_TRUCE':
+    case 'TRANSFER_FORBIDDEN':
+      return ALLIANCE_COPY.transfer.errors[code] ?? ALLIANCE_COPY.transfer.errors.fallback;
     case 'TILE_PROTECTED':
       return EXTRA_STATE.errorText.tileProtected;
     case 'ALLY_NOT_ATTACKABLE':

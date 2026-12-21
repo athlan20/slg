@@ -41,6 +41,7 @@ import {
   type SeasonPushData,
   type PushAllianceStateData,
   type PushAllianceMarkData,
+  type PushCityTransferData,
   PLAYER_REPLACED_CLOSE_CODE,
 } from '../api/protocol';
 import { buildErrorText, formatClock, loginErrorText, renameErrorText, toSessionEvent } from '../api/mapping';
@@ -86,6 +87,7 @@ import { useCityList, type CityList } from './useCityList';
 import { useSeasonSession, type SeasonSession } from './seasonSession';
 import { useAllianceSession, type AllianceSession } from './allianceSession';
 import { useAllianceMarks, type AllianceMarksSession } from './allianceMarks';
+import { useCityTransferSession, type CityTransferSession } from './cityTransferSession';
 import { useHallOfFame, type HallOfFameSession } from './hallOfFame';
 import { useStratagemSession, type StratagemSession } from './stratagemSession';
 import { useItemsSession, type ItemsSession } from './itemsSession';
@@ -252,6 +254,7 @@ export interface GameSession {
   /** 联盟（v66 起，AISLG-186 F1）：我的联盟 / 列表 / 管理操作 / 面板开合与红点 */
   alliance: AllianceSession;
   allianceMarks: AllianceMarksSession;
+  cityTransfers: CityTransferSession;
   /** 赛季（v65 AISLG-134）：当前赛季 / 荣誉 / 预告弹窗 / 换季遮罩与新赛季提示 */
   season: SeasonSession;
   /** 名人堂（v65 AISLG-134）：赛季列表 / 榜种 / 分页累积 */
@@ -631,6 +634,8 @@ export function useGameSession(): GameSession {
   // 联盟地图标记（AISLG-184 / F2）：随所在联盟加载；PUSH_ALLIANCE_MARK 增量合并；离盟 / 登出清空
   const allianceMarks = useAllianceMarks(clientRef, connection === 'online', alliance.state?.alliance?.id ?? null, alliance.state?.myRole ?? null);
   const { clear: allianceMarksClear, onPush: onAllianceMarkPush } = allianceMarks;
+  const cityTransfers = useCityTransferSession(clientRef, connection === 'online', Boolean(alliance.state?.alliance));
+  const { clear: cityTransfersClear, onPush: onCityTransferPush } = cityTransfers;
   const { checkOfflineReportRef, fetchServerBroadcasts, eventBroadcasts, onBroadcastPush, onNpcWarningPush, onFactionSiegePush, resetNpcWarnings } = extras;
   const chat = useChat({
     clientRef,
@@ -722,6 +727,10 @@ export function useGameSession(): GameSession {
       } else if (frame.op === Op.PUSH_ALLIANCE_MARK) {
         // 联盟地图标记变化（AISLG-184）：增量并入标记列表，不触发按需查询
         onAllianceMarkPush(frame.data as unknown as PushAllianceMarkData);
+        return;
+      } else if (frame.op === Op.PUSH_CITY_TRANSFER) {
+        // 固定城联盟转让状态变更（v162，AISLG-343）
+        onCityTransferPush(frame.data as unknown as PushCityTransferData);
         return;
       } else if (frame.op === Op.PUSH_ANNOUNCEMENT) {
         // v60（AISLG-162）：新公告——重拉列表与红点；强提醒在切片内弹窗（不记本地事件）
@@ -832,7 +841,7 @@ export function useGameSession(): GameSession {
       }
       scheduleSync();
     },
-    [scheduleSync, syncAll, applyCityItems, onIngotPush, onMarchPush, onTilePush, onBattleReportPush, onBattleReportCommentPush, onBroadcastPush, onNpcWarningPush, onFactionSiegePush, fetchFactions, onTechPush, onArenaPush, onHeroPush, onMovingPush, onYtPush, onBattlefieldPush, onAnnouncementPush, onSeasonPush, onAlliancePush, onAllianceMarkPush, onStratagemPush],
+    [scheduleSync, syncAll, applyCityItems, onIngotPush, onMarchPush, onTilePush, onBattleReportPush, onBattleReportCommentPush, onBroadcastPush, onNpcWarningPush, onFactionSiegePush, fetchFactions, onTechPush, onArenaPush, onHeroPush, onMovingPush, onYtPush, onBattlefieldPush, onAnnouncementPush, onSeasonPush, onAlliancePush, onAllianceMarkPush, onCityTransferPush, onStratagemPush],
   );
 
   const ensureClient = useCallback((): ApiClient => {
@@ -911,6 +920,7 @@ export function useGameSession(): GameSession {
       moveCityCancelPick();
       allianceClear();
       allianceMarksClear();
+      cityTransfersClear();
       clientRef.current?.close();
       clientRef.current = null;
     },
@@ -949,7 +959,8 @@ export function useGameSession(): GameSession {
     moveCityCancelPick();
     allianceClear();
     allianceMarksClear();
-  }, [resetCityList, resetNpcWarnings, resetAnnouncements, worldClear, techClear, arenaClear, starTowerClear, heroClear, movingClear, ytClear, factionClear, battlefieldClear, nobilityClear, marketClear, luoyangClear, questClear, hallClear, allianceClear, allianceMarksClear, topupClear, redeemClear, moveCityCancelPick]);
+    cityTransfersClear();
+  }, [resetCityList, resetNpcWarnings, resetAnnouncements, worldClear, techClear, arenaClear, starTowerClear, heroClear, movingClear, ytClear, factionClear, battlefieldClear, nobilityClear, marketClear, luoyangClear, questClear, hallClear, allianceClear, allianceMarksClear, cityTransfersClear, topupClear, redeemClear, moveCityCancelPick]);
 
   const scheduleReconnect = useCallback(() => {
     if (reconnectTimerRef.current !== null || !aliveRef.current) {
@@ -1805,6 +1816,7 @@ export function useGameSession(): GameSession {
     announcements,
     alliance,
     allianceMarks,
+    cityTransfers,
     season,
     hallOfFame,
     moving,

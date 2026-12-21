@@ -46,6 +46,7 @@ export const CHAT_COPY = {
     diplomacyFriendly: (name: string, other: string) => `${name} 与「${other}」结为友盟`,
     diplomacyHostile: (name: string, other: string) => `${name} 宣布「${other}」为敌对联盟`,
     diplomacyNeutral: (name: string, other: string) => `${name} 解除了与「${other}」的外交关系`,
+    cityTransferred: (from: string, to: string, cityName: string, x: number, y: number) => `${from} 将固定城「${cityName}」(${x},${y}) 转让给了 ${to}`,
   },
   world: {
     empty: '世界频道还没有消息，来打个招呼吧',

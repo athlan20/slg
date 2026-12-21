@@ -49,7 +49,8 @@ export type ChatSystemView =
   | { kind: 'alliance_mark_created'; player: ChatPlayerView; markKind: AllianceMarkKind; x: number; y: number }
   | { kind: 'alliance_diplomacy_friendly'; player: ChatPlayerView; otherAllianceName: string }
   | { kind: 'alliance_diplomacy_hostile'; player: ChatPlayerView; otherAllianceName: string }
-  | { kind: 'alliance_diplomacy_neutral'; player: ChatPlayerView; otherAllianceName: string };
+  | { kind: 'alliance_diplomacy_neutral'; player: ChatPlayerView; otherAllianceName: string }
+  | { kind: 'alliance_city_transferred'; from: ChatPlayerView; to: ChatPlayerView; cityName: string; x: number; y: number };
 
 export interface ChatMessageView {
   id: number;

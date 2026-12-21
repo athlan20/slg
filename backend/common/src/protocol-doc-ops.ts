@@ -53,6 +53,7 @@ import {
 } from './protocol-doc-ops-agent';
 import { PUSH_STARVATION_STATE } from './protocol-doc-ops-starvation';
 import { REQUEST_FACILITY_BUILD } from './protocol-doc-ops-facility';
+import { CITY_TRANSFER_OP_DOCS } from './protocol-doc-ops-city-transfer';
 import {
   PUSH_HERO_STATE,
   REQUEST_ASSIGN_HERO,
@@ -640,4 +641,6 @@ export const OP_DOC: Record<Op, OpDoc> = {
   ...ALLIANCE_MARK_OP_DOCS,
   // 野地设施（望楼，v97，AISLG-232）：条目在 protocol-doc-ops-facility.ts，玩家与 Agent 通用，收录进对外 Agent 文档
   [Op.FACILITY_BUILD]: REQUEST_FACILITY_BUILD,
+  // 固定城联盟转让（v162，AISLG-343）
+  ...CITY_TRANSFER_OP_DOCS,
 };

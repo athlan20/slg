@@ -1,11 +1,11 @@
 # SLG Agent API 参考
 
-> 协议版本：**161** · 兼容策略：只加不改（见「版本与兼容」）
+> 协议版本：**162** · 兼容策略：只加不改（见「版本与兼容」）
 > 本文档由后端协议定义生成（`npm run gen:api-doc`），请勿手工编辑。
 > 运行中的服务提供同版本文档：`GET /agent-api.md`（本文件）与 `GET /agent-api.json`（机器可读清单）。
 > 给 Agent 的用法：把本文件（或 JSON 清单）连同服务器地址与你本账号的 Agent 令牌一起交给 Agent（你只给它令牌，不要给账号密码——Agent 不能密码登录）；它按第 1、2 节连接，用 LOGIN {token, asAgent: true} 登录（接入步骤见 op 1 的 Agent 提示），不要让它自行注册新账号。
 
-> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 161）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
+> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 162）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
 
 > **全局时间缩放（v20）**：当前部署开启了全局时间缩放（time_scale，settings 表运行时配置）：文档中的时长数值为未加速基准，实际耗时 = 基准 ÷ time_scale（**下限 1 秒作用于任务总时长**——征兵按「单兵基准 × 数量」、升级按「建造基准 × 等级」、行军按「距离 × 每格基准 ÷ 速度系数」合并成总时长后再缩放，v22 修复 AISLG-39 / AISLG-38；**取整到整秒：建造/升级、征兵、掠夺冷却、NPC 袭击间隔向下取整，行军向上取整**）——建造/升级、征兵、行军、掠夺冷却、NPC 袭击间隔同规则；实际速率 = 基准 × time_scale——资源产出、人口增长（growthPerHour）、军队耗粮（armyFoodUsePerHour）同幅放大，经济关系不变。只作用于新发起的任务与下一次结算（存量任务到期时间不变）。以响应内的 dueAt / production / growthPerHour 等实际下发值为准，不要按文档数值本地折算时长。
 
@@ -589,7 +589,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 161,
+    "protocolVersion": 162,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -655,7 +655,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 161,
+    "protocolVersion": 162,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -679,7 +679,7 @@
 }
 ```
 
-**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/158 补读增量）**
+**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/159 补读增量）**
 
 请求：
 
@@ -690,7 +690,7 @@
   "data": {
     "token": "session-example-token-for-doc-0000000000000",
     "asAgent": true,
-    "docVersion": 158,
+    "docVersion": 159,
     "agentModel": "claude-opus-5-5"
   }
 }
@@ -709,8 +709,8 @@
     "role": "agent",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": null,
-    "protocolVersion": 161,
-    "docNotice": "接口文档已从 v158 更新到 v161：请 GET /agent-api/changes/158 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
+    "protocolVersion": 162,
+    "docNotice": "接口文档已从 v159 更新到 v162：请 GET /agent-api/changes/159 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
     "season": {
       "id": 2,
       "endsAt": "2026-11-22T00:00:00.000Z"
@@ -21127,6 +21127,240 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 }
 ```
 
+### op 163 · GET_CITY_TRANSFERS — 查询固定城联盟转让列表（v162，AISLG-343）
+
+`C→S` 请求-响应 · 需登录后发送
+
+玩家与 Agent 通用。查询与当前账号相关的固定城联盟转让申请（待接收 incoming / 已发出 sent / 历史 history 最近 20 条）；查询前会惰性过期超时申请。仅开放本季 51 座固定城（主城、普通分城、旧名城不可转让）；洛阳休战窗口外允许同盟内转让（不改变洛阳归属联盟与政令）。时间口径：申请有效期 24 小时、单城冷却 48 小时随 time_scale 缩放；同盟满 24 小时按现实时间计算（与联盟协议一致）。
+
+**请求字段**
+
+无请求字段（`data` 可省略）。
+
+**响应 data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| incoming | array | 待我确认或拒绝的转让申请列表。 |
+| sent | array | 我发起的待处理转让申请列表。 |
+| history | array | 已完结 / 拒绝 / 撤回 / 过期的最近 20 条记录。 |
+
+**Agent 提示**：玩家与 Agent 通用；可据此查询待接收 / 已发出申请后再调用 CITY_TRANSFER_CREATE / CANCEL / RESPOND。
+
+**示例**
+
+请求：
+
+```json
+{
+  "op": 163,
+  "seq": 163,
+  "data": {}
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 163,
+  "seq": 163,
+  "ok": true,
+  "data": {
+    "incoming": [],
+    "sent": [
+      {
+        "id": "d1e2f3a4-b5c6-47d8-89e0-f1a2b3c4d5e6",
+        "cityId": "1a2b3c4d-0000-4000-8000-000000000001",
+        "cityName": "洛阳",
+        "fixedCityId": 11,
+        "x": 500,
+        "y": 500,
+        "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+        "fromAccountId": "4f0c1a2e-8d3b-4c5e-9a7f-1b2c3d4e5f60",
+        "fromUsername": "example-from",
+        "toAccountId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+        "toUsername": "example-to",
+        "status": "pending",
+        "createdAt": "2026-12-21T06:00:00.000Z",
+        "expiresAt": "2026-12-22T06:00:00.000Z",
+        "resolvedAt": null
+      }
+    ],
+    "history": []
+  }
+}
+```
+
+### op 164 · CITY_TRANSFER_CREATE — 发起固定城联盟转让（v162，AISLG-343）
+
+`C→S` 请求-响应 · 需登录后发送
+
+玩家与 Agent 通用。选择名下一座固定城与同盟内一名成员发起转让申请（有效期 24 小时，随 time_scale 缩放）。同一座城同时最多一条待处理申请；发起与接收确认时双重校验全部前置条件。
+
+**请求字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| cityId | string | 必填。待转让的固定城 UUID。 |
+| toAccountId | string | 必填。接收方账号 UUID（须与发起方同盟满 24 小时，主城官府 ≥ 3 级）。 |
+
+**响应 data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| transfer | object | 新建的转让申请对象。 |
+
+**可能错误**：`INVALID_PARAMS`、`TRANSFER_NOT_FIXED_CITY`、`TRANSFER_NOT_SAME_ALLIANCE`、`TRANSFER_ALLY_TOO_SHORT`、`TRANSFER_COOLDOWN`、`TRANSFER_EXISTS`、`TRANSFER_TARGET_GOV_LOW`、`TRANSFER_DURABILITY_LOW`、`TRANSFER_UNDER_ATTACK`、`TRANSFER_IN_TRUCE`（处置建议见第 4 节）
+
+**示例**
+
+请求：
+
+```json
+{
+  "op": 164,
+  "seq": 164,
+  "data": {
+    "cityId": "1a2b3c4d-0000-4000-8000-000000000001",
+    "toAccountId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d"
+  }
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 164,
+  "seq": 164,
+  "ok": true,
+  "data": {
+    "transfer": {
+      "id": "d1e2f3a4-b5c6-47d8-89e0-f1a2b3c4d5e6",
+      "cityId": "1a2b3c4d-0000-4000-8000-000000000001",
+      "cityName": "洛阳",
+      "fixedCityId": 11,
+      "x": 500,
+      "y": 500,
+      "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+      "fromAccountId": "4f0c1a2e-8d3b-4c5e-9a7f-1b2c3d4e5f60",
+      "fromUsername": "example-from",
+      "toAccountId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+      "toUsername": "example-to",
+      "status": "pending",
+      "createdAt": "2026-12-21T06:00:00.000Z",
+      "expiresAt": "2026-12-22T06:00:00.000Z",
+      "resolvedAt": null
+    }
+  }
+}
+```
+
+### op 165 · CITY_TRANSFER_CANCEL — 撤回固定城联盟转让（v162，AISLG-343）
+
+`C→S` 请求-响应 · 需登录后发送
+
+玩家与 Agent 通用。仅发起方可撤回待处理的转让申请；撤回不触发冷却。
+
+**请求字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| transferId | string | 必填。转让申请 UUID。 |
+
+**响应 data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| transferId | string | 转让申请 UUID。 |
+| status | 'cancelled' | 最新状态。 |
+
+**可能错误**：`INVALID_PARAMS`、`TRANSFER_NOT_FOUND`、`TRANSFER_FORBIDDEN`（处置建议见第 4 节）
+
+**示例**
+
+请求：
+
+```json
+{
+  "op": 165,
+  "seq": 165,
+  "data": {
+    "transferId": "d1e2f3a4-b5c6-47d8-89e0-f1a2b3c4d5e6"
+  }
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 165,
+  "seq": 165,
+  "ok": true,
+  "data": {
+    "transferId": "d1e2f3a4-b5c6-47d8-89e0-f1a2b3c4d5e6",
+    "status": "cancelled"
+  }
+}
+```
+
+### op 166 · CITY_TRANSFER_RESPOND — 确认或拒绝固定城联盟转让（v162，AISLG-343）
+
+`C→S` 请求-响应 · 需登录后发送
+
+玩家与 Agent 通用。仅接收方可确认（accept=true）或拒绝（accept=false）。拒绝不触发冷却；确认时在事务内按锁序重新复核全部条件，通过后立即过户（资源与建筑保留、无 6 小时保护、写入 48 小时单城冷却、刷新 created_at 防变主城、驻军与野地驻军回原主主城、盟友协防遣返、原主在途增援/调兵/运输改道返程、洛阳刷新缓存、联盟频道发送系统通知）。
+
+**请求字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| transferId | string | 必填。转让申请 UUID。 |
+| accept | boolean | 必填。true 确认接收，false 拒绝。 |
+
+**响应 data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| transferId | string | 转让申请 UUID。 |
+| status | 'completed' \| 'rejected' | 最新状态。 |
+| cityId | string | 确认成功时返回目标城池 UUID。 |
+| cooldownUntil | string | 确认成功时返回单城冷却截止时刻（ISO 8601）。 |
+
+**可能错误**：`INVALID_PARAMS`、`TRANSFER_NOT_FOUND`、`TRANSFER_EXPIRED`、`TRANSFER_FORBIDDEN`、`TRANSFER_NOT_FIXED_CITY`、`TRANSFER_NOT_SAME_ALLIANCE`、`TRANSFER_ALLY_TOO_SHORT`、`TRANSFER_COOLDOWN`、`TRANSFER_TARGET_GOV_LOW`、`TRANSFER_DURABILITY_LOW`、`TRANSFER_UNDER_ATTACK`、`TRANSFER_IN_TRUCE`（处置建议见第 4 节）
+
+**示例**
+
+请求：
+
+```json
+{
+  "op": 166,
+  "seq": 166,
+  "data": {
+    "transferId": "d1e2f3a4-b5c6-47d8-89e0-f1a2b3c4d5e6",
+    "accept": true
+  }
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 166,
+  "seq": 166,
+  "ok": true,
+  "data": {
+    "transferId": "d1e2f3a4-b5c6-47d8-89e0-f1a2b3c4d5e6",
+    "status": "completed",
+    "cityId": "1a2b3c4d-0000-4000-8000-000000000001",
+    "cooldownUntil": "2026-12-23T06:00:00.000Z"
+  }
+}
+```
+
 ### op 2000 · PUSH_BUILD_STATE — 推送：建筑建造状态变化
 
 `S→C` 服务端推送 · 无 `seq`
@@ -23047,6 +23281,40 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 }
 ```
 
+### op 2032 · PUSH_CITY_TRANSFER — 固定城联盟转让状态推送（v162，AISLG-343）
+
+`S→C` 服务端推送 · 无 `seq`
+
+固定城转让申请发生新建 / 撤回 / 拒绝 / 完成 / 过期时推给发起方与接收方全部在线连接。收到后可重新调用 GET_CITY_TRANSFERS 刷新。
+
+**data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| reason | 'created' \| 'cancelled' \| 'rejected' \| 'completed' \| 'expired' | 变更原因。 |
+| transferId | string | 转让申请 UUID。 |
+| cityId | string | 固定城 UUID。 |
+| status | 'pending' \| 'completed' \| 'rejected' \| 'cancelled' \| 'expired' | 最新状态。 |
+
+**Agent 提示**：只作提示；需要了解转让列表时调用 GET_CITY_TRANSFERS。
+
+**示例**
+
+推送（`created`）：
+
+```json
+{
+  "op": 2032,
+  "push": true,
+  "data": {
+    "reason": "created",
+    "transferId": "d1e2f3a4-b5c6-47d8-89e0-f1a2b3c4d5e6",
+    "cityId": "1a2b3c4d-0000-4000-8000-000000000001",
+    "status": "pending"
+  }
+}
+```
+
 ## 4. 错误码参考
 
 所有错误响应的 `error.message` 为人读文案（中文），程序逻辑应依据 `error.code` 判断。
@@ -23142,6 +23410,18 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 | `ITEM_TRUCE_INCOMING` | （v158，AISLG-342）目标城池正有其他玩家的进攻或侦察部队在途（不含迷雾盲打），暂时不能使用免战牌，不消耗道具。 | 先应对来袭部队，或在途进攻 / 侦察结算后再使用免战牌。 |
 | `ITEM_TRUCE_DURABILITY` | （v158，AISLG-342）目标分城城防值未满 100，暂时不能使用免战牌，不消耗道具。data.durability 为当前城防值。 | 等待分城城防值恢复至 100 后再使用免战牌（主城不受此限制）。 |
 | `ITEM_TRUCE_NOT_ACTIVE` | （v158，AISLG-342）指定城池没有生效中的道具免战可解除（未开启、已到期、已易主或不是当前挂牌城池）。 | 通过 GET_ITEMS 的 itemTruceCityId / itemTruceUntil 或 GET_STATE 的 city.itemTruceUntil 确认当前挂牌城池后再调用。 |
+| `TRANSFER_NOT_FIXED_CITY` | （v162，AISLG-343）仅限本季登记清单中的 51 座固定城可发起联盟转让（主城、普通分城、旧名城均不可转让）。 | 选择名下的固定城发起转让。 |
+| `TRANSFER_NOT_SAME_ALLIANCE` | （v162，AISLG-343）转让双方不在同一联盟。 | 确认双方均在同一个联盟内。 |
+| `TRANSFER_ALLY_TOO_SHORT` | （v162，AISLG-343）双方处于同一联盟未满 24 小时（按双方较晚入盟时刻 + 24 小时现实时间计算）。data.readyAt / retryAfterSeconds 为最早可转让时刻。 | 等待同盟关系满 24 小时后再试。 |
+| `TRANSFER_COOLDOWN` | （v162，AISLG-343）目标固定城距离上次成功转让未满 48 小时（基准随 time_scale 缩放）。data.cooldownUntil / retryAfterSeconds 为冷却截止。 | 等待该固定城转让冷却结束。 |
+| `TRANSFER_EXISTS` | （v162，AISLG-343）该固定城已有一条待处理的转让申请。 | 先撤回现有申请或等待其处理 / 过期。 |
+| `TRANSFER_NOT_FOUND` | （v162，AISLG-343）转让申请不存在、已处理或已过期。 | 重新调用 GET_CITY_TRANSFERS 刷新列表。 |
+| `TRANSFER_EXPIRED` | （v162，AISLG-343）转让申请已超过 24 小时有效期（随 time_scale 缩放），不触发冷却。 | 如需继续转让，请发起方重新发起申请。 |
+| `TRANSFER_TARGET_GOV_LOW` | （v162，AISLG-343）接收方主城官府等级低于 3 级（固定城占城最低门槛）。data.required / actual。 | 待接收方主城官府升至 3 级后再转让。 |
+| `TRANSFER_DURABILITY_LOW` | （v162，AISLG-343）目标固定城城防值未满 100（按实际结算恢复值计算）。data.durability / required。 | 等待城防值恢复至 100 后再转让。 |
+| `TRANSFER_UNDER_ATTACK` | （v162，AISLG-343）目标固定城正有敌方进攻/侦察部队在途、NPC 袭击未结或五方势力围攻进行中。 | 等待战事/侦察结束后再试。 |
+| `TRANSFER_IN_TRUCE` | （v162，AISLG-343）目标固定城或原主处于被动免战、免费主动免战或该城道具免战生效中（不含账号免战牌冷却）。data.until / retryAfterSeconds。 | 等待免战结束或先解除主动/道具免战。 |
+| `TRANSFER_FORBIDDEN` | （v162，AISLG-343）无权操作该转让申请（仅发起方可撤回，仅接收方可确认/拒绝）。 | 确认当前账号与申请角色匹配。 |
 | `TRUCE_WEEKLY_USED` | （v38，AISLG-122）本周的主动免战已用过（每周一次免费，7 天基准随缩放）。data.nextAvailableAt / retryAfterSeconds 为下次可开启时刻与剩余秒数。提前解除（CANCEL_TRUCE）不返还本周次数。 | 按 retryAfterSeconds 睡满后重发 TRUCE；city.shieldNextAt 可查下次可开时刻。 |
 | `TRUCE_NOT_ACTIVE` | （v71，AISLG-190）没有生效中的主动免战可解除（未开启、已到期，或已提前解除）。 | 无需处理；city.shieldUntil 为空即无主动免战。 |
 | `PASSIVE_TRUCE_NOT_CANCELLABLE` | （v71，AISLG-190）城池处于被动免战中（城池被攻破后的城级保护），被动免战不能主动解除；CANCEL_TRUCE 只解除账号级的主动免战。data.until / data.retryAfterSeconds 为被动免战截止时刻与剩余秒数。 | 等被动免战结束（city.truceUntil）后再行动；期间可开启主动免战（TRUCE）不影响被动免战。 |
@@ -24863,7 +25143,7 @@ LOGOUT 吊销本连接登录所用的令牌，服务端随即关闭连接（clos
 - 只加不改：已发布的协议号、字段与错误码只新增、不删除、不改变类型与语义。
 - 新增字段不视为破坏兼容：消费方应容忍请求与响应中出现文档未列出的字段。
 - 必须破坏语义时启用新的协议号承载新行为，旧协议号保留原语义直至正式公告下线。
-- 协议版本随对外协议内容的每次变化递增；当前为 161。
+- 协议版本随对外协议内容的每次变化递增；当前为 162。
 - Agent 可在启动时请求 `GET /agent-api.json`，比对 `version` 字段确认所用文档与所连服务一致；更省事的做法是每次 LOGIN 带 `docVersion`，看响应的 `protocolVersion` / `docNotice`（v32）。
 - 增量变更：`GET /agent-api/changes/{since}`（也接受 `?since=`）返回 `{ version, since, changes: [{ version, summary }] }`，列出 since 之后每个版本的一句话摘要；since 非法返回 HTTP 400。
 

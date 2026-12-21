@@ -293,6 +293,14 @@ export const Op = {
   USE_ITEM: 159,
   /** C→S 提前解除指定城池的道具免战 */
   CANCEL_CITY_TRUCE: 162,
+  /** C→S 查询固定城联盟转让列表（v162，AISLG-343；待接收 / 已发出 / 历史，玩家与 Agent 通用） */
+  GET_CITY_TRANSFERS: 163,
+  /** C→S 发起固定城联盟转让申请（v162，AISLG-343；玩家与 Agent 通用） */
+  CITY_TRANSFER_CREATE: 164,
+  /** C→S 撤回固定城联盟转让申请（v162，AISLG-343；玩家与 Agent 通用，仅发起方） */
+  CITY_TRANSFER_CANCEL: 165,
+  /** C→S 确认或拒绝固定城联盟转让申请（v162，AISLG-343；玩家与 Agent 通用，仅接收方） */
+  CITY_TRANSFER_RESPOND: 166,
   /** C→S 公告列表（v60，AISLG-162：生效中公告，或 history=true 的往期；玩家与 Agent 通用） */
   GET_ANNOUNCEMENTS: 96,
   /** C→S 公告正文（v60，AISLG-162：可见的公告，含往期；玩家与 Agent 通用） */
@@ -371,6 +379,8 @@ export const Op = {
   PUSH_FACTION_SIEGE: 2030,
   /** v101（AISLG-241）：老巢战况（有人进攻 / 恢复 1 营 / 势力灭亡），全服广播 */
   PUSH_FACTION_LAIR: 2031,
+  /** S→C 推送：固定城联盟转让状态变更（v162，AISLG-343；推给发起方与接收方） */
+  PUSH_CITY_TRANSFER: 2032,
 } as const;
 
 export type Op = (typeof Op)[keyof typeof Op];
@@ -565,6 +575,19 @@ export const ErrorCode = {
   ITEM_TRUCE_INCOMING: 'ITEM_TRUCE_INCOMING',
   ITEM_TRUCE_DURABILITY: 'ITEM_TRUCE_DURABILITY',
   ITEM_TRUCE_NOT_ACTIVE: 'ITEM_TRUCE_NOT_ACTIVE',
+  /** 固定城联盟转让错误码（v162，AISLG-343） */
+  TRANSFER_NOT_FIXED_CITY: 'TRANSFER_NOT_FIXED_CITY',
+  TRANSFER_NOT_SAME_ALLIANCE: 'TRANSFER_NOT_SAME_ALLIANCE',
+  TRANSFER_ALLY_TOO_SHORT: 'TRANSFER_ALLY_TOO_SHORT',
+  TRANSFER_COOLDOWN: 'TRANSFER_COOLDOWN',
+  TRANSFER_EXISTS: 'TRANSFER_EXISTS',
+  TRANSFER_NOT_FOUND: 'TRANSFER_NOT_FOUND',
+  TRANSFER_EXPIRED: 'TRANSFER_EXPIRED',
+  TRANSFER_TARGET_GOV_LOW: 'TRANSFER_TARGET_GOV_LOW',
+  TRANSFER_DURABILITY_LOW: 'TRANSFER_DURABILITY_LOW',
+  TRANSFER_UNDER_ATTACK: 'TRANSFER_UNDER_ATTACK',
+  TRANSFER_IN_TRUCE: 'TRANSFER_IN_TRUCE',
+  TRANSFER_FORBIDDEN: 'TRANSFER_FORBIDDEN',
   /** 本周主动免战已用过（v38，AISLG-122；每周一次），响应附 nextAvailableAt 与 retryAfterSeconds */
   TRUCE_WEEKLY_USED: 'TRUCE_WEEKLY_USED',
   /** 没有生效中的主动免战可解除（v71，AISLG-190） */
@@ -1570,3 +1593,21 @@ export type {
   FactionSiegePushData,
   FactionSiegePushReason,
 } from './protocol-faction';
+// 固定城联盟转让（v162，AISLG-343）
+export {
+  CITY_TRANSFER_STATUSES,
+  CITY_TRANSFER_TTL_MS,
+  CITY_TRANSFER_COOLDOWN_MS,
+  CITY_TRANSFER_ALLY_MIN_MS,
+  CITY_TRANSFER_HISTORY_LIMIT,
+} from './protocol-city-transfer';
+export type {
+  CityTransferStatus,
+  CityTransferView,
+  GetCityTransfersResponseData,
+  CityTransferCreateRequestData,
+  CityTransferCancelRequestData,
+  CityTransferRespondRequestData,
+  CityTransferPushReason,
+  PushCityTransferData,
+} from './protocol-city-transfer';

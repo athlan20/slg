@@ -264,6 +264,14 @@ export const Op = {
   /** 使用道具（v126，AISLG-291）：data.itemId，目前只支持 advisor_order 幕僚令（Agent 连接上限 +1，7 天） */
   USE_ITEM: 159,
   CANCEL_CITY_TRUCE: 162,
+  /** C→S 查询固定城联盟转让列表（v162，AISLG-343） */
+  GET_CITY_TRANSFERS: 163,
+  /** C→S 发起固定城联盟转让申请（v162，AISLG-343） */
+  CITY_TRANSFER_CREATE: 164,
+  /** C→S 撤回固定城联盟转让申请（v162，AISLG-343） */
+  CITY_TRANSFER_CANCEL: 165,
+  /** C→S 确认或拒绝固定城联盟转让申请（v162，AISLG-343） */
+  CITY_TRANSFER_RESPOND: 166,
   /** 用一次性登录码换会话令牌（v45）：data.code；OAuth 回跳进页面时使用 */
   OAUTH_REDEEM: 63,
   PUSH_BUILD_STATE: 2000,
@@ -323,6 +331,8 @@ export const Op = {
   PUSH_FACTION_SIEGE: 2030,
   /** v101（AISLG-241）：老巢战况（有人进攻 / 恢复 1 营 / 势力灭亡），全服广播 */
   PUSH_FACTION_LAIR: 2031,
+  /** S→C 推送：固定城联盟转让状态变更（v162，AISLG-343） */
+  PUSH_CITY_TRANSFER: 2032,
   /** 赛季预告 / 换季中 / 新赛季开始（v65，AISLG-134）：全部在线连接收到，含 Agent；started 后服务端断开全部连接 */
   PUSH_SEASON: 2023,
   /** 查询将星塔（v55，AISLG-146） */
@@ -427,6 +437,18 @@ export type ErrorCode =
   | 'ITEM_TRUCE_INCOMING'
   | 'ITEM_TRUCE_DURABILITY'
   | 'ITEM_TRUCE_NOT_ACTIVE'
+  | 'TRANSFER_NOT_FIXED_CITY'
+  | 'TRANSFER_NOT_SAME_ALLIANCE'
+  | 'TRANSFER_ALLY_TOO_SHORT'
+  | 'TRANSFER_COOLDOWN'
+  | 'TRANSFER_EXISTS'
+  | 'TRANSFER_NOT_FOUND'
+  | 'TRANSFER_EXPIRED'
+  | 'TRANSFER_TARGET_GOV_LOW'
+  | 'TRANSFER_DURABILITY_LOW'
+  | 'TRANSFER_UNDER_ATTACK'
+  | 'TRANSFER_IN_TRUCE'
+  | 'TRANSFER_FORBIDDEN'
   | 'TRUCE_WEEKLY_USED'
   | 'TRUCE_NOT_ACTIVE'
   | 'PASSIVE_TRUCE_NOT_CANCELLABLE'
@@ -1536,3 +1558,22 @@ export type { MarketResource, MarketBuyKind } from './protocol-market';
 // 洛阳争夺（v79，AISLG-200）
 export type { LuoyangOwnerView, LuoyangDecreeView, LuoyangStatusView, PublishDecreeResponseData, DecreeKind } from './protocol-luoyang';
 export { DECREE_KINDS } from './protocol-luoyang';
+
+// 固定城联盟转让（v162，AISLG-343）
+export {
+  CITY_TRANSFER_STATUSES,
+  CITY_TRANSFER_TTL_MS,
+  CITY_TRANSFER_COOLDOWN_MS,
+  CITY_TRANSFER_ALLY_MIN_MS,
+  CITY_TRANSFER_HISTORY_LIMIT,
+} from './protocol-city-transfer';
+export type {
+  CityTransferStatus,
+  CityTransferView,
+  GetCityTransfersResponseData,
+  CityTransferCreateRequestData,
+  CityTransferCancelRequestData,
+  CityTransferRespondRequestData,
+  CityTransferPushReason,
+  PushCityTransferData,
+} from './protocol-city-transfer';
