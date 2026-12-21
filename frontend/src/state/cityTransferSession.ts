@@ -1,6 +1,6 @@
 // 固定城联盟转让的会话切片（v162，AISLG-343）：查询、发起、撤回、确认/拒绝，监听 PUSH_CITY_TRANSFER 自动刷新。
 
-import { useCallback, useEffect, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { ApiClient } from '../api/client';
 import {
   Op,
@@ -46,15 +46,17 @@ export function useCityTransferSession(
   const [error, setError] = useState<CityTransferError | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [preselectCityId, setPreselectCityId] = useState<string | null>(null);
+  const onlineRef = useRef(online);
+  onlineRef.current = online;
 
   const refresh = useCallback(async () => {
     const client = clientRef.current;
-    if (!client || !online) return;
+    if (!client || !onlineRef.current) return;
     const res = await client.request(Op.GET_CITY_TRANSFERS, {});
     if (res.ok) {
       setState(res.data as unknown as GetCityTransfersResponseData);
     }
-  }, [clientRef, online]);
+  }, [clientRef]);
 
   useEffect(() => {
     if (online && inAlliance) {
@@ -71,7 +73,7 @@ export function useCityTransferSession(
       doneText: () => string,
     ): Promise<boolean> => {
       const client = clientRef.current;
-      if (!client || !online) return false;
+      if (!client || !onlineRef.current) return false;
       setBusy(true);
       setError(null);
       setDone(null);
@@ -93,7 +95,7 @@ export function useCityTransferSession(
         setBusy(false);
       }
     },
-    [clientRef, online, refresh],
+    [clientRef, refresh],
   );
 
   const create = useCallback(
