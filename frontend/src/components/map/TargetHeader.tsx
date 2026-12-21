@@ -159,6 +159,11 @@ export function TargetHeader({ world, city, x, y, detail, origin, branch, fixed,
 
       {/* 固定城池（AISLG-316）：等级 / 当前城主 / 本人持有数（如 11/50），直接从 GET_STATE 的列表取 */}
       {fixed ? <FixedCityNote fixed={fixed} own={fixedOwn} holding={fixedHolding} /> : null}
+      {detail?.cityOccupy?.kind === 'ordinary' && branch?.ordinaryCount !== undefined && branch.ordinaryLimit !== undefined ? (
+        <p role="选中详情-普通分城名额" className="text-[11.5px] text-dim">
+          {CITY_COPY.switcher.ordinaryMeta(branch.ordinaryCount, branch.ordinaryLimit)}
+        </p>
+      ) : null}
       {detail === null ? (
         <p className="text-[12px] text-faint">{TARGET_COPY.loading}</p>
       ) : (
@@ -214,7 +219,7 @@ export function TargetHeader({ world, city, x, y, detail, origin, branch, fixed,
               </p>
             ) : null}
             {/* 名城名额（v111，AISLG-259）：本账号已占 1 座时提示不能再占新的名城；固定城（AISLG-316）不走旧名城限制 */}
-            {famousFull && !isOwnCity && fixed === null && detail.kind !== 'wilderness' ? (
+            {famousFull && !isOwnCity && fixed === null && (detail.cityOccupy?.kind === 'legacy' || detail.famousExpiresAt) ? (
               <p role="世界地图详情区-名城名额" className="truncate text-warn" title={CITY_COPY.famous.unbannedRow}>
                 {CITY_COPY.famous.tenureLimitRow(branch?.famousCount ?? 1, branch?.famousLimit ?? 1)}
               </p>

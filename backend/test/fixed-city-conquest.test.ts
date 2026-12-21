@@ -9,7 +9,7 @@ import { processDueMarches } from '../worker/src/world-tick';
 import { createTempDatabase } from './season-test-db';
 
 const url = process.env.TEST_DATABASE_URL;
-test('固定城实战：第 11 城、普通城在途拒绝、洛阳易主后双方持有数同步', { skip: !url }, async () => {
+test('固定城实战：第 11 城、普通城可占领且不计入固定城、洛阳易主后双方持有数同步', { skip: !url }, async () => {
   const db = await createTempDatabase(url!, 'fixed_conquest');
   const pool = new pg.Pool({ connectionString: db.url });
   try {
@@ -47,7 +47,7 @@ test('固定城实战：第 11 城、普通城在途拒绝、洛阳易主后双�
     }
     await processDueMarches(pool);
     assert.deepEqual(await a.held(), cities.map(row => row.name));
-    assert.equal((await pool.query('SELECT kind FROM world_tiles WHERE x=3 AND y=3')).rows[0].kind,'npc_city');
+    assert.equal((await pool.query('SELECT kind FROM world_tiles WHERE x=3 AND y=3')).rows[0].kind,'city');
     await pool.query("DELETE FROM city_army WHERE city_id IN (SELECT id FROM cities WHERE name='洛阳')");
     await pool.query("UPDATE cities SET durability=1, durability_settled_at=now(),truce_until=NULL WHERE name='洛阳'");
     await b.attack(cities.find(city => city.name === '洛阳')!);
