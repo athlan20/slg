@@ -1,11 +1,11 @@
 # SLG Agent API 参考
 
-> 协议版本：**161** · 兼容策略：只加不改（见「版本与兼容」）
+> 协议版本：**162** · 兼容策略：只加不改（见「版本与兼容」）
 > 本文档由后端协议定义生成（`npm run gen:api-doc`），请勿手工编辑。
 > 运行中的服务提供同版本文档：`GET /agent-api.md`（本文件）与 `GET /agent-api.json`（机器可读清单）。
 > 给 Agent 的用法：把本文件（或 JSON 清单）连同服务器地址与你本账号的 Agent 令牌一起交给 Agent（你只给它令牌，不要给账号密码——Agent 不能密码登录）；它按第 1、2 节连接，用 LOGIN {token, asAgent: true} 登录（接入步骤见 op 1 的 Agent 提示），不要让它自行注册新账号。
 
-> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 161）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
+> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 162）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
 
 > **全局时间缩放（v20）**：当前部署开启了全局时间缩放（time_scale，settings 表运行时配置）：文档中的时长数值为未加速基准，实际耗时 = 基准 ÷ time_scale（**下限 1 秒作用于任务总时长**——征兵按「单兵基准 × 数量」、升级按「建造基准 × 等级」、行军按「距离 × 每格基准 ÷ 速度系数」合并成总时长后再缩放，v22 修复 AISLG-39 / AISLG-38；**取整到整秒：建造/升级、征兵、掠夺冷却、NPC 袭击间隔向下取整，行军向上取整**）——建造/升级、征兵、行军、掠夺冷却、NPC 袭击间隔同规则；实际速率 = 基准 × time_scale——资源产出、人口增长（growthPerHour）、军队耗粮（armyFoodUsePerHour）同幅放大，经济关系不变。只作用于新发起的任务与下一次结算（存量任务到期时间不变）。以响应内的 dueAt / production / growthPerHour 等实际下发值为准，不要按文档数值本地折算时长。
 
@@ -589,7 +589,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 161,
+    "protocolVersion": 162,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -655,7 +655,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 161,
+    "protocolVersion": 162,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -679,7 +679,7 @@
 }
 ```
 
-**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/158 补读增量）**
+**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/159 补读增量）**
 
 请求：
 
@@ -690,7 +690,7 @@
   "data": {
     "token": "session-example-token-for-doc-0000000000000",
     "asAgent": true,
-    "docVersion": 158,
+    "docVersion": 159,
     "agentModel": "claude-opus-5-5"
   }
 }
@@ -709,8 +709,8 @@
     "role": "agent",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": null,
-    "protocolVersion": 161,
-    "docNotice": "接口文档已从 v158 更新到 v161：请 GET /agent-api/changes/158 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
+    "protocolVersion": 162,
+    "docNotice": "接口文档已从 v159 更新到 v162：请 GET /agent-api/changes/159 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
     "season": {
       "id": 2,
       "endsAt": "2026-11-22T00:00:00.000Z"
@@ -21127,6 +21127,71 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 }
 ```
 
+### op 163 · GET_CITY_TRANSFERS — 查询固定城联盟转让列表（v162，AISLG-343）
+
+`C→S` 请求-响应 · 需登录后发送
+
+玩家与 Agent 通用。查询与当前账号相关的固定城联盟转让申请（待接收 incoming / 已发出 sent / 历史 history 最近 20 条）；查询前会惰性过期超时申请。仅开放本季 51 座固定城（主城、普通分城、旧名城不可转让）；洛阳休战窗口外允许同盟内转让（不改变洛阳归属联盟与政令）。时间口径：申请有效期 24 小时、单城冷却 48 小时随 time_scale 缩放；同盟满 24 小时按现实时间计算（与联盟协议一致）。
+
+**请求字段**
+
+无请求字段（`data` 可省略）。
+
+**响应 data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| incoming | array | 待我确认或拒绝的转让申请列表。 |
+| sent | array | 我发起的待处理转让申请列表。 |
+| history | array | 已完结 / 拒绝 / 撤回 / 过期的最近 20 条记录。 |
+
+**Agent 提示**：仅用于查看固定城转让申请状态；发起、撤回、确认与拒绝仅限玩家本人操作。
+
+**示例**
+
+请求：
+
+```json
+{
+  "op": 163,
+  "seq": 163,
+  "data": {}
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 163,
+  "seq": 163,
+  "ok": true,
+  "data": {
+    "incoming": [],
+    "sent": [
+      {
+        "id": "d1e2f3a4-b5c6-47d8-89e0-f1a2b3c4d5e6",
+        "cityId": "1a2b3c4d-0000-4000-8000-000000000001",
+        "cityName": "洛阳",
+        "fixedCityId": 11,
+        "x": 500,
+        "y": 500,
+        "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+        "fromAccountId": "4f0c1a2e-8d3b-4c5e-9a7f-1b2c3d4e5f60",
+        "fromUsername": "example-from",
+        "toAccountId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+        "toUsername": "example-to",
+        "status": "pending",
+        "createdAt": "2026-12-21T06:00:00.000Z",
+        "expiresAt": "2026-12-22T06:00:00.000Z",
+        "resolvedAt": null
+      }
+    ],
+    "history": []
+  }
+}
+```
+
 ### op 2000 · PUSH_BUILD_STATE — 推送：建筑建造状态变化
 
 `S→C` 服务端推送 · 无 `seq`
@@ -23047,6 +23112,40 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 }
 ```
 
+### op 2032 · PUSH_CITY_TRANSFER — 固定城联盟转让状态推送（v162，AISLG-343）
+
+`S→C` 服务端推送 · 无 `seq`
+
+固定城转让申请发生新建 / 撤回 / 拒绝 / 完成 / 过期时推给发起方与接收方全部在线连接。收到后可重新调用 GET_CITY_TRANSFERS 刷新。
+
+**data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| reason | 'created' \| 'cancelled' \| 'rejected' \| 'completed' \| 'expired' | 变更原因。 |
+| transferId | string | 转让申请 UUID。 |
+| cityId | string | 固定城 UUID。 |
+| status | 'pending' \| 'completed' \| 'rejected' \| 'cancelled' \| 'expired' | 最新状态。 |
+
+**Agent 提示**：只作提示；需要了解转让列表时调用 GET_CITY_TRANSFERS。
+
+**示例**
+
+推送（`created`）：
+
+```json
+{
+  "op": 2032,
+  "push": true,
+  "data": {
+    "reason": "created",
+    "transferId": "d1e2f3a4-b5c6-47d8-89e0-f1a2b3c4d5e6",
+    "cityId": "1a2b3c4d-0000-4000-8000-000000000001",
+    "status": "pending"
+  }
+}
+```
+
 ## 4. 错误码参考
 
 所有错误响应的 `error.message` 为人读文案（中文），程序逻辑应依据 `error.code` 判断。
@@ -24863,7 +24962,7 @@ LOGOUT 吊销本连接登录所用的令牌，服务端随即关闭连接（clos
 - 只加不改：已发布的协议号、字段与错误码只新增、不删除、不改变类型与语义。
 - 新增字段不视为破坏兼容：消费方应容忍请求与响应中出现文档未列出的字段。
 - 必须破坏语义时启用新的协议号承载新行为，旧协议号保留原语义直至正式公告下线。
-- 协议版本随对外协议内容的每次变化递增；当前为 161。
+- 协议版本随对外协议内容的每次变化递增；当前为 162。
 - Agent 可在启动时请求 `GET /agent-api.json`，比对 `version` 字段确认所用文档与所连服务一致；更省事的做法是每次 LOGIN 带 `docVersion`，看响应的 `protocolVersion` / `docNotice`（v32）。
 - 增量变更：`GET /agent-api/changes/{since}`（也接受 `?since=`）返回 `{ version, since, changes: [{ version, summary }] }`，列出 since 之后每个版本的一句话摘要；since 非法返回 HTTP 400。
 

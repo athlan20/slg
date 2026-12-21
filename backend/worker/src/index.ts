@@ -51,6 +51,7 @@ import { isSeasonResetting, trackWorkerJob } from './season-busy';
 import { startDbProbe, startLoopLagMonitor } from '../../common/src/diag-probe';
 import { ALL_DUE, probeDueWork, type DueProbe } from './due-probe';
 import { purgeExpiredStratagems } from '../../common/src/stratagem-db';
+import { expirePendingCityTransfers, notifyCityTransfer } from '../../common/src/city-transfer-db';
 
 const TICK_MS = Number(process.env.WORKER_TICK_MS || 1000);
 /** 计谋过期行清理的最小间隔（读取侧惰性忽略，清理只为控表大小） */
@@ -305,6 +306,19 @@ async function main(): Promise<void> {
         await purgeExpiredStratagems(pool);
       } catch (err) {
         console.error('worker stratagem purge failed:', err instanceof Error ? err.message : err);
+      }
+      try {
+        const expiredTransfers = await expirePendingCityTransfers(pool);
+        for (const item of expiredTransfers) {
+          await notifyCityTransfer(pool, [item.fromAccountId, item.toAccountId], {
+            reason: 'expired',
+            transferId: item.id,
+            cityId: item.cityId,
+            status: 'expired',
+          });
+        }
+      } catch (err) {
+        console.error('worker city transfer expire failed:', err instanceof Error ? err.message : err);
       }
     }
   };

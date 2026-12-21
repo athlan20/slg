@@ -223,25 +223,8 @@ export async function creditLoot(client: pg.PoolClient, cityId: string, loot: Re
   );
 }
 
-/** 部队并入城内驻军（返程回城 / 调兵入城） */
-export async function troopsEnterCity(
-  client: pg.PoolClient,
-  cityId: string,
-  troops: Partial<Record<TroopKind, number>>,
-): Promise<void> {
-  for (const [troop, count] of Object.entries(troops)) {
-    const value = Math.floor(count ?? 0);
-    if (value <= 0) {
-      continue;
-    }
-    await client.query(
-      `INSERT INTO city_army (city_id, troop, count) VALUES ($1, $2, $3)
-       ON CONFLICT (city_id, troop)
-       DO UPDATE SET count = city_army.count + EXCLUDED.count, updated_at = now()`,
-      [cityId, troop, value],
-    );
-  }
-}
+/** 部队并入城内驻军（已抽至 common/src/city-detach.ts，供 API 与 Worker 共用） */
+export { troopsEnterCity } from '../../common/src/city-detach';
 
 /** 记录行军完成事件（outcome：battle_won / battle_lost / reinforced / returned / aborted / scouted / transferred） */
 export async function completeMarchEvent(

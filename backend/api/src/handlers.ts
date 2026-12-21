@@ -75,6 +75,7 @@ import { handleGetMapOverview } from './map-overview';
 import { handleAnnouncementOp } from './handlers-announcement';
 import { handleAllianceOp } from './handlers-alliance';
 import { handleAllianceMarkOp } from './handlers-alliance-mark';
+import { handleCityTransferOp } from './handlers-city-transfer';
 import { readMarchParams } from './march-target';
 import { handleGetMovingTargets } from './handlers-moving';
 import { handleGetYellowTurban } from './handlers-yt';
@@ -334,6 +335,12 @@ async function dispatchOp(
     case Op.ALLIANCE_MARK_REMOVE:
     case Op.GET_ALLIANCE_MARKS:
       await handleAllianceMarkOp(ctx, conn, op, seq, data);
+      break;
+    case Op.GET_CITY_TRANSFERS:
+    case Op.CITY_TRANSFER_CREATE:
+    case Op.CITY_TRANSFER_CANCEL:
+    case Op.CITY_TRANSFER_RESPOND:
+      await handleCityTransferOp(ctx, conn, op, seq, data);
       break;
     case Op.GET_TILE: {
       const x = data?.x;

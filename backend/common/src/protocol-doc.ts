@@ -519,6 +519,54 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     desc: '（v158，AISLG-342）指定城池没有生效中的道具免战可解除（未开启、已到期、已易主或不是当前挂牌城池）。',
     action: '通过 GET_ITEMS 的 itemTruceCityId / itemTruceUntil 或 GET_STATE 的 city.itemTruceUntil 确认当前挂牌城池后再调用。',
   },
+  TRANSFER_NOT_FIXED_CITY: {
+    desc: '（v162，AISLG-343）仅限本季登记清单中的 51 座固定城可发起联盟转让（主城、普通分城、旧名城均不可转让）。',
+    action: '选择名下的固定城发起转让。',
+  },
+  TRANSFER_NOT_SAME_ALLIANCE: {
+    desc: '（v162，AISLG-343）转让双方不在同一联盟。',
+    action: '确认双方均在同一个联盟内。',
+  },
+  TRANSFER_ALLY_TOO_SHORT: {
+    desc: '（v162，AISLG-343）双方处于同一联盟未满 24 小时（按双方较晚入盟时刻 + 24 小时现实时间计算）。data.readyAt / retryAfterSeconds 为最早可转让时刻。',
+    action: '等待同盟关系满 24 小时后再试。',
+  },
+  TRANSFER_COOLDOWN: {
+    desc: '（v162，AISLG-343）目标固定城距离上次成功转让未满 48 小时（基准随 time_scale 缩放）。data.cooldownUntil / retryAfterSeconds 为冷却截止。',
+    action: '等待该固定城转让冷却结束。',
+  },
+  TRANSFER_EXISTS: {
+    desc: '（v162，AISLG-343）该固定城已有一条待处理的转让申请。',
+    action: '先撤回现有申请或等待其处理 / 过期。',
+  },
+  TRANSFER_NOT_FOUND: {
+    desc: '（v162，AISLG-343）转让申请不存在、已处理或已过期。',
+    action: '重新调用 GET_CITY_TRANSFERS 刷新列表。',
+  },
+  TRANSFER_EXPIRED: {
+    desc: '（v162，AISLG-343）转让申请已超过 24 小时有效期（随 time_scale 缩放），不触发冷却。',
+    action: '如需继续转让，请发起方重新发起申请。',
+  },
+  TRANSFER_TARGET_GOV_LOW: {
+    desc: '（v162，AISLG-343）接收方主城官府等级低于 3 级（固定城占城最低门槛）。data.required / actual。',
+    action: '待接收方主城官府升至 3 级后再转让。',
+  },
+  TRANSFER_DURABILITY_LOW: {
+    desc: '（v162，AISLG-343）目标固定城城防值未满 100（按实际结算恢复值计算）。data.durability / required。',
+    action: '等待城防值恢复至 100 后再转让。',
+  },
+  TRANSFER_UNDER_ATTACK: {
+    desc: '（v162，AISLG-343）目标固定城正有敌方进攻/侦察部队在途、NPC 袭击未结或五方势力围攻进行中。',
+    action: '等待战事/侦察结束后再试。',
+  },
+  TRANSFER_IN_TRUCE: {
+    desc: '（v162，AISLG-343）目标固定城或原主处于被动免战、免费主动免战或该城道具免战生效中（不含账号免战牌冷却）。data.until / retryAfterSeconds。',
+    action: '等待免战结束或先解除主动/道具免战。',
+  },
+  TRANSFER_FORBIDDEN: {
+    desc: '（v162，AISLG-343）无权操作该转让申请（仅发起方可撤回，仅接收方可确认/拒绝）。',
+    action: '确认当前账号与申请角色匹配。',
+  },
   TRUCE_WEEKLY_USED: {
     desc: '（v38，AISLG-122）本周的主动免战已用过（每周一次免费，7 天基准随缩放）。data.nextAvailableAt / retryAfterSeconds 为下次可开启时刻与剩余秒数。提前解除（CANCEL_TRUCE）不返还本周次数。',
     action: '按 retryAfterSeconds 睡满后重发 TRUCE；city.shieldNextAt 可查下次可开时刻。',

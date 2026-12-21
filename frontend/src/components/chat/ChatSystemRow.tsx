@@ -45,6 +45,8 @@ export function systemText(system: ChatSystemView | null, lines: SystemLines, ki
       return lines.diplomacyHostile(system.player.username, system.otherAllianceName);
     case 'alliance_diplomacy_neutral':
       return lines.diplomacyNeutral(system.player.username, system.otherAllianceName);
+    case 'alliance_city_transferred':
+      return lines.cityTransferred(system.from.username, system.to.username, system.cityName, system.x, system.y);
     default:
       return null;
   }

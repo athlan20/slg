@@ -317,6 +317,8 @@ export const EventType = {
   NEWBIE_PROTECTION_ENDED: 'newbie_protection_ended',
   /** v40：分城易主（AISLG-124；原主人 outcome=lost / 新主人 outcome=gained，detail 含城池、对方、坐标） */
   CITY_CONQUERED: 'city_conquered',
+  /** v162：固定城联盟转让完成（AISLG-343；原主人 outcome=sent / 接收方 outcome=received） */
+  CITY_TRANSFERRED: 'city_transferred',
   /** v61（AISLG-165）：名下野地储量采空（detail = { x, y, terrain, level, at }；驻军仍在时改为按恢复速度采集） */
   WILDERNESS_DEPLETED: 'wilderness_depleted',
   /** v100（AISLG-240）：势力围攻分城预警（detail = { siegeId, faction, cityId, cityName, x, y, power, durability, 敌情（烽火台分档）, arriveAt }） */
