@@ -16,6 +16,7 @@ export interface TruceActionDeps {
 export function createTruceAction(deps: TruceActionDeps): {
   startTruce: () => Promise<string | null>;
   cancelTruce: () => Promise<string | null>;
+  cancelCityTruce: (cityId: string) => Promise<string | null>;
 } {
   const { clientRef, appendLocalEvent, scheduleSync } = deps;
 
@@ -38,6 +39,8 @@ export function createTruceAction(deps: TruceActionDeps): {
       switch (res.error?.code) {
         case 'TRUCE_ALREADY_ACTIVE':
           return COPY.truce.errAlreadyActive;
+        case 'ITEM_TRUCE_ACTIVE':
+          return COPY.truce.errItemTruceActive;
         case 'TRUCE_WEEKLY_USED':
           return retry && retry > 0 ? COPY.truce.errWeeklyUsedLeft(retry) : COPY.truce.errWeeklyUsed;
         default:
@@ -75,5 +78,30 @@ export function createTruceAction(deps: TruceActionDeps): {
     }
   };
 
-  return { startTruce, cancelTruce };
+  /** 提前解除指定城池的道具免战（v158，AISLG-342）：道具与账号共享冷却不返还 */
+  const cancelCityTruce = async (cityId: string): Promise<string | null> => {
+    const { COPY } = getCopy();
+    const client = clientRef.current;
+    if (!client?.connected) {
+      return COPY.session.connectFailed;
+    }
+    try {
+      const res = await client.request(Op.CANCEL_CITY_TRUCE, { cityId });
+      if (res.ok) {
+        appendLocalEvent('player', COPY.truce.itemTruceCancelledText);
+        scheduleSync();
+        return null;
+      }
+      switch (res.error?.code) {
+        case 'ITEM_TRUCE_NOT_ACTIVE':
+          return COPY.truce.errItemTruceNotActive;
+        default:
+          return res.error?.message ?? COPY.truce.cancelFallback;
+      }
+    } catch (err) {
+      return err instanceof Error ? err.message : COPY.truce.cancelFallback;
+    }
+  };
+
+  return { startTruce, cancelTruce, cancelCityTruce };
 }

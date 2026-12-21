@@ -22,6 +22,7 @@ import { grantItem, grantPaidItem, loadItems, loadPaidCounts, lockItemStack } fr
 import { loadGift, spendGift } from '../../common/src/gift-db';
 import { loadIngot, spendIngot } from '../../common/src/ingot-db';
 import { loadAgentSlot } from '../../common/src/advisor-order-db';
+import { loadItemTruce } from '../../common/src/item-truce';
 import { baseAgentConnLimit } from './agent-conn-limit';
 import { insertEvent } from '../../common/src/events';
 import type { ItemDefView, GetItemsResponseData, BuyItemResponseData, ItemsStatePushData } from '../../common/src/protocol';
@@ -64,6 +65,7 @@ export async function pushItemsState(ctx: HandlerContext, accountId: string, exc
     gift: await loadGift(ctx.pool, accountId),
     ingot: await loadIngot(ctx.pool, accountId),
     ...(await agentSlotView(ctx, accountId)),
+    ...(await loadItemTruce(ctx.pool, accountId)),
   };
   ctx.registry.broadcast(accountId, { op: Op.PUSH_ACCOUNT_STATE, push: true, data: data as unknown as Record<string, unknown> }, except);
 }
@@ -78,6 +80,7 @@ export async function handleGetItems(ctx: HandlerContext, conn: ConnInfo, op: nu
     gift: await loadGift(ctx.pool, accountId),
     ingot: await loadIngot(ctx.pool, accountId),
     ...(await agentSlotView(ctx, accountId)),
+    ...(await loadItemTruce(ctx.pool, accountId)),
   };
   respondOk(ctx.registry, conn, op, seq, data as unknown as Record<string, unknown>);
 }

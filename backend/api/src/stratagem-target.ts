@@ -196,21 +196,23 @@ export async function stratagemPvpGate(
 ): Promise<{ code: 'TARGET_PROTECTED' | 'TRUCE_ACTIVE' | 'ALLY_TARGET'; until?: Date } | null> {
   // 目标在新手保护 / 被动免战 / 主动免战中：不能施进攻类计谋
   const targetRes = await client.query(
-    `SELECT a.newbie_until, a.self_truce_until, c.truce_until AS city_truce_until
+    `SELECT a.newbie_until, a.self_truce_until, c.truce_until AS city_truce_until,
+            CASE WHEN a.item_truce_city_id = c.id AND c.account_id = a.id THEN a.item_truce_until END AS item_truce_until
      FROM accounts a LEFT JOIN cities c ON c.id = $2 WHERE a.id = $1`,
     [targetAccountId, targetCityId],
   );
   const row = targetRes.rows[0] as
-    | { newbie_until: Date | null; self_truce_until: Date | null; city_truce_until: Date | null }
+    | { newbie_until: Date | null; self_truce_until: Date | null; city_truce_until: Date | null; item_truce_until: Date | null }
     | undefined;
   if (row) {
-    const candidates = [row.newbie_until, row.self_truce_until, row.city_truce_until].filter(
+    const candidates = [row.newbie_until, row.self_truce_until, row.city_truce_until, row.item_truce_until].filter(
       (until): until is Date => until !== null && until.getTime() > now.getTime(),
     );
     if (
       candidates.length > 0 &&
       (inNewbieProtection(row.newbie_until, now) ||
-        inTruce(row.city_truce_until, row.self_truce_until, now))
+        inTruce(row.city_truce_until, row.self_truce_until, now) ||
+        inTruce(row.item_truce_until, null, now))
     ) {
       return { code: 'TARGET_PROTECTED', until: candidates.sort((a, b) => b.getTime() - a.getTime())[0] };
     }

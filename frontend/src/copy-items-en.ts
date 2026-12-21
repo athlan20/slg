@@ -11,11 +11,13 @@ export const ITEM_COPY_EN = {
     city_order: 'City Move Order',
     city_order_adv: 'Advanced City Move Order',
     advisor_order: 'Advisor Order',
+    truce_card: 'City Truce Card',
   },
   descs: {
     city_order: 'Uses 1 order to relocate the city once to a random spot.',
     city_order_adv: 'Uses 1 order to relocate the city once to chosen coordinates.',
     advisor_order: 'On use, the Agent connection limit +1, the Agent request quota goes up one step (at most 3 orders count), and all extra connections are extended by 7 days; at most 10 Agent connections in total, and the expiry is at most 28 days from now.',
+    truce_card: 'Protect one of your cities from player attacks for 6 hours, with a 24-hour account-wide cooldown (NPCs and factions are not blocked).',
   },
   owned: (count: number) => `Owned ${count}`,
   paidKept: (count: number) => `${count} kept across seasons`,
@@ -38,6 +40,12 @@ export const ITEM_COPY_EN = {
     `Advisor Order active: ${count} extra${limit === null ? '' : ` (Agent limit ${limit})`}, until ${until}`,
   advisorUsed: (until: string, count: number, limit: number, extended: boolean) =>
     `${extended ? 'Extended' : 'Activated'}: ${count} extra Agent connection(s) (limit ${limit}), until ${until}`,
+  truceCityLabel: 'City to protect',
+  truceActive: (cityName: string, until: string) => `${cityName} truce card active until ${until}`,
+  truceCooldown: (until: string) => `Cooldown until ${until}`,
+  truceCancel: 'End',
+  truceUsed: (cityName: string, until: string) => `Activated City Truce Card on "${cityName}" until ${until} (NPCs & factions not blocked)`,
+  truceCancelled: 'City Truce Card ended early (card and cooldown are not refunded)',
   seasonNote: 'Items bought with gift credits are cleared at each season change; items bought with ingots are kept',
   priceChanged: (price: number, currency: 'gift' | 'ingot') =>
     `The price is now ${price} ${currency === 'ingot' ? 'ingots' : 'gift credits'}. Please confirm again.`,
@@ -54,6 +62,11 @@ export const ITEM_COPY_EN = {
     ITEM_PRICE_CHANGED: 'The price has changed. Refresh and confirm again.',
     ITEM_NOT_USABLE: 'This item cannot be used directly.',
     ADVISOR_ORDER_MAX_DURATION: 'Advisor Order is maxed out: all extra connections are in use and the expiry is already 28 days away, so another one would change nothing.',
+    ITEM_TRUCE_ACTIVE: 'A truce (passive, voluntary, or truce card) is already active.',
+    ITEM_TRUCE_COOLDOWN: 'City Truce Card is on its account-wide cooldown (24h baseline, scaled).',
+    ITEM_TRUCE_INCOMING: 'Cannot use a City Truce Card while another player has an attack or scout marching on that city.',
+    ITEM_TRUCE_DURABILITY: 'A branch city must be at full 100 durability to use a City Truce Card.',
+    ITEM_TRUCE_NOT_ACTIVE: 'That city has no active City Truce Card to end.',
     fallback: 'Something went wrong. Please try again later.',
   },
   event: {

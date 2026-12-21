@@ -137,7 +137,8 @@ export async function runSeasonReset(pool: pg.Pool, options: SeasonResetOptions 
         `UPDATE accounts
          SET season_id = NULL, plunder_total = 0, plunder_day = NULL, plunder_day_count = 0,
              pvp_merit = 0, pvp_merit_at = NULL, prestige = 0, nobility = 0, newbie_until = NULL,
-             self_truce_until = NULL, self_truce_used_at = NULL, last_online_at = NULL, gift = 0`,
+             self_truce_until = NULL, self_truce_used_at = NULL,
+             item_truce_city_id = NULL, item_truce_until = NULL, item_truce_next_at = NULL, last_online_at = NULL, gift = 0`,
       );
       // 综合战力榜前 10 名换季送元宝（v119，AISLG-271）：同一事务、同一个归档名次快照（season_archives，
       // 不在清表之列）。必须放在 TRUNCATE 之后——`events` 在 RESET_TABLES 里，发放要写 INGOT_GRANTED 事件，

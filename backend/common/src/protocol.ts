@@ -291,6 +291,8 @@ export const Op = {
   MAPP_LOGIN: 158,
   /** C→S 使用道具（v126，AISLG-291：data.itemId，目前只支持 advisor_order 幕僚令——每张额外 Agent 连接 +1 条并统一延期 7 天，v127；玩家与 Agent 通用） */
   USE_ITEM: 159,
+  /** C→S 提前解除指定城池的道具免战 */
+  CANCEL_CITY_TRUCE: 162,
   /** C→S 公告列表（v60，AISLG-162：生效中公告，或 history=true 的往期；玩家与 Agent 通用） */
   GET_ANNOUNCEMENTS: 96,
   /** C→S 公告正文（v60，AISLG-162：可见的公告，含往期；玩家与 Agent 通用） */
@@ -558,6 +560,11 @@ export const ErrorCode = {
   SELF_TRUCE_ACTIVE: 'SELF_TRUCE_ACTIVE',
   /** 主动免战已在生效中（v38，AISLG-122；TRUCE 重复开启），响应附 until */
   TRUCE_ALREADY_ACTIVE: 'TRUCE_ALREADY_ACTIVE',
+  ITEM_TRUCE_ACTIVE: 'ITEM_TRUCE_ACTIVE',
+  ITEM_TRUCE_COOLDOWN: 'ITEM_TRUCE_COOLDOWN',
+  ITEM_TRUCE_INCOMING: 'ITEM_TRUCE_INCOMING',
+  ITEM_TRUCE_DURABILITY: 'ITEM_TRUCE_DURABILITY',
+  ITEM_TRUCE_NOT_ACTIVE: 'ITEM_TRUCE_NOT_ACTIVE',
   /** 本周主动免战已用过（v38，AISLG-122；每周一次），响应附 nextAvailableAt 与 retryAfterSeconds */
   TRUCE_WEEKLY_USED: 'TRUCE_WEEKLY_USED',
   /** 没有生效中的主动免战可解除（v71，AISLG-190） */

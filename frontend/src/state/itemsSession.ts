@@ -35,13 +35,18 @@ export interface ItemsSession {
   closePanel: () => void;
   refresh: () => Promise<void>;
   buy: (itemId: ItemId, count: number, expectedPrice: number, currency: ItemCurrency) => Promise<void>;
-  /** 使用一张道具（v126，AISLG-291：目前只有幕僚令） */
-  use: (itemId: ItemId) => Promise<void>;
+  /** 使用一张道具（v126，AISLG-291 幕僚令；v158 AISLG-342 免战牌需传 cityId） */
+  use: (itemId: ItemId, cityId?: string, cityName?: string) => Promise<void>;
+  /** 提前解除指定城池的道具免战（v158，AISLG-342） */
+  cancelCityTruce: (cityId: string) => Promise<void>;
   clear: () => void;
 }
 
-export function useItemsSession(clientRef: { current: ApiClient | null }, options: { applyItems: CityList['applyItems'] }): ItemsSession {
-  const { applyItems } = options;
+export function useItemsSession(
+  clientRef: { current: ApiClient | null },
+  options: { applyItems: CityList['applyItems']; onTruceChanged?: () => void },
+): ItemsSession {
+  const { applyItems, onTruceChanged } = options;
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<ItemsTab>('bag');
   const [catalog, setCatalog] = useState<ItemDefView[] | null>(null);
@@ -61,7 +66,18 @@ export function useItemsSession(clientRef: { current: ApiClient | null }, option
       if (res.ok) {
         const data = res.data as unknown as GetItemsResponseData;
         setCatalog(data.catalog);
-        applyItems({ items: data.items, paidCounts: data.paidCounts, gift: data.gift, ingot: data.ingot, agentSlotUntil: data.agentSlotUntil, agentSlotCount: data.agentSlotCount, agentConnLimit: data.agentConnLimit });
+        applyItems({
+          items: data.items,
+          paidCounts: data.paidCounts,
+          gift: data.gift,
+          ingot: data.ingot,
+          agentSlotUntil: data.agentSlotUntil,
+          agentSlotCount: data.agentSlotCount,
+          agentConnLimit: data.agentConnLimit,
+          ...(data.itemTruceCityId !== undefined ? { itemTruceCityId: data.itemTruceCityId } : {}),
+          ...(data.itemTruceUntil !== undefined ? { itemTruceUntil: data.itemTruceUntil } : {}),
+          ...(data.itemTruceNextAt !== undefined ? { itemTruceNextAt: data.itemTruceNextAt } : {}),
+        });
         setError(null);
       } else {
         setError(itemErrorText(res.error?.code, res.error?.message));
@@ -133,7 +149,7 @@ export function useItemsSession(clientRef: { current: ApiClient | null }, option
   );
 
   const use = useCallback(
-    async (itemId: ItemId) => {
+    async (itemId: ItemId, cityId?: string, cityName?: string) => {
       const { ITEM_COPY } = getCopy();
       const client = clientRef.current;
       if (!client?.connected) {
@@ -144,9 +160,21 @@ export function useItemsSession(clientRef: { current: ApiClient | null }, option
       setError(null);
       setNotice(null);
       try {
-        const res = await client.request(Op.USE_ITEM, { itemId });
+        const res = await client.request(Op.USE_ITEM, cityId ? { itemId, cityId } : { itemId });
         if (res.ok) {
           const data = res.data as unknown as UseItemResponseData;
+          if (itemId === 'truce_card') {
+            applyItems({
+              items: { [itemId]: data.count },
+              paidCounts: { [itemId]: data.paidCount },
+              itemTruceCityId: data.cityId ?? cityId ?? null,
+              itemTruceUntil: data.itemTruceUntil ?? null,
+              itemTruceNextAt: data.itemTruceNextAt ?? null,
+            });
+            setNotice(ITEM_COPY.truceUsed(cityName ?? data.cityId ?? cityId ?? '', data.itemTruceUntil ? formatAdvisorUntil(data.itemTruceUntil) : ''));
+            onTruceChanged?.();
+            return;
+          }
           applyItems({
             items: { [itemId]: data.count },
             paidCounts: { [itemId]: data.paidCount },
@@ -154,7 +182,7 @@ export function useItemsSession(clientRef: { current: ApiClient | null }, option
             agentSlotCount: data.agentSlotCount,
             agentConnLimit: data.agentConnLimit,
           });
-          setNotice(ITEM_COPY.advisorUsed(formatAdvisorUntil(data.agentSlotUntil), data.agentSlotCount, data.agentConnLimit, data.extended));
+          setNotice(ITEM_COPY.advisorUsed(formatAdvisorUntil(data.agentSlotUntil as string), data.agentSlotCount ?? 0, data.agentConnLimit ?? 0, Boolean(data.extended)));
           return;
         }
         setError(itemErrorText(res.error?.code, res.error?.message));
@@ -165,7 +193,42 @@ export function useItemsSession(clientRef: { current: ApiClient | null }, option
         setBusy(false);
       }
     },
-    [clientRef, applyItems, refresh],
+    [clientRef, applyItems, onTruceChanged, refresh],
+  );
+
+  const cancelCityTruce = useCallback(
+    async (cityId: string) => {
+      const { ITEM_COPY } = getCopy();
+      const client = clientRef.current;
+      if (!client?.connected) {
+        setError(ITEM_COPY.errors.fallback);
+        return;
+      }
+      setBusy(true);
+      setError(null);
+      setNotice(null);
+      try {
+        const res = await client.request(Op.CANCEL_CITY_TRUCE, { cityId });
+        if (res.ok) {
+          const data = res.data as { itemTruceNextAt?: string | null } | undefined;
+          applyItems({
+            itemTruceCityId: null,
+            itemTruceUntil: null,
+            itemTruceNextAt: data?.itemTruceNextAt ?? null,
+          });
+          setNotice(ITEM_COPY.truceCancelled);
+          onTruceChanged?.();
+          return;
+        }
+        setError(itemErrorText(res.error?.code, res.error?.message));
+        await refresh();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : ITEM_COPY.errors.fallback);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [clientRef, applyItems, onTruceChanged, refresh],
   );
 
   const clear = useCallback(() => {
@@ -177,7 +240,7 @@ export function useItemsSession(clientRef: { current: ApiClient | null }, option
   }, []);
 
   return useMemo(
-    () => ({ open, tab, setTab, catalog, loading, error, notice, busy, openPanel, closePanel, refresh, buy, use, clear }),
-    [open, tab, catalog, loading, error, notice, busy, openPanel, closePanel, refresh, buy, use, clear],
+    () => ({ open, tab, setTab, catalog, loading, error, notice, busy, openPanel, closePanel, refresh, buy, use, cancelCityTruce, clear }),
+    [open, tab, catalog, loading, error, notice, busy, openPanel, closePanel, refresh, buy, use, cancelCityTruce, clear],
   );
 }

@@ -188,6 +188,8 @@ export interface GameSession {
   startTruce: () => Promise<string | null>;
   /** 提前解除主动免战（v71，AISLG-190）：本周次数不返还；成功返回 null，失败返回人读错误 */
   cancelTruce: () => Promise<string | null>;
+  /** 提前解除指定城池的道具免战（v158，AISLG-342）：道具与账号共享冷却不返还 */
+  cancelCityTruce: (cityId: string) => Promise<string | null>;
   /** 城池改名；成功返回 null，失败返回人读错误（弹窗内展示） */
   renameCity: (name: string) => Promise<string | null>;
   /** 放弃分城（v57，AISLG-153）：成功后当前城回到主城 */
@@ -571,7 +573,7 @@ export function useGameSession(): GameSession {
   // 计谋切片（v86 AISLG-211）：定义 / 计谋令 / 逐武将预览 / 施计动作 / 被施计警报
   const stratagem = useStratagemSession(clientRef, { scheduleSync });
   const { clear: stratagemClear, onPush: onStratagemPush } = stratagem;
-  const items = useItemsSession(clientRef, { applyItems: applyCityItems });
+  const items = useItemsSession(clientRef, { applyItems: applyCityItems, onTruceChanged: scheduleSync });
   const { clear: itemsClear } = items;
   const topup = useTopupSession(clientRef, {
     ingot: cityList.ingot,
@@ -782,7 +784,18 @@ export function useGameSession(): GameSession {
         } else if (data.reason === 'items_changed') {
           // v90（AISLG-222）：道具背包 / 礼金变化（其他连接买了道具、或消耗方扣了道具）：按推送直接更新，不重拉
           const push = frame.data as unknown as ItemsStatePushData;
-          applyCityItems({ items: push.items, paidCounts: push.paidCounts, gift: push.gift, ingot: push.ingot, agentSlotUntil: push.agentSlotUntil, agentSlotCount: push.agentSlotCount, agentConnLimit: push.agentConnLimit });
+          applyCityItems({
+            items: push.items,
+            paidCounts: push.paidCounts,
+            gift: push.gift,
+            ingot: push.ingot,
+            agentSlotUntil: push.agentSlotUntil,
+            agentSlotCount: push.agentSlotCount,
+            agentConnLimit: push.agentConnLimit,
+            ...(push.itemTruceCityId !== undefined ? { itemTruceCityId: push.itemTruceCityId } : {}),
+            ...(push.itemTruceUntil !== undefined ? { itemTruceUntil: push.itemTruceUntil } : {}),
+            ...(push.itemTruceNextAt !== undefined ? { itemTruceNextAt: push.itemTruceNextAt } : {}),
+          });
         } else if (data.reason === 'ingot_changed' && typeof data.ingot === 'number') {
           // v108（AISLG-251）：充值到账（付款成功后服务端入账推送）：更新元宝余额，比旧的多时提示到账
           onIngotPush((frame.data as unknown as IngotStatePushData).ingot);
@@ -1543,7 +1556,7 @@ export function useGameSession(): GameSession {
   );
 
   // 主动免战（v38 AISLG-122）：成功后 shield 随防抖按需查询对齐
-  const { startTruce, cancelTruce } = useMemo(
+  const { startTruce, cancelTruce, cancelCityTruce } = useMemo(
     () => createTruceAction({ clientRef, appendLocalEvent, scheduleSync }),
     [appendLocalEvent, scheduleSync],
   );
@@ -1772,6 +1785,7 @@ export function useGameSession(): GameSession {
     exchangeGold,
     startTruce,
     cancelTruce,
+    cancelCityTruce,
     renameCity,
     discardCity,
     setCapital,

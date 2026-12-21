@@ -1,11 +1,11 @@
 # SLG Agent API 参考
 
-> 协议版本：**157** · 兼容策略：只加不改（见「版本与兼容」）
+> 协议版本：**158** · 兼容策略：只加不改（见「版本与兼容」）
 > 本文档由后端协议定义生成（`npm run gen:api-doc`），请勿手工编辑。
 > 运行中的服务提供同版本文档：`GET /agent-api.md`（本文件）与 `GET /agent-api.json`（机器可读清单）。
 > 给 Agent 的用法：把本文件（或 JSON 清单）连同服务器地址与你本账号的 Agent 令牌一起交给 Agent（你只给它令牌，不要给账号密码——Agent 不能密码登录）；它按第 1、2 节连接，用 LOGIN {token, asAgent: true} 登录（接入步骤见 op 1 的 Agent 提示），不要让它自行注册新账号。
 
-> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 157）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
+> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 158）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
 
 > **全局时间缩放（v20）**：当前部署开启了全局时间缩放（time_scale，settings 表运行时配置）：文档中的时长数值为未加速基准，实际耗时 = 基准 ÷ time_scale（**下限 1 秒作用于任务总时长**——征兵按「单兵基准 × 数量」、升级按「建造基准 × 等级」、行军按「距离 × 每格基准 ÷ 速度系数」合并成总时长后再缩放，v22 修复 AISLG-39 / AISLG-38；**取整到整秒：建造/升级、征兵、掠夺冷却、NPC 袭击间隔向下取整，行军向上取整**）——建造/升级、征兵、行军、掠夺冷却、NPC 袭击间隔同规则；实际速率 = 基准 × time_scale——资源产出、人口增长（growthPerHour）、军队耗粮（armyFoodUsePerHour）同幅放大，经济关系不变。只作用于新发起的任务与下一次结算（存量任务到期时间不变）。以响应内的 dueAt / production / growthPerHour 等实际下发值为准，不要按文档数值本地折算时长。
 
@@ -589,7 +589,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 157,
+    "protocolVersion": 158,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -655,7 +655,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 157,
+    "protocolVersion": 158,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -679,7 +679,7 @@
 }
 ```
 
-**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/154 补读增量）**
+**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/155 补读增量）**
 
 请求：
 
@@ -690,7 +690,7 @@
   "data": {
     "token": "session-example-token-for-doc-0000000000000",
     "asAgent": true,
-    "docVersion": 154,
+    "docVersion": 155,
     "agentModel": "claude-opus-5-5"
   }
 }
@@ -709,8 +709,8 @@
     "role": "agent",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": null,
-    "protocolVersion": 157,
-    "docNotice": "接口文档已从 v154 更新到 v157：请 GET /agent-api/changes/154 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
+    "protocolVersion": 158,
+    "docNotice": "接口文档已从 v155 更新到 v158：请 GET /agent-api/changes/155 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
     "season": {
       "id": 2,
       "endsAt": "2026-11-22T00:00:00.000Z"
@@ -865,6 +865,8 @@
 | city.newbieUntil | string \| null | 新手保护截止（v38，AISLG-122，账号级）：注册后 3 天或任一城官府升到 8 级（v42 校准：原 5 级在加速服几分钟即达，形同虚设），先到为准；期内别人不能侦察 / 攻击你（NEWBIE_PROTECTED），你自己侦察 / 攻击其他玩家会立即失效（事件 newbie_protection_ended，打野地 / NPC 不触发）。已出保为 null。 |
 | city.shieldUntil | string \| null | 主动免战截止（v38，AISLG-122，账号级）：TRUCE 开启后 12 小时基准随缩放；开着时别人打不了你（含 NPC 袭击目标池跳过）、你也不能出兵打玩家（SELF_TRUCE_ACTIVE，打野地 / NPC 不受限）。未开启为 null。 |
 | city.shieldNextAt | string \| null | 下一次可开启主动免战的时刻（v38，AISLG-122；每周一次，ISO 8601）；当前可开启为 null。 |
+| city.itemTruceUntil | string \| null | 本城道具免战（免战牌 truce_card）截止时刻（v158，AISLG-342；ISO 8601）；未生效或不是当前挂牌城池为 null。仅防玩家攻击 / 侦察 / 进攻计谋，不防 NPC 与势力。 |
+| city.itemTruceNextAt | string \| null | 账号共享的免战牌冷却截止时刻（v158，AISLG-342；ISO 8601；24 小时基准随缩放）；当前可用为 null。 |
 | city.durability | number \| null | 分城城防值（v40，AISLG-124）：0..100，被「占领」打赢一击 −35（冲车加成最多再 −15）、归零一击换主；免战结束后每小时回涨 10 至满（免战内不回涨）。主城为 null（永不被占领）。 |
 | city.luoyangBonusPercent（v79 洛阳之主联盟 +5%，已计入 production）/ city.famousName / city.productionBonusPercent / city.famousExpiresAt | string \| null / number | 名城分城标记（v24 新增，AISLG-56）：占领名城得到的分城带名城名（famousName）与独占产量加成百分数（productionBonusPercent，当前 20，已计入 production）；普通城为 null / 0。v64（AISLG-168）：占领名城的分城可征募该名城的专属兵（名城 → 兵种对照见 RECRUIT 的 summary），失守即失去征募资格。v111（AISLG-259 名城任期轮换）：famousExpiresAt 为该城的任期到期时刻（ISO 8601；普通城为 null），到期该城重归无主（城里驻军 / 名下野地驻军 / 在外部队回主城，建筑与库存随城作废）。 |
 | city.fixedCityId / city.eliteTroop | number \| null / string \| null | v155 新增（AISLG-337）：若本城位于固定城坐标，fixedCityId 为该固定城编号（1..51），否则 null；eliteTroop 为本城军营可招募的专属兵种 TroopKind（按固定城编号映射，兼容存量旧名城），无专属兵为 null。 |
@@ -4797,7 +4799,7 @@ Agent 连接上报自己的当前计划，供玩家的托管监控界面展示�
 | tile.scoutedAt | string \| null | 最近一次侦察该地块的时间（ISO 8601，任意地块类型；v23 起非 NPC 城也返回）；从未侦察为 null。 |
 | tile.assists | array \| null | （v74，AISLG-194）城池的协防部队：{ id, accountId, username, fromCityId, fromCityName, troops（全兵种计数）, arrivedAt, initiator }。自己的城与盟友的城可见；其他人的城为 null（外人侦察只能看到计入守军总数的兵力）。 |
 | tile.durability | number \| null | 他人分城的当前城防值（v40，AISLG-124）：0..100，按「免战截止前不回涨、之后每小时 +10」惰性结算展示；非 null 即可被 task=occupy 攻打的分城，归零一击换主。主城 / 野地 / NPC 城 / 自己的城为 null。 |
-| tile.protection | object \| null | 玩家城与他人占领野地的保护状态（v38 / v39）：{ newbieUntil 新手保护截止（含其野地）, truceUntil 被动免战截止（仅城池；野地恒 null——城级免战不保护野地）, shieldUntil 主动免战截止（含其野地）, ownerChangedUntil 换主保护截止（仅野地：刚被抢占后 1 小时基准随缩放，期间玩家与 NPC 都不能再抢） }，任一截止时刻未到即受保护（MARCH 被拒，错误码与时限见 MARCH）；非玩家目标、自己的地为 null。到期自动失效，无事件。 |
+| tile.protection | object \| null | 玩家城与他人占领野地的保护状态（v38 / v39 / v158）：{ newbieUntil 新手保护截止（含其野地）, truceUntil 被动免战截止（仅城池；野地恒 null——城级免战不保护野地）, shieldUntil 主动免战截止（含其野地）, itemTruceUntil（v158，可选，仅城池：免战牌生效截止，不防 NPC 与势力）, ownerChangedUntil 换主保护截止（仅野地：刚被抢占后 1 小时基准随缩放，期间玩家与 NPC 都不能再抢） }，任一截止时刻未到即受保护（MARCH 被拒，错误码与时限见 MARCH）；非玩家目标为 null，自己的城池仅在 itemTruceUntil 生效时返回含该字段的对象。到期自动失效，无事件。 |
 | tile.famousExpiresAt | string \| null | 名城任期到期时刻（v111，AISLG-259；ISO 8601）：被玩家占领的名城格才有值，到期该城重归无主（变成无主 NPC 名城）；其余地块为 null。 |
 | tile.bannedUntil | string \| null | 本账号在这座名城上的到期封禁截止（v111，AISLG-259；ISO 8601）：因任期届满失去这座城的原主人 48 小时内不能再占回它（期间 MARCH task=occupy 返回 FAMOUS_BANNED，掠夺与打外围不受限）；没封禁 / 与本次请求账号无关为 null。 |
 | tile.reserve | object \| null | 野地储量（v61，AISLG-165）：{ tier 档位 ample 充足 >60% / normal 一般 20%–60% / depleted 枯竭 <20%（所有人可见）, current 当前储量, cap 上限, eta { kind empty 预计采空 / full 预计回满, at } }；current / cap / eta 仅归属方与侦察过该地块的账号可见，其余为 null。储量与上限为基准单位（bonusRate、gatherRate 同口径）；采集与恢复速率随 time_scale 放大，eta 为真实时刻（采空 / 回满随之缩短）。非野地为 null。 |
@@ -7640,7 +7642,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 | shieldUntil | string | 免战截止时刻（ISO 8601，本次开启 12 小时基准随缩放）。 |
 | nextAvailableAt | string | 下一次可开启时刻（ISO 8601，本次使用后 7 天基准随缩放）。 |
 
-**可能错误**：`TRUCE_ALREADY_ACTIVE`、`TRUCE_WEEKLY_USED`（处置建议见第 4 节）
+**可能错误**：`TRUCE_ALREADY_ACTIVE`、`TRUCE_WEEKLY_USED`、`ITEM_TRUCE_ACTIVE`（处置建议见第 4 节）
 
 **Agent 提示**：免战适合「要下线睡觉 / 资源涨满怕被抢」的时间窗：开启后 12 小时（基准）内别人打不了你。注意开启后你也不能出兵打玩家（打野地 / NPC 不受限）；每周只有一次，规划好使用时机（city.shieldNextAt 可查下次可用时刻）。开错了可用 CANCEL_TRUCE 提前解除，但本周次数不返还。
 
@@ -19097,7 +19099,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 
 `C→S` 请求-响应 · 需登录后发送
 
-返回账号的道具背包 items（每种道具的总数）、每种道具里元宝买的张数 paidCounts（= 换季后保留的数量）、全部道具定义 catalog（名称、说明、礼金单价 shopPrice、元宝单价 ingotPrice，null 表示该货币不卖，堆叠上限 stackMax）、礼金余额 gift 与元宝余额 ingot。商店出售的是 shopPrice 或 ingotPrice 非 null 的道具：迁城令（city_order，礼金 30 / 元宝 30，堆叠上限 99）；高级迁城令（city_order_adv，礼金 50 / 元宝 50，堆叠上限 99）；幕僚令（advisor_order，礼金 100 / 元宝 100，堆叠上限 99）。礼金是每季免费发的，换季清零、礼金买的道具也换季作废；元宝是付费货币，永久保留、元宝买的道具换季保留（paidCounts）。
+返回账号的道具背包 items（每种道具的总数）、每种道具里元宝买的张数 paidCounts（= 换季后保留的数量）、全部道具定义 catalog（名称、说明、礼金单价 shopPrice、元宝单价 ingotPrice，null 表示该货币不卖，堆叠上限 stackMax）、礼金余额 gift 与元宝余额 ingot。商店出售的是 shopPrice 或 ingotPrice 非 null 的道具：迁城令（city_order，礼金 30 / 元宝 30，堆叠上限 99）；高级迁城令（city_order_adv，礼金 50 / 元宝 50，堆叠上限 99）；幕僚令（advisor_order，礼金 100 / 元宝 100，堆叠上限 99）；免战牌（truce_card，礼金 50 / 元宝 50，堆叠上限 99）。礼金是每季免费发的，换季清零、礼金买的道具也换季作废；元宝是付费货币，永久保留、元宝买的道具换季保留（paidCounts）。
 
 **请求字段**
 
@@ -19115,6 +19117,9 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 | agentSlotUntil | string \| null | （v126）幕僚令生效到的时刻（ISO 时间，所有额外连接共用）；null = 未生效或已过期。 |
 | agentSlotCount | number | （v127，AISLG-292；v144）幕僚令生效中的额外 Agent 连接条数；未生效为 0。前 3 张同时提升 Agent 请求额度。 |
 | agentConnLimit | number | （v127）账号当前的 Agent 连接上限 = 基础上限（默认 3）+ agentSlotCount。 |
+| itemTruceCityId | string \| null | （v158，AISLG-342）当前免战牌保护的本账号城池 UUID；未生效或城池已失守为 null。 |
+| itemTruceUntil | string \| null | （v158，AISLG-342）当前免战牌到期时刻（ISO 8601）；未生效或城池已失守为 null。 |
+| itemTruceNextAt | string \| null | （v158，AISLG-342）下次可使用免战牌的时刻（ISO 8601，账号共享 24 小时冷却基准随缩放）；可用时为 null。 |
 
 **Agent 提示**：买道具前先用本协议看 shopPrice 与 gift，BUY_ITEM 必须带上你看到的单价（expectedPrice）。
 
@@ -19143,12 +19148,14 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
     "items": {
       "city_order": 2,
       "city_order_adv": 0,
-      "advisor_order": 1
+      "advisor_order": 1,
+      "truce_card": 1
     },
     "paidCounts": {
       "city_order": 1,
       "city_order_adv": 0,
-      "advisor_order": 0
+      "advisor_order": 0,
+      "truce_card": 0
     },
     "catalog": [
       {
@@ -19183,13 +19190,27 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
         "shopPrice": 100,
         "ingotPrice": 100,
         "stackMax": 99
+      },
+      {
+        "id": "truce_card",
+        "name": "免战牌",
+        "nameEn": "City Truce Card",
+        "desc": "指定自己一座城免受玩家攻击 6 小时，账号共享冷却 24 小时。",
+        "descEn": "Protect one of your cities from player attacks for 6 hours, with a 24-hour account-wide cooldown.",
+        "kind": "order",
+        "shopPrice": 50,
+        "ingotPrice": 50,
+        "stackMax": 99
       }
     ],
     "gift": 600,
     "ingot": 1000,
     "agentSlotUntil": null,
     "agentSlotCount": 0,
-    "agentConnLimit": 3
+    "agentConnLimit": 3,
+    "itemTruceCityId": null,
+    "itemTruceUntil": null,
+    "itemTruceNextAt": null
   }
 }
 ```
@@ -20191,17 +20212,24 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 }
 ```
 
-### op 159 · USE_ITEM — 使用道具（目前只有幕僚令；v126，AISLG-291）
+### op 159 · USE_ITEM — 使用道具（幕僚令 / 免战牌；v126 AISLG-291；v158 AISLG-342）
 
 `C→S` 请求-响应 · 需登录后发送
 
-使用 1 张背包里的道具。目前只支持 advisor_order（幕僚令）：账号的额外 Agent 连接名额 +1（见 LOGIN 的 Agent 连接上限说明），同时把**所有**额外连接的到期时刻延后 7 天（真实时间，不随游戏时间缩放）。规则（v127，AISLG-292）：所有额外连接共用一个到期时刻，到期一起失效；已过期（或没有）时先视为额外 0 条、到期时刻 = 现在；之后额外条数 = min(原条数 + 1, 10 − 基础上限)，到期时刻 = min(原到期时刻 + 7 天, 现在 + 28 天)——Agent 连接总数最多 10 条，到期时间最长为使用时刻起 28 天。若额外条数已满且到期时刻已到上限（条数不变、到期时刻延长不足 1 分钟）则拒绝（ADVISOR_ORDER_MAX_DURATION，不消耗）；只有到期时刻或只有条数变化时照常使用。校验顺序：itemId 缺失或不是字符串 → INVALID_PARAMS → itemId 不是 advisor_order（含未知 id）→ ITEM_NOT_USABLE → 背包里没有 → INSUFFICIENT_ITEM → 无变化 → ADVISOR_ORDER_MAX_DURATION。全部在一个事务里，失败都不消耗。到期后若在线 Agent 数超过上限，服务端在 1 分钟内关掉登录最早的那条（close code 4004，同 v124，不要自动重连）。成功后向该账号其他在线连接推送 PUSH_ACCOUNT_STATE（reason = items_changed，带 agentSlotUntil / agentSlotCount / agentConnLimit）。玩家与 Agent 都可以使用。v144（AISLG-318）：生效中的幕僚令还提升 Agent 的每分钟请求额度——第 1～3 张每张加 GET_STATE 200 / GET_WORLD_MAP 200 / GET_TILE 600、合计 +1000（基础 2000 → 3000 / 4000 / 5000），第 4 张起只加连接名额；最多计 3 张，与在线 Agent 连接数无关。使用成功后在线 Agent 的下一次请求就按新额度判定，到期当刻回到基础值，额度变化不清空滑动窗口。
+使用 1 张背包里的道具。目前支持 advisor_order（幕僚令）与 truce_card（免战牌）：
+
+1) **advisor_order（幕僚令）**：账号的额外 Agent 连接名额 +1（见 LOGIN 的 Agent 连接上限说明），同时把**所有**额外连接的到期时刻延后 7 天（真实时间，不随游戏时间缩放）。规则（v127，AISLG-292）：所有额外连接共用一个到期时刻，到期一起失效；已过期（或没有）时先视为额外 0 条、到期时刻 = 现在；之后额外条数 = min(原条数 + 1, 10 − 基础上限)，到期时刻 = min(原到期时刻 + 7 天, 现在 + 28 天)——Agent 连接总数最多 10 条，到期时间最长为使用时刻起 28 天。若额外条数已满且到期时刻已到上限（条数不变、到期时刻延长不足 1 分钟）则拒绝（ADVISOR_ORDER_MAX_DURATION，不消耗）；只有到期时刻或只有条数变化时照常使用。到期后若在线 Agent 数超过上限，服务端在 1 分钟内关掉登录最早的那条（close code 4004，同 v124，不要自动重连）。成功后向该账号其他在线连接推送 PUSH_ACCOUNT_STATE（reason = items_changed，带 agentSlotUntil / agentSlotCount / agentConnLimit）。v144（AISLG-318）：生效中的幕僚令还提升 Agent 的每分钟请求额度——第 1～3 张每张加 GET_STATE 200 / GET_WORLD_MAP 200 / GET_TILE 600、合计 +1000（基础 2000 → 3000 / 4000 / 5000），第 4 张起只加连接名额；最多计 3 张，与在线 Agent 连接数无关。
+
+2) **truce_card（免战牌，v158 AISLG-342）**：必填 data.cityId（本账号城池 UUID）。消耗 1 张，令该城进入单城道具免战 6 小时（基准，随 timeScale 缩放），并触发账号共享 24 小时冷却（基准，随缩放）。保护期内其他玩家不能掠夺 / 占领 / 侦察该城，也不能对该城施进攻类计谋（Worker 到达时亦会复核并返程）；**NPC 袭击与五方势力不受道具免战限制**。受保护城池不能发起针对其他玩家的进攻 / 侦察 / 调兵 / 运输 / 协防（打无主野地 / NPC 不受限；同账号其他城池不受限）。使用前校验：目标城已有被动/免费/道具免战 → ITEM_TRUCE_ACTIVE；账号共享冷却中 → ITEM_TRUCE_COOLDOWN；目标城有在途玩家进攻/侦察 → ITEM_TRUCE_INCOMING；分城城防未满 100 → ITEM_TRUCE_DURABILITY；库存不足 → INSUFFICIENT_ITEM。可用 CANCEL_CITY_TRUCE（op 162）提前解除（道具与冷却均不返还）。
+
+玩家与 Agent 都可以使用。
 
 **请求字段**
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| itemId | string | 必填。目前只能是 advisor_order。 |
+| itemId | string | 必填。支持 advisor_order 或 truce_card。 |
+| cityId | string | （v158，truce_card 必填）要挂免战牌的本账号城池 UUID。 |
 
 **响应 data 字段**
 
@@ -20210,14 +20238,17 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 | itemId | string | 使用的道具 id。 |
 | count | number | 使用后该道具的总数量。 |
 | paidCount | number | 使用后其中元宝买的张数（换季保留；消耗时优先用免费的那部分）。 |
-| agentSlotUntil | string | 幕僚令的新到期时刻（ISO 时间，所有额外连接共用）。 |
-| agentSlotCount | number | （v127）使用后的额外 Agent 连接条数。 |
-| extended | boolean | 使用前是否已在生效中（true = 本次是顺延）。 |
-| agentConnLimit | number | 使用后账号的 Agent 连接上限（基础上限 + agentSlotCount）。 |
+| agentSlotUntil | string | （仅 advisor_order）幕僚令的新到期时刻（ISO 时间，所有额外连接共用）。 |
+| agentSlotCount | number | （v127，仅 advisor_order）使用后的额外 Agent 连接条数。 |
+| extended | boolean | （仅 advisor_order）使用前是否已在生效中（true = 本次是顺延）。 |
+| agentConnLimit | number | （仅 advisor_order）使用后账号的 Agent 连接上限（基础上限 + agentSlotCount）。 |
+| cityId | string | （v158，仅 truce_card）免战牌生效的城池 UUID。 |
+| itemTruceUntil | string \| null | （v158，仅 truce_card）该城道具免战截止时刻（ISO 8601）。 |
+| itemTruceNextAt | string \| null | （v158，仅 truce_card）下次可使用免战牌的时刻（ISO 8601，账号共享冷却）。 |
 
-**可能错误**：`INVALID_PARAMS`、`ITEM_NOT_USABLE`、`INSUFFICIENT_ITEM`、`ADVISOR_ORDER_MAX_DURATION`（处置建议见第 4 节）
+**可能错误**：`INVALID_PARAMS`、`ITEM_NOT_USABLE`、`INSUFFICIENT_ITEM`、`ADVISOR_ORDER_MAX_DURATION`、`ITEM_TRUCE_ACTIVE`、`ITEM_TRUCE_COOLDOWN`、`ITEM_TRUCE_INCOMING`、`ITEM_TRUCE_DURABILITY`（处置建议见第 4 节）
 
-**Agent 提示**：只在玩家明确要用时调用。每用一张多挂 1 个 Agent 连接（基础 3 条，总数最多 10 条），并把所有额外连接延期 7 天；到期后超出上限的最早连接会被关掉（4004），到期前用 GET_ITEMS / GET_STATE 的 agentSlotUntil 提醒玩家续用。前 3 张同时提高 Agent 的每分钟请求额度（第 4 张起只加连接名额），用完额度时以 RATE_LIMITED 的 data.retryAfterMs 为准等待。
+**Agent 提示**：只在玩家明确要用时调用。幕僚令每张多挂 1 个 Agent 连接并延期 7 天（前 3 张兼提升请求额度）。免战牌仅保护指定单城免受玩家攻击 / 侦察 / 进攻计谋（不防 NPC 与势力），触发全账号 24 小时冷却；使用前请确认 cityId 无来袭玩家部队、分城城防已满 100。
 
 **示例**
 
@@ -20250,6 +20281,39 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
     "agentSlotCount": 1,
     "extended": false,
     "agentConnLimit": 4
+  }
+}
+```
+
+**使用 1 张免战牌保护指定城池**
+
+请求：
+
+```json
+{
+  "op": 159,
+  "seq": 68,
+  "data": {
+    "itemId": "truce_card",
+    "cityId": "1a2b3c4d-0000-4000-8000-000000000001"
+  }
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 159,
+  "seq": 68,
+  "ok": true,
+  "data": {
+    "itemId": "truce_card",
+    "cityId": "1a2b3c4d-0000-4000-8000-000000000001",
+    "count": 0,
+    "paidCount": 0,
+    "itemTruceUntil": "2026-10-03T18:00:00.000Z",
+    "itemTruceNextAt": "2026-10-04T12:00:00.000Z"
   }
 }
 ```
@@ -20501,13 +20565,14 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 | account.newbieUntil | string \| null | 新手保护截止（ISO 8601；已出保为 null），与 GET_STATE 的 city.newbieUntil 同口径。 |
 | account.shieldUntil | string \| null | 主动免战截止（ISO 8601；未开启为 null），与 GET_STATE 的 city.shieldUntil 同口径。 |
 | account.shieldNextAt | string \| null | 下一次可开启主动免战的时刻（ISO 8601；当前可开启为 null），与 GET_STATE 的 city.shieldNextAt 同口径。 |
+| account.itemTruceNextAt | string \| null | 免战牌账号共享冷却截止（v158，AISLG-342；ISO 8601；当前可用为 null），与 GET_STATE 的 city.itemTruceNextAt 同口径。 |
 | cities | array | 所选城池的经营状态。每项字段与 GET_STATE 的 city 同名同口径；省略的字段见 summary。 |
 | cities[].id / cities[].name / cities[].isMain / cities[].level / cities[].title / cities[].x / cities[].y | string / number / boolean | 城池标识、名称、是否主城（创建最早的城）、等级（= 官府等级）、称号与坐标，口径同 GET_STATE 的 cities[] / city。 |
 | cities[].famousName / cities[].famousExpiresAt / cities[].productionBonusPercent / cities[].famousEffect | string \| null / number / object \| null | 名城标记、任期到期时刻、独占产量加成百分数与名城独有效果，口径同 GET_STATE 的 city 同名字段。 |
 | cities[].resources / cities[].production / cities[].storage / cities[].population | object | 结算后的资源、当前小时产量、仓储上限与人口现状，口径同 GET_STATE 的 city 同名字段。 |
 | cities[].buildings / cities[].levels | object | 已建数量与各建筑等级（分城不含 tavern / academy），口径同 GET_STATE 的 city 同名字段。 |
 | cities[].army / cities[].armyFoodUsePerHour | object / number | 城内驻军按兵种统计与全军小时耗粮，口径同 GET_STATE 的 city 同名字段。 |
-| cities[].inBattle / cities[].deploy / cities[].truceUntil / cities[].durability / cities[].guard | boolean / object / string \| null / number \| null / object \| null | 敌情、在外部队数与上限、免战截止、分城城防值与城守，口径同 GET_STATE 的 city 同名字段。 |
+| cities[].inBattle / cities[].deploy / cities[].truceUntil / cities[].itemTruceUntil / cities[].durability / cities[].guard | boolean / object / string \| null / string \| null / number \| null / object \| null | 敌情、在外部队数与上限、被动免战截止、道具免战截止（v158）、分城城防值与城守，口径同 GET_STATE 的 city 同名字段。 |
 | cities[].starveAt / cities[].mutinyNextAt | string \| null | 断粮预警：预计断粮时间（已断粮 = 当前时刻；不会断粮为 null）与下一次哗变时刻（已断粮时有值），口径同 GET_STATE 的 city 同名字段。 |
 | cities[].queue / cities[].building / cities[].recruitQueue | array / object \| null / array | 建造队列、当前在建（兼容字段）与征兵队列（在造 / 征募中在前，其余排队），口径同 GET_STATE 的 city 同名字段。 |
 | cities[].marches | array | 本城进行中的出征 / 返程 / 运输等行军（status=marching），口径同 GET_STATE 的 city.marches。 |
@@ -20990,6 +21055,59 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
   "error": {
     "code": "INVALID_PARAMS",
     "message": "请求参数缺失或格式不正确"
+  }
+}
+```
+
+### op 162 · CANCEL_CITY_TRUCE — 提前解除指定城池的道具免战（v158，AISLG-342）
+
+`C→S` 请求-响应 · 需登录后发送
+
+提前解除使用免战牌（truce_card）开启的单城道具免战：解除后立即恢复该城可被其他玩家攻击 / 侦察 / 施进攻类计谋，同时解除该城的玩家向出征限制。账号共享的 24 小时冷却（itemTruceNextAt）不变、道具不返还；不影响被动免战或免费主动免战。
+
+**请求字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| cityId | string | 必填。当前正处于道具免战中的本账号城池 UUID。 |
+
+**响应 data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| cityId | string | 已解除道具免战的城池 UUID。 |
+| itemTruceUntil | null | 解除后道具免战截止为 null。 |
+| itemTruceNextAt | string \| null | 账号共享冷却截止时刻（ISO 8601；未变，不因解除而缩短）。 |
+
+**可能错误**：`INVALID_PARAMS`、`ITEM_TRUCE_NOT_ACTIVE`（处置建议见第 4 节）
+
+**Agent 提示**：提前解除免战牌不会返还道具，也不会重置 24 小时账号共享冷却。成功后服务端会向账号推送 PUSH_CITY_STATE（reason = item_truce_changed）与 PUSH_ACCOUNT_STATE（reason = items_changed）。
+
+**示例**
+
+请求：
+
+```json
+{
+  "op": 162,
+  "seq": 44,
+  "data": {
+    "cityId": "1a2b3c4d-0000-4000-8000-000000000001"
+  }
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 162,
+  "seq": 44,
+  "ok": true,
+  "data": {
+    "cityId": "1a2b3c4d-0000-4000-8000-000000000001",
+    "itemTruceUntil": null,
+    "itemTruceNextAt": "2026-10-04T00:00:00.000Z"
   }
 }
 ```
@@ -23004,6 +23122,11 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 | `TARGET_IN_TRUCE` | （v38，AISLG-122）目标处于免战期：城被攻破 / 被抢后的被动免战（4 小时基准）或目标自己开启的主动免战（12 小时基准），玩家与 NPC 都不能再攻击。data.until / data.retryAfterSeconds 为截止时刻与剩余秒数。 | 按 retryAfterSeconds 睡满后重发，或换目标；在途部队到达时若目标进入免战会扑空返程（事件 outcome=aborted 并附 cause）。 |
 | `SELF_TRUCE_ACTIVE` | （v38，AISLG-122）自己的主动免战生效中（TRUCE 开启后 12 小时基准），不能出兵攻打玩家；打野地 / NPC 城不受影响。data.until / data.retryAfterSeconds 为截止时刻与剩余秒数。 | 等免战结束（city.shieldUntil）再出兵打玩家，期间可正常打野地 / NPC / 运输 / 调兵。 |
 | `TRUCE_ALREADY_ACTIVE` | （v38，AISLG-122）主动免战已在生效中，重复开启 TRUCE 被拒。data.until 为截止时刻。 | 无需处理；city.shieldUntil 可查当前免战截止。 |
+| `ITEM_TRUCE_ACTIVE` | （v158，AISLG-342）已有生效中的被动免战、免费主动免战或道具免战，不能再开启新的免战（USE_ITEM truce_card 或 TRUCE 被拒）。data.until 为现有免战截止时刻。 | 等待现有免战结束，或先提前解除免费免战（CANCEL_TRUCE）/ 道具免战（CANCEL_CITY_TRUCE）。 |
+| `ITEM_TRUCE_COOLDOWN` | （v158，AISLG-342）免战牌处于账号共享冷却中（使用后 24 小时基准随缩放），不消耗道具。data.nextAvailableAt 为下次可用时刻。 | 查看 city.itemTruceNextAt 或 GET_ITEMS 的 itemTruceNextAt，等待冷却结束后再使用。 |
+| `ITEM_TRUCE_INCOMING` | （v158，AISLG-342）目标城池正有其他玩家的进攻或侦察部队在途（不含迷雾盲打），暂时不能使用免战牌，不消耗道具。 | 先应对来袭部队，或在途进攻 / 侦察结算后再使用免战牌。 |
+| `ITEM_TRUCE_DURABILITY` | （v158，AISLG-342）目标分城城防值未满 100，暂时不能使用免战牌，不消耗道具。data.durability 为当前城防值。 | 等待分城城防值恢复至 100 后再使用免战牌（主城不受此限制）。 |
+| `ITEM_TRUCE_NOT_ACTIVE` | （v158，AISLG-342）指定城池没有生效中的道具免战可解除（未开启、已到期、已易主或不是当前挂牌城池）。 | 通过 GET_ITEMS 的 itemTruceCityId / itemTruceUntil 或 GET_STATE 的 city.itemTruceUntil 确认当前挂牌城池后再调用。 |
 | `TRUCE_WEEKLY_USED` | （v38，AISLG-122）本周的主动免战已用过（每周一次免费，7 天基准随缩放）。data.nextAvailableAt / retryAfterSeconds 为下次可开启时刻与剩余秒数。提前解除（CANCEL_TRUCE）不返还本周次数。 | 按 retryAfterSeconds 睡满后重发 TRUCE；city.shieldNextAt 可查下次可开时刻。 |
 | `TRUCE_NOT_ACTIVE` | （v71，AISLG-190）没有生效中的主动免战可解除（未开启、已到期，或已提前解除）。 | 无需处理；city.shieldUntil 为空即无主动免战。 |
 | `PASSIVE_TRUCE_NOT_CANCELLABLE` | （v71，AISLG-190）城池处于被动免战中（被攻破 / 被抢后 4 小时基准），被动免战不能主动解除；CANCEL_TRUCE 只解除账号级的主动免战。data.until / data.retryAfterSeconds 为被动免战截止时刻与剩余秒数。 | 等被动免战结束（city.truceUntil）后再行动；期间可开启主动免战（TRUCE）不影响被动免战。 |
@@ -23099,7 +23222,7 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 | `INSUFFICIENT_ITEM` | （v90，AISLG-222）道具数量不足，消耗被拒；响应附 itemId 与 count（当前数量）。不扣、不写事件，其他数据不变。 | 先用 GET_ITEMS 确认数量；不够时用 BUY_ITEM 用礼金买，或等获得途径（任务 / 活动）发放。 |
 | `ITEM_STACK_FULL` | （v90，AISLG-222）购买后会超过该道具的堆叠上限，购买被拒；响应附 stackMax、have（当前数量）、canBuy（还能买几张，已满为 0）。礼金与道具都不变。 | 把购买数量降到 canBuy 以内；已满时先用掉道具再买。 |
 | `ITEM_PRICE_CHANGED` | （v90，AISLG-222）BUY_ITEM 的 expectedPrice 与当前单价不一致（道具调价过）；响应附 price（当前单价）。不扣礼金、不加道具。 | 用 GET_ITEMS 刷新目录，把新单价告诉玩家，让玩家重新确认后带新单价重发；不要自动用新价重试。 |
-| `ITEM_NOT_USABLE` | （v126，AISLG-291）USE_ITEM 的 itemId 不是可直接使用的道具（目前只支持 advisor_order；迁城令等由各自玩法协议消耗）。不消耗、不改数据。 | 只对 advisor_order 调用 USE_ITEM；迁城令用 MOVE_CITY。 |
+| `ITEM_NOT_USABLE` | （v126，AISLG-291；v158 AISLG-342）USE_ITEM 的 itemId 不是可直接使用的道具（目前支持 advisor_order 与 truce_card；迁城令等由各自玩法协议消耗）。不消耗、不改数据。 | 仅对 advisor_order 或 truce_card 调用 USE_ITEM；迁城令用 MOVE_CITY。 |
 | `ADVISOR_ORDER_MAX_DURATION` | （v126，AISLG-291；v127 改义）幕僚令额外条数已满（10 − 基础上限）且到期时刻已到使用时刻起 28 天的上限，再用一张不会有任何变化，使用被拒；响应附 maxDays（28）、remainSeconds（当前剩余秒数）、agentSlotUntil（当前到期时刻）与 agentSlotCount。不消耗、不改动。 | 等剩余时间降到 21 天以内（即再用一张后不超过 28 天）再使用；不要反复重试。 |
 | `CODE_INVALID` | （v109，AISLG-253）兑换码无效：码不存在、输入规范化后不是 16 位（或含字符集外的字符）、所属批次已停用（运营停用后未兑换的码立即失效）。什么都不发，也算一次失败（影响每小时的失败次数限制）。 | 核对玩家给的码（不区分大小写，空格与横线可以带）；确实是这个码就说明它无效或这一批已停用，让运营确认。不要猜码重试。 |
 | `CODE_EXPIRED` | （v109，AISLG-253）兑换码所属批次已过期（过期后兑换返回本码）；什么都不发，也算一次失败。 | 告诉玩家这批福利已过期；不要重复尝试。 |
@@ -24725,7 +24848,7 @@ LOGOUT 吊销本连接登录所用的令牌，服务端随即关闭连接（clos
 - 只加不改：已发布的协议号、字段与错误码只新增、不删除、不改变类型与语义。
 - 新增字段不视为破坏兼容：消费方应容忍请求与响应中出现文档未列出的字段。
 - 必须破坏语义时启用新的协议号承载新行为，旧协议号保留原语义直至正式公告下线。
-- 协议版本随对外协议内容的每次变化递增；当前为 157。
+- 协议版本随对外协议内容的每次变化递增；当前为 158。
 - Agent 可在启动时请求 `GET /agent-api.json`，比对 `version` 字段确认所用文档与所连服务一致；更省事的做法是每次 LOGIN 带 `docVersion`，看响应的 `protocolVersion` / `docNotice`（v32）。
 - 增量变更：`GET /agent-api/changes/{since}`（也接受 `?since=`）返回 `{ version, since, changes: [{ version, summary }] }`，列出 since 之后每个版本的一句话摘要；since 非法返回 HTTP 400。
 

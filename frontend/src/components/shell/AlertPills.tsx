@@ -22,13 +22,15 @@ export function AlertPills({ city, incoming, onOpenWarning }: AlertPillsProps) {
   const copy = useCopy();
   const { COPY, STARVE_COPY, TOP_COPY, EXTRA_MAP } = copy;
   const truceDeadline = city?.truceUntil ? Date.parse(city.truceUntil) : NaN;
+  const itemTruceDeadline = city?.itemTruceUntil ? Date.parse(city.itemTruceUntil) : NaN;
   const starveAt = city?.starveAt ?? null;
   const mutinyNextAt = city?.mutinyNextAt ?? null;
-  const active = incoming.length > 0 || Number.isFinite(truceDeadline) || starveAt !== null || mutinyNextAt !== null;
+  const active = incoming.length > 0 || Number.isFinite(truceDeadline) || Number.isFinite(itemTruceDeadline) || starveAt !== null || mutinyNextAt !== null;
   const now = useNow(active);
 
   const first = incoming[0];
   const truceLeft = Number.isFinite(truceDeadline) ? truceDeadline - now : 0;
+  const itemTruceLeft = Number.isFinite(itemTruceDeadline) ? itemTruceDeadline - now : 0;
   const leadMs = 3_600_000 / Math.max(1, city?.timeScale ?? 1);
   let starve: string | null = null;
   if (mutinyNextAt !== null) {
@@ -69,6 +71,11 @@ export function AlertPills({ city, incoming, onOpenWarning }: AlertPillsProps) {
       {truceLeft > 0 ? (
         <span role="警报-免战" title={COPY.topbar.truceHint} className={`${pill} border-line bg-panel-2 text-ok max-xl:hidden`}>
           {TOP_COPY.alertTruce(formatDurationText(Math.ceil(truceLeft / 1000)))}
+        </span>
+      ) : null}
+      {itemTruceLeft > 0 ? (
+        <span role="警报-免战牌" title={COPY.topbar.itemTruceHint} className={`${pill} border-accent-dim bg-accent-soft text-accent max-xl:hidden`}>
+          {TOP_COPY.alertItemTruce(formatDurationText(Math.ceil(itemTruceLeft / 1000)))}
         </span>
       ) : null}
     </div>

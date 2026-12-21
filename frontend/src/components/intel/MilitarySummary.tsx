@@ -76,14 +76,19 @@ export function MilitarySummary({ role }: { role: string }) {
     const net = Math.round(city.production.food - city.armyFoodUsePerHour);
     const starveLeft = city.starveAt ? Math.max(0, Math.ceil((Date.parse(city.starveAt) - now) / 1000)) : null;
     const truceLeft = city.truceUntil ? Math.ceil((Date.parse(city.truceUntil) - now) / 1000) : 0;
-    if (city.mutinyNextAt !== null || (starveLeft !== null && starveLeft * 1000 <= 3_600_000 / Math.max(1, city.timeScale)) || truceLeft > 0) {
+    const itemTruceLeft = city.itemTruceUntil ? Math.ceil((Date.parse(city.itemTruceUntil) - now) / 1000) : 0;
+    if (city.mutinyNextAt !== null || (starveLeft !== null && starveLeft * 1000 <= 3_600_000 / Math.max(1, city.timeScale)) || truceLeft > 0 || itemTruceLeft > 0) {
       const starving = city.mutinyNextAt !== null || (starveLeft !== null && starveLeft * 1000 <= 3_600_000 / Math.max(1, city.timeScale));
       rows.push({
         key: 'starve-truce',
         tone: starving ? 'warn' : 'normal',
         role: '军情摘要-断粮免战',
-        title: [starving ? SUMMARY_COPY.starve : null, truceLeft > 0 ? SUMMARY_COPY.truce : null].filter(Boolean).join(' · '),
-        sub: [starving ? SUMMARY_COPY.starveSub(net, starveLeft !== null ? formatDurationText(starveLeft) : null) : null, truceLeft > 0 ? SUMMARY_COPY.truceSub(formatDurationText(truceLeft)) : null]
+        title: [starving ? SUMMARY_COPY.starve : null, truceLeft > 0 ? SUMMARY_COPY.truce : null, itemTruceLeft > 0 ? SUMMARY_COPY.itemTruce : null].filter(Boolean).join(' · '),
+        sub: [
+          starving ? SUMMARY_COPY.starveSub(net, starveLeft !== null ? formatDurationText(starveLeft) : null) : null,
+          truceLeft > 0 ? SUMMARY_COPY.truceSub(formatDurationText(truceLeft)) : null,
+          itemTruceLeft > 0 ? SUMMARY_COPY.itemTruceSub(formatDurationText(itemTruceLeft)) : null,
+        ]
           .filter(Boolean)
           .join(' · '),
         right: starving ? (

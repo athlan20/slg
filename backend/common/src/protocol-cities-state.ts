@@ -29,6 +29,7 @@ export interface CitiesStateAccountView {
   newbieUntil: string | null;
   shieldUntil: string | null;
   shieldNextAt: string | null;
+  itemTruceNextAt?: string | null;
 }
 
 /** GET_CITIES_STATE 的逐城经营状态：字段与 GET_STATE 的 city 同名同口径（仅含经营所需字段） */
@@ -58,6 +59,7 @@ export interface CityOperatingStateView {
   inBattle: boolean;
   deploy: CityView['deploy'];
   truceUntil: string | null;
+  itemTruceUntil?: string | null;
   durability: number | null;
   /** 预计断粮时间（ISO 8601；已断粮 = 当前时刻；不会断粮为 null） */
   starveAt: string | null;

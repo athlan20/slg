@@ -169,6 +169,13 @@ export const TOPBAR_EN = {
   cancelShieldConfirmTitle: 'End Truce Shield early?',
   cancelShieldConfirmBody: 'Others can attack you again right away, and you can march against players. This week’s free use is not refunded, and you cannot enable it again this week.',
   cancelShieldConfirmSubmit: 'Confirm End',
+  itemTruceLeft: (left: string) => `Truce Card · ${left} left`,
+  itemTruceHint: 'City Truce Card active: blocks player attacks / scouts / offensive stratagems only (NPCs & factions are not blocked)',
+  itemTruceCooldownHint: (left: string) => `Truce Card cooldown · ${left} left (24h account-wide)`,
+  cancelItemTruceButton: 'End Truce Card',
+  cancelItemTruceHint: 'End this city’s Truce Card early: card and account cooldown are not refunded',
+  cancelItemTruceConfirmTitle: 'End City Truce Card early?',
+  cancelItemTruceConfirmBody: 'Other players can immediately attack or scout this city again. The card is not refunded, and the 24-hour account cooldown will not be shortened.',
   // 仓库快满提醒：≥80% 的资源警示行与悬浮提示（金币不参与，与离线日报同口径）
   storageFullLine: (detail: string) => `⚠ Storage almost full: ${detail}, production beyond the cap will be wasted`,
   storageFullItem: (label: string, percent: number, cap: number) =>

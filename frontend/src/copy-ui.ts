@@ -72,6 +72,7 @@ export const TOP_COPY = {
   alertPlayer: (target: string) => `玩家来袭 · ${target}`,
   alertNpcCity: '主城',
   alertTruce: (left: string) => `免战 ${left}`,
+  alertItemTruce: (left: string) => `免战牌 ${left}`,
   loading: '加载中…',
 };
 

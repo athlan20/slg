@@ -86,13 +86,14 @@ export async function resolvePvpConquestArrival(
 ): Promise<void> {
   const now = await dbNow(client);
   const cityRes = await client.query(
-    `SELECT c.id, c.account_id, c.truce_until, c.famous_name, a.newbie_until, a.self_truce_until
+    `SELECT c.id, c.account_id, c.truce_until, c.famous_name, a.newbie_until, a.self_truce_until,
+            CASE WHEN a.item_truce_city_id = c.id THEN a.item_truce_until END AS item_truce_until
      FROM cities c JOIN accounts a ON a.id = c.account_id
      WHERE c.id = $1 AND c.x = $2 AND c.y = $3`,
     [tile.owner_city_id, tile.x, tile.y],
   );
   const city = cityRes.rows[0] as
-    | { id: string; account_id: string; truce_until: Date | null; famous_name: string | null; newbie_until: Date | null; self_truce_until: Date | null }
+    | { id: string; account_id: string; truce_until: Date | null; famous_name: string | null; newbie_until: Date | null; self_truce_until: Date | null; item_truce_until: Date | null }
     | undefined;
   if (!city || city.account_id === march.account_id) {
     // 城已删（重置）或发起后转为本账号分城：目标失效，原路返回
@@ -113,6 +114,10 @@ export async function resolvePvpConquestArrival(
   // 锁内复核保护 / 免战（与掠夺同规则：新手保护 / 被动免战 / 主动免战）
   if (inNewbieProtection(city.newbie_until, now)) {
     await abortConquest(client, march, troops, settled, notifies, 'NEWBIE_PROTECTED', city.newbie_until);
+    return;
+  }
+  if (city.item_truce_until && city.item_truce_until > now) {
+    await abortConquest(client, march, troops, settled, notifies, 'TARGET_IN_TRUCE', city.item_truce_until);
     return;
   }
   if (luoyang && city.self_truce_until && city.self_truce_until > now) {

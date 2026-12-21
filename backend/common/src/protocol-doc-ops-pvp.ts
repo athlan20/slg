@@ -16,7 +16,7 @@ export const REQUEST_TRUCE: RequestOpDoc = {
     { name: 'shieldUntil', type: 'string', desc: '免战截止时刻（ISO 8601，本次开启 12 小时基准随缩放）。' },
     { name: 'nextAvailableAt', type: 'string', desc: '下一次可开启时刻（ISO 8601，本次使用后 7 天基准随缩放）。' },
   ],
-  errors: ['TRUCE_ALREADY_ACTIVE', 'TRUCE_WEEKLY_USED'],
+  errors: ['TRUCE_ALREADY_ACTIVE', 'TRUCE_WEEKLY_USED', 'ITEM_TRUCE_ACTIVE'],
   examples: [
     {
       request: { op: 53, seq: 41 },
@@ -137,8 +137,42 @@ export const PUSH_ATTACK_WARNING: PushOpDoc = {
     '收到预警先看 target 与 armyMax：城池目标比该城守军——守得住就原地不动（守城战有城墙 / 箭塔 / 城守加成），守不住就在 arriveAt 前把资源用掉（建造 / 征兵 / 研究锁定资源）、必要时从其他城调兵增援（MARCH 到自己的城 = 调兵），被攻破后该城进入 4 小时（基准）免战；野地目标（v39）看地块驻军——来得及就向该地块增援（MARCH 打自己的地块 = 增援，不战斗并入驻军），守不住可考虑主动召回（RECALL_GARRISON 弃守保兵，袭击 / 抢占随之作废）。',
 };
 
-/** 供 protocol-doc-ops.ts 注册：主动免战的两个协议号（v71 起另加 CANCEL_TRUCE） */
+export const REQUEST_CANCEL_CITY_TRUCE: RequestOpDoc = {
+  kind: 'request',
+  name: 'CANCEL_CITY_TRUCE',
+  title: '提前解除指定城池的道具免战（v158，AISLG-342）',
+  preAuth: false,
+  summary:
+    '提前解除使用免战牌（truce_card）开启的单城道具免战：解除后立即恢复该城可被其他玩家攻击 / 侦察 / 施进攻类计谋，同时解除该城的玩家向出征限制。账号共享的 24 小时冷却（itemTruceNextAt）不变、道具不返还；不影响被动免战或免费主动免战。',
+  requestFields: [
+    { name: 'cityId', type: 'string', desc: '必填。当前正处于道具免战中的本账号城池 UUID。' },
+  ],
+  dataFields: [
+    { name: 'cityId', type: 'string', desc: '已解除道具免战的城池 UUID。' },
+    { name: 'itemTruceUntil', type: 'null', desc: '解除后道具免战截止为 null。' },
+    { name: 'itemTruceNextAt', type: 'string | null', desc: '账号共享冷却截止时刻（ISO 8601；未变，不因解除而缩短）。' },
+  ],
+  errors: ['INVALID_PARAMS', 'ITEM_TRUCE_NOT_ACTIVE'],
+  examples: [
+    {
+      request: { op: Op.CANCEL_CITY_TRUCE, seq: 44, data: { cityId: '1a2b3c4d-0000-4000-8000-000000000001' } },
+      responses: [
+        {
+          op: Op.CANCEL_CITY_TRUCE,
+          seq: 44,
+          ok: true,
+          data: { cityId: '1a2b3c4d-0000-4000-8000-000000000001', itemTruceUntil: null, itemTruceNextAt: '2026-10-04T00:00:00.000Z' },
+        },
+      ],
+    },
+  ],
+  agentNote:
+    '提前解除免战牌不会返还道具，也不会重置 24 小时账号共享冷却。成功后服务端会向账号推送 PUSH_CITY_STATE（reason = item_truce_changed）与 PUSH_ACCOUNT_STATE（reason = items_changed）。',
+};
+
+/** 供 protocol-doc-ops.ts 注册：主动免战与道具免战相关协议号（v71 加 CANCEL_TRUCE；v158 加 CANCEL_CITY_TRUCE） */
 export const PVP_OP_DOCS = {
   [Op.TRUCE]: REQUEST_TRUCE,
   [Op.CANCEL_TRUCE]: REQUEST_CANCEL_TRUCE,
+  [Op.CANCEL_CITY_TRUCE]: REQUEST_CANCEL_CITY_TRUCE,
 };

@@ -213,6 +213,11 @@ export async function handleMarch(
       return;
     }
     const dbNow = snap.dbNow;
+    const card = await client.query(
+      `SELECT item_truce_until FROM accounts WHERE id = $1 AND item_truce_city_id = $2 AND item_truce_until > clock_timestamp()`,
+      [accountId, snap.cityId],
+    );
+    const cardUntil: Date | undefined = card.rows[0]?.item_truce_until;
     // v86（AISLG-211）：中了十面埋伏的城不能派出任何部队（出征 / 调兵 / 运输 / 侦察 / 协防；召回不受影响）
     const ambushLeft = await cityDispatchBlockedSeconds(client, snap.cityId, dbNow);
     if (ambushLeft !== null) {
@@ -247,6 +252,16 @@ export async function handleMarch(
     if (lockDenied && !fogDenied) {
       await client.query('ROLLBACK');
       respondError(ctx.registry, conn, op, seq, 'MOVE_CITY_ATTACK_LOCK', moveLock);
+      return;
+    }
+    if (!fogDenied && cardUntil && (target.pvp || target.purpose === 'transfer' || target.purpose === 'transport' || target.purpose === 'assist' ||
+      (!targetId && tile?.owner_city_id && (tile.kind === 'city' || tile.kind === 'wilderness') &&
+       !(await client.query('SELECT 1 FROM cities WHERE id = $1 AND account_id = $2', [tile.owner_city_id, accountId])).rowCount))) {
+      await client.query('ROLLBACK');
+      respondError(ctx.registry, conn, op, seq, 'SELF_TRUCE_ACTIVE', {
+        until: cardUntil.toISOString(),
+        retryAfterSeconds: Math.max(1, Math.ceil((cardUntil.getTime() - dbNow.getTime()) / 1000)),
+      });
       return;
     }
     if (fogDenied) {

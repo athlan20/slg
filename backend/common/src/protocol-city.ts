@@ -440,6 +440,8 @@ export interface CityView {
    *  目标池（随 timeScale 缩放）；从未被攻破为 null。到期自动回到目标池，无事件。
    *  v38（AISLG-122）起被玩家攻破 / 被抢后同样写入本字段（4 小时基准随缩放），玩家与 NPC 共用 */
   truceUntil: string | null;
+  itemTruceUntil?: string | null;
+  itemTruceNextAt?: string | null;
   /** 新手保护截止（v38，AISLG-122，账号级）：注册后 3 天或任一城官府到 5 级先到为准；期内别人
    *  不能侦察 / 攻击他，他自己侦察 / 攻击其他玩家即失效（打野地 / NPC 不失效）。已出保为 null */
   newbieUntil: string | null;

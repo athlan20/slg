@@ -308,7 +308,8 @@ export async function handleResetAccount(
     // v38（AISLG-122）：重置 = 回到开号初始状态——重新进入新手保护（3 天基准随缩放），
     // 清掉主动免战与本城被动免战（免战是「城被攻破」的产物，重置后不再是）
     await client.query(
-      `UPDATE accounts SET newbie_until = $2, self_truce_until = NULL, self_truce_used_at = NULL WHERE id = $1`,
+      `UPDATE accounts SET newbie_until = $2, self_truce_until = NULL, self_truce_used_at = NULL,
+           item_truce_city_id = NULL, item_truce_until = NULL WHERE id = $1`,
       [accountId, newbieUntilFrom(new Date())],
     );
     await client.query(

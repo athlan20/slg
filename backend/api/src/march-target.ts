@@ -295,7 +295,8 @@ export async function resolveMarchTarget(
     return { purpose: null, reason: 'TARGET_NOT_ATTACKABLE' };
   }
   const cityRes = await client.query(
-    `SELECT c.id, c.account_id, c.truce_until, c.famous_name, a.newbie_until, a.self_truce_until
+    `SELECT c.id, c.account_id, c.truce_until, c.famous_name, a.newbie_until, a.self_truce_until,
+            CASE WHEN a.item_truce_city_id = c.id THEN a.item_truce_until END AS item_truce_until
      FROM cities c JOIN accounts a ON a.id = c.account_id
      WHERE c.id = $1`,
     [tile.owner_city_id],
@@ -305,7 +306,7 @@ export async function resolveMarchTarget(
   }
   const city = cityRes.rows[0] as {
     id: string; account_id: string; truce_until: Date | null; famous_name: string | null;
-    newbie_until: Date | null; self_truce_until: Date | null;
+    newbie_until: Date | null; self_truce_until: Date | null; item_truce_until: Date | null;
   };
   if (city.account_id === accountId) {
     if (task === 'assist') {
@@ -333,6 +334,10 @@ export async function resolveMarchTarget(
   // v74：非盟友的城不能协防
   if (task === 'assist') {
     return { purpose: null, reason: 'ASSIST_NOT_ALLY' };
+  }
+  const cardUntil = city.item_truce_until;
+  if (cardUntil && cardUntil > dbNow) {
+    return { purpose: null, reason: 'TARGET_IN_TRUCE', protectedUntil: cardUntil };
   }
   // 他人城池（v38 AISLG-122 开放掠夺；v40 AISLG-124 分城开放「占领」）
   if (task === 'occupy') {

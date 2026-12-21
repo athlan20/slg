@@ -25,7 +25,8 @@ export async function handleTruce(
   try {
     await client.query('BEGIN');
     const res = await client.query(
-      `SELECT self_truce_until, self_truce_used_at FROM accounts WHERE id = $1 FOR UPDATE`,
+      `SELECT self_truce_until, self_truce_used_at, item_truce_until,
+              EXISTS (SELECT 1 FROM cities c WHERE c.id = accounts.item_truce_city_id AND c.account_id = accounts.id) AS item_city_owned FROM accounts WHERE id = $1 FOR UPDATE`,
       [accountId],
     );
     if (!res.rowCount) {
@@ -33,9 +34,15 @@ export async function handleTruce(
       respondError(ctx.registry, conn, op, seq, 'INTERNAL');
       return;
     }
-    const row = res.rows[0] as { self_truce_until: Date | null; self_truce_used_at: Date | null };
+    const row = res.rows[0] as { self_truce_until: Date | null; self_truce_used_at: Date | null; item_truce_until: Date | null; item_city_owned: boolean };
     const nowRes = await client.query(`SELECT now() AS now`);
     const dbNow = nowRes.rows[0].now as Date;
+    const itemActive = row.item_city_owned ? activeAt(row.item_truce_until, dbNow) : null;
+    if (itemActive) {
+      await client.query('ROLLBACK');
+      respondError(ctx.registry, conn, op, seq, 'ITEM_TRUCE_ACTIVE', { until: itemActive.toISOString() });
+      return;
+    }
     const active = activeAt(row.self_truce_until, dbNow);
     if (active) {
       await client.query('ROLLBACK');
