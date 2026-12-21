@@ -53,7 +53,7 @@ export function heroView(row: AccountHeroRow, guardCityId: string | null, marchi
     famous: row.famous,
     specialty,
     specialtyBonus: rule ? { atkPercent: rule.atkPercent, defPercent: rule.defPercent, siegeOnly: rule.siegeOnly ?? false } : null,
-    // v120（AISLG-272）：只有 16 名唯一名将有专属特技；在野名将 / 普通将为 null
+    // v120（AISLG-272；v158）：只有 8 名唯一名将有专属特技；在野名将 / 普通将为 null
     uniqueSkill: row.famous ? uniqueSkillViewOf(row.name) : null,
     lead: row.lead,
     force: row.force,
@@ -102,7 +102,7 @@ export interface WildTileRow {
  * 名将归属视图的纯组装（loadFamousClaims 与单测共用）：
  * - 在野名将（v104）：不再显示单一持有人——ownerUsername 恒为 null，ownerCount 为全服拥有人数；
  *   只要已有 ≥ 1 人拥有就给出落位坐标（未被获得时 wildAt 为 null，避免一次接口调用就拿到全部藏身位置）。
- * - 名城 / 黄巾 / 首领 16 名：仍全服唯一，ownerUsername 为持有人（未被获得为 null）；没有落位坐标。
+ * - 黄巾 / 首领 8 名：仍全服唯一，ownerUsername 为持有人（未被获得为 null）；没有落位坐标。
  */
 export function buildFamousClaims(claims: FamousClaimRow[], wildTiles: WildTileRow[]): FamousClaimView[] {
   const owned = new Map(claims.map((row) => [row.name, row]));

@@ -59,6 +59,16 @@ export function itemErrorText(code: ErrorCode | undefined, message: string | und
       return errors.ITEM_NOT_USABLE;
     case 'ADVISOR_ORDER_MAX_DURATION':
       return errors.ADVISOR_ORDER_MAX_DURATION;
+    case 'ITEM_TRUCE_ACTIVE':
+      return errors.ITEM_TRUCE_ACTIVE;
+    case 'ITEM_TRUCE_COOLDOWN':
+      return errors.ITEM_TRUCE_COOLDOWN;
+    case 'ITEM_TRUCE_INCOMING':
+      return errors.ITEM_TRUCE_INCOMING;
+    case 'ITEM_TRUCE_DURABILITY':
+      return errors.ITEM_TRUCE_DURABILITY;
+    case 'ITEM_TRUCE_NOT_ACTIVE':
+      return errors.ITEM_TRUCE_NOT_ACTIVE;
     default:
       return message || errors.fallback;
   }

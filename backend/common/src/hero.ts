@@ -1,6 +1,6 @@
 // 武将系统的共用规则（v36，AISLG-114/115/116；v54 AISLG-144 加点 / 洗点 / 历练 / 赏赐 / 结交）：
-// 酒馆招将、带兵加成、俸禄与重伤、名将（从 PvE 或在野结交获得；29 名在野名将每账号各一份，
-// 名城 / 黄巾 / 势力首领 16 名全服唯一）、城守、经验与成长。
+// 酒馆招将、带兵加成、俸禄与重伤、名将（从 PvE 或在野结交获得；37 名在野名将每账号各一份，
+// 黄巾 / 势力首领 8 名全服唯一）、城守、经验与成长。
 // 旧游戏只取玩法结构，不照搬数值。
 // API（招募 / 解雇 / 城守 / 出征配将校验）、Worker（俸禄 / 战斗结算 / 名将授予）与
 // 前端镜像共用本文件，不各自再实现一套数值；全部数值为占位，上线后按数据调整。
@@ -18,7 +18,7 @@ export const HERO_ATTR_MAX = 40;
 export const FAMOUS_ATTR_MIN = 45;
 export const FAMOUS_ATTR_MAX = 65;
 /**
- * 唯一名将（16 名全服唯一）的统率随机范围（v120，AISLG-272）：比在野名将高——
+ * 唯一名将（8 名全服唯一）的统率随机范围（v120，AISLG-272；v158 原名城 8 名合入在野）：比在野名将高——
  * 统率决定多少兵能吃到加成、不受 20% 封顶限制，带大军时差距最实在；武力 / 智力仍是 45–65。
  */
 export const UNIQUE_FAMOUS_LEAD_MIN = 60;
@@ -109,7 +109,7 @@ export function rollFamousAttrs(rng: () => number): HeroAttrs {
 
 /**
  * 随机一名唯一名将的属性（v120，AISLG-272）：统率 60–75、武力与智力仍 45–65。
- * 只用于 16 名全服唯一的唯一名将（名城 8 / 黄巾 3 / 势力首领 5）；29 名在野名将仍走 rollFamousAttrs。
+ * 只用于 8 名全服唯一的唯一名将（黄巾 3 / 势力首领 5）；37 名在野名将仍走 rollFamousAttrs。
  */
 export function rollUniqueFamousAttrs(rng: () => number): HeroAttrs {
   return {
@@ -133,7 +133,7 @@ export function salaryPerHour(level: number, famous: boolean): number {
 export interface HeroBattleBonus {
   specialty?: import('./hero-specialty').HeroSpecialty | null;
   specialtyScale?: number;
-  /** 唯一名将的专属特技（v120，AISLG-272）：只有 16 名唯一名将有值，在野名将 / 普通将为 null */
+  /** 唯一名将的专属特技（v120，AISLG-272；v158）：只有 8 名唯一名将有值，在野名将 / 普通将为 null */
   uniqueSkill?: import('./hero-unique-skill').UniqueSkillView | null;
   /** 专属特技的统率摊薄系数（0..1，与 bonus.scale 同口径；竞技场 / 将星塔为 1） */
   uniqueSkillScale?: number;
@@ -207,29 +207,16 @@ export function applyHeroExp(
 /** 名将来源标识（v54 新增 wild：在野名将，打赢其所在野地守军后结交招揽；
  *  v101（AISLG-241）新增 faction：攻破五方势力老巢（最后一击）获得该势力首领） */
 export type FamousHeroSource =
-  | { kind: 'famous_city'; cityName: string }
   | { kind: 'yt_boss' }
   | { kind: 'yt_rank'; rank: 1 | 2 }
   | { kind: 'faction'; faction: FactionKey }
   | { kind: 'wild' };
 
 export interface FamousHeroDef {
-  /** 名将名（在野名将按 (名字, 账号) 唯一；其余 16 名全服唯一） */
+  /** 名将名（在野名将按 (名字, 账号) 唯一；其余 8 名全服唯一） */
   name: string;
   source: FamousHeroSource;
 }
-
-/** 名城 → 绑定名将（顺序对应 famous-city.ts 的 FAMOUS_CITY_NAMES） */
-export const FAMOUS_CITY_HEROES: ReadonlyArray<FamousHeroDef> = [
-  { name: '颜良', source: { kind: 'famous_city', cityName: '官渡' } },
-  { name: '徐晃', source: { kind: 'famous_city', cityName: '许昌' } },
-  { name: '吕布', source: { kind: 'famous_city', cityName: '洛阳' } },
-  { name: '马超', source: { kind: 'famous_city', cityName: '长安' } },
-  { name: '张飞', source: { kind: 'famous_city', cityName: '成都' } },
-  { name: '甘宁', source: { kind: 'famous_city', cityName: '建业' } },
-  { name: '黄忠', source: { kind: 'famous_city', cityName: '襄阳' } },
-  { name: '张郃', source: { kind: 'famous_city', cityName: '邺城' } },
-];
 
 /** 黄巾之乱名将：老巢首杀 = 张角；贡献榜第 1、2 名 = 张宝、张梁 */
 export const YT_HERO_BOSS: FamousHeroDef = { name: '张角', source: { kind: 'yt_boss' } };
@@ -250,9 +237,8 @@ export const FACTION_HEROES: ReadonlyArray<FamousHeroDef> = [
   { name: '张燕', source: { kind: 'faction', faction: 'heishan' } },
 ];
 
-/** 名将来源 → 全部定义（视图 / 授予共用）：名城 8 + 黄巾 3 + 势力首领 5 + 在野 29 = 45 名 */
+/** 名将来源 → 全部定义（视图 / 授予共用）：黄巾 3 + 势力首领 5 + 在野 37 = 45 名 */
 export const ALL_FAMOUS_HEROES: ReadonlyArray<FamousHeroDef> = [
-  ...FAMOUS_CITY_HEROES,
   YT_HERO_BOSS,
   ...YT_HERO_RANKS,
   ...FACTION_HEROES,
@@ -264,16 +250,8 @@ export function famousHeroForFaction(faction: FactionKey): FamousHeroDef | null 
   return FACTION_HEROES.find((def) => def.source.kind === 'faction' && def.source.faction === faction) ?? null;
 }
 
-/** 按名城名反查绑定名将 */
-export function famousHeroForCity(cityName: string): FamousHeroDef | null {
-  return FAMOUS_CITY_HEROES.find((def) => def.source.kind === 'famous_city' && def.source.cityName === cityName) ?? null;
-}
-
 /** 来源的人读描述（播报 / 事件 / 界面共用） */
 export function famousSourceLabel(source: FamousHeroSource): string {
-  if (source.kind === 'famous_city') {
-    return `首占名城「${source.cityName}」`;
-  }
   if (source.kind === 'yt_boss') {
     return '黄巾老巢首杀';
   }
@@ -288,9 +266,6 @@ export function famousSourceLabel(source: FamousHeroSource): string {
 
 /** 来源的稳定标识（存 famous_heroes.source） */
 export function famousSourceKey(source: FamousHeroSource): string {
-  if (source.kind === 'famous_city') {
-    return `famous_city:${source.cityName}`;
-  }
   if (source.kind === 'yt_boss') {
     return 'yt_boss';
   }

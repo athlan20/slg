@@ -164,6 +164,7 @@ export interface TileProtectionView {
   newbieUntil: string | null;
   /** 被动免战截止（城级：被攻破 / 被抢后；玩家与 NPC 都不能再打这座城） */
   truceUntil: string | null;
+  itemTruceUntil?: string | null;
   /** 主动免战截止（账号级：开着时别人打不了他，含抢他的野地） */
   shieldUntil: string | null;
   /** 换主保护截止（v39 AISLG-123：野地刚被抢占后的保护期内谁都不能再抢；城池为 null） */
@@ -173,6 +174,11 @@ export interface TileProtectionView {
 /** 单格详情（GET_TILE；v13 起 NPC 城池详情需侦察，v16 起下发掠夺冷却时间，
  *  v23 起任意侦察过的地块都带 scoutedAt） */
 export interface TileDetailView extends TileView {
+  cityOccupy?: {
+    kind: 'ordinary' | 'fixed' | 'legacy' | 'special' | 'main';
+    targetGovernment: number;
+    denial: import('./protocol').ErrorCode | null;
+  } | null;
   garrisonDetail: ArmyCounts;
   /** 未占领野地的原住守军参考战力；其余为 0 */
   nativePower: number;
@@ -328,6 +334,8 @@ export interface BattleReportView {
   pvpMerit?: number;
   /** 本应计战功但同攻守双方当日已满 3 次（v129） */
   pvpMeritCapped?: boolean;
+  /** v158：本次占领攻破或易主时目标城的保护截止。 */
+  protectedUntil?: string | null;
   roundLog: BattleRoundLogEntryView[];
   /** Agent 点评（v23 AISLG-53）；尚无点评时为 null */
   comment: BattleReportCommentView | null;
@@ -409,6 +417,8 @@ export interface CityRefView {
   x: number | null;
   y: number | null;
   isMain: boolean;
+  kind?: 'main' | 'ordinary' | 'fixed' | 'legacy';
+  fixedCityId?: number | null;
   /** v76（AISLG-197）：城池称号与账号爵位 */
   title: string;
   nobility: { index: number; name: string };
@@ -420,6 +430,10 @@ export interface BranchInfoView {
   count: number;
   /** 分城上限：AISLG-316 起不再随主城官府等级变化，-1 表示无上限（字段缺省同样按无上限处理） */
   limit: number;
+  /** 普通分城名额（主城、固定城、旧名城不计）。 */
+  ordinaryCount?: number;
+  ordinaryLimit?: number;
+  ordinaryDenial?: 'GOVERNMENT_TOO_LOW' | 'BRANCH_LIMIT' | null;
   /** 占领 NPC 城所需的主城官府最低等级 */
   minGovernment: number;
   /** 现有名城数（v111，AISLG-259） */

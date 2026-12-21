@@ -169,6 +169,11 @@ export const EXTRA_STATE_EN = {
       'That player is under newbie protection (first 3 days after signup or before government level 8) and cannot be scouted / attacked; wait for the protection to end',
     targetInTruce: 'That player is in a truce (after being attacked or voluntary) and cannot be attacked for now',
     selfTruceActive: 'Your voluntary truce is active: you cannot attack players (wilderness / NPC targets are unaffected)',
+    itemTruceActive: 'A truce (passive, voluntary, or truce card) is already active.',
+    itemTruceCooldown: 'City Truce Card is on its account-wide cooldown (24h baseline, scaled).',
+    itemTruceIncoming: 'Cannot use a City Truce Card while another player has an attack or scout marching on that city.',
+    itemTruceDurability: 'A branch city must be at full 100 durability to use a City Truce Card.',
+    itemTruceNotActive: 'That city has no active City Truce Card to end.',
     tileProtected:
       'That wilderness just changed hands and is under protection (about 1 hour baseline, scaled by game speed); it cannot be seized yet',
     allyNotAttackable: 'Allies cannot be attacked: members of the same alliance cannot raid, seize wilderness, occupy cities or scout each other',

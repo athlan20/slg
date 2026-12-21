@@ -15,21 +15,45 @@ interface TruceShieldBadgeProps {
   shieldUntil: string | null;
   /** 下次可开启主动免战的时刻（每周一次）；未到时按钮禁用并提示剩余 */
   shieldNextAt: string | null;
+  /** 当前城池 ID（道具免战提前解除用） */
+  cityId?: string | null;
+  /** 当前城池道具免战（免战牌）截止 */
+  itemTruceUntil?: string | null;
+  /** 账号共享免战牌冷却截止 */
+  itemTruceNextAt?: string | null;
   /** 开启主动免战：成功返回 null，失败返回人读错误（悬浮提示展示） */
   onStartTruce: () => Promise<string | null>;
   /** 提前解除主动免战（v71，AISLG-190）：仅生效中显示按钮；成功返回 null，失败返回人读错误 */
   onCancelTruce: () => Promise<string | null>;
+  /** 提前解除当前城池的道具免战（v158，AISLG-342） */
+  onCancelCityTruce?: (cityId: string) => Promise<string | null>;
 }
 
-export function TruceShieldBadge({ newbieUntil, shieldUntil, shieldNextAt, onStartTruce, onCancelTruce }: TruceShieldBadgeProps) {
+export function TruceShieldBadge({
+  newbieUntil,
+  shieldUntil,
+  shieldNextAt,
+  cityId,
+  itemTruceUntil,
+  itemTruceNextAt,
+  onStartTruce,
+  onCancelTruce,
+  onCancelCityTruce,
+}: TruceShieldBadgeProps) {
   const copy = useCopy();
   const { COPY } = copy;
   const shieldDeadline = shieldUntil !== null ? Date.parse(shieldUntil) : NaN;
   const shieldActive = Number.isFinite(shieldDeadline) && shieldDeadline - Date.now() > 0;
+  const itemTruceDeadline = itemTruceUntil ? Date.parse(itemTruceUntil) : NaN;
+  const itemTruceActive = Number.isFinite(itemTruceDeadline) && itemTruceDeadline - Date.now() > 0;
+  const itemTruceNextDeadline = itemTruceNextAt ? Date.parse(itemTruceNextAt) : NaN;
+  const itemTruceCooling = Number.isFinite(itemTruceNextDeadline) && itemTruceNextDeadline - Date.now() > 0;
   const newbieDeadline = newbieUntil !== null ? Date.parse(newbieUntil) : NaN;
   const newbieActive = Number.isFinite(newbieDeadline) && newbieDeadline - Date.now() > 0;
-  const now = useNow(shieldActive || newbieActive);
+  const now = useNow(shieldActive || itemTruceActive || itemTruceCooling || newbieActive);
   const shieldLeftText = shieldActive ? formatDurationText((shieldDeadline - now) / 1000) : null;
+  const itemTruceLeftText = itemTruceActive && itemTruceDeadline - now > 0 ? formatDurationText((itemTruceDeadline - now) / 1000) : null;
+  const itemTruceNextText = itemTruceCooling && itemTruceNextDeadline - now > 0 ? formatDurationText((itemTruceNextDeadline - now) / 1000) : null;
   const newbieLeftText = newbieActive ? formatDurationText((newbieDeadline - now) / 1000) : null;
   const nextDeadline = shieldNextAt !== null ? Date.parse(shieldNextAt) : NaN;
   const cooling = Number.isFinite(nextDeadline) && nextDeadline - now > 0;
@@ -40,7 +64,9 @@ export function TruceShieldBadge({ newbieUntil, shieldUntil, shieldNextAt, onSta
   const [confirming, setConfirming] = useState(false);
   /** 提前解除的确认框：解除后本周次数不返还，误触代价同样大 */
   const [cancelConfirming, setCancelConfirming] = useState(false);
-  const canStart = !shieldActive && !cooling;
+  /** 提前解除免战牌确认框 */
+  const [cancelItemConfirming, setCancelItemConfirming] = useState(false);
+  const canStart = !shieldActive && !itemTruceActive && !cooling;
   const submit = async () => {
     if (busy || !canStart) {
       return;
@@ -62,6 +88,15 @@ export function TruceShieldBadge({ newbieUntil, shieldUntil, shieldNextAt, onSta
     setError(await onCancelTruce());
     setBusy(false);
   };
+  const confirmCancelItem = async () => {
+    setCancelItemConfirming(false);
+    if (busy || !cityId || !onCancelCityTruce) {
+      return;
+    }
+    setBusy(true);
+    setError(await onCancelCityTruce(cityId));
+    setBusy(false);
+  };
   return (
     <span role="顶栏-账号保护区" className="flex items-center gap-1">
       {shieldLeftText !== null ? (
@@ -71,6 +106,15 @@ export function TruceShieldBadge({ newbieUntil, shieldUntil, shieldNextAt, onSta
           className="rounded border border-gold/50 bg-gold/10 px-1.5 py-0.5 font-mono text-[11px] text-gold"
         >
           {COPY.topbar.shieldLeft(shieldLeftText)}
+        </span>
+      ) : null}
+      {itemTruceLeftText !== null ? (
+        <span
+          role="顶栏-免战牌状态"
+          title={itemTruceNextText ? `${COPY.topbar.itemTruceHint} · ${COPY.topbar.itemTruceCooldownHint(itemTruceNextText)}` : COPY.topbar.itemTruceHint}
+          className="rounded border border-accent-dim/60 bg-accent-soft px-1.5 py-0.5 font-mono text-[11px] text-accent"
+        >
+          {COPY.topbar.itemTruceLeft(itemTruceLeftText)}
         </span>
       ) : null}
       {newbieLeftText !== null ? (
@@ -85,7 +129,7 @@ export function TruceShieldBadge({ newbieUntil, shieldUntil, shieldNextAt, onSta
       <button
         type="button"
         role="顶栏-开启免战按钮"
-        title={error ?? (nextLeftText !== null ? COPY.topbar.shieldNextHint(nextLeftText) : COPY.topbar.shieldHint)}
+        title={error ?? (nextLeftText !== null ? COPY.topbar.shieldNextHint(nextLeftText) : itemTruceActive ? COPY.topbar.itemTruceHint : COPY.topbar.shieldHint)}
         aria-label={COPY.topbar.shieldButton}
         disabled={!canStart || busy}
         onClick={() => setConfirming(true)}
@@ -104,6 +148,37 @@ export function TruceShieldBadge({ newbieUntil, shieldUntil, shieldNextAt, onSta
         >
           {COPY.topbar.cancelShieldButton}
         </button>
+      ) : null}
+      {itemTruceActive && cityId && onCancelCityTruce ? (
+        <button
+          type="button"
+          role="顶栏-提前解除免战牌按钮"
+          title={error ?? COPY.topbar.cancelItemTruceHint}
+          disabled={busy}
+          onClick={() => setCancelItemConfirming(true)}
+          className="rounded border border-line px-1.5 py-0.5 text-[11px] text-dim transition-colors hover:border-warn hover:text-warn disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {COPY.topbar.cancelItemTruceButton}
+        </button>
+      ) : null}
+      {cancelItemConfirming ? (
+        <Modal
+          role="顶栏-提前解除免战牌确认"
+          title={COPY.topbar.cancelItemTruceConfirmTitle}
+          size="sm"
+          accent="gold"
+          onClose={() => setCancelItemConfirming(false)}
+        >
+          <p className="text-[13px] text-dim">{COPY.topbar.cancelItemTruceConfirmBody}</p>
+          <div className="flex justify-end gap-2 pt-1">
+            <button type="button" role="顶栏-提前解除免战牌确认-取消按钮" className="btn" onClick={() => setCancelItemConfirming(false)}>
+              {COPY.topbar.shieldConfirmCancel}
+            </button>
+            <button type="button" role="顶栏-提前解除免战牌确认-确认按钮" className="btn px-3" onClick={() => void confirmCancelItem()}>
+              {COPY.topbar.cancelShieldConfirmSubmit}
+            </button>
+          </div>
+        </Modal>
       ) : null}
       {cancelConfirming ? (
         <Modal

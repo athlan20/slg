@@ -3,7 +3,7 @@
 // 首批两种：迁城令（random 模式）与高级迁城令（pointing 模式），由 AISLG-220 的 MOVE_CITY 消耗。
 
 /** 道具 id（新增道具：在 ITEM_IDS 与 ITEM_DEFS 各加一行） */
-export const ITEM_IDS = ['city_order', 'city_order_adv', 'advisor_order'] as const;
+export const ITEM_IDS = ['city_order', 'city_order_adv', 'advisor_order', 'truce_card'] as const;
 export type ItemId = (typeof ITEM_IDS)[number];
 
 /** 道具种类（目前只有令类） */
@@ -63,6 +63,17 @@ export const ITEM_DEFS: ItemDef[] = [
     kind: 'order',
     shopPrice: 100,
     ingotPrice: 100,
+    stackMax: 99,
+  },
+  {
+    id: 'truce_card',
+    name: '免战牌',
+    nameEn: 'City Truce Card',
+    desc: '指定自己一座城免受玩家攻击 6 小时，账号共享冷却 24 小时。',
+    descEn: 'Protect one of your cities from player attacks for 6 hours, with a 24-hour account-wide cooldown.',
+    kind: 'order',
+    shopPrice: 50,
+    ingotPrice: 50,
     stackMax: 99,
   },
 ];

@@ -214,6 +214,7 @@ export async function joinCurrentSeason(
   await client.query(
     `UPDATE accounts
      SET plunder_total = 0, pvp_merit = 0, pvp_merit_at = NULL, newbie_until = $2, self_truce_until = NULL, self_truce_used_at = NULL,
+         item_truce_city_id = NULL, item_truce_until = NULL, item_truce_next_at = NULL,
          last_online_at = NULL, season_id = $3, gift = $4
      WHERE id = $1`,
     [accountId, newbieUntilFrom(new Date()), season.id, SEASON_GIFT],

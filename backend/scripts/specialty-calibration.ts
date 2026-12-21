@@ -31,7 +31,7 @@ for (const specialty of HERO_SPECIALTIES) {
   process.stdout.write(`${specialty}: ${Math.round(wins / (runs * 2) * 1000) / 10}% vs the same ${formation} army without a specialty\n`);
 }
 
-// v120（AISLG-272）：16 名唯一名将的专属特技——常驻部分在竞技场下的胜率（结构同上面的普通特长标定：
+// v120（AISLG-272；v158 原名城 8 名合入在野）：8 名唯一名将的专属特技——常驻部分在竞技场下的胜率（结构同上面的普通特长标定：
 // 按匹配阵型对同兵力无特长军队、两边轮换取平均）。攻城组只在攻城战生效、骑兵组在竞技场模板里人数太少，
 // 这两组的竞技场数字不能用来标定（与普通特长的攻城 / 骑兵同一个已知限制）。
 const uniqueMatching: Record<string, FormationKind> = { infantry: 'infantry', ranged: 'ranged', cavalry: 'cavalry', combat: 'balanced' };

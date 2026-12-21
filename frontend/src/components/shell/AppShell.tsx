@@ -77,7 +77,7 @@ export function AppShell() {
         onToggleChat={() => session.chat.setOpen(!session.chat.open)}
         announcementUnread={session.announcements.unreadCount}
         onOpenAnnouncements={session.announcements.openList}
-        allianceBadge={session.alliance.badge}
+        allianceBadge={session.alliance.badge + session.cityTransfers.badge}
         onOpenAlliance={session.alliance.openPanel}
         onOpenItems={session.items.openPanel}
       />
@@ -90,6 +90,7 @@ export function AppShell() {
         onExchange={session.exchangeGold}
         onStartTruce={session.startTruce}
         onCancelTruce={session.cancelTruce}
+        onCancelCityTruce={session.cancelCityTruce}
         season={session.season.info}
         cityList={session.cityList}
         onSelectCity={onSelectCity}
@@ -120,7 +121,7 @@ export function AppShell() {
         broadcasts={session.allBroadcasts}
         onOpenBroadcasts={() => void session.fetchServerBroadcasts()}
         onOpenAnnouncement={session.announcements.openAnnouncement}
-        allianceBadge={session.alliance.badge}
+        allianceBadge={session.alliance.badge + session.cityTransfers.badge}
         onOpenAlliance={session.alliance.openPanel}
       />
       <ChatWindow />

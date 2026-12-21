@@ -211,8 +211,17 @@ export interface WildFamousDetailView {
   attrs: { lead: number; force: number; wit: number } | null;
 }
 
+/** 城池占领资格预览；实际行军还需按出发城等级、保护与外交等规则复核。 */
+export interface CityOccupyView {
+  kind: 'ordinary' | 'fixed' | 'legacy' | 'special' | 'main';
+  targetGovernment: number;
+  denial: import('./protocol').ErrorCode | null;
+}
+
 /** GET_TILE 的单格详情 */
 export interface TileDetailView extends TileView {
+  /** 实时可见城池的占领资格；野地或迷雾历史快照为 null。 */
+  cityOccupy?: CityOccupyView | null;
   /** 按兵种统计的地块驻军 */
   garrisonDetail: ArmyCounts;
   /** 未占领野地的原住守军参考战力（v24 = 当前存量的 armyPower：满编 nativeGarrison 含地块浮动，被打残后按小时恢复）；其余为 0 */

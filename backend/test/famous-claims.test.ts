@@ -1,6 +1,6 @@
 // 名将归属视图（AISLG-223；v104 AISLG-245 在野名将按人数展示）：
 // 在野名将不再显示单一持有人（ownerUsername 恒为 null，改给 ownerCount = 全服拥有人数），还没人获得时
-// wildAt 为 null、有人获得后才给落位坐标；名城 / 黄巾 / 势力首领 16 名仍显示持有人且 wildAt 恒为 null。
+// wildAt 为 null、有人获得后才给落位坐标；黄巾 / 势力首领 8 名仍显示持有人且 wildAt 恒为 null。
 // 纯组装见 buildFamousClaims，loadFamousClaims 只负责查库后交给它。
 
 import assert from 'node:assert/strict';
@@ -47,19 +47,29 @@ test('在野名将有 N 人拥有（同名多行）：人数照实给，落位�
   assert.equal(viewOf(views, '关羽').ownerUsername, null);
 });
 
-test('名城 / 黄巾 / 首领仍显示持有人（ownerCount = 1），wildAt 恒为 null（即使地块上误带同名 wild_hero）', () => {
+test('黄巾 / 首领仍显示持有人（ownerCount = 1），wildAt 恒为 null（即使地块上误带同名 wild_hero）', () => {
   const claims: FamousClaimRow[] = [
-    { name: '吕布', owner_count: 1, granted_at: GRANTED_AT, username: 'bob' },
+    { name: '韩遂', owner_count: 1, granted_at: GRANTED_AT, username: 'bob' },
     { name: '张宝', owner_count: 1, granted_at: GRANTED_AT, username: 'carol' },
   ];
-  const views = buildFamousClaims(claims, [wildTileOf('吕布', 1, 1, 5), wildTileOf('张宝', 2, 2, 5)]);
-  assert.equal(viewOf(views, '吕布').ownerUsername, 'bob', '归属照常');
-  assert.equal(viewOf(views, '吕布').ownerCount, 1);
-  assert.equal(viewOf(views, '吕布').wildAt, null);
+  const views = buildFamousClaims(claims, [wildTileOf('韩遂', 1, 1, 5), wildTileOf('张宝', 2, 2, 5)]);
+  assert.equal(viewOf(views, '韩遂').ownerUsername, 'bob', '归属照常');
+  assert.equal(viewOf(views, '韩遂').ownerCount, 1);
+  assert.equal(viewOf(views, '韩遂').wildAt, null);
   assert.equal(viewOf(views, '张宝').ownerUsername, 'carol');
   assert.equal(viewOf(views, '张宝').wildAt, null);
   assert.equal(viewOf(views, '张角').ownerCount, 0, '未获得的黄巾名将');
   assert.equal(viewOf(views, '张角').wildAt, null);
+});
+
+test('原名城 8 名已并入在野名将：按人数展示，有人获得后给落位坐标', () => {
+  const claims: FamousClaimRow[] = [{ name: '吕布', owner_count: 2, granted_at: GRANTED_AT, username: 'bob' }];
+  const views = buildFamousClaims(claims, [wildTileOf('吕布', 9, 8, 4)]);
+  const lvbu = viewOf(views, '吕布');
+  assert.equal(lvbu.ownerUsername, null);
+  assert.equal(lvbu.ownerCount, 2);
+  assert.deepEqual(lvbu.wildAt, { x: 9, y: 8, level: 4 });
+  assert.equal(lvbu.uniqueSkill, null);
 });
 
 test('全 45 名都列出；只有有人获得的在野名将带坐标，其余在野名将全部为 null', () => {
@@ -91,5 +101,5 @@ test('loadFamousClaims 查库后按同样规则组装（按名将聚合人数，
   assert.equal(viewOf(views, '关羽').ownerUsername, null);
   assert.equal(viewOf(views, '赵云').ownerCount, 0);
   assert.equal(viewOf(views, '赵云').wildAt, null, '赵云还没人获得');
-  assert.equal(viewOf(views, '吕布').wildAt, null);
+  assert.equal(viewOf(views, '张角').wildAt, null);
 });

@@ -1,4 +1,4 @@
-// 唯一名将的专属特技（v120，AISLG-272）：16 名全服唯一的唯一名将（名城 8 / 黄巾 3 / 势力首领 5）
+// 唯一名将的专属特技（v120，AISLG-272；v158 原名城 8 名合入在野）：8 名全服唯一的唯一名将（黄巾 3 / 势力首领 5）
 // 各有一个专属特技，分两部分：
 // - 常驻部分：指定兵种的攻击 % / 减伤 %，用法与普通将特长（hero-specialty.ts）完全一样——
 //   只对匹配兵种生效，世界战斗按统率摊薄，竞技场 / 将星塔按满额算；攻城组只在攻城战生效。
@@ -6,7 +6,7 @@
 // - 条件部分：满足来历相关的条件时，**全军**再加攻击 % / 减伤 %，同样按统率摊薄；
 //   竞技场 / 将星塔里不触发（那两处没有「战斗对象」概念，见 arena.ts）。
 // 两部分都直接加在武将原有的攻击 / 减伤百分比上，不受 20% 封顶限制。
-// 29 名在野名将（wild）与普通将都没有专属特技（uniqueSkill 为 null）。
+// 37 名在野名将（wild）与普通将都没有专属特技（uniqueSkill 为 null）。
 // 条件只针对五方势力（与黄巾），判定三种：指定势力 / 任意势力 / 其他势力（首领自己那家已被打掉），
 // 黄巾三兄弟另外把黄巾营地与黄巾老巢算进条件。打玩家、打普通 NPC 城、名城、竞技场、将星塔都不触发。
 // 特技跟着武将走：被俘、转手后新主人照样能用（只看 account_heroes.name，不另存状态）。
@@ -53,7 +53,7 @@ export interface UniqueSkillView {
 
 /** 规则本体 = 对外结构 + 出身势力（'other_factions' 判定用，不进协议） */
 export interface UniqueSkillRule extends UniqueSkillView {
-  /** 势力首领的出身势力（其余 11 名为 null） */
+  /** 势力首领的出身势力（其余 3 名黄巾名将为 null） */
   originFaction: FactionKey | null;
 }
 
@@ -94,27 +94,11 @@ function skill(
 }
 
 /**
- * 16 名唯一名将的专属特技（键 = 名将名）。数值来自需求表（AISLG-272），
+ * 8 名唯一名将的专属特技（键 = 名将名；v158 起原名城 8 名已并入在野、不再有专属特技）。数值来自需求表（AISLG-272），
  * 常驻部分按 `calibrate:specialties` 的标定结论取普通特长的 1.6–2 倍，
  * 条件部分只对 NPC 势力（与黄巾）生效、不影响玩家之间的对抗，所以给得更高。
  */
 export const UNIQUE_SKILLS: Record<string, UniqueSkillRule> = {
-  吕布: skill('feijiang', '飞将', 'Flying General', 'cavalry', 15, 6,
-    { kind: 'any_faction', target: null, atkPercent: 6, defPercent: 3 }),
-  马超: skill('xiliang_jinmachao', '西凉锦马超', 'Splendid Ma Chao of Xiliang', 'cavalry', 12, 5,
-    { kind: 'faction', target: 'liangzhou', atkPercent: 10, defPercent: 5 }),
-  徐晃: skill('changqu', '长驱', 'Long Drive', 'siege', 12, 4,
-    { kind: 'faction', target: 'liangzhou', atkPercent: 10, defPercent: 5 }),
-  张郃: skill('qiaobian', '巧变', 'Adaptable Tactics', 'combat', 0, 4,
-    { kind: 'faction', target: 'wuhuan', atkPercent: 10, defPercent: 5 }),
-  颜良: skill('hebei_shangjiang', '河北上将', 'General of Hebei', 'infantry', 5, 3,
-    { kind: 'faction', target: 'heishan', atkPercent: 10, defPercent: 5 }),
-  张飞: skill('wanrendi', '万人敌', 'Match for Ten Thousand', 'infantry', 6, 2,
-    { kind: 'faction', target: 'nanman', atkPercent: 10, defPercent: 5 }),
-  黄忠: skill('baibu_chuanyang', '百步穿杨', 'Hundred-Step Shot', 'ranged', 5, 0,
-    { kind: 'faction', target: 'nanman', atkPercent: 10, defPercent: 5 }),
-  甘宁: skill('baiqi_jieying', '百骑劫营', 'Hundred Riders Raid', 'combat', 5, 0,
-    { kind: 'faction', target: 'shanyue', atkPercent: 10, defPercent: 5 }),
   张角: skill('taipingdao', '太平道', 'Way of Great Peace', 'combat', 0, 4,
     { kind: 'yellow_turban_or_any_faction', target: null, atkPercent: 8, defPercent: 4 }),
   张宝: skill('digong_jiangjun', '地公将军', 'General of the Earth', 'combat', 5, 0,
@@ -137,13 +121,13 @@ export const UNIQUE_SKILLS: Record<string, UniqueSkillRule> = {
 
 // 标定记录（`npm --prefix backend run calibrate:specialties`，常驻部分在竞技场下的胜率，2026-11-28）：
 // 步兵 / 远程 / 全部作战兵组按同阵型（infantry / ranged / balanced）对同兵力无特长军队、两边轮换取平均。
-// 张郃 63.1% · 颜良 63.8% · 张飞 63.5% · 黄忠 65.6% · 甘宁 63.9% · 张角 63.1% · 张宝 63.9% · 张梁 64.5% ·
-// 孟获 66.8% · 张燕 64.1% · 费栈 70.1%（>70% → 常驻 5% / 2% × 0.8 取整到 0.5% = 4% / 1.5%，复测 66.6% / 1000 局 67.4%）。
-// 骑兵组（吕布 / 马超 / 韩遂 / 蹋顿）在竞技场骑兵模板里人数太少，无法用竞技场标定（约 50%，与普通骑兵特长
-// 同一个已知限制），数值按普通骑兵特长 10% / 4% 的 1.2–1.5 倍取；攻城组（徐晃）只在攻城战生效、竞技场里
-// 不触发，按普通攻城特长 8% / 3% 的 1.5 倍取。
+// 张角 63.1% · 张宝 63.9% · 张梁 64.5% · 孟获 66.8% · 张燕 64.1% ·
+// 费栈 70.1%（>70% → 常驻 5% / 2% × 0.8 取整到 0.5% = 4% / 1.5%，复测 66.6% / 1000 局 67.4%）。
+// 骑兵组（韩遂 / 蹋顿）在竞技场骑兵模板里人数太少，无法用竞技场标定（约 50%，与普通骑兵特长
+// 同一个已知限制），数值按普通骑兵特长 10% / 4% 的 1.2–1.5 倍取。
+// （v158：原名城 8 名已并入在野名将，移出 UNIQUE_SKILLS。）
 
-/** 有专属特技的 16 名名将名（迁移与单测用；与 hero.ts 的 16 名唯一名将一一对应） */
+/** 有专属特技的 8 名名将名（迁移与单测用；与 hero.ts 的 8 名唯一名将一一对应） */
 export const UNIQUE_SKILL_HERO_NAMES: readonly string[] = Object.keys(UNIQUE_SKILLS);
 
 /** 按名将名取专属特技（在野名将 / 普通将 / 未知名字返回 null） */

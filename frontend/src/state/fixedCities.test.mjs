@@ -95,11 +95,13 @@ test('isOwnFixedCity / mineFixedCityCount：mine 优先，缺省时按 ownerId �
   assert.equal(FIXED_CITY_TOTAL, 51);
 });
 
-test('canOccupyNpc：普通 NPC 城只能掠夺；只有固定城可以占领', () => {
+test('canOccupyNpc：普通随机 NPC 城与固定城可占；旧名城与特殊势力 NPC 只能掠夺', () => {
   const fixed = normalizeFixedCities([row()])[0];
   assert.equal(canOccupyNpc('npc_city', false, fixed), true, '固定城可占领');
+  assert.equal(canOccupyNpc('npc_city', false, null), true, '普通随机 NPC 城可占领');
   assert.equal(canOccupyNpc('npc_city', true, null), false, '旧名城不再新增分城');
-  assert.equal(canOccupyNpc('npc_city', false, null), false, '随机 NPC 城只能掠夺');
+  assert.equal(canOccupyNpc('npc_city', false, null, true), false, '特殊势力 NPC 城只能掠夺');
+  assert.equal(canOccupyNpc('npc_city', true, fixed, true), true, '固定城优先于旧名城/势力标记');
   assert.equal(canOccupyNpc('wilderness', false, null), false);
 });
 

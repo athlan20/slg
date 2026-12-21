@@ -18,11 +18,11 @@ export interface HeroTrainingView {
 export interface HeroView {
   specialty: HeroSpecialty | null;
   specialtyBonus?: { atkPercent: number; defPercent: number; siegeOnly: boolean } | null;
-  /** 专属特技（v120，AISLG-272）：只有 16 名唯一名将有值，在野名将与普通将为 null */
+  /** 专属特技（v120，AISLG-272；v158）：只有 8 名唯一名将有值，在野名将与普通将为 null */
   uniqueSkill?: UniqueSkillView | null;
   id: string;
   name: string;
-  /** 名将（从 PvE 获得；普通将 false。29 名在野名将每账号各一份） */
+  /** 名将（从 PvE 获得；普通将 false。37 名在野名将每账号各一份） */
   famous: boolean;
   lead: number;
   force: number;
@@ -51,7 +51,7 @@ export interface HeroView {
   guardProductionPercent: number;
   /** 今日剩余次数（v54）：赏赐 / 洗点 */
   dailyLeft: { gift: number; reset: number };
-  /** 忠诚度 0..100（v94，AISLG-228）：只有 29 位在野名将有，其余为 null；30 及以下标红 */
+  /** 忠诚度 0..100（v94，AISLG-228；v158）：只有 37 位在野名将有，其余为 null；30 及以下标红 */
   loyalty: number | null;
   /** 被俘囚禁（v94）：截止时刻与赎金；未被俘为 null */
   captive: { capturedUntil: string; ransomGold: number } | null;
@@ -83,20 +83,20 @@ export interface HeroCandidateView {
   refreshedAt: string;
 }
 
-/** 名将归属视图（GET_HEROES 一并返回，公开信息；v104 AISLG-245：在野名将按人数展示） */
+/** 名将归属视图（GET_HEROES 一并返回，公开信息；v104 AISLG-245 / v158：37 名在野名将按人数展示） */
 export interface FamousClaimView {
   name: string;
-  /** 来源的人读描述，如「首占名城『洛阳』」 */
+  /** 来源的人读描述，如「黄巾老巢首杀」 */
   sourceLabel: string;
-  /** 当前主人用户名：只对名城 / 黄巾 / 势力首领（全服唯一）有意义；29 名在野名将恒为 null */
+  /** 当前主人用户名：只对黄巾 / 势力首领（全服唯一）有意义；37 名在野名将恒为 null */
   ownerUsername: string | null;
-  /** 全服拥有该名将的账号数（在野名将可多人各有一份；0 = 还没人获得；其余 16 名为 0 或 1） */
+  /** 全服拥有该名将的账号数（在野名将可多人各有一份；0 = 还没人获得；其余 8 名为 0 或 1） */
   ownerCount: number;
   /** 最早一次获得时刻；未被获得为 null */
   grantedAt: string | null;
-  /** 在野名将的落位野地（坐标与等级）：还没人获得（ownerCount 为 0）时为 null，有人获得后给出落位；名城 / 黄巾 / 首领恒为 null */
+  /** 在野名将的落位野地（坐标与等级）：还没人获得（ownerCount 为 0）时为 null，有人获得后给出落位；黄巾 / 首领恒为 null */
   wildAt: { x: number; y: number; level: number } | null;
-  /** 专属特技（v120，AISLG-272）：16 名唯一名将有值（显示特技名），在野名将永远为 null */
+  /** 专属特技（v120，AISLG-272；v158）：8 名唯一名将有值（显示特技名），在野名将永远为 null */
   uniqueSkill?: UniqueSkillView | null;
 }
 

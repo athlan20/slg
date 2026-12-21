@@ -4,9 +4,11 @@
  *  点「充值」时面板替换背包 / 商店列表（充值面板内是 Creem 商品卡、淘宝卡片与兑换码区块）。底部常驻换季说明。role 按功能命名（AGENTS 前端规范）。
  */
 
+import { useState } from 'react';
 import { useCopy } from '../../i18n/bundle';
+import { tName } from '../../i18n/names';
 import { formatAdvisorUntil } from '../../api/itemText';
-import type { ItemCounts, ItemDefView, ItemId } from '../../api/protocol';
+import type { CityRefView, ItemCounts, ItemDefView, ItemId } from '../../api/protocol';
 import type { ItemsSession, ItemsTab } from '../../state/itemsSession';
 import type { RedeemSession } from '../../state/redeemSession';
 import type { TopupSession } from '../../state/topupSession';
@@ -30,15 +32,45 @@ interface ItemsModalProps {
   /** 幕僚令额外条数与账号 Agent 连接上限（v127） */
   agentSlotCount: number;
   agentConnLimit: number | null;
+  /** 账号城池列表与当前城（v158，AISLG-342 免战牌选城用） */
+  cities: CityRefView[];
+  activeCityId: string | null;
+  itemTruceCityId: string | null;
+  itemTruceUntil: string | null;
+  itemTruceNextAt: string | null;
 }
 
-export function ItemsModal({ session, topup, redeem, counts, paidCounts, gift, ingot, agentSlotUntil, agentSlotCount, agentConnLimit }: ItemsModalProps) {
+export function ItemsModal({
+  session,
+  topup,
+  redeem,
+  counts,
+  paidCounts,
+  gift,
+  ingot,
+  agentSlotUntil,
+  agentSlotCount,
+  agentConnLimit,
+  cities,
+  activeCityId,
+  itemTruceCityId,
+  itemTruceUntil,
+  itemTruceNextAt,
+}: ItemsModalProps) {
   const { ITEM_COPY } = useCopy();
   const catalog = session.catalog ?? [];
   const shop = catalog.filter((def) => def.shopPrice !== null || def.ingotPrice !== null);
   const ownedOf = (id: ItemId) => counts?.[id] ?? 0;
   const paidOf = (id: ItemId) => paidCounts?.[id] ?? 0;
   const balances = { gift: gift?.balance ?? null, ingot };
+  const [truceCityId, setTruceCityId] = useState<string>(activeCityId ?? cities[0]?.id ?? '');
+  const selectedCityId = cities.some((city) => city.id === truceCityId) ? truceCityId : (activeCityId ?? cities[0]?.id ?? '');
+  const selectedCityName = tName(cities.find((city) => city.id === selectedCityId)?.name ?? '');
+  const truceActiveCity = itemTruceCityId && itemTruceUntil && new Date(itemTruceUntil).getTime() > Date.now()
+    ? cities.find((city) => city.id === itemTruceCityId) ?? null
+    : null;
+  const truceActive = Boolean(itemTruceCityId && itemTruceUntil && new Date(itemTruceUntil).getTime() > Date.now());
+  const truceCooling = Boolean(itemTruceNextAt && new Date(itemTruceNextAt).getTime() > Date.now());
 
   const tabButton = (value: ItemsTab, role: string, label: string) => (
     <button
@@ -75,10 +107,20 @@ export function ItemsModal({ session, topup, redeem, counts, paidCounts, gift, i
               keyOf={(def) => def.id}
               empty={<p className="text-[12px] text-faint">{session.loading ? ITEM_COPY.loading : ''}</p>}
               renderRow={(def) => (
-                <div role="背包商店-背包行" className="flex items-center gap-2 rounded border border-line-soft px-2.5 py-1.5">
+                <div role="背包商店-背包行" className="flex flex-wrap items-center gap-2 rounded border border-line-soft px-2.5 py-1.5">
                   <div className="min-w-0 flex-1">
                     <b className="block truncate text-[13px]">{ITEM_COPY.names[def.id]}</b>
                     <small className="block truncate text-[11.5px] text-dim">{ITEM_COPY.descs[def.id]}</small>
+                    {def.id === 'truce_card' && truceActive && itemTruceUntil ? (
+                      <small role="背包商店-背包行-免战牌生效" className="block truncate text-[11.5px] text-st-online">
+                        {ITEM_COPY.truceActive(truceActiveCity ? tName(truceActiveCity.name) : (itemTruceCityId ?? ''), formatAdvisorUntil(itemTruceUntil))}
+                      </small>
+                    ) : null}
+                    {def.id === 'truce_card' && truceCooling && itemTruceNextAt ? (
+                      <small role="背包商店-背包行-免战牌冷却" className="block truncate text-[11.5px] text-warn">
+                        {ITEM_COPY.truceCooldown(formatAdvisorUntil(itemTruceNextAt))}
+                      </small>
+                    ) : null}
                   </div>
                   {def.id === 'advisor_order' && agentSlotUntil && new Date(agentSlotUntil).getTime() > Date.now() ? (
                     <span role="背包商店-背包行-幕僚令生效" className="shrink-0 text-[11.5px] text-st-online">
@@ -103,6 +145,47 @@ export function ItemsModal({ session, topup, redeem, counts, paidCounts, gift, i
                     >
                       {ITEM_COPY.use}
                     </button>
+                  ) : null}
+                  {def.id === 'truce_card' ? (
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {cities.length > 0 ? (
+                        <select
+                          role="背包商店-免战牌选城"
+                          aria-label={ITEM_COPY.truceCityLabel}
+                          value={selectedCityId}
+                          disabled={session.busy || truceActive}
+                          onChange={(e) => setTruceCityId(e.target.value)}
+                          className="max-w-[140px] rounded border border-line bg-panel-2 px-1.5 py-1 text-[12px] text-fg disabled:opacity-40"
+                        >
+                          {cities.map((city) => (
+                            <option key={city.id} value={city.id}>
+                              {tName(city.name)}
+                            </option>
+                          ))}
+                        </select>
+                      ) : null}
+                      {truceActive && itemTruceCityId ? (
+                        <button
+                          type="button"
+                          role="背包商店-免战牌解除"
+                          disabled={session.busy}
+                          onClick={() => void session.cancelCityTruce(itemTruceCityId)}
+                          className="shrink-0 cursor-pointer rounded border border-line px-2 py-1 text-[12px] text-dim hover:border-warn hover:text-warn disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          {ITEM_COPY.truceCancel}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          role="背包商店-免战牌使用"
+                          disabled={session.busy || ownedOf(def.id) <= 0 || !selectedCityId || truceActive || truceCooling}
+                          onClick={() => void session.use(def.id, selectedCityId, selectedCityName)}
+                          className="shrink-0 cursor-pointer rounded border border-accent-dim bg-accent-soft px-2.5 py-1 text-[12px] text-accent disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          {ITEM_COPY.use}
+                        </button>
+                      )}
+                    </div>
                   ) : null}
                 </div>
               )}

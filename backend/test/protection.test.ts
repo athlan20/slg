@@ -4,7 +4,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { setTimeScaleCache } from '../common/src/time-scale';
+import { scaledMs, setTimeScaleCache } from '../common/src/time-scale';
 import {
   CITY_CONQUEST_PROTECTION_MS,
   DURABILITY_DAMAGE_PER_WIN,
@@ -20,6 +20,7 @@ import {
   SELF_TRUCE_MS,
   SELF_TRUCE_WEEK_MS,
   activeAt,
+  conquestTruceMs,
   inNewbieProtection,
   inTruce,
   newbieUntilFrom,
@@ -167,4 +168,37 @@ test('siegeDamage：基础 35，冲车占比线性加成、10% 拿满 +15', () =
   assert.equal(full.ramBonus, 15);
   assert.equal(full.damage, 50);
   assert.equal(siegeDamage(100, 0).ramBonus, 0, '总数为 0 视为无加成');
+});
+
+test('占领攻破分城免战按官府等级分档，时长仅按全局倍速缩放一次', () => {
+  const levels = [1, 3, 4, 6, 7, 9, 10, 12, 13, 14, 20, 25];
+  const hours = [0.5, 0.5, 1, 1, 2, 2, 3, 3, 4, 4, 4, 4];
+  try {
+    for (const scale of [1, 50]) {
+      setTimeScaleCache(scale);
+      assert.deepEqual(levels.map(level => conquestTruceMs(level)), hours.map(h => h * HOUR));
+      assert.deepEqual(levels.map(level => scaledMs(conquestTruceMs(level))), hours.map(h => h * HOUR / scale));
+    }
+  } finally {
+    setTimeScaleCache(1);
+  }
+});
+
+test('3 级分城免战到期即能攻打，满一小时回涨，二次失守从新时刻起算', () => {
+  const hit = new Date('2026-10-03T12:00:00.000Z');
+  const until = new Date(hit.getTime() + scaledMs(conquestTruceMs(3)));
+  const at = (time: string) => new Date(`2026-10-03T${time}:00.000Z`);
+  assert.equal(until.toISOString(), at('12:30').toISOString());
+  assert.equal(inTruce(until, null, at('12:29')), true);
+  assert.equal(inTruce(until, null, at('12:30')), false);
+  assert.equal(settleDurability(65, hit, until, at('13:29'), 50), 65);
+  assert.equal(settleDurability(65, hit, until, at('13:30')), 75);
+  assert.equal(settleDurability(65, hit, until, at('13:30'), 50), 80);
+  const secondHit = at('12:40');
+  const after = settleDurability(65, hit, until, secondHit) - siegeDamage(0, 100).damage;
+  const nextUntil = new Date(secondHit.getTime() + scaledMs(conquestTruceMs(3)));
+  assert.equal(after, 30);
+  assert.equal(nextUntil.toISOString(), at('13:10').toISOString());
+  assert.equal(settleDurability(after, secondHit, nextUntil, at('14:09')), 30);
+  assert.equal(settleDurability(after, secondHit, nextUntil, at('14:10')), 40);
 });

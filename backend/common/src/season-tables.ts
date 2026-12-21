@@ -63,6 +63,7 @@ export const RESET_TABLES: readonly string[] = [
   'famous_expiry_bans',
   // 账号级游戏态
   'cities',
+  'city_transfers',
   'capital_swaps',
   'city_buildings',
   'city_army',

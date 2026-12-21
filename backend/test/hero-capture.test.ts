@@ -8,7 +8,7 @@ import pg from 'pg';
 import { ensureSchema } from '../common/src/db';
 import { ensureWorld } from '../common/src/world-db';
 import { setTimeScaleCache } from '../common/src/time-scale';
-import { FAMOUS_CITY_HEROES, rollFamousAttrs } from '../common/src/hero';
+import { YT_HERO_BOSS, rollFamousAttrs } from '../common/src/hero';
 import { WILD_FAMOUS_HEROES } from '../common/src/hero-wild';
 import { grantFamousHero, insertHero, loadHero, type AccountHeroRow } from '../common/src/hero-db';
 import { loadWildHeroAttrs } from '../common/src/wild-famous-db';
@@ -137,22 +137,22 @@ describe('名将被俘与赎回（需 TEST_DATABASE_URL）', { skip: dbUrl ? fal
     assert.ok(await capture(h2.id, captorB, () => 0.2), 'rng 0.2 < 27.5%：被俘');
   });
 
-  test('只有带忠诚度的名将会被俘；普通将与名城名将不被俘；不能俘自己', async () => {
+  test('只有带忠诚度的名将会被俘；普通将与唯一名将不被俘；不能俘自己', async () => {
     const owner = await newAccount(pool, `${tag}-novalue`);
     const captor = await newAccount(pool, `${tag}-novalue-captor`);
     const client = await pool.connect();
     let ordinaryId = '';
-    let cityHeroId = '';
+    let uniqueHeroId = '';
     try {
       await client.query('BEGIN');
       ordinaryId = (await insertHero(client, owner, { name: '甲', famous: false, lead: 20, force: 20, wit: 20 })).id;
-      cityHeroId = (await grantFamousHero(client, owner, FAMOUS_CITY_HEROES[0], rollFamousAttrs(Math.random)))!.id;
+      uniqueHeroId = (await grantFamousHero(client, owner, YT_HERO_BOSS, rollFamousAttrs(Math.random)))!.id;
       await client.query('COMMIT');
     } finally {
       client.release();
     }
     assert.equal(await capture(ordinaryId, captor, () => 0), null);
-    assert.equal(await capture(cityHeroId, captor, () => 0), null);
+    assert.equal(await capture(uniqueHeroId, captor, () => 0), null);
     const mine = await recruitWild(owner);
     assert.equal(await capture(mine.id, owner, () => 0), null, '不能俘自己的名将');
   });

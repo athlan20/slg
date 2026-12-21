@@ -6,8 +6,8 @@
 // - 新手保护（账号级，accounts.newbie_until）：注册后 3 天，或任一城官府升到 8 级（v42 校准），
 //   先到为准。期内别人不能侦察 / 攻击他；他自己侦察或攻击别的玩家，保护立即失效
 //   （打野地 / NPC 不失效）。
-// - 被动免战（城级，cities.truce_until）：城被攻破或被抢后该城免战 4 小时，玩家与
-//   NPC 都不能再打它（与 NPC 袭城免战同一状态；NPC 侧沿用 2×袭击间隔，玩家侧 4 小时）。
+// - 被动免战（城级，cities.truce_until）：玩家掠夺攻破后 4 小时，玩家占领攻破分城未易主
+//   时按官府等级分档（v158，AISLG-340）；与 NPC 袭城免战共用状态，期间玩家与 NPC 都不能再打。
 // - 主动免战（账号级，accounts.self_truce_until）：每周可免费开一次、持续 12 小时。
 //   开着时别人打不了他，他自己也不能出兵打玩家（打野地 / NPC 不受影响）。
 // - 等级差衰减：出发城官府比目标城官府高 5 级起，每多 1 级掠夺收益 −15%，最低 25%（v42 维持）
@@ -25,7 +25,7 @@ export const NEWBIE_PROTECTION_MS = 3 * 24 * 60 * 60 * 1000;
  *  保护被「先到」条款架空；8 级约需 2.6 万金（基准约 15 小时），给新玩家真缓冲 */
 export const NEWBIE_GOVERNMENT_LEVEL = 8;
 
-/** 玩家城被攻破 / 被抢后的免战时长基准：4 小时（随 timeScale 缩放） */
+/** 玩家掠夺攻破城池、五方势力攻破分城后的免战时长基准：4 小时（随 timeScale 缩放） */
 export const PVP_CITY_TRUCE_MS = 4 * 60 * 60 * 1000;
 
 /** 主动免战时长基准：12 小时（随 timeScale 缩放） */
@@ -41,7 +41,17 @@ export const TILE_CAPTURE_PROTECTION_MS = 60 * 60 * 1000;
 // ---- 分城城防值（v40，AISLG-124「玩家对抗（三）」）----
 // 分城可被「占领」任务攻打：守城战打赢一次（守军全灭）降一截，降到 0 当场换主人；
 // 主城没有城防值、永远不能被占领。城防值是城自己的，不分是谁打的（补刀者得城）。
-// 免战期内不回涨，免战结束后按小时慢慢回涨——占一座分城至少打 3 次、隔开 8 小时以上。
+// 免战期内不回涨，免战结束后按小时慢慢回涨。
+
+/** 玩家占领攻破分城但未换主时的被动免战基准（v158，AISLG-340）；由调用方缩放一次。 */
+export function conquestTruceMs(governmentLevel: number): number {
+  const minutes = governmentLevel <= 3 ? 30
+    : governmentLevel <= 6 ? 60
+    : governmentLevel <= 9 ? 120
+    : governmentLevel <= 12 ? 180
+    : 240;
+  return minutes * 60 * 1000;
+}
 
 /** 城防值满值 */
 export const DURABILITY_MAX = 100;

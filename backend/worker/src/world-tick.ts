@@ -318,6 +318,17 @@ async function settleScoutArrival(
     await abortMarchToReturn(client, march, troops, settled, notifies);
     return;
   }
+  if (tile.kind === 'city' && tile.owner_city_id) {
+    const protectedCity = await client.query(
+      `SELECT 1 FROM cities c JOIN accounts a ON a.id = c.account_id
+       WHERE c.id = $1 AND c.account_id <> $2 AND a.item_truce_city_id = c.id AND a.item_truce_until > now()`,
+      [tile.owner_city_id, march.account_id],
+    );
+    if (protectedCity.rowCount) {
+      await abortMarchToReturn(client, march, troops, settled, notifies);
+      return;
+    }
+  }
   // v67（AISLG-182）：出发后目标才成为盟友（同一联盟）：不侦察，原路返回
   if (tile.owner_city_id) {
     const ownerRow = await client.query(`SELECT account_id FROM cities WHERE id = $1`, [tile.owner_city_id]);

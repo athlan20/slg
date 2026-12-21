@@ -25,13 +25,13 @@ export interface HeroView {
   /** Random and immutable on ordinary recruitment; famous and legacy heroes have null. */
   specialty: HeroSpecialty | null;
   specialtyBonus: { atkPercent: number; defPercent: number; siegeOnly: boolean } | null;
-  /** 专属特技（v120，AISLG-272）：只有 16 名唯一名将（名城 8 / 黄巾 3 / 势力首领 5）有值，
-   *  29 名在野名将与普通将都是 null。常驻部分只对 troops 里的兵种生效、按统率摊薄（竞技场 / 将星塔满额），
+  /** 专属特技（v120，AISLG-272；v158）：只有 8 名唯一名将（黄巾 3 / 势力首领 5）有值，
+   *  37 名在野名将与普通将都是 null。常驻部分只对 troops 里的兵种生效、按统率摊薄（竞技场 / 将星塔满额），
    *  condition 部分要满足条件（战斗对象是势力老巢 / 势力城 / 围城军 / 黄巾）才生效、对全军加成 */
   uniqueSkill: UniqueSkillView | null;
   id: string;
   name: string;
-  /** 名将（从 PvE 获得；普通将 false。v104 AISLG-245：29 名在野名将每个账号各能有一份，同期全服可有多份） */
+  /** 名将（从 PvE 获得；普通将 false。v104 AISLG-245 / v158：37 名在野名将每个账号各能有一份，同期全服可有多份） */
   famous: boolean;
   lead: number;
   force: number;
@@ -60,7 +60,7 @@ export interface HeroView {
   guardProductionPercent: number;
   /** 今日剩余次数（游戏日重置，v54）：赏赐 / 洗点 */
   dailyLeft: { gift: number; reset: number };
-  /** 忠诚度 0..100（v94，AISLG-228）：只有 29 位在野名将有，其余为 null；30 及以下界面标红 */
+  /** 忠诚度 0..100（v94，AISLG-228；v158）：只有 37 位在野名将有，其余为 null；30 及以下界面标红 */
   loyalty: number | null;
   /** 被俘囚禁（v94，AISLG-228）：未被俘为 null；被俘时不能出征 / 任城守 / 历练 / 赏赐 / 解雇 / 加点 / 洗点 */
   captive: HeroCaptiveView | null;
@@ -93,24 +93,24 @@ export interface HeroCandidateView {
   refreshedAt: string;
 }
 
-/** 名将归属视图（GET_HEROES 一并返回，公开信息；v104 AISLG-245：在野名将按人数展示，其余 16 名仍显示持有人） */
+/** 名将归属视图（GET_HEROES 一并返回，公开信息；v104 AISLG-245 / v158：37 名在野名将按人数展示，其余 8 名仍显示持有人） */
 export interface FamousClaimView {
   name: string;
-  /** 来源的人读描述，如「首占名城『洛阳』」 */
+  /** 来源的人读描述，如「黄巾老巢首杀」 */
   sourceLabel: string;
-  /** 专属特技（v120，AISLG-272）：16 名唯一名将有值（结构同 HeroView.uniqueSkill，界面上显示特技名），
-   *  29 名在野名将永远是 null */
+  /** 专属特技（v120，AISLG-272；v158）：8 名唯一名将有值（结构同 HeroView.uniqueSkill，界面上显示特技名），
+   *  37 名在野名将永远是 null */
   uniqueSkill: UniqueSkillView | null;
-  /** 当前主人用户名：只对名城 8 / 黄巾 3 / 势力首领 5（全服唯一）有意义；null = 尚未被获得。
-   *  v104 起 29 名在野名将恒为 null（不再显示单一持有人），看 ownerCount */
+  /** 当前主人用户名：只对黄巾 3 / 势力首领 5（全服唯一）有意义；null = 尚未被获得。
+   *  v104 / v158 起 37 名在野名将恒为 null（不再显示单一持有人），看 ownerCount */
   ownerUsername: string | null;
   /** 全服拥有该名将的账号数（v104，AISLG-245）：在野名将可多人各有一份，0 = 还没人获得；
-   *  名城 / 黄巾 / 首领最多 1（0 或 1） */
+   *  黄巾 / 首领最多 1（0 或 1） */
   ownerCount: number;
   /** 最早一次获得时刻；未被获得为 null */
   grantedAt: string | null;
   /** 在野名将的落位野地（坐标与等级）：还没人获得（ownerCount 为 0）时为 null，不泄露藏身位置；
-   *  有人获得后给出落位并保留。名城 / 黄巾 / 首领恒为 null */
+   *  有人获得后给出落位并保留。黄巾 / 首领恒为 null */
   wildAt: { x: number; y: number; level: number } | null;
 }
 

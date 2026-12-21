@@ -270,6 +270,8 @@ export interface CitySnapshot {
   techs: TechLevels;
   /** 主城免战截止（v22 AISLG-40）：被 NPC 攻破后写入，免战期内不入袭击目标池；从未被攻破为 null */
   truceUntil: Date | null;
+  itemTruceUntil: Date | null;
+  itemTruceNextAt: Date | null;
   /** 新手保护截止（v38 AISLG-122，账号级）：期内别人不能侦察 / 攻击他；已出保为 null */
   newbieUntil: Date | null;
   /** 主动免战截止（v38 AISLG-122，账号级）：TRUCE 开启后写入；未开启为 null */
@@ -357,7 +359,7 @@ export async function lockCitySnapshot(
   const stratagems = cityStratagemView(await loadActiveCityEffects(client, row.id, row.db_now));
   // v38（AISLG-122）：账号级保护状态（新手保护 / 主动免战）
   const accountRes = await client.query(
-    `SELECT a.newbie_until, a.self_truce_until, a.self_truce_used_at, a.nobility,
+    `SELECT a.newbie_until, a.self_truce_until, a.self_truce_used_at, a.nobility, a.item_truce_city_id, a.item_truce_until, a.item_truce_next_at,
             COALESCE(al.luoyang_holder, false) AS luoyang_holder
      FROM accounts a
      LEFT JOIN alliance_members am ON am.account_id = a.id
@@ -366,7 +368,7 @@ export async function lockCitySnapshot(
     [accountId],
   );
   const accountRow = accountRes.rows[0] as
-    | { newbie_until: Date | null; self_truce_until: Date | null; self_truce_used_at: Date | null; nobility: number; luoyang_holder: boolean }
+    | { newbie_until: Date | null; self_truce_until: Date | null; self_truce_used_at: Date | null; item_truce_city_id: string | null; item_truce_until: Date | null; item_truce_next_at: Date | null; nobility: number; luoyang_holder: boolean }
     | undefined;
   const recruitRes = await client.query(
     `SELECT * FROM recruits
@@ -397,6 +399,8 @@ export async function lockCitySnapshot(
     x: row.x,
     y: row.y,
     truceUntil: row.truce_until,
+    itemTruceUntil: accountRow?.item_truce_city_id === row.id ? accountRow.item_truce_until : null,
+    itemTruceNextAt: accountRow?.item_truce_next_at ?? null,
     newbieUntil: accountRow?.newbie_until ?? null,
     shieldUntil: accountRow?.self_truce_until ?? null,
     nobility: Math.max(0, Number(accountRow?.nobility ?? 0)),
@@ -498,6 +502,8 @@ export function toCityView(snap: CitySnapshot): CityView {
     // v20：全局时间缩放（AISLG-38）——客户端本地折算时长（冷却剩余等）用
     timeScale: getTimeScale(),
     truceUntil: snap.truceUntil ? snap.truceUntil.toISOString() : null,
+    itemTruceUntil: snap.itemTruceUntil && snap.itemTruceUntil > new Date() ? snap.itemTruceUntil.toISOString() : null,
+    itemTruceNextAt: snap.itemTruceNextAt && snap.itemTruceNextAt > new Date() ? snap.itemTruceNextAt.toISOString() : null,
     newbieUntil: snap.newbieUntil ? snap.newbieUntil.toISOString() : null,
     shieldUntil: snap.shieldUntil ? snap.shieldUntil.toISOString() : null,
     shieldNextAt: (() => {

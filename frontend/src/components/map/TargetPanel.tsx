@@ -113,12 +113,12 @@ export function TargetPanel() {
   const unknownCell = detailRaw === null && inWindow && win !== null && !win.tiles.some((tile) => tile.x === x && tile.y === y);
   const detail = detailRaw ?? (unknownCell ? unknownDetailAt(x, y) : null);
   const isOwn = detail !== null && detail.owner !== null && detail.owner.accountId === accountId;
-  // 固定城池（AISLG-316）：本格是不是本季 50 座之一；普通随机 NPC 城只能掠夺
+  // 固定城池（AISLG-316）：本格是不是本季 50 座之一；普通随机 NPC 城独立计入分城名额
   const fixed = fixedCityAt(fixedCities, x, y);
   const fixedOwn = fixed !== null && isOwnFixedCity(fixed, accountId);
   const fixedHolding = fixedCities.length > 0 ? { mine: mineFixedCityCount(fixedCities, accountId), total: fixedCities.length } : null;
-  // 旧名城（AISLG-259）仍可占领；随机 NPC 城只能掠夺（AISLG-317 保留它们作为掠夺目标）
-  const npcOccupiable = detail !== null && canOccupyNpc(detail.kind, detail.famous !== null, fixed);
+  // 旧名城与特殊 NPC 保留原限制；固定城及普通随机城可占。
+  const npcOccupiable = detail !== null && canOccupyNpc(detail.kind, detail.famous !== null, fixed, detail.cityOccupy?.kind === 'special' || !!detail.faction);
   const plunderOnly = detail?.kind === 'npc_city' && !npcOccupiable;
   // 迁城选点（v91）：只有无归属、无营地的空野地才能迁入
   const isEmptyWilderness = !unknownCell && detail !== null && detail.x === x && detail.y === y && detail.kind === 'wilderness' && !detail.faction?.isLair && detail.owner === null && detail.camp === null;
@@ -137,7 +137,7 @@ export function TargetPanel() {
       acts.push('intercept');
     }
     if (detail.kind === 'npc_city') {
-      // 固定城池可占领；其余随机 NPC 城只能掠夺与侦察（AISLG-316）
+      // 普通城及固定城可占领，名额与资格在表单中显示
       acts.push('plunder', ...(npcOccupiable ? (['occupy'] as const) : []), 'scout');
     } else if (detail.faction?.isLair) {
       // 老巢（AISLG-241）：只能进攻和侦察，废墟什么都不能做
@@ -186,7 +186,7 @@ export function TargetPanel() {
   // v111（AISLG-259）：名城任期轮换——已有名城（每账号 1 座）与到期封禁都在占城前提示（权威判定在服务端）
   // AISLG-316：固定城不走旧名城限制，不弹「已占名城」提示
   const famousLimitHint =
-    detail !== null && detail.kind !== 'wilderness' && fixed === null && branch !== null && branch.famousCount >= branch.famousLimit
+    detail !== null && (detail.cityOccupy?.kind === 'legacy' || detail.famousExpiresAt) && fixed === null && branch !== null && branch.famousCount >= branch.famousLimit
       ? CITY_COPY.famous.tenureLimitRow(branch.famousCount, branch.famousLimit)
       : null;
   const famousBannedUntil =
@@ -316,7 +316,7 @@ export function TargetPanel() {
                 {ALLIANCE_COPY.ally.blocked}
               </p>
             ) : null}
-            {/* 普通 NPC 城（AISLG-316）：不再是分城来源，只能掠夺；固定城另见占领页签 */}
+            {/* 旧名城及特殊 NPC 仍只能掠夺 */}
             {plunderOnly ? (
               <p role="选中详情-普通NPC提示" className="text-[12px] leading-relaxed text-dim">
                 {copy.EXTRA_MAP.fixedCity.plunderOnly}

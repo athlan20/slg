@@ -12,6 +12,7 @@ import type { CityList } from '../../state/useCityList';
 import type { AllianceSession } from '../../state/allianceSession';
 import { isAllianceManager } from '../../state/allianceSession';
 import type { AllianceMarksSession } from '../../state/allianceMarks';
+import type { CityTransferSession } from '../../state/cityTransferSession';
 import { useNow } from '../../state/useNow';
 import { useMapJump } from '../chat/useMapJump';
 import { Modal } from '../ui/Modal';
@@ -21,12 +22,14 @@ import { AllianceDiplomacyPanel } from './AllianceDiplomacyPanel';
 import { LuoyangPanel } from './LuoyangPanel';
 import { AllianceNoPanel } from './AllianceNoPanel';
 import { AllianceRecruitPanel } from './AllianceRecruitPanel';
+import { CityTransferPanel } from './CityTransferPanel';
 import { RoleTag } from './allianceParts';
 
 interface AllianceModalProps {
   alliance: AllianceSession;
   /** 本盟地图标记（AISLG-184 / F2）：标记页签 + 地图上的打标记共用 */
   marks: AllianceMarksSession;
+  transfers: CityTransferSession;
   /** 我的账号 id（判断成员列表里哪一行是自己） */
   myId: string | null;
   city: CityView | null;
@@ -34,14 +37,14 @@ interface AllianceModalProps {
   onClose: () => void;
 }
 
-type AllianceTab = 'members' | 'diplomacy' | 'luoyang' | 'marks' | 'recruit';
+type AllianceTab = 'members' | 'diplomacy' | 'luoyang' | 'marks' | 'transfers' | 'recruit';
 
 const TAB_CLASS = (on: boolean) =>
   `cursor-pointer rounded border px-2.5 py-0.5 text-[13px] transition-colors ${
     on ? 'border-accent bg-accent-soft text-accent' : 'border-line text-dim hover:text-fg'
   }`;
 
-export function AllianceModal({ alliance, marks, myId, city, cityList, onClose }: AllianceModalProps) {
+export function AllianceModal({ alliance, marks, transfers, myId, city, cityList, onClose }: AllianceModalProps) {
   const { ALLIANCE_COPY: COPY } = useCopy();
   const { state, error, done } = alliance;
   const cooldownUntil = state?.cooldownUntil ?? null;
@@ -49,7 +52,7 @@ export function AllianceModal({ alliance, marks, myId, city, cityList, onClose }
   const now = useNow(cooldownUntil !== null);
   const cooldownLeft = cooldownUntil === null ? 0 : Math.ceil((Date.parse(cooldownUntil) - now) / 1000);
   const cooling = cooldownLeft > 0;
-  const [tab, setTab] = useState<AllianceTab>('members');
+  const [tab, setTab] = useState<AllianceTab>(transfers.preselectCityId ? 'transfers' : 'members');
   const manager = isAllianceManager(state?.myRole ?? null);
   // 降职（副盟主被撤）后不能停在招募页签
   const activeTab: AllianceTab = tab === 'recruit' && !manager ? 'members' : tab;
@@ -117,6 +120,9 @@ export function AllianceModal({ alliance, marks, myId, city, cityList, onClose }
             <button type="button" role="联盟弹窗-页签-标记" aria-pressed={activeTab === 'marks'} onClick={() => setTab('marks')} className={TAB_CLASS(activeTab === 'marks')}>
               {COPY.tabs.marks}
             </button>
+            <button type="button" role="联盟弹窗-页签-转让" aria-pressed={activeTab === 'transfers'} onClick={() => setTab('transfers')} className={TAB_CLASS(activeTab === 'transfers')}>
+              {transfers.badge > 0 ? `${COPY.tabs.transfers} (${transfers.badge})` : COPY.tabs.transfers}
+            </button>
             {manager ? (
               <button type="button" role="联盟弹窗-页签-招募" aria-pressed={activeTab === 'recruit'} onClick={() => setTab('recruit')} className={TAB_CLASS(activeTab === 'recruit')}>
                 {state.requests.length > 0 ? `${COPY.tabs.recruit} (${state.requests.length})` : COPY.tabs.recruit}
@@ -137,6 +143,9 @@ export function AllianceModal({ alliance, marks, myId, city, cityList, onClose }
                   jump(x, y);
                 }}
               />
+            ) : null}
+            {activeTab === 'transfers' ? (
+              <CityTransferPanel transfers={transfers} allianceState={state} myId={myId} cityList={cityList} />
             ) : null}
             {activeTab === 'recruit' && manager ? <AllianceRecruitPanel alliance={alliance} state={state} /> : null}
           </div>

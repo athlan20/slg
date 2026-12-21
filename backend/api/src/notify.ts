@@ -148,6 +148,13 @@ export class CompletionNotifier {
         }
         return;
       }
+      if (payload.reason === 'city_transfer' && Array.isArray(payload.accountIds) && payload.data) {
+        // 固定城联盟转让过期（v162 AISLG-343）：Worker 定时过期后推给发起方与接收方
+        for (const accountId of payload.accountIds) {
+          this.registry.broadcast(accountId, { op: Op.PUSH_CITY_TRANSFER, push: true, data: payload.data });
+        }
+        return;
+      }
       if (payload.reason === 'alliance_chat' && payload.allianceId && typeof payload.messageId === 'number') {
         // 联盟频道新消息（v68 AISLG-183）：只推给本联盟在线的玩家连接
         pushAllianceMessage(this.pool, this.registry, payload.allianceId, payload.messageId).catch((err) =>

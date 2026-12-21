@@ -123,6 +123,11 @@ export function ModalHost(props: ModalHostProps) {
           agentSlotUntil={session.cityList.agentSlotUntil}
           agentSlotCount={session.cityList.agentSlotCount}
           agentConnLimit={session.cityList.agentConnLimit}
+          cities={session.cityList.cities}
+          activeCityId={session.cityList.activeCityId}
+          itemTruceCityId={session.cityList.itemTruceCityId}
+          itemTruceUntil={session.cityList.itemTruceUntil}
+          itemTruceNextAt={session.cityList.itemTruceNextAt}
         />
       ) : null}
       {session.season.warning ? <SeasonWarningModal warning={session.season.warning} onConfirm={session.season.dismissWarning} /> : null}
@@ -131,6 +136,7 @@ export function ModalHost(props: ModalHostProps) {
         <AllianceModal
           alliance={session.alliance}
           marks={session.allianceMarks}
+          transfers={session.cityTransfers}
           myId={session.account?.accountId ?? null}
           city={session.city}
           cityList={session.cityList}

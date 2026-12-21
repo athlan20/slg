@@ -7,6 +7,7 @@ import { useCopy } from '../../i18n/bundle';
 import { tName } from '../../i18n/names';
 import type { CityList } from '../../state/useCityList';
 import { useMapJump } from '../chat/useMapJump';
+import { useGame } from '../../state/GameContext';
 
 interface CityMenuProps {
   cityList: CityList;
@@ -24,9 +25,11 @@ function normalize(value: string) {
 
 export function CityMenu({ cityList, onChoose, onLocate, className, style }: CityMenuProps) {
   const copy = useCopy();
-  const { CITY_COPY, NAV_COPY } = copy;
-  const { cities, activeCityId } = cityList;
+  const { CITY_COPY, NAV_COPY, ALLIANCE_COPY } = copy;
+  const { cities, activeCityId, branch } = cityList;
   const jumpToMap = useMapJump();
+  const { session } = useGame();
+  const inAlliance = Boolean(session.alliance.state?.alliance);
   const [query, setQuery] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef<HTMLButtonElement>(null);
@@ -51,6 +54,9 @@ export function CityMenu({ cityList, onChoose, onLocate, className, style }: Cit
       style={style}
       className={`flex flex-col overflow-hidden rounded-md border border-line bg-panel-2 p-1 shadow-2xl ${className}`}
     >
+      {branch?.ordinaryCount !== undefined && branch.ordinaryLimit !== undefined && (
+        <p role="城池下拉-普通分城名额" className="px-2 py-1 text-xs text-dim">{CITY_COPY.switcher.ordinaryMeta(branch.ordinaryCount, branch.ordinaryLimit)}</p>
+      )}
       {cities.length > 1 && (
         <div role="城池下拉-搜索" className="mb-1 flex shrink-0 items-center gap-2 border-b border-line px-1 pb-1">
           <input
@@ -88,11 +94,26 @@ export function CityMenu({ cityList, onChoose, onLocate, className, style }: Cit
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">{active && '✓ '}{name}</span>
                   <span className="block text-xs text-dim">
-                    {CITY_COPY.switcher.levelTag(item.level)} · {item.isMain ? NAV_COPY.cityMain : NAV_COPY.cityBranch}
+                    {CITY_COPY.switcher.levelTag(item.level)} · {item.isMain ? NAV_COPY.cityMain : item.kind === 'ordinary' ? CITY_COPY.switcher.ordinaryTag : item.kind === 'fixed' ? CITY_COPY.switcher.fixedTag : NAV_COPY.cityBranch}
                   </span>
                 </span>
                 {coords && name !== coords && <span className="font-mono text-xs text-dim">{coords}</span>}
               </button>
+              {!item.isMain && item.kind === 'fixed' && inAlliance ? (
+                <button
+                  type="button"
+                  role="城池下拉-转让"
+                  title={ALLIANCE_COPY.transfer.title}
+                  onClick={() => {
+                    onLocate();
+                    session.cityTransfers.setPreselectCityId(item.id);
+                    session.alliance.openPanel();
+                  }}
+                  className="shrink-0 cursor-pointer self-center rounded border border-line px-2 py-0.5 text-[11px] text-dim hover:border-accent hover:text-accent max-lg:min-h-10 max-lg:px-3"
+                >
+                  {ALLIANCE_COPY.tabs.transfers}
+                </button>
+              ) : null}
               {x !== null && y !== null ? (
                 <button
                   type="button"

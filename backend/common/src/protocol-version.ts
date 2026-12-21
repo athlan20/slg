@@ -1270,4 +1270,9 @@
 // v155 AISLG-337 固定城解锁八种专属兵（增设第 51 座固定城官渡 x=547,y=366）：按固定城编号映射解锁（洛阳羽林卫、长安西凉铁骑、建业丹阳兵、襄阳白毦兵、许昌虎卫军、成都诸葛连弩兵、邺城先登死士、官渡虎豹骑，兼容存量旧名城）。GET_STATE.city / GET_CITIES_STATE.cities[] 新增 fixedCityId 与 eliteTroop，GET_STATE.fixedCities[] 新增 eliteTroop；八种专属兵单兵成本校准为常规底版 ×1.5（与耗粮/时长同档），参考战力同步校准。
 // v156 AISLG-338 固定城继承名城特色效果与 25 级主题建筑上限（洛阳城墙+5%减伤/城墙25、长安箭塔+20%伤害/箭塔25、官渡野地粮+25%/农田25、成都野地铁石+25%/铁矿25、建业野地木+25%/伐木场25、邺城野地金+25%/官府25、许昌自城调兵运输+20%/驿站25、襄阳仓库保护+50%/仓库25），保留固定城分级经济规则。GET_STATE.fixedCities[] 新增 famousEffect 与 themeBuilding；旧名城平滑退出（换季停用旧名城生成，存量旧洛阳保留至任期结束且与固定城洛阳的联盟权益不叠加）。
 // v157 联盟榜附当前联盟信息，置顶行不再依赖客户端联盟缓存。
-export const PROTOCOL_VERSION = 157;
+// v158 AISLG-340 玩家占领攻破分城未易主时按官府等级分档被动免战，pvp_conquest 战报新增 protectedUntil。
+// v159 AISLG-341 恢复普通随机 NPC 城占领并设普通分城同时持有上限 5（主城、固定城、旧名城不计入）；特殊 NPC 城与旧名城仍不可新增占领。GET_STATE.cities[] 新增 kind / fixedCityId，branch 新增 ordinaryCount / ordinaryLimit / ordinaryDenial；GET_TILE 新增 cityOccupy 预览；MARCH 重新启用 BRANCH_LIMIT，NPC 与 PvP 到达均在锁内复核普通分城名额。
+/** v160（AISLG-342）：免战牌（truce_card）、单城道具保护及账号共享冷却。 */
+// v161 原 8 名大城绑定唯一名将（颜良、徐晃、吕布、马超、张飞、甘宁、黄忠、张郃）取消与大城绑定，完全合并为在野名将：在野名将 29 → 37 名（每账号各可获得一份、刷在 Lv3+ 野地、三项初始属性 45–65、带忠诚度 100 可俘虏招降、uniqueSkill 为 null）；全服唯一名将 16 → 8 名（仅黄巾 3 名 + 五方势力首领 5 名保留专属特技与 60–75 统率下限），总名将数仍为 45；移除占领名城发放绑定名将的逻辑；已开服世界重启时 ensureWildFamous 自动补刷新增 8 名到空闲 Lv3+ 野地。不增删协议号、字段或错误码。
+/** v162（AISLG-343）：新增固定城联盟转让（普通分城/主城/旧名城不开放）。GET_CITY_TRANSFERS（163）、CITY_TRANSFER_CREATE（164）、CITY_TRANSFER_CANCEL（165）、CITY_TRANSFER_RESPOND（166）（均对玩家与 Agent 通用，遵循相同校验规则）与推送 PUSH_CITY_TRANSFER（2032）；新增 city_transfers 表与 cities.transfer_cooldown_until；新增 EventType.CITY_TRANSFERRED、联盟系统消息 alliance_city_transferred 与 TRANSFER_* 错误码。申请有效期 24h 与单城冷却 48h 随 time_scale 缩放，同盟满 24h 按现实时间计算；洛阳休战窗口外允许同盟内转让。 */
+export const PROTOCOL_VERSION = 162;

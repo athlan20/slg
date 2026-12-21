@@ -1,4 +1,4 @@
-// 名将忠诚度与被俘的纯规则（v94，AISLG-228）：只有 29 位在野名将有忠诚度（loyalty 非 NULL），
+// 名将忠诚度与被俘的纯规则（v94，AISLG-228；v158）：只有 37 位在野名将有忠诚度（loyalty 非 NULL），
 // 其余武将完全不受影响。被俘判定只在玩家打玩家时调用（见 worker/src/pvp-capture.ts），随机数
 // 由调用方注入，便于测试。数据库存取在 hero-loyalty-db.ts / hero-capture-db.ts；数值以需求为准。
 
@@ -34,7 +34,7 @@ export const CAPTURE_PER_MISSING_PERCENT = 0.25;
 
 const WILD_NAME_SET: ReadonlySet<string> = new Set(WILD_FAMOUS_NAMES);
 
-/** 名字属于在野名将名单（29 名）→ 有忠诚度 */
+/** 名字属于在野名将名单（37 名）→ 有忠诚度 */
 export function hasLoyalty(heroName: string): boolean {
   return WILD_NAME_SET.has(heroName);
 }
