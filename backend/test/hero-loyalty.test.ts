@@ -1,4 +1,4 @@
-// 名将忠诚度（AISLG-228，v94）：纯规则（只有 29 名在野名将、概率 / 赎金公式、注入随机数）；数据库侧的
+// 名将忠诚度（AISLG-228，v94；v158 原名城 8 名合入在野）：纯规则（只有 37 名在野名将、概率 / 赎金公式、注入随机数）；数据库侧的
 // 招揽 / 迁移初值、按名将锚点的自然下降、赏赐 +10 与上限 / 每日次数、30 线提醒只一次、0 下野（全服归属清除、
 // 城守撤掉、好感从头算、原野地不变、可重新招揽）、行军中延后下野、欠饷每小时 −1、囚禁中不衰减。
 // 需要 TEST_DATABASE_URL（一次性临时库），否则跳过纯规则之外的用例。
@@ -8,7 +8,7 @@ import pg from 'pg';
 import { ensureSchema } from '../common/src/db';
 import { ensureWorld } from '../common/src/world-db';
 import { setTimeScaleCache } from '../common/src/time-scale';
-import { FAMOUS_CITY_HEROES, rollFamousAttrs, rollNormalHero } from '../common/src/hero';
+import { FACTION_HEROES, YT_HERO_BOSS, YT_HERO_RANKS, rollFamousAttrs, rollNormalHero } from '../common/src/hero';
 import { WILD_FAMOUS_HEROES, WILD_FAMOUS_NAMES } from '../common/src/hero-wild';
 import { grantFamousHero, insertHero, loadHero, type AccountHeroRow } from '../common/src/hero-db';
 import { loadWildHeroAttrs } from '../common/src/wild-famous-db';
@@ -31,18 +31,21 @@ import { Op } from '../common/src/protocol';
 
 // ---- 纯规则（不需要数据库） ----
 
-test('在野名将 29 名都有忠诚度，名城与黄巾名将没有', () => {
-  assert.equal(WILD_FAMOUS_NAMES.length, 29);
+test('在野名将 37 名（含原名城 8 名）都有忠诚度，黄巾与势力首领 8 名没有', () => {
+  assert.equal(WILD_FAMOUS_NAMES.length, 37);
   for (const name of WILD_FAMOUS_NAMES) {
     assert.equal(hasLoyalty(name), true, name);
     assert.equal(initialLoyalty(name), 100, name);
   }
-  for (const def of FAMOUS_CITY_HEROES) {
+  for (const name of ['颜良', '徐晃', '吕布', '马超', '张飞', '甘宁', '黄忠', '张郃']) {
+    assert.equal(hasLoyalty(name), true, name);
+    assert.equal(initialLoyalty(name), 100, name);
+  }
+  for (const def of [YT_HERO_BOSS, ...YT_HERO_RANKS, ...FACTION_HEROES]) {
     assert.equal(hasLoyalty(def.name), false, def.name);
     assert.equal(initialLoyalty(def.name), null, def.name);
   }
-  assert.equal(hasLoyalty('张角'), false);
-  assert.equal(WILD_FAMOUS_HEROES.length, 29);
+  assert.equal(WILD_FAMOUS_HEROES.length, 37);
 });
 
 test('被俘概率 = 5% + (100 − 忠诚度) × 0.25%，忠诚度越低越容易被俘', () => {
@@ -139,7 +142,7 @@ describe('名将忠诚度（需 TEST_DATABASE_URL）', { skip: dbUrl ? false : '
     await db?.drop();
   });
 
-  test('招揽在野名将 → 忠诚度 100 且有锚点；普通将 / 名城名将忠诚度为 null', async () => {
+  test('招揽在野名将 → 忠诚度 100 且有锚点；普通将 / 唯一名将忠诚度为 null', async () => {
     const owner = await newAccount(pool, `${tag}-init`);
     const wild = await recruitWild(owner);
     assert.equal(wild.loyalty, 100);
@@ -149,11 +152,11 @@ describe('名将忠诚度（需 TEST_DATABASE_URL）', { skip: dbUrl ? false : '
     try {
       await client.query('BEGIN');
       const ordinary = await insertHero(client, owner, { name: rollNormalHero(Math.random).name, famous: false, lead: 20, force: 20, wit: 20 });
-      const city = await grantFamousHero(client, owner, FAMOUS_CITY_HEROES[0], rollFamousAttrs(Math.random));
+      const uniqueHero = await grantFamousHero(client, owner, YT_HERO_BOSS, rollFamousAttrs(Math.random));
       await client.query('COMMIT');
       assert.equal(ordinary.loyalty, null);
-      assert.ok(city);
-      assert.equal(city.loyalty, null);
+      assert.ok(uniqueHero);
+      assert.equal(uniqueHero.loyalty, null);
     } finally {
       client.release();
     }

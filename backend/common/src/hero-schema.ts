@@ -8,8 +8,8 @@
 // captured_by / captured_until（被俘的胜方账号与囚禁截止）。上线时已有的在野名将忠诚度 100，锚点为迁移时刻。
 // hero_capture_limits = 每账号最近一次被俘时刻（7 天内最多被俘 1 名）。
 // v120（AISLG-272 唯一名将统率调高）：文件末尾把存量唯一名将的统率抬到 max(当前, 60)（见那段注释）。
-// v104（AISLG-245 在野名将各账号独立）：famous_heroes 主键从 (name) 放宽到 (name, owner_account_id)——
-// 29 名在野名将每个账号各能获得一份；名城 / 黄巾 / 势力首领 16 名仍全服唯一（source <> 'wild' 的部分唯一索引）。
+// v104（AISLG-245 在野名将各账号独立；v158 合入原名城 8 名）：famous_heroes 主键从 (name) 放宽到 (name, owner_account_id)——
+// 37 名在野名将每个账号各能获得一份；黄巾 / 势力首领 8 名仍全服唯一（source <> 'wild' 的部分唯一索引）。
 
 import { WILD_FAMOUS_NAMES } from './hero-wild';
 import { UNIQUE_SKILL_HERO_NAMES } from './hero-unique-skill';
@@ -74,9 +74,9 @@ CREATE TABLE IF NOT EXISTS hero_friendship (
   PRIMARY KEY (account_id, hero_name)
 );
 
--- v104（AISLG-245 在野名将各账号独立）：famous_heroes 主键从 (name) 放宽到 (name, owner_account_id)——
--- 29 名在野名将每个账号各能获得一份（同名多行），存量行原样保留、可直接使用；同账号同名唯一即主键本身。
--- 名城 8 / 黄巾 3 / 势力首领 5 共 16 名仍全服唯一：source <> 'wild' 的部分唯一索引兜底，
+-- v104（AISLG-245 在野名将各账号独立；v158 合入原名城 8 名）：famous_heroes 主键从 (name) 放宽到 (name, owner_account_id)——
+-- 37 名在野名将每个账号各能获得一份（同名多行），存量行原样保留、可直接使用；同账号同名唯一即主键本身。
+-- 黄巾 3 / 势力首领 5 共 8 名仍全服唯一：source <> 'wild' 的部分唯一索引兜底（兼容存量旧名城 source='famous_city:*' 行），
 -- 应用层（grantFamousHero）对非在野名将先查后插，冲突语义仍是「已被他人获得即失败」。
 DO $famous_pk$
 DECLARE
@@ -102,7 +102,7 @@ $famous_pk$;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_famous_heroes_sole_owner ON famous_heroes (name) WHERE source <> 'wild';
 
 -- v120（AISLG-272 唯一名将统率调高）：存量唯一名将的统率一次性抬到 max(当前统率, 60)。
--- 16 名全服唯一的名将（名城 8 / 黄巾 3 / 势力首领 5）统率下限 60；29 名在野名将与普通将不改。
+-- 8 名全服唯一的名将（黄巾 3 / 势力首领 5）统率下限 60；37 名在野名将与普通将不改（v158 原名城 8 名已移出 UNIQUE_NAMES_SQL）。
 -- base_lead（洗点还原的基准）一起抬，免得洗点把统率掉回 60 以下；已分配的自由点数不动
 -- （lead 只做下限提升，不减点）。幂等：抬过之后 base_lead >= 60，条件不再成立、重跑无变化。
 UPDATE account_heroes

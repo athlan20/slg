@@ -1,6 +1,6 @@
-// 名将授予（v36，AISLG-115）：只从 PvE 获得——名城首占 / 黄巾老巢首杀 / 贡献榜前二。
+// 名将授予（v36，AISLG-115；v158 原名城 8 名合入在野）：只从 PvE 获得——黄巾老巢首杀 / 贡献榜前二 / 势力老巢攻破。
 // 唯一性靠 famous_heroes 主键 (name, owner_account_id) 与部分唯一索引（grantFamousHero 内的检查 +
-// ON CONFLICT 守卫）：在野名将每账号各一份，其余 16 名仍全服唯一；获得时
+// ON CONFLICT 守卫）：在野名将每账号各一份，其余 8 名仍全服唯一；获得时
 // 全服播报（force 必达）+ 账号事件 + hero_state 推送。Worker 各结算点共用。
 
 import pg from 'pg';

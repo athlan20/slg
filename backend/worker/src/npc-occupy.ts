@@ -30,7 +30,7 @@ import { loadBranchStanding, loadDiscardCooldownActive } from '../../common/src/
 import { loadFixedCityAt } from '../../common/src/fixed-city-db';
 import { loadBuildingLevels } from '../../common/src/production';
 import { INITIAL_POPULATION } from '../../common/src/rules';
-import { recordWinStreak, type ServerBroadcastCreated } from '../../common/src/server-broadcast';
+import { recordWinStreak } from '../../common/src/server-broadcast';
 import type { NpcCitySnapshot } from '../../common/src/world';
 import type { TileRow } from '../../common/src/world-db';
 import {
@@ -47,12 +47,10 @@ import {
   settleMarchHero,
 } from './tick-shared';
 import { saveBattleReport } from './battle-tick';
-import { armyTotal, famousHeroForCity } from '../../common/src/hero';
-import { grantFamousHeroWithBroadcast } from './hero-grant';
+import { armyTotal } from '../../common/src/hero';
 import { resolveFamousOuterArrival } from './famous-outer';
 
-/** NPC 城转分城：建城行、继承建筑、移交库存、地块转 city 并写入驻军；返回新城 id。
- *  v36（AISLG-115）：带 notifies 时，占领的是名城且绑定名将未被他人获得 → 授予占领者（全服播报） */
+/** NPC 城转分城：建城行、继承建筑、移交库存、地块转 city 并写入驻军；返回新城 id。 */
 export async function convertNpcCityToBranch(
   client: pg.PoolClient,
   accountId: string,
@@ -60,7 +58,6 @@ export async function convertNpcCityToBranch(
   npc: NpcCitySnapshot,
   garrison: Partial<Record<TroopKind, number>>,
   cityName: string,
-  notifies?: TileNotify[],
 ): Promise<string> {
   const stock: Resources = { gold: 0, wood: 0, food: 0, stone: 0, iron: 0 };
   for (const key of RESOURCE_KEYS) {
@@ -76,18 +73,6 @@ export async function convertNpcCityToBranch(
     [accountId, cityName, stock.gold, stock.wood, stock.food, stock.stone, stock.iron, INITIAL_POPULATION, tile.x, tile.y, npc.famous?.name ?? null, DURABILITY_MAX, tile.level, famousTenureMs() / 1000],
   );
   const cityId = ins.rows[0].id as string;
-  // v36（AISLG-115）：名城首占发绑定名将（全服唯一；已被他人获得或本账号名将满 3 名则跳过）
-  if (npc.famous && notifies) {
-    const def = famousHeroForCity(npc.famous.name);
-    if (def) {
-      const broadcasts: ServerBroadcastCreated[] = [];
-      await grantFamousHeroWithBroadcast(client, accountId, def, notifies, broadcasts);
-      // 全服播报：提交后经 pg_notify 推给在线玩家（与连胜播报同通道）
-      for (const broadcast of broadcasts) {
-        notifies.push({ reason: 'server_broadcast', accountId: '', broadcast });
-      }
-    }
-  }
   for (const [kind, level] of Object.entries(npc.buildings ?? {})) {
     if ((level ?? 0) > 0) {
       await client.query(`INSERT INTO city_buildings (city_id, kind, level) VALUES ($1, $2, $3)`, [cityId, kind, level]);
@@ -218,7 +203,7 @@ export async function resolveNpcOccupyArrival(
   const cityName = fixed?.name ?? npc.famous?.name ?? `分城(${tile.x},${tile.y})`;
   // 固定城即使坐标上叠了旧名城快照，也不继承 famous_name / 任期 / 名将奖励
   const npcForCity = fixed ? { ...npc, famous: undefined } : npc;
-  const newCityId = await convertNpcCityToBranch(client, march.account_id, tile, npcForCity, result.attacker.survivors, cityName, notifies);
+  const newCityId = await convertNpcCityToBranch(client, march.account_id, tile, npcForCity, result.attacker.survivors, cityName);
   // v79（AISLG-200）：占领洛阳后刷新洛阳之主
   await refreshLuoyangHolder(client);
   await completeMarchEvent(client, march, 'battle_won', { ...base, occupied: true, cityId: newCityId });
