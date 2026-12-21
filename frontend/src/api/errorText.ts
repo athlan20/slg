@@ -328,6 +328,16 @@ export function marchErrorText(
       return EXTRA_STATE.errorText.targetInTruce;
     case 'SELF_TRUCE_ACTIVE':
       return EXTRA_STATE.errorText.selfTruceActive;
+    case 'ITEM_TRUCE_ACTIVE':
+      return EXTRA_STATE.errorText.itemTruceActive;
+    case 'ITEM_TRUCE_COOLDOWN':
+      return EXTRA_STATE.errorText.itemTruceCooldown;
+    case 'ITEM_TRUCE_INCOMING':
+      return EXTRA_STATE.errorText.itemTruceIncoming;
+    case 'ITEM_TRUCE_DURABILITY':
+      return EXTRA_STATE.errorText.itemTruceDurability;
+    case 'ITEM_TRUCE_NOT_ACTIVE':
+      return EXTRA_STATE.errorText.itemTruceNotActive;
     case 'TILE_PROTECTED':
       return EXTRA_STATE.errorText.tileProtected;
     case 'ALLY_NOT_ATTACKABLE':

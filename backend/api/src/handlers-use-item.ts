@@ -15,6 +15,7 @@ import type { ConnInfo } from './connections';
 import { baseAgentConnLimit } from './agent-conn-limit';
 import { rememberAgentSlot } from './agent-quota';
 import { pushItemsState } from './handlers-items';
+import { handleItemTruce } from './handlers-item-truce';
 
 const ADVISOR_ORDER = 'advisor_order' as const;
 
@@ -31,6 +32,10 @@ export async function handleUseItem(
     respondError(ctx.registry, conn, op, seq, 'INVALID_PARAMS');
     return;
   }
+  if (rawItemId === 'truce_card') {
+    await handleItemTruce(ctx, conn, op, seq, data);
+    return;
+  }
   if (rawItemId !== ADVISOR_ORDER) {
     respondError(ctx.registry, conn, op, seq, 'ITEM_NOT_USABLE', { itemId: rawItemId });
     return;
@@ -38,7 +43,7 @@ export async function handleUseItem(
 
   const base = await baseAgentConnLimit(ctx.pool);
   const client = await ctx.pool.connect();
-  let result: UseItemResponseData | undefined;
+  let result: (UseItemResponseData & { agentSlotCount: number; agentSlotUntil: string }) | undefined;
   try {
     await client.query('BEGIN');
     const used = await consumeItem(client, accountId, ADVISOR_ORDER, 1, 'use');

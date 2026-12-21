@@ -749,6 +749,10 @@ CREATE INDEX IF NOT EXISTS idx_marches_hero ON marches (hero_id) WHERE status = 
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS newbie_until timestamptz;
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS self_truce_until timestamptz;
 ALTER TABLE accounts ADD COLUMN IF NOT EXISTS self_truce_used_at timestamptz;
+-- AISLG-342：道具免战只保护指定且仍属于本账号的城，冷却独立于免费免战。
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS item_truce_city_id uuid;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS item_truce_until timestamptz;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS item_truce_next_at timestamptz;
 
 -- v40（AISLG-124 玩家对抗三）：分城城防值。durability = 当前值（NULL = 满值：主城永不落值、
 -- 从未被打过的分城；守城战打赢一次降一截，降到 0 当场换主）；durability_settled_at = 上次结算时刻

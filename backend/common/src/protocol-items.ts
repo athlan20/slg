@@ -21,6 +21,9 @@ export interface ItemDefView {
 
 /** GET_ITEMS（op 148）响应：背包 + 道具目录 + 礼金余额 */
 export interface GetItemsResponseData {
+  itemTruceCityId?: string | null;
+  itemTruceUntil?: string | null;
+  itemTruceNextAt?: string | null;
   /** 每种道具的数量（每种都有键，缺省 0；**总数**，与换季保留数无关） */
   items: Record<ItemId, number>;
   /** 每种道具里有多少张是元宝买的（换季保留这么多；v108，AISLG-251） */
@@ -73,6 +76,9 @@ export interface BuyItemResponseData {
 
 /** PUSH_ACCOUNT_STATE（op 2020）的道具推送载荷（reason = items_changed，发给该账号其他在线连接） */
 export interface ItemsStatePushData {
+  itemTruceCityId?: string | null;
+  itemTruceUntil?: string | null;
+  itemTruceNextAt?: string | null;
   reason: 'items_changed';
   items: Record<ItemId, number>;
   /** 每种道具里元宝买的张数（v108，AISLG-251） */
@@ -88,9 +94,11 @@ export interface ItemsStatePushData {
   agentConnLimit: number;
 }
 
-/** USE_ITEM（op 159，v126 AISLG-291）请求 */
+/** USE_ITEM（op 159，v126 AISLG-291；v158 AISLG-342 支持 truce_card）请求 */
 export interface UseItemRequestData {
-  /** 目前只支持 advisor_order */
+  /** 使用 truce_card 时必填：要保护的本账号城池 UUID */
+  cityId?: string;
+  /** 支持 advisor_order / truce_card */
   itemId: ItemId;
 }
 
@@ -101,12 +109,18 @@ export interface UseItemResponseData {
   count: number;
   /** 使用后其中元宝买的张数 */
   paidCount: number;
-  /** 幕僚令的新到期时刻（ISO；所有额外连接共用） */
-  agentSlotUntil: string;
-  /** 使用后的额外 Agent 连接条数（v127，AISLG-292） */
-  agentSlotCount: number;
-  /** 使用前是否已在生效中（true = 顺延） */
-  extended: boolean;
-  /** 使用后的 Agent 连接上限（基础上限 + agentSlotCount） */
-  agentConnLimit: number;
+  /** 幕僚令的新到期时刻（ISO；所有额外连接共用；仅 advisor_order） */
+  agentSlotUntil?: string;
+  /** 使用后的额外 Agent 连接条数（v127，AISLG-292；仅 advisor_order） */
+  agentSlotCount?: number;
+  /** 使用前是否已在生效中（true = 顺延；仅 advisor_order） */
+  extended?: boolean;
+  /** 使用后的 Agent 连接上限（基础上限 + agentSlotCount；仅 advisor_order） */
+  agentConnLimit?: number;
+  /** 道具免战生效的城池 UUID（v158，AISLG-342；仅 truce_card） */
+  cityId?: string;
+  /** 道具免战截止时刻（ISO；仅 truce_card） */
+  itemTruceUntil?: string | null;
+  /** 下次可使用免战牌的时刻（ISO；账号共享冷却；仅 truce_card） */
+  itemTruceNextAt?: string | null;
 }

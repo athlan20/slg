@@ -82,6 +82,7 @@ import { handleCancelResearch, handleGetTechs, handleResearchTech } from './hand
 import { handleAssignHero, handleDismissHero, handleGetHeroes, handleRecruitHero } from './handlers-hero';
 import { routeHeroGrowthOp } from './handlers-hero-ops';
 import { handleCancelTruce, handleTruce } from './handlers-pvp';
+import { handleItemTruce } from './handlers-item-truce';
 import { handleArenaChallenge, handleGetArena, handleGetArenaReports, handleSetArenaLineup } from './handlers-arena';
 import { handleGetStarTower, handleGetStarTowerReports, handleStarTowerChallenge } from './handlers-star-tower';
 import {
@@ -581,6 +582,9 @@ async function dispatchOp(
       // v90（AISLG-222）：礼金买道具
       await handleBuyItem(ctx, conn, op, seq, data);
       break;
+    case Op.CANCEL_CITY_TRUCE:
+      await handleItemTruce(ctx, conn, op, seq, data, true);
+      return;
     case Op.USE_ITEM:
       // v126（AISLG-291）：使用道具（目前只有幕僚令）
       await handleUseItem(ctx, conn, op, seq, data);

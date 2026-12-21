@@ -18,7 +18,8 @@ function tileSelect(detail: boolean) {
            WHEN r.relation = 'neutral' AND r.no_attack_until > now() THEN 'friendly'
            ELSE 'neutral'
          END AS owner_relation,
-         c.truce_until AS owner_city_truce_until, a.newbie_until AS owner_newbie_until, a.self_truce_until AS owner_shield_until,
+         c.truce_until AS owner_city_truce_until,
+         CASE WHEN a.item_truce_city_id = c.id THEN a.item_truce_until END AS owner_item_truce_until, a.newbie_until AS owner_newbie_until, a.self_truce_until AS owner_shield_until,
          wt.owner_changed_until, c.durability, c.durability_settled_at,
          at.level AS owner_repair_level,
          c.created_at AS owner_created_at, om.first_created AS owner_main_created_at,

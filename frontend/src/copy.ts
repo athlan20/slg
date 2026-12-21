@@ -178,6 +178,14 @@ const TOPBAR = {
   cancelShieldConfirmTitle: '提前解除免战？',
   cancelShieldConfirmBody: '解除后别人立即可以攻击你，你也能出兵打玩家；本周的免费次数不返还，本周不能再开。',
   cancelShieldConfirmSubmit: '确认解除',
+  /** 单城道具免战（免战牌，v158 AISLG-342）：状态、冷却提示与提前解除确认 */
+  itemTruceLeft: (left: string) => `免战牌 · 剩 ${left}`,
+  itemTruceHint: '免战牌保护中：仅防其他玩家攻击 / 侦察 / 进攻计谋，NPC 与势力不受限',
+  itemTruceCooldownHint: (left: string) => `免战牌冷却 · 剩 ${left}（账号共享 24 小时）`,
+  cancelItemTruceButton: '解除免战牌',
+  cancelItemTruceHint: '提前解除本城免战牌：道具与账号冷却均不返还',
+  cancelItemTruceConfirmTitle: '提前解除免战牌？',
+  cancelItemTruceConfirmBody: '解除后其他玩家可立即攻击、侦察本城；免战牌道具不返还，24 小时账号共享冷却也不会缩短。',
   /** 仓库快满提醒（AISLG-73）：≥80% 的资源警示行与悬浮提示（金币不参与，与离线日报同口径） */
   storageFullLine: (detail: string) => `⚠ 仓库快满：${detail}，超出上限的产出会作废`,
   storageFullItem: (label: string, percent: number, cap: number) =>
@@ -387,6 +395,7 @@ const WORLD_MAP = {
   protectionNewbie: (left: string) => `新手保护中 · 剩 ${left}（不能被侦察 / 攻击）`,
   protectionTruce: (left: string) => `免战中 · 剩 ${left}（不能被攻击）`,
   protectionShield: (left: string) => `主动免战中 · 剩 ${left}（不能被攻击）`,
+  protectionItemTruce: (left: string) => `免战牌生效中 · 剩 ${left}（仅防玩家攻击）`,
   protectionOwnerChanged: (left: string) => `换主保护中 · 剩 ${left}（刚易主，不能再抢）`,
   nativePowerRow: (power: number) => `原住守军战力 ${power}`,
   npcStockRow: '可掠夺库存（侦察快照）',
@@ -992,6 +1001,7 @@ const TRUCE_COPY = {
   startedText: (until: string | null) =>
     until ? `主动免战已开启，至 ${until}（期间别人打不了你，你也不能出兵打玩家）` : '主动免战已开启',
   errAlreadyActive: '主动免战已在生效中，无需重复开启',
+  errItemTruceActive: '当前已有免战牌生效中，请先解除后再开启免费免战',
   errWeeklyUsed: '本周的免战已用过（每周一次免费）',
   errWeeklyUsedLeft: (seconds: number) => {
     const hours = Math.ceil(seconds / 3600);
@@ -999,7 +1009,9 @@ const TRUCE_COPY = {
   },
   errFallback: '开启免战失败，请稍后重试',
   cancelledText: '主动免战已提前解除（本周次数不返还）',
+  itemTruceCancelledText: '免战牌已提前解除（道具与冷却均不返还）',
   errNotActive: '没有生效中的主动免战，无需解除',
+  errItemTruceNotActive: '该城池没有生效中的免战牌可解除',
   errPassive: '城池处于被动免战中（被攻破 / 被抢后的保护），不能主动解除',
   cancelFallback: '提前解除免战失败，请稍后重试',
 };

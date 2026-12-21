@@ -90,6 +90,7 @@ export function AppShell() {
         onExchange={session.exchangeGold}
         onStartTruce={session.startTruce}
         onCancelTruce={session.cancelTruce}
+        onCancelCityTruce={session.cancelCityTruce}
         season={session.season.info}
         cityList={session.cityList}
         onSelectCity={onSelectCity}

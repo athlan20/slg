@@ -53,6 +53,7 @@ export const WORLD_MAP_EN = {
   protectionNewbie: (left: string) => `Beginner's Protection · ${left} left (cannot be scouted / attacked)`,
   protectionTruce: (left: string) => `Truce · ${left} left (cannot be attacked)`,
   protectionShield: (left: string) => `Truce Shield · ${left} left (cannot be attacked)`,
+  protectionItemTruce: (left: string) => `City Truce Card · ${left} left (blocks player attacks only)`,
   protectionOwnerChanged: (left: string) =>
     `Owner-change protection · ${left} left (just changed hands, cannot be taken again yet)`,
   nativePowerRow: (power: number) => `Native defender Power ${power}`,

@@ -1272,4 +1272,5 @@
 // v157 联盟榜附当前联盟信息，置顶行不再依赖客户端联盟缓存。
 // v158 AISLG-340 玩家占领攻破分城未易主时按官府等级分档被动免战，pvp_conquest 战报新增 protectedUntil。
 // v159 AISLG-341 恢复普通随机 NPC 城占领并设普通分城同时持有上限 5（主城、固定城、旧名城不计入）；特殊 NPC 城与旧名城仍不可新增占领。GET_STATE.cities[] 新增 kind / fixedCityId，branch 新增 ordinaryCount / ordinaryLimit / ordinaryDenial；GET_TILE 新增 cityOccupy 预览；MARCH 重新启用 BRANCH_LIMIT，NPC 与 PvP 到达均在锁内复核普通分城名额。
-export const PROTOCOL_VERSION = 159;
+/** v160（AISLG-342）：免战牌（truce_card）、单城道具保护及账号共享冷却。 */
+export const PROTOCOL_VERSION = 160;

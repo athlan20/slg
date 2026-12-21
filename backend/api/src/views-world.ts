@@ -81,6 +81,7 @@ interface TileQueryRow extends TileRow {
   owner_shield_until?: Date | null;
   /** 城主的城级被动免战截止（v38 AISLG-122；非城池地块为 null） */
   owner_city_truce_until?: Date | null;
+  owner_item_truce_until?: Date | null;
   /** 野地换主保护截止（v39 AISLG-123；非野地为 null） */
   owner_changed_until?: Date | null;
   /** 城防值原始列与结算时刻（v40 AISLG-124；主城 / 非城池为 null） */
@@ -169,13 +170,19 @@ function famousView(row: TileQueryRow): FamousTileView | null {
 
 /** 玩家城与他人占领野地的保护状态视图（v38 城池 / v39 野地）：自己的地与非玩家目标返回 null */
 function protectionView(row: TileQueryRow, requesterAccountId?: string): TileProtectionView | null {
-  if (!row.owner_account_id || row.owner_account_id === requesterAccountId) {
+  if (!row.owner_account_id) {
     return null;
   }
   if (row.kind !== 'city' && row.kind !== 'wilderness') {
     return null;
   }
+  const itemUntil = row.kind === 'city' && row.owner_item_truce_until && row.owner_item_truce_until > new Date()
+    ? row.owner_item_truce_until.toISOString() : null;
+  if (row.owner_account_id === requesterAccountId) {
+    return itemUntil ? { newbieUntil: null, truceUntil: null, shieldUntil: null, ownerChangedUntil: null, itemTruceUntil: itemUntil } : null;
+  }
   return {
+    ...(itemUntil ? { itemTruceUntil: itemUntil } : {}),
     newbieUntil: row.owner_newbie_until ? row.owner_newbie_until.toISOString() : null,
     // 城级被动免战只保护城本身，不保护野地（v39：野地的 truceUntil 恒 null）
     truceUntil: row.kind === 'city' && row.owner_city_truce_until ? row.owner_city_truce_until.toISOString() : null,
