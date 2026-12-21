@@ -64,9 +64,9 @@ export const EXTRA_MAP_EN = {
     legend: 'Fixed City (flag colour and letter show the owner)',
     listHint: 'Click a row to locate the city; flag colour and letter show the current owner',
     rowHint: (name: string, x: number, y: number) => `${name} (${x},${y}): click to locate on the map`,
-    plunderOnly: 'Regular NPC cities can only be plundered; they cannot become a branch city',
+    plunderOnly: 'This special NPC city can only be plundered',
     occupyHint: (minGovernment: number) =>
-      `To occupy as a branch city: Main City Government Hall ≥ ${minGovernment} and target level ≤ origin Government Hall level; occupying counts toward your 50-city holdings`,
+      `To occupy as a branch city: Main City Government Hall ≥ ${minGovernment} and target level ≤ origin Government Hall level; occupying counts toward your fixed-city holdings`,
     tierGuide: {
       iconAria: (tier: FixedCityTier) => `View tier ${tier} city output info`,
       popoverTitle: (cityName: string, tier: FixedCityTier) => `${cityName} · Tier ${tier} City`,

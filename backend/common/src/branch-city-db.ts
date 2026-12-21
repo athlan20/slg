@@ -3,29 +3,62 @@
 
 import type pg from 'pg';
 import { effectiveLevelSql } from './production';
-import { discardCooldownDays } from './branch-city';
+import { discardCooldownDays, ownedCityKind, type OwnedCityKind } from './branch-city';
 import { scaledMs } from './time-scale';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+export interface BranchCityRow {
+  id: string;
+  name: string;
+  level: number;
+  x: number | null;
+  y: number | null;
+  famous_name: string | null;
+  fixed_city_id: number | null;
+  kind: OwnedCityKind;
+}
+
 export interface BranchStanding {
-  /** 主城（账号名下创建最早的城）官府等级 */
   mainGovernment: number;
-  /** 现有分城数（不含主城） */
   branchCount: number;
+  ordinaryCount: number;
+  famousCount: number;
+}
+
+/** 与 GET_STATE 共用一份分类，按本季登记清单坐标确定固定城。 */
+export async function loadBranchCities(q: pg.Pool | pg.PoolClient, accountId: string): Promise<BranchCityRow[]> {
+  const res = await q.query<Omit<BranchCityRow, 'kind'>>(
+    `SELECT c.id, c.name, COALESCE(${effectiveLevelSql('g.level', "'government'", 'c.famous_name')}, 0)::int AS level,
+            c.x, c.y, c.famous_name, f.id AS fixed_city_id
+     FROM cities c LEFT JOIN city_buildings g ON g.city_id = c.id AND g.kind = 'government'
+     LEFT JOIN fixed_cities f ON f.x = c.x AND f.y = c.y
+     WHERE c.account_id = $1 ORDER BY c.created_at, c.id`,
+    [accountId],
+  );
+  return res.rows.map((row, index) => ({ ...row, kind: ownedCityKind(index === 0, row.fixed_city_id, row.famous_name) }));
+}
+
+export function branchStandingOf(cities: readonly BranchCityRow[]): BranchStanding {
+  return {
+    mainGovernment: cities[0]?.level ?? 0,
+    branchCount: Math.max(0, cities.length - 1),
+    ordinaryCount: cities.filter((city) => city.kind === 'ordinary').length,
+    famousCount: cities.filter((city) => city.kind === 'legacy').length,
+  };
 }
 
 export async function loadBranchStanding(q: pg.Pool | pg.PoolClient, accountId: string): Promise<BranchStanding> {
-  const res = await q.query(
-    `SELECT (SELECT count(*) FROM cities WHERE account_id = $1)::int AS total,
-            COALESCE((SELECT ${effectiveLevelSql('g.level', "'government'", 'mc.famous_name')} FROM city_buildings g
-                      JOIN cities mc ON mc.id = g.city_id
-                      WHERE g.kind = 'government'
-                        AND g.city_id = (SELECT id FROM cities WHERE account_id = $1 ORDER BY created_at LIMIT 1)), 0)::int AS main_gov`,
-    [accountId],
-  );
-  const row = res.rows[0] as { total: number; main_gov: number };
-  return { mainGovernment: row.main_gov, branchCount: Math.max(0, row.total - 1) };
+  return branchStandingOf(await loadBranchCities(q, accountId));
+}
+
+/** 普通城胜利到达：锁住攻方账号的普通分城名额直至事务提交，再读取实际持有数。
+ *  NPC 与 PvP 两条路径都在连胜行锁之后取得此锁；API 出征初核无需持锁。 */
+export async function loadBranchStandingForOccupy(client: pg.PoolClient, accountId: string, ordinary: boolean): Promise<BranchStanding> {
+  if (ordinary) {
+    await client.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [`ordinary_branch:${accountId}`]);
+  }
+  return loadBranchStanding(client, accountId);
 }
 
 /**

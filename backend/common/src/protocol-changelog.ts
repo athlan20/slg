@@ -168,6 +168,7 @@ export const PROTOCOL_CHANGELOG: readonly ProtocolChange[] = [
   { version: 155, summary: 'AISLG-337 固定城解锁八种专属兵（增设第 51 座固定城官渡 x=547,y=366，S 级）：按固定城编号映射（洛阳羽林卫、长安西凉铁骑、建业丹阳兵、襄阳白毦兵、许昌虎卫军、成都诸葛连弩兵、邺城先登死士、官渡虎豹骑；兼容存量旧名城，不复用旧名城任期/爵位/围攻豁免）。GET_STATE.city / GET_CITIES_STATE.cities[] 新增 fixedCityId 与 eliteTroop，GET_STATE.fixedCities[] 新增 eliteTroop；易主后已练成部队归原主、在训与排队征兵队列作废不重复发兵/扣费；八种专属兵单兵成本校准为底版 ×1.5、参考战力同步校准。' },
   { version: 156, summary: 'AISLG-338 固定城继承名城特色效果与 25 级主题建筑上限（增设第 51 座固定城官渡；8 座对应固定城：洛阳城墙+5百分点/城墙25、长安箭塔+20%/箭塔25、官渡野地粮+25%/农田25、成都野地铁石+25%/铁矿25、建业野地木+25%/伐木场25、邺城野地金+25%/官府25、许昌调兵运输+20%/驿站25、襄阳仓库保护+50%/仓库25），保留固定城分级经济规则；GET_STATE.fixedCities[] 新增 famousEffect 与 themeBuilding；旧名城平滑退出（新世界与换季不再生成旧名城，存量旧洛阳保留至任期结束且与固定城洛阳的联盟 +5% 权益不叠加）。' },
   { version: 157, summary: 'GET_LEADERBOARD 的 alliance 榜新增 myAlliance（id、name、memberCount）。未入盟为 null，未上榜仍返回联盟信息，me 继续表示快照名次与势力。' },
+  { version: 158, summary: '普通 NPC 城占领恢复（AISLG-341）：普通随机 NPC 城与他人普通分城恢复可占领，普通分城同时持有上限为 5（主城、固定城、旧名城不计入，branch.limit 仍为 -1）；特殊 NPC 城（势力城）与旧名城仍返回 NPC_CITY_NOT_OCCUPIABLE。GET_STATE.cities[] 新增 kind / fixedCityId，branch 新增 ordinaryCount / ordinaryLimit / ordinaryDenial；GET_TILE 新增 cityOccupy 占领资格预览；MARCH 重新启用 BRANCH_LIMIT，NPC 与 PvP 到达均在顾问锁内复核普通分城名额。' },
 ];
 
 /** 增量变更的 HTTP 路径（与 /agent-api.md 同域名；since 为调用方手上文档的版本号） */

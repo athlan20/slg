@@ -1,14 +1,20 @@
-// 城池等级与占领规则（v24，AISLG-58；v143 AISLG-316 取消分城数量上限、普通 NPC 城不可占领）
+// 城池等级与占领规则（v24，AISLG-58；v143 AISLG-316；v158 AISLG-341 恢复普通 NPC 城占领与 5 座普通分城上限）
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   BRANCH_LIMIT_UNLIMITED,
+  ORDINARY_BRANCH_LIMIT,
   branchCityLimit,
   checkOccupyNpcCity,
   cityLevelOf,
   discardCooldownDays,
+  npcCityOccupyKind,
+  ordinaryBranchDenial,
+  ownedCityKind,
 } from '../common/src/branch-city';
+import { branchStandingOf, type BranchCityRow } from '../common/src/branch-city-db';
+import { cityOccupyView, type CityOccupyRow } from '../api/src/city-occupy-view';
 
 test('v143 起分城数量无上限：branchCityLimit 恒为 -1，任何官府等级都不再决定名额', () => {
   assert.equal(BRANCH_LIMIT_UNLIMITED, -1);
@@ -37,9 +43,110 @@ test('占领资格：官府门槛 → 普通 NPC 城不可占 → 目标等级�
   assert.equal(checkOccupyNpcCity({ mainGovernment: 2, fromGovernment: 2, occupiable: false, targetLevel: 9 }), 'GOVERNMENT_TOO_LOW');
 });
 
-test('已有多座分城仍可继续占领：不再因为分城数量返回任何拒绝', () => {
-  // v143 前 branchCount 超过 floor(官府 ÷ 2) 会返回 BRANCH_LIMIT；现在参数已移除
+test('已有多座固定/旧名城仍可继续占领：总分城无上限；普通分城受 5 座上限约束', () => {
+  assert.equal(ORDINARY_BRANCH_LIMIT, 5);
   assert.equal(checkOccupyNpcCity({ mainGovernment: 3, fromGovernment: 3, targetLevel: 3 }), null);
+  assert.equal(checkOccupyNpcCity({ mainGovernment: 3, fromGovernment: 3, targetLevel: 3, ordinaryCount: 4 }), null);
+  assert.equal(checkOccupyNpcCity({ mainGovernment: 3, fromGovernment: 3, targetLevel: 3, ordinaryCount: 5 }), 'BRANCH_LIMIT');
+  assert.equal(checkOccupyNpcCity({ mainGovernment: 3, fromGovernment: 3, targetLevel: 3, ordinaryCount: 6 }), 'BRANCH_LIMIT');
+  // 多重不满足时优先级：官府门槛 → 不可占领 → 普通分城上限 → 名城限制 → 放弃冷却 → 目标等级
+  assert.equal(checkOccupyNpcCity({ mainGovernment: 2, fromGovernment: 2, targetLevel: 9, ordinaryCount: 5 }), 'GOVERNMENT_TOO_LOW');
+  assert.equal(checkOccupyNpcCity({ mainGovernment: 3, fromGovernment: 3, targetLevel: 3, occupiable: false, ordinaryCount: 5 }), 'NPC_CITY_NOT_OCCUPIABLE');
+  assert.equal(checkOccupyNpcCity({ mainGovernment: 3, fromGovernment: 3, targetLevel: 9, ordinaryCount: 5, discardCooldown: true }), 'BRANCH_LIMIT');
+  assert.equal(
+    checkOccupyNpcCity({
+      mainGovernment: 3,
+      fromGovernment: 3,
+      targetLevel: 9,
+      discardCooldown: true,
+      famous: { famousOwned: 1, bannedUntil: null },
+    }),
+    'FAMOUS_LIMIT',
+  );
+});
+
+test('城池分类与计数：主城 / 固定城 / 旧名城不计入普通分城名额', () => {
+  assert.equal(ownedCityKind(true, null, null), 'main');
+  assert.equal(ownedCityKind(true, 11, '洛阳'), 'main', '主城优先');
+  assert.equal(ownedCityKind(false, 11, '洛阳'), 'fixed', '固定城优先于旧名城');
+  assert.equal(ownedCityKind(false, null, '洛阳'), 'legacy');
+  assert.equal(ownedCityKind(false, null, null), 'ordinary');
+
+  assert.equal(npcCityOccupyKind(true, { famous: {}, faction: 'nanman' }), 'fixed', '固定城优先');
+  assert.equal(npcCityOccupyKind(false, { famous: {} }), 'legacy');
+  assert.equal(npcCityOccupyKind(false, { faction: 'nanman' }), 'special');
+  assert.equal(npcCityOccupyKind(false, {}), 'ordinary');
+
+  assert.equal(ordinaryBranchDenial(2, 0), 'GOVERNMENT_TOO_LOW');
+  assert.equal(ordinaryBranchDenial(2, 5), 'GOVERNMENT_TOO_LOW');
+  assert.equal(ordinaryBranchDenial(3, 4), null);
+  assert.equal(ordinaryBranchDenial(3, 5), 'BRANCH_LIMIT');
+
+  const row = (id: string, kind: BranchCityRow['kind'], level: number): BranchCityRow => ({
+    id,
+    name: id,
+    level,
+    x: 1,
+    y: 1,
+    famous_name: kind === 'legacy' ? '洛阳' : null,
+    fixed_city_id: kind === 'fixed' ? 11 : null,
+    kind,
+  });
+  const standing = branchStandingOf([
+    row('main', 'main', 6),
+    row('f1', 'fixed', 3),
+    row('l1', 'legacy', 3),
+    row('o1', 'ordinary', 2),
+    row('o2', 'ordinary', 3),
+  ]);
+  assert.deepEqual(standing, { mainGovernment: 6, branchCount: 4, ordinaryCount: 2, famousCount: 1 });
+});
+
+test('cityOccupyView：预览普通 NPC、固定城、势力特殊城、旧名城与他人主城/分城', () => {
+  const base: CityOccupyRow = {
+    kind: 'npc_city',
+    level: 2,
+    npc: { level: 2, garrison: {}, stock: { gold: 0, wood: 0, food: 0, stone: 0, iron: 0 }, buildings: {} },
+    fixed_city_id: null,
+    owner_account_id: null,
+    owner_is_main_city: null,
+    owner_famous_name: null,
+    owner_government: 0,
+    discard_cooldown: false,
+    requester_ban_until: null,
+  };
+  const full = { mainGovernment: 5, branchCount: 7, ordinaryCount: 5, famousCount: 1 };
+  assert.deepEqual(cityOccupyView(base, full, 'me'), {
+    kind: 'ordinary',
+    targetGovernment: 2,
+    denial: 'BRANCH_LIMIT',
+  });
+  assert.deepEqual(cityOccupyView({ ...base, fixed_city_id: 11 }, full, 'me'), {
+    kind: 'fixed',
+    targetGovernment: 2,
+    denial: null,
+  });
+  assert.deepEqual(
+    cityOccupyView({ ...base, npc: { ...base.npc!, faction: 'nanman' } }, full, 'me'),
+    { kind: 'special', targetGovernment: 2, denial: 'NPC_CITY_NOT_OCCUPIABLE' },
+  );
+  assert.deepEqual(
+    cityOccupyView({ ...base, kind: 'city', owner_account_id: 'other', owner_is_main_city: true, owner_government: 4 }, full, 'me'),
+    { kind: 'main', targetGovernment: 4, denial: 'TASK_INVALID_FOR_TARGET' },
+  );
+  assert.deepEqual(
+    cityOccupyView({ ...base, kind: 'city', owner_account_id: 'other', owner_is_main_city: false, owner_government: 4 }, full, 'me'),
+    { kind: 'ordinary', targetGovernment: 4, denial: 'BRANCH_LIMIT' },
+  );
+  assert.deepEqual(
+    cityOccupyView({ ...base, kind: 'city', owner_account_id: 'other', owner_is_main_city: false, fixed_city_id: 33, owner_government: 4 }, full, 'me'),
+    { kind: 'fixed', targetGovernment: 4, denial: null },
+  );
+  assert.deepEqual(
+    cityOccupyView({ ...base, kind: 'city', owner_account_id: 'other', owner_is_main_city: false, owner_famous_name: '洛阳', owner_government: 4 }, full, 'me'),
+    { kind: 'legacy', targetGovernment: 4, denial: 'FAMOUS_LIMIT' },
+  );
+  assert.equal(cityOccupyView({ ...base, kind: 'wilderness' }, full, 'me'), null);
 });
 
 test('放弃冷却：冷却中的本账号不能再占回该 NPC 城，不可占领与官府门槛先于冷却判定', () => {
