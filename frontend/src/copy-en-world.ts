@@ -85,9 +85,10 @@ export const WORLD_MAP_EN = {
   confirmOccupyEnemyWild: 'March to Take Over',
   attackHintEnemyBranch:
     "Take over another player's Branch City: each siege victory lowers city durability by 35 (more with " +
-    'Battering Rams); at zero the city changes hands on the spot (same slot rules as occupying an NPC city). ' +
-    'Occupying plunders no resources. After a victory the city enters a 4-hour truce and its durability stops ' +
-    'regenerating — taking a full city takes at least 3 attacks 8 hours apart.',
+    'Battering Rams); at zero the city changes hands if occupation requirements are met. ' +
+    'Occupation plunders no resources. If the city does not change hands, its completed Government Hall level sets the truce: ' +
+    'Lv 1–3: 30 minutes, Lv 4–6: 1 hour, Lv 7–9: 2 hours, Lv 10–12: 3 hours, Lv 13+: 4 hours ' +
+    '(base durations, scaled by game speed; special cities may differ). Durability does not regenerate during the truce.',
   confirmOccupyEnemyBranch: 'March to Siege',
   durabilityRow: (value: number) => `City durability ${value}/100`,
   durabilityHint:
@@ -323,6 +324,7 @@ export const BATTLE_REPORT_EN = {
   kindPvpConquest: 'City Conquest (Player)',
   meritGained: (value: number) => `Merit +${value}`,
   meritCapped: 'Merit already counted for this player today; none for this attack',
+  conquestProtectedUntil: (at: string) => `City protected by this battle until ${at}`,
   resultWon: 'Victory',
   resultLost: 'Defeat',
   roleAttacker: 'Atk',

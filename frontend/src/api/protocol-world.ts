@@ -328,6 +328,8 @@ export interface BattleReportView {
   pvpMerit?: number;
   /** 本应计战功但同攻守双方当日已满 3 次（v129） */
   pvpMeritCapped?: boolean;
+  /** v158：本次占领攻破或易主时目标城的保护截止。 */
+  protectedUntil?: string | null;
   roundLog: BattleRoundLogEntryView[];
   /** Agent 点评（v23 AISLG-53）；尚无点评时为 null */
   comment: BattleReportCommentView | null;

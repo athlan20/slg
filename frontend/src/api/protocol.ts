@@ -1078,7 +1078,7 @@ export interface CityView {
   /** 全局时间缩放（v20，AISLG-38）：本地折算时长（如掠夺冷却剩余）时使用，勿按文档基准硬算 */
   timeScale: number;
   /** 主城免战截止（v22，AISLG-40）：被 NPC 攻破后 2×袭击间隔（÷timeScale）内不再入袭击目标池；null = 不在免战。
-   *  v38（AISLG-122）起被玩家攻破 / 被抢后同样写入（4 小时基准），玩家与 NPC 共用 */
+   *  v38（AISLG-122）起被玩家掠夺攻破后同样写入（4 小时基准）；v158 玩家占领攻破分城未易主时按官府分档 */
   truceUntil: string | null;
   /** 新手保护截止（v38 AISLG-122，账号级）：期内别人不能侦察 / 攻击；null = 已出保 */
   newbieUntil: string | null;

@@ -154,7 +154,7 @@ const TOPBAR = {
   /** 资源条目的悬浮提示：该资源的储量上限（达上限后停止生产） */
   storageHint: (label: string, cap: number) => `${label}储量上限 ${cap}`,
   /** 免战徽标（v22 AISLG-40）：主城被 NPC 攻破后的保护期，剩余时间本地时钟推进。
-   *  v38（AISLG-122）起被玩家攻破 / 被抢同样进入免战（4 小时基准） */
+   *  v38（AISLG-122）起被玩家攻破后同样进入免战；v158 分城被占领攻破未易主时按官府分档 */
   truceLeft: (left: string) => `免战中 · 剩 ${left}`,
   truceHint: '城被攻破 / 被抢后的免战期：免战结束前玩家和 NPC 都不能再打这座城',
   /** 新手保护徽标（v38 AISLG-122）：注册 3 天或官府 8 级先到为准 */
@@ -413,7 +413,7 @@ const WORLD_MAP = {
   attackHintPlayer: '玩家城按守城战结算（城墙 / 箭塔 / 城守生效）；胜利后按幸存部队负重掠走可抢部分（四资源 45%、金币 15%，官府差越大抢得越少），对方会收到来袭预警',
   attackHintEnemyWild: '抢占他人的野地：野地战无城墙，打掉对方驻军后地块归你（名额 = 官府等级；名额满则地块变无主）；对方会收到来袭预警，守方没驻军则直接拿下',
   confirmOccupyEnemyWild: '出兵抢占',
-  attackHintEnemyBranch: '攻占他人的分城：守城战打赢一次城防 −35（带冲车降得更多），归零当场换城（名额条件同占 NPC 城）；占领不抢资源，打赢后该城免战 4 小时、城防不回涨，占满一座至少打 3 次隔 8 小时',
+  attackHintEnemyBranch: '攻占他人的分城：打赢一次城防 −35（带冲车降得更多），归零且符合占领条件时换主。占领不抢资源；未易主时按目标城已建成的官府分档免战：1～3 级 30 分钟、4～6 级 1 小时、7～9 级 2 小时、10～12 级 3 小时、13 级以上 4 小时（基准时长，随倍速缩放，特殊城例外）。免战期间城防不回涨。',
   confirmOccupyEnemyBranch: '出兵攻城',
   durabilityRow: (value: number) => `城防值 ${value}/100`,
   durabilityHint: '守城战打赢一击 −35（冲车最多再 −15）；免战结束后每小时回涨 10；归零一击换主',
@@ -653,6 +653,7 @@ const BATTLE_REPORT = {
   /** v129（AISLG-302）：攻方战报的战功行 */
   meritGained: (value: number) => `获得战功 +${value}`,
   meritCapped: '今日已对该玩家计过战功，本次不再计分',
+  conquestProtectedUntil: (at: string) => `本次结算城池保护至 ${at}`,
   resultWon: '胜 利',
   resultLost: '战 败',
   roleAttacker: '攻',
