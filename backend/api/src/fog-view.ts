@@ -390,6 +390,7 @@ function exploredDetail(
   }
   return {
     ...shown,
+    cityOccupy: null,
     garrisonDetail: intel?.garrison ?? emptyArmy,
     nativePower: 0,
     wilderness:
@@ -419,6 +420,7 @@ function campDetail(tile: TileDetailView): TileDetailView {
   const base = campOnlyTileView(factsOf(tile));
   return {
     ...base,
+    cityOccupy: null,
     garrisonDetail: Object.fromEntries(TROOP_KINDS.map((kind) => [kind, 0])) as ArmyCounts,
     nativePower: 0,
     wilderness: null,

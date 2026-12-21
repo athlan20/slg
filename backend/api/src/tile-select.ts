@@ -1,3 +1,4 @@
+import { effectiveLevelSql } from '../../common/src/production';
 import { honorTitleJoinSql } from '../../common/src/honor-title';
 
 // $1 恒为请求账号 id（NPC 城池的 garrison 掩蔽按其侦察快照判定，v17；null 匹配不到任何行）
@@ -37,10 +38,14 @@ function tileSelect(detail: boolean) {
          EXISTS (SELECT 1 FROM famous_heroes fh WHERE fh.name = wt.wild_hero AND fh.owner_account_id = $1) AS wild_claimed
          ${detail ? `, COALESCE((SELECT json_object_agg(t.troop, t.count) FROM tile_army t
                        WHERE t.x = wt.x AND t.y = wt.y), '{}'::json) AS army,
-           ng.remaining, ng.updated_at, now() AS now, wf.building_to, wf.finish_at` : ''}
+           ng.remaining, ng.updated_at, now() AS now, wf.building_to, wf.finish_at,
+           fc.id AS fixed_city_id, c.famous_name AS owner_famous_name,
+           COALESCE(${effectiveLevelSql('g.level', "'government'", 'c.famous_name')}, 0)::int AS owner_government,
+           EXISTS (SELECT 1 FROM city_discards d WHERE d.x = wt.x AND d.y = wt.y AND d.account_id = $1 AND d.until > now()) AS discard_cooldown` : ''}
   FROM world_tiles wt
   ${detail ? 'LEFT JOIN native_garrison_state ng ON ng.x = wt.x AND ng.y = wt.y' : ''}
   LEFT JOIN cities c ON c.id = wt.owner_city_id
+  ${detail ? "LEFT JOIN fixed_cities fc ON fc.x = wt.x AND fc.y = wt.y LEFT JOIN city_buildings g ON g.city_id = c.id AND g.kind = 'government'" : ''}
   LEFT JOIN accounts a ON a.id = c.account_id
   LEFT JOIN account_techs at ON at.account_id = c.account_id AND at.tech = 'repair'
   LEFT JOIN alliance_members am_me ON am_me.account_id = $1

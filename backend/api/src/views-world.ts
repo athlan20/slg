@@ -3,6 +3,8 @@
 
 import { tileFilter, type TileArea } from '../../common/src/tile-area';
 import { campRowFromJson, ytTileCampView } from '../../common/src/yellow-turban-db';
+import { loadBranchStanding, type BranchStanding } from '../../common/src/branch-city-db';
+import { cityOccupyView } from './city-occupy-view';
 import pg from 'pg';
 import { nobilityName } from '../../common/src/nobility';
 import {
@@ -363,6 +365,10 @@ interface DetailRow extends TileQueryRow {
   now: Date;
   building_to: number | null;
   finish_at: Date | null;
+  fixed_city_id: number | null;
+  owner_famous_name: string | null;
+  owner_government: number;
+  discard_cooldown: boolean;
 }
 
 export async function loadTileDetails(
@@ -370,13 +376,15 @@ export async function loadTileDetails(
 ): Promise<TileDetailView[]> {
   const filter = tileFilter([points], 2, 'wt.');
   const { rows } = await q.query<DetailRow>(`${DETAIL_SELECT} WHERE ${filter.sql}`, [accountId ?? null, ...filter.values]);
+  const standing = accountId && rows.some(row => row.kind === 'city' || row.kind === 'npc_city')
+    ? await loadBranchStanding(q, accountId) : null;
   const details: TileDetailView[] = [];
-  for (const row of rows) details.push(await tileDetailOf(q, row, accountId));
+  for (const row of rows) details.push(await tileDetailOf(q, row, accountId, standing));
   return details;
 }
 
 async function tileDetailOf(
-  q: pg.Pool | pg.PoolClient, row: DetailRow, accountId?: string,
+  q: pg.Pool | pg.PoolClient, row: DetailRow, accountId?: string, standing: BranchStanding | null = null,
 ): Promise<TileDetailView> {
   const view = tileView(row, accountId);
   const npc = row.npc as NpcCitySnapshot | null;
@@ -415,6 +423,7 @@ async function tileDetailOf(
   const reserveStep = reserveStepOf(row, garrisonTotal);
   const detail: TileDetailView = {
     ...view,
+    cityOccupy: cityOccupyView(row, standing, accountId),
     garrisonDetail: row.kind === 'npc_city' ? (npcView ? npcView.garrison : emptyArmy()) : tileGarrison,
     nativePower:
       // 营地格（v29 AISLG-76）的守军是营地的（TileView.camp 给范围），不是野地原住守军

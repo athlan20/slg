@@ -152,13 +152,23 @@ describe('固定城（需 TEST_DATABASE_URL）', { skip: dbUrl ? false : '未设
   test('GET_STATE 带出 fixedCities 与 branch.limit = -1；网页与 Agent 同口径', async () => {
     const player = await callAs(accountA, 'fixed-a', Op.GET_STATE);
     assert.equal(player.ok, true, JSON.stringify(player));
-    const data = player.data as { fixedCities?: Array<Record<string, unknown>>; branch?: { limit?: number } };
+    const data = player.data as {
+      fixedCities?: Array<Record<string, unknown>>;
+      cities?: Array<{ id?: string; kind?: string; fixedCityId?: number | null }>;
+      branch?: { limit?: number; ordinaryCount?: number; ordinaryLimit?: number; ordinaryDenial?: string | null };
+    };
     assert.ok(Array.isArray(data.fixedCities), 'GET_STATE 带 fixedCities');
     const xiangyang = data.fixedCities?.find((row) => row.id === 33);
     assert.equal(xiangyang?.ownerId, accountA);
     assert.equal(xiangyang?.mine, true);
     assert.equal(data.fixedCities?.find((row) => row.id === 11)?.ownerId, null);
-    assert.equal(data.branch?.limit, -1, '分城数量无上限');
+    assert.equal(data.branch?.limit, -1, '总分城数量无上限');
+    assert.equal(data.branch?.ordinaryCount, 0, '主城与固定城不计入普通分城名额');
+    assert.equal(data.branch?.ordinaryLimit, 5);
+    assert.equal(data.branch?.ordinaryDenial, null);
+    assert.equal(data.cities?.find((row) => row.id === mainA)?.kind, 'main');
+    assert.equal(data.cities?.find((row) => row.id === fixedCityA)?.kind, 'fixed');
+    assert.equal(data.cities?.find((row) => row.id === fixedCityA)?.fixedCityId, 33);
 
     // Agent 连接走同一个 GET_STATE 处理，数据一致（role 只是自报标记）
     const sent: ResponseFrame[] = [];
@@ -176,7 +186,7 @@ describe('固定城（需 TEST_DATABASE_URL）', { skip: dbUrl ? false : '未设
     assert.equal(agentData.fixedCities?.find((row) => row.id === 33)?.mine, true);
   });
 
-  test('出征目标：固定城可占领且不走旧名城限制；普通随机 NPC 城返回 NPC_CITY_NOT_OCCUPIABLE', async () => {
+  test('出征目标：固定城与普通随机 NPC 城可占领；旧名城与特殊势力城返回 NPC_CITY_NOT_OCCUPIABLE', async () => {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
@@ -186,11 +196,13 @@ describe('固定城（需 TEST_DATABASE_URL）', { skip: dbUrl ? false : '未设
 
       const ordinaryTile = (await client.query(`SELECT * FROM world_tiles WHERE x = $1 AND y = $2`, [ORDINARY_NPC.x, ORDINARY_NPC.y])).rows[0];
       const ordinaryOccupy = await resolveMarchTarget(client, accountA, mainA, ordinaryTile, 'occupy', 5, new Date());
-      assert.equal(ordinaryOccupy.purpose, null);
-      assert.equal(ordinaryOccupy.reason, 'NPC_CITY_NOT_OCCUPIABLE');
+      assert.equal(ordinaryOccupy.purpose, 'occupy', 'AISLG-341: 普通随机 NPC 城恢复可占领');
+      const special = { ...ordinaryTile, npc: { ...ordinaryTile.npc, faction: 'nanman' } };
+      const specialOccupy = await resolveMarchTarget(client, accountA, mainA, special, 'occupy', 5, new Date());
+      assert.equal(specialOccupy.reason, 'NPC_CITY_NOT_OCCUPIABLE', '特殊势力 NPC 城仍不可占领');
       const legacy = { ...ordinaryTile, npc: { ...ordinaryTile.npc, famous: newFamousState('官渡', 3) } };
       const legacyOccupy = await resolveMarchTarget(client, accountA, mainA, legacy, 'occupy', 5, new Date());
-      assert.equal(legacyOccupy.reason, 'NPC_CITY_NOT_OCCUPIABLE', '旧名城也不能新增为第 51 座分城');
+      assert.equal(legacyOccupy.reason, 'NPC_CITY_NOT_OCCUPIABLE', '旧名城也不能新增分城');
       const ordinaryPlunder = await resolveMarchTarget(client, accountA, mainA, ordinaryTile, 'plunder', 5, new Date());
       assert.equal(ordinaryPlunder.purpose, 'plunder', '普通 NPC 城仍可掠夺');
       await client.query('COMMIT');

@@ -2,7 +2,7 @@
 //  - normalizeFixedCities：接口字段缺省、脏数据、重复编号 / 坐标都按「能用就用，不能用就跳过」处理；
 //  - fixedCityAt / indexFixedCities：按坐标查本季固定城（地图格与选中详情共用）；
 //  - isOwnFixedCity / mineFixedCityCount：本人持有数（mine 缺省时退化为 ownerId === 本账号，如 11/50）；
-//  - canOccupyNpc：普通 NPC 城只能掠夺（AISLG-317 保留随机 NPC 城供掠夺），只有固定城可以占领；
+//  - canOccupyNpc：普通随机 NPC 城与固定城可占（特殊 NPC 和旧名城除外）；
 //  - ownerHue：城主旗帜色相，按账号 id 稳定散列，同一座城反复易主不改变「谁是什么颜色」。
 // 这里只放纯函数（不依赖 React / DOM），单测见 state/fixedCities.test.mjs。
 
@@ -181,13 +181,9 @@ export function mineFixedCityCount(cities: readonly FixedCityView[], accountId: 
   return cities.reduce((sum, city) => (isOwnFixedCity(city, accountId) ? sum + 1 : sum), 0);
 }
 
-/**
- * 普通 NPC 城能否「占领」成自己的城：
- * 只有本季固定城可以；其余随机 NPC 城只能掠夺（AISLG-317 保留它们作为掠夺目标）。
- * 非 NPC 地块（野地 / 玩家城）不走这条判定。
- */
-export function canOccupyNpc(kind: string, _famous: boolean, fixed: FixedCityView | null): boolean {
-  return kind === 'npc_city' && fixed !== null;
+/** 普通随机 NPC 城与固定城可占；旧名城与特殊 NPC 维持掠夺限制。 */
+export function canOccupyNpc(kind: string, famous: boolean, fixed: FixedCityView | null, special = false): boolean {
+  return kind === 'npc_city' && (fixed !== null || (!famous && !special));
 }
 
 /** 城主旗帜色相（0..359）：同一个账号在任何固定城上都是同一个颜色；无主 / 未给出账号 id 返回 null */

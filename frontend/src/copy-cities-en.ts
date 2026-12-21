@@ -7,6 +7,9 @@ export const CITY_COPY_EN = {
   /** 城池切换条 */
   switcher: {
     title: 'Cities',
+    ordinaryTag: 'Regular branch',
+    fixedTag: 'Fixed City',
+    ordinaryMeta: (count: number, limit: number) => `Regular branches ${count}/${limit}`,
     levelTag: (level: number) => `Lv.${level}`,
     mainTag: 'Main City',
     tabTitle: (name: string, level: number, x: number | null, y: number | null) =>
@@ -16,6 +19,7 @@ export const CITY_COPY_EN = {
   },
   /** 出征任务：占领固定城（变分城） */
   worldMap: {
+    occupyOrdinaryHint: (min: number) => `Capture a regular branch: main government ≥ Lv${min}, origin government ≥ target level. Uses one regular branch slot.`,
     attackHintNpc:
       'Plunder: on victory, surviving troops carry off the stockpile by load (gold included; stockpiles do not ' +
       'regenerate) without changing ownership. Scouting first is recommended',
@@ -101,8 +105,10 @@ export const CITY_COPY_EN = {
     promoted: (actor: string, name: string) => `${actor} was promoted to ${name}`,
   },
   errors: {
+    ordinaryFull: 'Regular branch slots are full. Free a slot first.',
+    discardCooldown: 'The recapture cooldown for this discarded city has not ended.',
     governmentTooLow:
-      'Occupying a Fixed City requires the Main City Government Hall at the specified level (see the occupy hint)',
+      'Occupying a branch city requires the Main City Government Hall at the specified level (see the occupy hint)',
     outerNotCleared:
       'The outer-ring garrison of this Famous City is not cleared yet — march out and clear the outer ring first ' +
       '(Plunder); once cleared, you can attack the keeper and occupy within the time limit',

@@ -300,12 +300,12 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     action: '先升级主城官府到 3 级；或对该 NPC 城改用 task=plunder 掠夺。',
   },
   NPC_CITY_NOT_OCCUPIABLE: {
-    desc: '普通随机 NPC 城不能再转为本账号分城（v143，AISLG-316 / AISLG-317）：MARCH task=occupy 对普通 NPC 城发起时直接返回本码；在途到达时同样不建分城、幸存部队返程。普通 NPC 城仍可 task=plunder 掠夺；本季最多 50 座固定城不受影响，仍可占领。',
-    action: '想拿资源就改用 task=plunder（或不带 task）；想扩城请占 fixedCities 列表里的固定城。',
+    desc: '特殊 NPC 城（势力城）或已停用新增占领的旧名城不可转为本账号分城（v143 起，v158 AISLG-341 调整范围）：普通随机 NPC 城已恢复占领并计入普通分城名额；本季固定城同样可占且不占普通名额。',
+    action: '想拿资源就改用 task=plunder（或不带 task）；想扩城请占普通随机 NPC 城或 fixedCities 列表里的固定城。',
   },
   BRANCH_LIMIT: {
-    desc: '已停用（v143，AISLG-316）：分城数量上限取消，占领 NPC 城 / 夺取他人分城 / 设为主城都不再校验名额，GET_STATE 的 branch.limit 恒为 -1。保留错误码定义仅为旧客户端兼容，服务端不再返回。',
-    action: '无需处理；直接继续占领或设为主城即可。',
+    desc: '普通分城同时持有数已达上限（v158，AISLG-341 重新启用；ORDINARY_BRANCH_LIMIT = 5）：主城、固定城与旧名城不计入该名额。MARCH task=occupy 对普通 NPC 城或他人普通分城发起时初核，Worker 到达时在账号顾问锁内复核（NPC 城胜利后返程、事件记 occupied=false 与 denial=BRANCH_LIMIT；他人普通分城照打只降城防值不换主）。',
+    action: '先用 DISCARD_CITY 放弃一座普通分城腾出名额，或改占 fixedCities 列表里的固定城（不占普通分城名额）。',
   },
   TARGET_LEVEL_TOO_HIGH: {
     desc: '目标 NPC 城等级高于出发城的官府等级（v24：只能占领不高于出发城官府等级的城）。',
@@ -488,7 +488,7 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     action: '等保护期结束后再打（按 retryAfterSeconds 睡满后重发），或换目标。新手玩家主动侦察 / 攻击其他玩家会立即失去保护。',
   },
   TARGET_IN_TRUCE: {
-    desc: '（v38，AISLG-122）目标处于免战期：城被攻破 / 被抢后的被动免战（4 小时基准）或目标自己开启的主动免战（12 小时基准），玩家与 NPC 都不能再攻击。data.until / data.retryAfterSeconds 为截止时刻与剩余秒数。',
+    desc: '（v38，AISLG-122）目标处于免战期：城被攻破后的城级被动免战（玩家占领攻破分城未易主时按官府等级分档，见 MARCH）或目标自己开启的主动免战（12 小时基准），玩家与 NPC 都不能再攻击。data.until / data.retryAfterSeconds 为截止时刻与剩余秒数。',
     action: '按 retryAfterSeconds 睡满后重发，或换目标；在途部队到达时若目标进入免战会扑空返程（事件 outcome=aborted 并附 cause）。',
   },
   SELF_TRUCE_ACTIVE: {
@@ -528,7 +528,7 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     action: '无需处理；city.shieldUntil 为空即无主动免战。',
   },
   PASSIVE_TRUCE_NOT_CANCELLABLE: {
-    desc: '（v71，AISLG-190）城池处于被动免战中（被攻破 / 被抢后 4 小时基准），被动免战不能主动解除；CANCEL_TRUCE 只解除账号级的主动免战。data.until / data.retryAfterSeconds 为被动免战截止时刻与剩余秒数。',
+    desc: '（v71，AISLG-190）城池处于被动免战中（城池被攻破后的城级保护），被动免战不能主动解除；CANCEL_TRUCE 只解除账号级的主动免战。data.until / data.retryAfterSeconds 为被动免战截止时刻与剩余秒数。',
     action: '等被动免战结束（city.truceUntil）后再行动；期间可开启主动免战（TRUCE）不影响被动免战。',
   },
   TILE_PROTECTED: {

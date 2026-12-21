@@ -10,7 +10,7 @@ export const REQUEST_TRUCE: RequestOpDoc = {
   title: '开启主动免战（每周一次免费）',
   preAuth: false,
   summary:
-    '开启账号级主动免战：持续 12 小时基准（随全局时间缩放），期间别的玩家打不了你（MARCH 打你返回 TARGET_IN_TRUCE）、NPC 袭击目标池也会跳过你；你自己也不能出兵攻打玩家（MARCH 打玩家返回 SELF_TRUCE_ACTIVE），打野地 / NPC 城池、侦察、运输、调兵均不受影响。每个账号每周（7 天基准，随缩放）可免费开一次；城被攻破 / 被抢后的被动免战（4 小时基准）与本免战相互独立、共用「免战中」的不可攻击效果。',
+    '开启账号级主动免战：持续 12 小时基准（随全局时间缩放），期间别的玩家打不了你（MARCH 打你返回 TARGET_IN_TRUCE）、NPC 袭击目标池也会跳过你；你自己也不能出兵攻打玩家（MARCH 打玩家返回 SELF_TRUCE_ACTIVE），打野地 / NPC 城池、侦察、运输、调兵均不受影响。每个账号每周（7 天基准，随缩放）可免费开一次；城池被攻破后的被动免战（玩家占领攻破分城未易主时按官府分档，详见 MARCH）与本免战相互独立、共用「免战中」的不可攻击效果。',
   requestFields: [],
   dataFields: [
     { name: 'shieldUntil', type: 'string', desc: '免战截止时刻（ISO 8601，本次开启 12 小时基准随缩放）。' },
@@ -56,7 +56,7 @@ export const REQUEST_CANCEL_TRUCE: RequestOpDoc = {
   title: '提前解除主动免战（v71，AISLG-190）',
   preAuth: false,
   summary:
-    '提前解除生效中的账号级主动免战（TRUCE 开启的那段）：解除后立即恢复可被攻击，也可出兵攻打玩家（SELF_TRUCE_ACTIVE 不再拦你）。本周免费次数不返还，下一次可开启时刻（nextAvailableAt）不变。被动免战（城池被攻破 / 被抢后的 4 小时基准）不能主动解除，主动免战不在时若仍处被动免战返回 PASSIVE_TRUCE_NOT_CANCELLABLE；没有生效中的主动免战返回 TRUCE_NOT_ACTIVE。无参数。',
+    '提前解除生效中的账号级主动免战（TRUCE 开启的那段）：解除后立即恢复可被攻击，也可出兵攻打玩家（SELF_TRUCE_ACTIVE 不再拦你）。本周免费次数不返还，下一次可开启时刻（nextAvailableAt）不变。被动免战（城池被攻破后的城级保护）不能主动解除，主动免战不在时若仍处被动免战返回 PASSIVE_TRUCE_NOT_CANCELLABLE；没有生效中的主动免战返回 TRUCE_NOT_ACTIVE。无参数。',
   requestFields: [],
   dataFields: [
     { name: 'shieldUntil', type: 'null', desc: '解除后主动免战截止为 null。' },
@@ -134,7 +134,7 @@ export const PUSH_ATTACK_WARNING: PushOpDoc = {
     },
   ],
   agentNote:
-    '收到预警先看 target 与 armyMax：城池目标比该城守军——守得住就原地不动（守城战有城墙 / 箭塔 / 城守加成），守不住就在 arriveAt 前把资源用掉（建造 / 征兵 / 研究锁定资源）、必要时从其他城调兵增援（MARCH 到自己的城 = 调兵），被攻破后该城进入 4 小时（基准）免战；野地目标（v39）看地块驻军——来得及就向该地块增援（MARCH 打自己的地块 = 增援，不战斗并入驻军），守不住可考虑主动召回（RECALL_GARRISON 弃守保兵，袭击 / 抢占随之作废）。',
+    '收到预警先看 target 与 armyMax：城池目标比该城守军——守得住就原地不动（守城战有城墙 / 箭塔 / 城守加成），守不住就在 arriveAt 前把资源用掉（建造 / 征兵 / 研究锁定资源）、必要时从其他城调兵增援（MARCH 到自己的城 = 调兵），被掠夺攻破后该城进入 4 小时（基准）免战，玩家占领攻破分城未易主时按目标城官府等级分档免战（见 MARCH，特殊城例外）；野地目标（v39）看地块驻军——来得及就向该地块增援（MARCH 打自己的地块 = 增援，不战斗并入驻军），守不住可考虑主动召回（RECALL_GARRISON 弃守保兵，袭击 / 抢占随之作废）。',
 };
 
 export const REQUEST_CANCEL_CITY_TRUCE: RequestOpDoc = {
