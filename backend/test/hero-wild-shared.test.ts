@@ -1,5 +1,5 @@
-// 在野名将改为每个账号各自可得（AISLG-245，v104）：29 名在野名将从「全服唯一」缩到「同一账号不能有两个」，
-// 不同账号各走一遍流程互不影响；名城 8 / 黄巾 3 / 势力首领 5 共 16 名仍全服唯一；地图名将标记按账号判；
+// 在野名将改为每个账号各自可得（AISLG-245，v104；v158 合入原名城 8 名）：37 名在野名将从「全服唯一」缩到「同一账号不能有两个」，
+// 不同账号各走一遍流程互不影响；黄巾 3 / 势力首领 5 共 8 名仍全服唯一；地图名将标记按账号判；
 // 名将所在野地不能被占领；下野只清本账号。需要 TEST_DATABASE_URL（一次性临时库，别指向开发库），否则跳过。
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
@@ -7,10 +7,10 @@ import pg from 'pg';
 import { ensureSchema } from '../common/src/db';
 import { ensureWorld, loadTile } from '../common/src/world-db';
 import { setTimeScaleCache } from '../common/src/time-scale';
-import { FAMOUS_CITY_HEROES, FACTION_HEROES, YT_HERO_BOSS, YT_HERO_RANKS, rollFamousAttrs } from '../common/src/hero';
+import { FACTION_HEROES, YT_HERO_BOSS, YT_HERO_RANKS, rollFamousAttrs } from '../common/src/hero';
 import { WILD_FAMOUS_NAMES } from '../common/src/hero-wild';
 import { grantFamousHero, loadFamousClaims, type AccountHeroRow } from '../common/src/hero-db';
-import { loadWildHeroAttrs } from '../common/src/wild-famous-db';
+import { ensureWildFamous, loadWildHeroAttrs } from '../common/src/wild-famous-db';
 import { departHero } from '../common/src/hero-loyalty-db';
 import { unlockedHeroNames } from '../common/src/hero-friendship-db';
 import { Op } from '../common/src/protocol';
@@ -194,9 +194,9 @@ describe('在野名将每个账号各自可得（需 TEST_DATABASE_URL）', { sk
     assert.equal((await claimOf(name)).ownerCount, 1);
   });
 
-  test('名城 / 黄巾 / 势力首领 16 名仍全服唯一：第二个账号授予失败，也不产生名下多行', async () => {
-    const defs = [...FAMOUS_CITY_HEROES, YT_HERO_BOSS, ...YT_HERO_RANKS, ...FACTION_HEROES];
-    assert.equal(defs.length, 16, '名城 8 + 黄巾 3 + 势力首领 5');
+  test('黄巾 / 势力首领 8 名仍全服唯一：第二个账号授予失败，也不产生名下多行', async () => {
+    const defs = [YT_HERO_BOSS, ...YT_HERO_RANKS, ...FACTION_HEROES];
+    assert.equal(defs.length, 8, '黄巾 3 + 势力首领 5');
     const a = await newAccount(pool, `${tag}-sole-a`);
     const b = await newAccount(pool, `${tag}-sole-b`);
     for (const def of defs.slice(0, 3)) {
@@ -260,6 +260,82 @@ describe('在野名将每个账号各自可得（需 TEST_DATABASE_URL）', { sk
     } finally {
       client.release();
     }
+  });
+
+  test('存量世界补落位：只落了旧 29 名时重启 ensureWildFamous 自动补刷原名城 8 名到空闲 Lv3+ 野地，且幂等', async () => {
+    const moved = ['颜良', '徐晃', '吕布', '马超', '张飞', '甘宁', '黄忠', '张郃'];
+    const beforeRows = await pool.query(
+      `SELECT wild_hero, x, y FROM world_tiles WHERE wild_hero IS NOT NULL AND NOT (wild_hero = ANY($1::text[])) ORDER BY wild_hero`,
+      [moved],
+    );
+    assert.equal(beforeRows.rowCount, 29, '旧在野名将共 29 名');
+    await pool.query(
+      `UPDATE world_tiles SET wild_hero = NULL, wild_lead = NULL, wild_force = NULL, wild_wit = NULL WHERE wild_hero = ANY($1::text[])`,
+      [moved],
+    );
+    const placed = await ensureWildFamous(pool);
+    assert.equal(placed, 8, '自动补刷缺失的 8 名');
+    const afterMoved = await pool.query(
+      `SELECT wild_hero, kind, owner_city_id, level, wild_lead, wild_force, wild_wit FROM world_tiles WHERE wild_hero = ANY($1::text[]) ORDER BY wild_hero`,
+      [moved],
+    );
+    assert.equal(afterMoved.rowCount, 8);
+    for (const row of afterMoved.rows as Array<{
+      wild_hero: string; kind: string; owner_city_id: string | null; level: number;
+      wild_lead: number; wild_force: number; wild_wit: number;
+    }>) {
+      assert.equal(row.kind, 'wilderness', `${row.wild_hero} 落在野地`);
+      assert.equal(row.owner_city_id, null, `${row.wild_hero} 落在无主野地`);
+      assert.ok(row.level >= 3, `${row.wild_hero} 落在 Lv3+ 野地`);
+      assert.ok(row.wild_lead >= 45 && row.wild_lead <= 65, `${row.wild_hero} 统率 45-65`);
+      assert.ok(row.wild_force >= 45 && row.wild_force <= 65, `${row.wild_hero} 武力 45-65`);
+      assert.ok(row.wild_wit >= 45 && row.wild_wit <= 65, `${row.wild_hero} 智力 45-65`);
+    }
+    const afterOld = await pool.query(
+      `SELECT wild_hero, x, y FROM world_tiles WHERE wild_hero IS NOT NULL AND NOT (wild_hero = ANY($1::text[])) ORDER BY wild_hero`,
+      [moved],
+    );
+    assert.deepEqual(afterOld.rows, beforeRows.rows, '原有 29 名在野名将落位不动');
+    assert.equal(await ensureWildFamous(pool), 0, '再次调用幂等返回 0');
+  });
+
+  test('存量名城名将行向后兼容：A 持有 famous_city:洛阳 吕布不阻挡 B 招揽在野吕布，且 A 已有不重复招揽', async () => {
+    const a = await newAccount(pool, `${tag}-legacy-city-a`);
+    const b = await newAccount(pool, `${tag}-legacy-city-b`);
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const heroA = (
+        await client.query(
+          `INSERT INTO account_heroes (account_id, name, famous, lead, force, wit, base_lead, base_force, base_wit)
+           VALUES ($1, '吕布', true, 65, 55, 50, 65, 55, 50) RETURNING id`,
+          [a],
+        )
+      ).rows[0].id as string;
+      await client.query(
+        `INSERT INTO famous_heroes (name, source, hero_id, owner_account_id) VALUES ('吕布', 'famous_city:洛阳', $1, $2)`,
+        [heroA, a],
+      );
+      await client.query('COMMIT');
+    } finally {
+      client.release();
+    }
+    // 迁移把存量吕布的忠诚度补齐到 100
+    await ensureSchema(pool);
+    const rowA = (await pool.query(`SELECT loyalty FROM account_heroes WHERE account_id = $1 AND name = '吕布'`, [a])).rows[0] as { loyalty: number };
+    assert.equal(rowA.loyalty, 100);
+    // B 仍可按在野名将获得吕布
+    const heroB = await grantWild(b, '吕布');
+    assert.equal(heroB.loyalty, 100);
+    const claim = await claimOf('吕布');
+    assert.equal(claim.ownerCount, 2);
+    assert.equal(claim.ownerUsername, null);
+    // A 已拥有吕布，不能再招第二份
+    await pool.query(`INSERT INTO hero_unlocks (account_id, hero_name) VALUES ($1, '吕布') ON CONFLICT DO NOTHING`, [a]);
+    await pool.query(`INSERT INTO hero_friendship (account_id, hero_name, favor) VALUES ($1, '吕布', 100)`, [a]);
+    const dup = await callAs(pool, a, Op.RECRUIT_FAMOUS_HERO, { heroName: '吕布' });
+    assert.equal(dup.ok, false);
+    assert.equal(dup.error?.code, 'FAMOUS_CLAIMED');
   });
 
   test('迁移幂等且向后兼容：连跑两次 ensureSchema 不报错，旧的主键 (name) 会被放宽', async () => {

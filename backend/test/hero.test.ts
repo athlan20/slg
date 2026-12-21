@@ -23,7 +23,6 @@ import {
   applyHeroExp,
   heroPointsPerLevel,
   expForNextLevel,
-  famousHeroForCity,
   famousHeroForFaction,
   famousSourceKey,
   famousSourceLabel,
@@ -134,17 +133,22 @@ test('经验与成长：升到 L+1 需 100 × L²；每级获得自由点数；�
   assert.ok(r4.exp >= 999_999, '满级经验累计不丢');
 });
 
-test('名将定义：8 名城 + 黄巾 3 名 + 势力首领 5 名 + 在野 29 名 = 45 名，名字全服唯一且与名城一一对应', () => {
+test('名将定义：黄巾 3 名 + 势力首领 5 名 + 在野 37 名 = 45 名（原名城 8 名已合入在野），名字不重复', () => {
   assert.equal(ALL_FAMOUS_HEROES.length, 45);
-  assert.equal(ALL_FAMOUS_HEROES.filter((def) => def.source.kind === 'wild').length, 29);
+  assert.equal(ALL_FAMOUS_HEROES.filter((def) => def.source.kind === 'wild').length, 37);
+  assert.equal(
+    ALL_FAMOUS_HEROES.filter((def) => def.source.kind === 'yt_boss' || def.source.kind === 'yt_rank').length,
+    3,
+  );
   // v101（AISLG-241）：五方势力的首领名将（打掉这家老巢最后一营的玩家获得）
   assert.equal(ALL_FAMOUS_HEROES.filter((def) => def.source.kind === 'faction').length, 5);
   const names = ALL_FAMOUS_HEROES.map((def) => def.name);
   assert.equal(new Set(names).size, names.length, '名字不重复');
-  for (const city of ['官渡', '许昌', '洛阳', '长安', '成都', '建业', '襄阳', '邺城']) {
-    assert.ok(famousHeroForCity(city), `${city} 绑定名将`);
+  for (const name of ['颜良', '徐晃', '吕布', '马超', '张飞', '甘宁', '黄忠', '张郃']) {
+    const def = ALL_FAMOUS_HEROES.find((item) => item.name === name);
+    assert.ok(def, `${name} 仍在名将名单里`);
+    assert.equal(def.source.kind, 'wild', `${name} 已并入在野名将`);
   }
-  assert.equal(famousHeroForCity('不存在'), null);
   for (const faction of ['liangzhou', 'wuhuan', 'nanman', 'shanyue', 'heishan'] as const) {
     assert.ok(famousHeroForFaction(faction), `${faction} 首领名将`);
   }

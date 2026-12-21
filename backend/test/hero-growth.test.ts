@@ -63,12 +63,13 @@ test('结交花费 = 500 × 野地等级；同时结交上限 2', () => {
   assert.equal(BEFRIEND_ACTIVE_CAP, 2);
 });
 
-test('在野名将：29 名、名字与名城 / 黄巾不重复、落位等级不低于 Lv3', () => {
-  assert.equal(WILD_FAMOUS_HEROES.length, 29);
+test('在野名将：37 名（含原名城 8 名）、名字与黄巾 / 势力首领不重复、落位等级不低于 Lv3', () => {
+  assert.equal(WILD_FAMOUS_HEROES.length, 37);
   const fixed = new Set(ALL_FAMOUS_HEROES.filter((def) => def.source.kind !== 'wild').map((def) => def.name));
+  assert.equal(fixed.size, 8);
   for (const def of WILD_FAMOUS_HEROES) {
     assert.equal(def.source.kind, 'wild');
-    assert.equal(fixed.has(def.name), false, `${def.name} 不与名城 / 黄巾重名`);
+    assert.equal(fixed.has(def.name), false, `${def.name} 不与黄巾 / 势力首领重名`);
   }
   assert.equal(WILD_HERO_MIN_LEVEL, 3);
 });

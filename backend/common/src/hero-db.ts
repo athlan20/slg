@@ -1,8 +1,8 @@
 // 武将的数据库存取（v36，AISLG-114/115/116；v54 AISLG-144 加点 / 历练 / 赏赐 / 洗点）；API（查询 /
 // 招募 / 解雇 / 城守 / 出征校验）与 Worker（俸禄 / 战斗加成与经验 / 名将授予 / 历练结算）共用。
 // 酒馆候选按 refreshed_at 惰性刷新（读取时过期才重摇，无后台任务）；v104（AISLG-245）名将唯一性：
-// 29 名在野名将只到「同一账号不能有两个」（famous_heroes 主键 (name, owner_account_id) + ON CONFLICT），
-// 名城 / 黄巾 / 势力首领 16 名仍全服唯一（部分唯一索引 + 授予前先查）。培养相关的每日计数在 hero-growth-db.ts。
+// 37 名在野名将只到「同一账号不能有两个」（famous_heroes 主键 (name, owner_account_id) + ON CONFLICT），
+// 黄巾 / 势力首领 8 名仍全服唯一（部分唯一索引 + 授予前先查）。培养相关的每日计数在 hero-growth-db.ts。
 // v120（AISLG-272）：行 → 视图的纯组装（heroView / buildFamousClaims 与属性读取）拆到 hero-view.ts。
 
 import pg from 'pg';
@@ -216,10 +216,10 @@ export async function deleteHero(client: Writer, heroId: string): Promise<void> 
  * 授予名将（v36，AISLG-115；v54 在野名将带固定属性；v104 AISLG-245 在野名将每账号各一份）：
  * - 在野名将（source.kind='wild'）：唯一性只到「同一账号不能有两个」——famous_heroes 主键
  *   (name, owner_account_id) + ON CONFLICT DO NOTHING，别的账号有没有同名名将与本账号无关；
- * - 名城 8 / 黄巾 3 / 势力首领 5（16 名）：仍全服唯一——先查同名行，已被任何人获得即返回 null；
+ * - 黄巾 3 / 势力首领 5（8 名）：仍全服唯一——先查同名行，已被任何人获得即返回 null；
  *   并发下由 uq_famous_heroes_sole_owner 部分唯一索引兜底（ON CONFLICT DO NOTHING 让后来者失败）。
  * 本账号名将 ≥ 3 名返回 null，不产生副作用。成功返回新武将行。
- * attrs 缺省时随机（名城 / 黄巾）；在野名将传入其落位时固定的属性（侦察看到的就是它）。
+ * attrs 缺省时随机（黄巾 / 势力首领）；在野名将传入其落位时固定的属性（侦察看到的就是它）。
  */
 export async function grantFamousHero(
   client: Writer,
@@ -241,10 +241,10 @@ export async function grantFamousHero(
       return null;
     }
   }
-  // v120（AISLG-272）：16 名唯一名将的统率随机 60–75（武力 / 智力仍 45–65）；在野名将三项仍 45–65
+  // v120（AISLG-272；v158）：8 名唯一名将的统率随机 60–75（武力 / 智力仍 45–65）；37 名在野名将三项仍 45–65
   const rolled = attrs
     ?? (uniqueSkillOf(def.name) ? rollUniqueFamousAttrs(Math.random) : rollFamousAttrs(Math.random));
-  // v94（AISLG-228）：在野名将带忠诚度 100，名城 / 黄巾名将为 null
+  // v94（AISLG-228；v158）：在野名将带忠诚度 100，黄巾 / 势力首领名将为 null
   const hero = await insertHero(client, accountId, { name: def.name, famous: true, ...rolled, loyalty: initialLoyalty(def.name) });
   // 不带冲突目标：主键 (name, owner_account_id)（本账号已有）与部分唯一索引（非在野名将已有）都覆盖
   const claim = await client.query(

@@ -1273,4 +1273,5 @@
 // v158 AISLG-340 玩家占领攻破分城未易主时按官府等级分档被动免战，pvp_conquest 战报新增 protectedUntil。
 // v159 AISLG-341 恢复普通随机 NPC 城占领并设普通分城同时持有上限 5（主城、固定城、旧名城不计入）；特殊 NPC 城与旧名城仍不可新增占领。GET_STATE.cities[] 新增 kind / fixedCityId，branch 新增 ordinaryCount / ordinaryLimit / ordinaryDenial；GET_TILE 新增 cityOccupy 预览；MARCH 重新启用 BRANCH_LIMIT，NPC 与 PvP 到达均在锁内复核普通分城名额。
 /** v160（AISLG-342）：免战牌（truce_card）、单城道具保护及账号共享冷却。 */
-export const PROTOCOL_VERSION = 160;
+// v161 原 8 名大城绑定唯一名将（颜良、徐晃、吕布、马超、张飞、甘宁、黄忠、张郃）取消与大城绑定，完全合并为在野名将：在野名将 29 → 37 名（每账号各可获得一份、刷在 Lv3+ 野地、三项初始属性 45–65、带忠诚度 100 可俘虏招降、uniqueSkill 为 null）；全服唯一名将 16 → 8 名（仅黄巾 3 名 + 五方势力首领 5 名保留专属特技与 60–75 统率下限），总名将数仍为 45；移除占领名城发放绑定名将的逻辑；已开服世界重启时 ensureWildFamous 自动补刷新增 8 名到空闲 Lv3+ 野地。不增删协议号、字段或错误码。
+export const PROTOCOL_VERSION = 161;

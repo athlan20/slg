@@ -171,6 +171,7 @@ export const PROTOCOL_CHANGELOG: readonly ProtocolChange[] = [
   { version: 158, summary: 'AISLG-340 玩家占领攻破他人分城且未易主时，仅该城新产生的被动免战按结算时已建成的官府等级分档：1～3 级 30 分钟、4～6 级 1 小时、7～9 级 2 小时、10～12 级 3 小时、13 级及以上 4 小时（随时间倍速缩放）；官府升级不重算已生效的截止，城防在免战结束后按整小时与维修科技恢复。普通掠夺、其他保护及洛阳例外不变。pvp_conquest 攻方获胜时攻、守及协防方战报新增 protectedUntil，含未易主或易主时本次结算的保护截止（无保护为 null），其他战斗和旧战报缺省。' },
   { version: 159, summary: '普通 NPC 城占领恢复（AISLG-341）：普通随机 NPC 城与他人普通分城恢复可占领，普通分城同时持有上限为 5（主城、固定城、旧名城不计入，branch.limit 仍为 -1）；特殊 NPC 城（势力城）与旧名城仍返回 NPC_CITY_NOT_OCCUPIABLE。GET_STATE.cities[] 新增 kind / fixedCityId，branch 新增 ordinaryCount / ordinaryLimit / ordinaryDenial；GET_TILE 新增 cityOccupy 占领资格预览；MARCH 重新启用 BRANCH_LIMIT，NPC 与 PvP 到达均在顾问锁内复核普通分城名额。' },
   { version: 160, summary: '免战牌（AISLG-342）：新增 truce_card，50 礼金或元宝，USE_ITEM 指定 cityId 生效 6 小时，账号共享 24 小时冷却；CANCEL_CITY_TRUCE（162）提前解除。单城 itemTruceUntil 与账号 itemTruceNextAt 区分免费及被动免战；NPC 与势力不受道具免战限制。' },
+  { version: 161, summary: '原 8 名大城绑定唯一名将（颜良、徐晃、吕布、马超、张飞、甘宁、黄忠、张郃）取消与大城绑定，完全合并为在野名将（29 → 37 名，每账号各可获得一份、刷在 Lv3+ 野地、三项初始属性 45–65、带忠诚度 100 可俘虏招降、uniqueSkill 为 null）；全服唯一名将 16 → 8 名（仅黄巾 3 名 + 五方势力首领 5 名保留专属特技与 60–75 统率下限），总名将数仍为 45；移除名城占领发放绑定名将逻辑；存量世界重启自动补落位新增 8 名在野名将（无需换季）。不增删协议号 / 字段 / 错误码。' },
 ];
 
 /** 增量变更的 HTTP 路径（与 /agent-api.md 同域名；since 为调用方手上文档的版本号） */

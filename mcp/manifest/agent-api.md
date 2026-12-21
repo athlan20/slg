@@ -1,11 +1,11 @@
 # SLG Agent API 参考
 
-> 协议版本：**160** · 兼容策略：只加不改（见「版本与兼容」）
+> 协议版本：**161** · 兼容策略：只加不改（见「版本与兼容」）
 > 本文档由后端协议定义生成（`npm run gen:api-doc`），请勿手工编辑。
 > 运行中的服务提供同版本文档：`GET /agent-api.md`（本文件）与 `GET /agent-api.json`（机器可读清单）。
 > 给 Agent 的用法：把本文件（或 JSON 清单）连同服务器地址与你本账号的 Agent 令牌一起交给 Agent（你只给它令牌，不要给账号密码——Agent 不能密码登录）；它按第 1、2 节连接，用 LOGIN {token, asAgent: true} 登录（接入步骤见 op 1 的 Agent 提示），不要让它自行注册新账号。
 
-> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 160）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
+> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 161）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
 
 > **全局时间缩放（v20）**：当前部署开启了全局时间缩放（time_scale，settings 表运行时配置）：文档中的时长数值为未加速基准，实际耗时 = 基准 ÷ time_scale（**下限 1 秒作用于任务总时长**——征兵按「单兵基准 × 数量」、升级按「建造基准 × 等级」、行军按「距离 × 每格基准 ÷ 速度系数」合并成总时长后再缩放，v22 修复 AISLG-39 / AISLG-38；**取整到整秒：建造/升级、征兵、掠夺冷却、NPC 袭击间隔向下取整，行军向上取整**）——建造/升级、征兵、行军、掠夺冷却、NPC 袭击间隔同规则；实际速率 = 基准 × time_scale——资源产出、人口增长（growthPerHour）、军队耗粮（armyFoodUsePerHour）同幅放大，经济关系不变。只作用于新发起的任务与下一次结算（存量任务到期时间不变）。以响应内的 dueAt / production / growthPerHour 等实际下发值为准，不要按文档数值本地折算时长。
 
@@ -589,7 +589,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 160,
+    "protocolVersion": 161,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -655,7 +655,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 160,
+    "protocolVersion": 161,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -679,7 +679,7 @@
 }
 ```
 
-**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/157 补读增量）**
+**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/158 补读增量）**
 
 请求：
 
@@ -690,7 +690,7 @@
   "data": {
     "token": "session-example-token-for-doc-0000000000000",
     "asAgent": true,
-    "docVersion": 157,
+    "docVersion": 158,
     "agentModel": "claude-opus-5-5"
   }
 }
@@ -709,8 +709,8 @@
     "role": "agent",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": null,
-    "protocolVersion": 160,
-    "docNotice": "接口文档已从 v157 更新到 v160：请 GET /agent-api/changes/157 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
+    "protocolVersion": 161,
+    "docNotice": "接口文档已从 v158 更新到 v161：请 GET /agent-api/changes/158 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
     "season": {
       "id": 2,
       "endsAt": "2026-11-22T00:00:00.000Z"
@@ -6504,7 +6504,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 | --- | --- | --- |
 | broadcasts | array | 播报列表（新→旧）：{ id, type, detail, createdAt }。 |
 | broadcasts[].type | 'npc_city_emptied' \| 'gold_mine_first' \| 'city_broken' \| 'win_streak' \| 'yt_started' \| 'yt_grown' \| 'yt_boss' \| 'yt_boss_first_kill' \| 'yt_finished' \| 'hero_granted' \| 'city_conquered' \| 'arena_champion' \| 'star_tower_cleared' \| 'announcement' \| 'battlefield_signup' \| 'battlefield_start_soon' \| 'battlefield_started' \| 'battlefield_stronghold' \| 'battlefield_wind' \| 'battlefield_finished' \| 'nobility_promoted' \| 'alliance_diplomacy' \| 'luoyang_window' \| 'famous_first_explored' \| 'hero_site_first_explored' \| 'legendary_relic_claimed' \| 'hero_left' \| 'hero_captured' \| 'faction_season_started' \| 'faction_expanded' \| 'faction_city_swallowed' \| 'faction_lair_destroyed' \| 'faction_suppressed' \| 'season_ending' \| 'famous_expired' | 播报类型（yt_* 为 v29 黄巾之乱：起事 / 坐大 / 老巢出现 / 老巢首杀 / 收场；hero_granted 为 v36 获得名将；city_conquered 为 v40 分城易主；arena_champion 为 v53 竞技场登上第 1 名；star_tower_cleared 为 v55 将星塔 Boss 层首通；battlefield_* 为 v75 剧本战场报名 / 开战 / 据点易手 / 收场；nobility_promoted 为 v76 升到大夫及以上；alliance_diplomacy 为 v77 结成友盟 / 宣布敌对；announcement 为 v60 公告播报；luoyang_window 为 v79 洛阳窗口预告 / 开始 / 结束 / 易主 / 政令；famous_first_explored / hero_site_first_explored / legendary_relic_claimed 为 v93 战争迷雾的名城首探、名将处所首探、传说遗迹领取；以上均必达、不受每分钟 3 条限频；hero_left 为 v94 名将下野（忠诚度归零，或被俘后囚禁到期未赎回）；hero_captured 为 v94 名将被俘；这两类走普通限频；faction_expanded 为 v99 五方势力的势力范围半径扩大（必达，每周最多一次）；faction_city_swallowed 为 v100 势力围攻吞下玩家分城（必达，detail = { username（原主人）, cityName, faction, factionName, x, y }）；faction_lair_destroyed 为 v101 某家势力的老巢被攻破、本季灭亡（必达，detail = { username（最后一击的玩家）, faction, factionName, leader, leaderEn }）；faction_suppressed 为 v107（AISLG-249）某家势力的压制档变化——老巢被打到跨档（升档）或营恢复导致降档（必达，不受每分钟限频）；v112（AISLG-260）起游戏产生的活动 / 玩法节点消息（剧本战场、洛阳、黄巾之乱、五方势力、赛季临近结束）不再写公告表，而走本播报：新增 battlefield_start_soon（开战前 1 小时提醒）、battlefield_wind（赤壁风向切换前 30 分钟预告）、faction_season_started（五方势力本季启用）、season_ending（赛季临近结束），均必达。按 category 归类见请求参数 category：event = 活动 / 玩法节点，war = 其余战况与大事）。 |
-| broadcasts[].detail | object | 按类型解释：npc_city_emptied = { username, cityName, x, y, level }；gold_mine_first = { username, cityName, x, y }；city_broken = { username, cityName, x, y }；win_streak = { username, cityName, streak }；yt_started = { totalCamps, endsAt }；yt_grown = { count, tier, label }（count 个营地升到 tier 档）；yt_boss = { x, y }（老巢坐标）；yt_boss_first_kill = { username, cityName }；yt_finished = { reason: boss_cleared\|timeout, clearedCamps, totalCamps, scatteredCamps }（人名可能是玩家本人，也可能是其 Agent 打出的成绩——成绩记在账号上）；arena_champion = { username, previous }（username 登上第 1 名，previous 为被取代的原第 1 名，可能是守擂者）；star_tower_cleared = { username, floor }（floor 为刚首通的 Boss 层）；battlefield_signup = { eventId, script, signupStartAt, startAt, endAt }；battlefield_started = { eventId, script, startAt, endAt }（script = guandu\|dongzhuo\|chibi，v112 起新发的记录才有，旧记录缺省）；battlefield_start_soon = { eventId, script, startAt }；battlefield_wind = { eventId, script, switchAt, nextWind: se\|nw }；faction_season_started = { placed, skipped: [{ key, name, nameEn }] }（placed = 本季放下的老巢数，skipped = 因该处已有玩家城本季没登场的势力）；famous_expired = { name, username, cityName, x, y }（v111，name 为名城名，username 为任期届满的原主人用户名，cityName 为原城的城名；走普通限频）；season_ending = { seasonId, seasonName, endAt, stage: T-3d\|T-1d\|T-1h\|T-10m }；battlefield_stronghold = { eventId, strongholdId, name, camp, username, firstCapture, reportId }（据点易手，camp 为新归属）；battlefield_finished = { eventId, winner, reason: score\|base_captured, scoreYuan, scoreCao }；nobility_promoted = { accountId, username, nobility, name, prestige }；alliance_diplomacy = { kind: friendly\|hostile\|neutral, actorAlliance, actorAllianceName, otherAlliance, otherAllianceName }；hero_granted = { username, heroName, source }（source 为获得途径文字，如「首占名城「X」」「黄巾老巢首杀」「黄巾之乱贡献榜第 N 名」「在野名将（打赢守军后结交招揽）」「结交招揽」）；city_conquered = { username（攻方）, cityName, from（守方用户名）, x, y }；announcement = { announcementId, title }（title 为公告中文标题）；luoyang_window = { phase, ... }：phase = holder 洛阳易主（allianceId, allianceName, username）｜ soon 窗口前预告（startAt, endAt）｜ started 窗口开始（startAt, endAt）｜ ended 窗口结束（startAt, endAt）｜ decree 盟主发政令（allianceId, decreeKind = recruit\|march\|research, until）；famous_first_explored = { username, name }（name 为名城名，不带坐标）；hero_site_first_explored = { username, name, hero }（name 为处所名，hero 为名将名，不带坐标）；legendary_relic_claimed = { username, kind }（kind 为遗迹种类，当前唯一的传说遗迹为 mausoleum，不带坐标）；hero_left = { username, heroName }（username 为主人用户名，查不到时为 null）；hero_captured = { ownerUsername, captorUsername, heroName }（主人与胜方用户名，查不到时为 null）；faction_expanded = { radius, day }（五家的势力范围半径同时扩大到 radius 格，day 为本季第几天；不带坐标）；faction_city_swallowed = { username, cityName, faction, factionName, x, y }（username 为失城玩家，cityName 为失城名，faction / factionName 为吞下它的势力）；faction_lair_destroyed = { username, faction, factionName, leader, leaderEn }（username 为最后一击的玩家，faction / factionName 为被攻破的势力，leader 为它的首领名将名）；faction_suppressed = { faction, factionName, level, previousLevel, direction: up\|down, campsTotal, campsRemaining }（level 为变化后的压制档 0~3，previousLevel 为变化前的档位，direction = up 表示被打到升档、down 表示营恢复导致降档；不带坐标与玩家名）。 |
+| broadcasts[].detail | object | 按类型解释：npc_city_emptied = { username, cityName, x, y, level }；gold_mine_first = { username, cityName, x, y }；city_broken = { username, cityName, x, y }；win_streak = { username, cityName, streak }；yt_started = { totalCamps, endsAt }；yt_grown = { count, tier, label }（count 个营地升到 tier 档）；yt_boss = { x, y }（老巢坐标）；yt_boss_first_kill = { username, cityName }；yt_finished = { reason: boss_cleared\|timeout, clearedCamps, totalCamps, scatteredCamps }（人名可能是玩家本人，也可能是其 Agent 打出的成绩——成绩记在账号上）；arena_champion = { username, previous }（username 登上第 1 名，previous 为被取代的原第 1 名，可能是守擂者）；star_tower_cleared = { username, floor }（floor 为刚首通的 Boss 层）；battlefield_signup = { eventId, script, signupStartAt, startAt, endAt }；battlefield_started = { eventId, script, startAt, endAt }（script = guandu\|dongzhuo\|chibi，v112 起新发的记录才有，旧记录缺省）；battlefield_start_soon = { eventId, script, startAt }；battlefield_wind = { eventId, script, switchAt, nextWind: se\|nw }；faction_season_started = { placed, skipped: [{ key, name, nameEn }] }（placed = 本季放下的老巢数，skipped = 因该处已有玩家城本季没登场的势力）；famous_expired = { name, username, cityName, x, y }（v111，name 为名城名，username 为任期届满的原主人用户名，cityName 为原城的城名；走普通限频）；season_ending = { seasonId, seasonName, endAt, stage: T-3d\|T-1d\|T-1h\|T-10m }；battlefield_stronghold = { eventId, strongholdId, name, camp, username, firstCapture, reportId }（据点易手，camp 为新归属）；battlefield_finished = { eventId, winner, reason: score\|base_captured, scoreYuan, scoreCao }；nobility_promoted = { accountId, username, nobility, name, prestige }；alliance_diplomacy = { kind: friendly\|hostile\|neutral, actorAlliance, actorAllianceName, otherAlliance, otherAllianceName }；hero_granted = { username, heroName, source }（source 为获得途径文字，如「黄巾老巢首杀」「黄巾之乱贡献榜第 N 名」「攻破<势力>老巢（最后一击）」「在野名将（打赢守军后结交招揽）」；v158 前旧记录可能含「首占名城「X」」）；city_conquered = { username（攻方）, cityName, from（守方用户名）, x, y }；announcement = { announcementId, title }（title 为公告中文标题）；luoyang_window = { phase, ... }：phase = holder 洛阳易主（allianceId, allianceName, username）｜ soon 窗口前预告（startAt, endAt）｜ started 窗口开始（startAt, endAt）｜ ended 窗口结束（startAt, endAt）｜ decree 盟主发政令（allianceId, decreeKind = recruit\|march\|research, until）；famous_first_explored = { username, name }（name 为名城名，不带坐标）；hero_site_first_explored = { username, name, hero }（name 为处所名，hero 为名将名，不带坐标）；legendary_relic_claimed = { username, kind }（kind 为遗迹种类，当前唯一的传说遗迹为 mausoleum，不带坐标）；hero_left = { username, heroName }（username 为主人用户名，查不到时为 null）；hero_captured = { ownerUsername, captorUsername, heroName }（主人与胜方用户名，查不到时为 null）；faction_expanded = { radius, day }（五家的势力范围半径同时扩大到 radius 格，day 为本季第几天；不带坐标）；faction_city_swallowed = { username, cityName, faction, factionName, x, y }（username 为失城玩家，cityName 为失城名，faction / factionName 为吞下它的势力）；faction_lair_destroyed = { username, faction, factionName, leader, leaderEn }（username 为最后一击的玩家，faction / factionName 为被攻破的势力，leader 为它的首领名将名）；faction_suppressed = { faction, factionName, level, previousLevel, direction: up\|down, campsTotal, campsRemaining }（level 为变化后的压制档 0~3，previousLevel 为变化前的档位，direction = up 表示被打到升档、down 表示营恢复导致降档；不带坐标与玩家名）。 |
 | broadcasts[].createdAt | string | 播报写入时间（ISO 8601）。 |
 
 **可能错误**：`INVALID_PARAMS`（处置建议见第 4 节）
@@ -7253,7 +7253,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 
 `C→S` 请求-响应 · 需登录后发送
 
-返回账号全部武将（含属性、等级 / 经验、自由点数、俸禄、欠饷 / 重伤 / 历练状态、占用关系、今日剩余次数）、当前（或指定）城酒馆的候选（v87 AISLG-217 起：酒馆只在主城建造、候选账号只有一份，固定为主城那座，每 4 小时基准随时间缩放刷新 3 名）、普通将 / 名将数量与上限、全部 45 名名将的归属（famousClaims：29 名在野名将按全服拥有人数 ownerCount 展示、ownerUsername 恒为 null，还没人获得时 wildAt 为 null、被获得后才给出落位；名城 8 / 黄巾 3 / 势力首领 5 仍显示单一持有人 ownerUsername），以及在野名将的结交进度（friendships）与结交资格（unlocks）。武将规则（数值均为占位）：**普通将**从酒馆招募，三项属性（统率 lead / 武力 force / 智力 wit）各 10–40 随机；招募费 = 500 + 三项合计 × 20（金币，从主城扣）。**名将**（三项各 45–65；v120 起 16 名全服唯一的唯一名将统率 60–75、武力与智力仍 45–65）只从 PvE 获得：29 名在野名将每个账号各能有一份（v104，AISLG-245，同账号同名唯一），名城 8 / 黄巾 3 / 势力首领 5 仍全服唯一（见 famousClaims）。带兵加成：全军攻击 + 武力 × 0.3%、全军受到伤害 − 智力 × 0.3%，各自封顶 20%；能吃到加成的兵数 = 统率 × 20，部队超出时按比例摊薄（统率是带大军的关键）。俸禄每小时从主城扣（普通将 20 × 等级、名将 100 × 等级金币，随全局时间缩放），主城金币不够即「欠饷」（arrears=true，不能出征），扣款成功自动恢复。带队战败（攻方失败或全灭）武将重伤 2 小时（随缩放），期间不能出征、不会死亡。经验（v36 AISLG-116）：带队参战（含城守守城）获得经验 = 本场歼灭敌军的参考战力，战败减半；升到 L+1 级需 100 × L²，每升一级获得自由点数（普通将 3、名将 5，由玩家分到三项属性，v54 起升级不再自动加属性），上限 40 级——加成仍受 20% 封顶，高等级的主要收益是统率提高（带更多兵吃满加成）。在野名将（v54，AISLG-144）：29 名名将隐居在 Lv3 以上的野地里（开服时分配，之后不变）。地图上该野地带 wildFamous 标记；派部队打赢它的原住守军（守军为同级野地的 2 倍）即获得该名将的结交资格（GET_HEROES 的 unlocks）。结交（BEFRIEND_HERO）花主城金币 500 × 野地等级，好感 +10，每个名将每游戏日最多 5 次，同时结交（好感未满、未被招揽）最多 2 名。好感满 100 后招揽（RECRUIT_FAMOUS_HERO）。**v104（AISLG-245）起每个账号各拿一个**：29 名在野名将的唯一性只到「同一账号不能有两个」，不同账号各走一遍流程互不影响（先到先得不再成立）；本账号招到之后结交进度清空，名将解雇 / 下野后本账号可从头再来（别人的同名名将与进度不受影响）。
+返回账号全部武将（含属性、等级 / 经验、自由点数、俸禄、欠饷 / 重伤 / 历练状态、占用关系、今日剩余次数）、当前（或指定）城酒馆的候选（v87 AISLG-217 起：酒馆只在主城建造、候选账号只有一份，固定为主城那座，每 4 小时基准随时间缩放刷新 3 名）、普通将 / 名将数量与上限、全部 45 名名将的归属（famousClaims：37 名在野名将按全服拥有人数 ownerCount 展示、ownerUsername 恒为 null，还没人获得时 wildAt 为 null、被获得后才给出落位；黄巾 3 / 势力首领 5 仍显示单一持有人 ownerUsername），以及在野名将的结交进度（friendships）与结交资格（unlocks）。武将规则（数值均为占位）：**普通将**从酒馆招募，三项属性（统率 lead / 武力 force / 智力 wit）各 10–40 随机；招募费 = 500 + 三项合计 × 20（金币，从主城扣）。**名将**（三项各 45–65；v120 / v158 起 8 名全服唯一的唯一名将统率 60–75、武力与智力仍 45–65）只从 PvE 获得：37 名在野名将每个账号各能有一份（v104，AISLG-245；v158 合入原名城 8 名，同账号同名唯一），黄巾 3 / 势力首领 5 仍全服唯一（见 famousClaims）。带兵加成：全军攻击 + 武力 × 0.3%、全军受到伤害 − 智力 × 0.3%，各自封顶 20%；能吃到加成的兵数 = 统率 × 20，部队超出时按比例摊薄（统率是带大军的关键）。俸禄每小时从主城扣（普通将 20 × 等级、名将 100 × 等级金币，随全局时间缩放），主城金币不够即「欠饷」（arrears=true，不能出征），扣款成功自动恢复。带队战败（攻方失败或全灭）武将重伤 2 小时（随缩放），期间不能出征、不会死亡。经验（v36 AISLG-116）：带队参战（含城守守城）获得经验 = 本场歼灭敌军的参考战力，战败减半；升到 L+1 级需 100 × L²，每升一级获得自由点数（普通将 3、名将 5，由玩家分到三项属性，v54 起升级不再自动加属性），上限 40 级——加成仍受 20% 封顶，高等级的主要收益是统率提高（带更多兵吃满加成）。在野名将（v54，AISLG-144；v158 合入原名城 8 名）：37 名名将隐居在 Lv3 以上的野地里（开服时分配，之后不变；已开服世界重启时自动补刷缺失名将）。地图上该野地带 wildFamous 标记；派部队打赢它的原住守军（守军为同级野地的 2 倍）即获得该名将的结交资格（GET_HEROES 的 unlocks）。结交（BEFRIEND_HERO）花主城金币 500 × 野地等级，好感 +10，每个名将每游戏日最多 5 次，同时结交（好感未满、未被招揽）最多 2 名。好感满 100 后招揽（RECRUIT_FAMOUS_HERO）。**v104（AISLG-245）/ v158 起每个账号各拿一个**：37 名在野名将的唯一性只到「同一账号不能有两个」，不同账号各走一遍流程互不影响（先到先得不再成立）；本账号招到之后结交进度清空，名将解雇 / 下野后本账号可从头再来（别人的同名名将与进度不受影响）。
 
 **请求字段**
 
@@ -7268,18 +7268,18 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 | --- | --- | --- |
 | heroes[].specialty | string \| null | v59: New ordinary heroes receive one uniformly random, immutable specialty on successful recruitment. Candidates do not expose it before hiring. Famous and existing heroes have null and retain their original rules. Rules: {"infantry":{"troops":["militia","pikeman","swordsman","yulin_guard","danyang_soldier","baimao_soldier","huwei_guard"],"atkPercent":2.5,"defPercent":2.5},"ranged":{"troops":["archer","ballista","zhuge_crossbow","xiandeng_warrior"],"atkPercent":2.5,"defPercent":0},"cavalry":{"troops":["cavalry","iron_cavalry","hubao_cavalry","xiliang_cavalry"],"atkPercent":10,"defPercent":4},"siege":{"troops":["ballista","siege_ram"],"atkPercent":8,"defPercent":3,"siegeOnly":true},"assault":{"troops":["militia","scout","pikeman","swordsman","archer","cavalry","iron_cavalry","ballista","siege_ram","yulin_guard","danyang_soldier","baimao_soldier","huwei_guard","zhuge_crossbow","xiandeng_warrior","hubao_cavalry","xiliang_cavalry"],"atkPercent":3,"defPercent":0},"defense":{"troops":["militia","scout","pikeman","swordsman","archer","cavalry","iron_cavalry","ballista","siege_ram","yulin_guard","danyang_soldier","baimao_soldier","huwei_guard","zhuge_crossbow","xiandeng_warrior","hubao_cavalry","xiliang_cavalry"],"atkPercent":0,"defPercent":2.5}}. Bonuses apply only to the listed troops, add to the original attack/damage-reduction percentages, and use the same command dilution in world combat. Arena and tower use full specialty bonuses. Siege-only specialties are inactive in arena and tower. No specialty selection or reroll operation exists. |
 | heroes[].specialtyBonus | object \| null | v59: Full-strength specialty percentages { atkPercent, defPercent, siegeOnly }; null for famous and legacy heroes. Apply only to the matching troops listed in specialty rules. |
-| heroes[].uniqueSkill | object \| null | v120 (AISLG-272): The 16 server-wide unique famous heroes (8 famous cities / 3 Yellow Turban / 5 faction leaders) each have one exclusive unique skill; the 29 wild famous heroes and all ordinary heroes have null. Structure: { key, name, nameEn, troopGroup (infantry\|ranged\|cavalry\|siege\|combat), troops, atkPercent, defPercent, siegeOnly, condition { kind: faction\|any_faction\|other_factions\|yellow_turban_or_any_faction, target, atkPercent, defPercent } }. The standing part works exactly like an ordinary specialty: only the listed troops, diluted by command in world combat, full strength in arena and tower, siege group only in sieges. The condition part adds to ALL troops (also diluted by command) and only triggers when the battle target is a faction lair, a faction city, that faction's siege army (defending a city against it counts) or - for the three Yellow Turban heroes - a Yellow Turban camp or lair; it never triggers against players, ordinary NPC cities, famous cities, the arena or the star tower. Both parts add on top of the base attack/damage-reduction percentages and are not subject to the 20% cap. The skill follows the hero (capture or transfer keeps it). Table: 吕布·飞将（Flying General）: troops=cavalry 15%/6% + condition=any_faction 6%/3%; 马超·西凉锦马超（Splendid Ma Chao of Xiliang）: troops=cavalry 12%/5% + condition=faction(liangzhou) 10%/5%; 徐晃·长驱（Long Drive）: troops=siege 12%/4% + condition=faction(liangzhou) 10%/5%; 张郃·巧变（Adaptable Tactics）: troops=combat 0%/4% + condition=faction(wuhuan) 10%/5%; 颜良·河北上将（General of Hebei）: troops=infantry 5%/3% + condition=faction(heishan) 10%/5%; 张飞·万人敌（Match for Ten Thousand）: troops=infantry 6%/2% + condition=faction(nanman) 10%/5%; 黄忠·百步穿杨（Hundred-Step Shot）: troops=ranged 5%/0% + condition=faction(nanman) 10%/5%; 甘宁·百骑劫营（Hundred Riders Raid）: troops=combat 5%/0% + condition=faction(shanyue) 10%/5%; 张角·太平道（Way of Great Peace）: troops=combat 0%/4% + condition=yellow_turban_or_any_faction 8%/4%; 张宝·地公将军（General of the Earth）: troops=combat 5%/0% + condition=yellow_turban_or_any_faction 8%/4%; 张梁·人公将军（General of Humanity）: troops=infantry 4%/4% + condition=yellow_turban_or_any_faction 8%/4%; 韩遂·九曲黄河（Nine Bends of the Yellow River）: troops=cavalry 12%/5% + condition=other_factions 10%/5%; 蹋顿·乌桓突骑（Wuhuan Chargers）: troops=cavalry 15%/0% + condition=other_factions 10%/5%; 孟获·七擒不降（Seven Captures, Never Yielding）: troops=infantry 3%/6% + condition=other_factions 10%/5%; 费栈·山越弓手（Shanyue Archers）: troops=ranged 4%/1.5% + condition=other_factions 10%/5%; 张燕·飞燕（Flying Swallow）: troops=combat 3%/2% + condition=other_factions 10%/5%. |
+| heroes[].uniqueSkill | object \| null | v120 (AISLG-272; updated in v158): The 8 server-wide unique famous heroes (3 Yellow Turban / 5 faction leaders) each have one exclusive unique skill; the 37 wild famous heroes (including the 8 heroes moved from famous cities in v158: 颜良/徐晃/吕布/马超/张飞/甘宁/黄忠/张郃) and all ordinary heroes have null. Structure: { key, name, nameEn, troopGroup (infantry\|ranged\|cavalry\|siege\|combat), troops, atkPercent, defPercent, siegeOnly, condition { kind: faction\|any_faction\|other_factions\|yellow_turban_or_any_faction, target, atkPercent, defPercent } }. The standing part works exactly like an ordinary specialty: only the listed troops, diluted by command in world combat, full strength in arena and tower, siege group only in sieges. The condition part adds to ALL troops (also diluted by command) and only triggers when the battle target is a faction lair, a faction city, that faction's siege army (defending a city against it counts) or - for the three Yellow Turban heroes - a Yellow Turban camp or lair; it never triggers against players, ordinary NPC cities, famous cities, the arena or the star tower. Both parts add on top of the base attack/damage-reduction percentages and are not subject to the 20% cap. The skill follows the hero (capture or transfer keeps it). Table: 张角·太平道（Way of Great Peace）: troops=combat 0%/4% + condition=yellow_turban_or_any_faction 8%/4%; 张宝·地公将军（General of the Earth）: troops=combat 5%/0% + condition=yellow_turban_or_any_faction 8%/4%; 张梁·人公将军（General of Humanity）: troops=infantry 4%/4% + condition=yellow_turban_or_any_faction 8%/4%; 韩遂·九曲黄河（Nine Bends of the Yellow River）: troops=cavalry 12%/5% + condition=other_factions 10%/5%; 蹋顿·乌桓突骑（Wuhuan Chargers）: troops=cavalry 15%/0% + condition=other_factions 10%/5%; 孟获·七擒不降（Seven Captures, Never Yielding）: troops=infantry 3%/6% + condition=other_factions 10%/5%; 费栈·山越弓手（Shanyue Archers）: troops=ranged 4%/1.5% + condition=other_factions 10%/5%; 张燕·飞燕（Flying Swallow）: troops=combat 3%/2% + condition=other_factions 10%/5%. |
 | cityId / tavernLevel | string / number | 主城与其酒馆等级（0 = 未建；v87 起恒为主城）。 |
 | maxTavernLevel / normalCap / normalCount | number | 主城的酒馆等级（v87 起只读主城）；普通将上限 = ⌈主城酒馆等级 ÷ 2⌉ + 1；当前普通将数量。 |
 | famousCap / famousCount | number | 名将上限（固定 3，不占普通将上限）与当前数量。 |
-| heroes | array | 账号全部武将：{ id, name, famous, lead, force, wit, level, exp, expNext 距下一级, salaryPerHour 已随时间缩放, arrears 欠饷, woundedUntil 重伤恢复时刻或 null, guardCityId 正在城守的城或 null, marchingMarchId 正在随行的行军或 null, bonus { atkPercent, defPercent, leadCap }（满编口径）, guardProductionPercent 城守产量加成, loyalty 忠诚度 0..100（v94，只有 29 位在野名将有，其余为 null；30 及以下应标红提醒）, captive 被俘囚禁 { capturedUntil 截止时刻, ransomGold 赎金 } 或 null（v94；被俘时不能出征 / 任城守 / 历练 / 赏赐 / 解雇 / 加点 / 洗点 / 施计，可用 RANSOM_HERO 赎回） }。 |
+| heroes | array | 账号全部武将：{ id, name, famous, lead, force, wit, level, exp, expNext 距下一级, salaryPerHour 已随时间缩放, arrears 欠饷, woundedUntil 重伤恢复时刻或 null, guardCityId 正在城守的城或 null, marchingMarchId 正在随行的行军或 null, bonus { atkPercent, defPercent, leadCap }（满编口径）, guardProductionPercent 城守产量加成, loyalty 忠诚度 0..100（v94 / v158，只有 37 位在野名将有，其余为 null；30 及以下应标红提醒）, captive 被俘囚禁 { capturedUntil 截止时刻, ransomGold 赎金 } 或 null（v94；被俘时不能出征 / 任城守 / 历练 / 赏赐 / 解雇 / 加点 / 洗点 / 施计，可用 RANSOM_HERO 赎回） }。 |
 | candidates | array | 主城酒馆当前候选（v87 起账号只有一份）：{ id, name, lead, force, wit, cost 招募费, refreshedAt 本批刷新时刻 }；主城酒馆未建为空数组。 |
-| famousClaims | array | 全部名将归属（v104 AISLG-245）：{ name, sourceLabel 来源人读描述, ownerUsername 当前主人用户名（只对名城 8 / 黄巾 3 / 势力首领 5 有意义，29 名在野名将恒为 null）, ownerCount 全服拥有该名将的账号数（在野名将可多人各有一份，0 = 还没人获得；其余 16 名为 0 或 1）, grantedAt 最早一次获得时刻, wildAt 在野名将有人获得后的落位 { x, y, level }（还没人获得时为 null，不泄露藏身位置）, uniqueSkill 专属特技（v120 AISLG-272：16 名唯一名将有值，结构同 heroes[].uniqueSkill；在野名将恒为 null）}。 |
+| famousClaims | array | 全部名将归属（v104 AISLG-245；v158）：{ name, sourceLabel 来源人读描述, ownerUsername 当前主人用户名（只对黄巾 3 / 势力首领 5 有意义，37 名在野名将恒为 null）, ownerCount 全服拥有该名将的账号数（在野名将可多人各有一份，0 = 还没人获得；其余 8 名为 0 或 1）, grantedAt 最早一次获得时刻, wildAt 在野名将有人获得后的落位 { x, y, level }（还没人获得时为 null，不泄露藏身位置）, uniqueSkill 专属特技（v120 AISLG-272；v158：8 名唯一名将有值，结构同 heroes[].uniqueSkill；在野名将恒为 null）}。 |
 | friendships | array | 结交进度（v54；v104 起作废只看本账号）：{ heroName, favor 好感 0–100, todayLeft 今日还能结交的次数, cost 下次结交花费, lost 本账号已拥有该名将（作废，别的账号招走不会让你作废）}。 |
 | unlocks | string[] | 结交资格（v54；v104 起按账号）：打赢过其野地守军、且本账号还没拥有的在野名将名。 |
 | friendshipCap | number | 同时结交上限（v54，固定 2）。 |
 
-**Agent 提示**：培养与结交：加点 / 洗点 / 历练 / 赏赐见 ALLOCATE_HERO_POINTS 等协议；结交与招揽见 BEFRIEND_HERO / RECRUIT_FAMOUS_HERO（先看 unlocks）。配将出征流程：GET_HEROES 挑选 arrears=false 且 woundedUntil 为 null / 已过期、marchingMarchId 与 guardCityId 都为 null 的武将，MARCH / SCOUT 带 heroId 即随队（一支部队至多一名，同一武将同一时间只能在一支部队里，城守不能出征）。经验与等级在 heroes[] 里实时可查（expNext = 距下一级还差多少）。名将归属见 famousClaims——未被获得的名将按 sourceLabel 的条件争取（首占名城 / 老巢首杀 / 贡献前二）。**唯一名将有专属特技**（heroes[].uniqueSkill）：常驻部分总是生效（按匹配兵种 + 统率摊薄），条件部分要满足条件才生效——只有打势力老巢 / 势力城 / 这家势力的围城军 / 黄巾（营地或老巢）时才算，打玩家、普通 NPC 城、竞技场、将星塔都不触发，战报的 hero.uniqueSkillTriggered 给出本场有没有触发。收到 PUSH_HERO_STATE 后重拉本协议对齐。
+**Agent 提示**：培养与结交：加点 / 洗点 / 历练 / 赏赐见 ALLOCATE_HERO_POINTS 等协议；结交与招揽见 BEFRIEND_HERO / RECRUIT_FAMOUS_HERO（先看 unlocks）。配将出征流程：GET_HEROES 挑选 arrears=false 且 woundedUntil 为 null / 已过期、marchingMarchId 与 guardCityId 都为 null 的武将，MARCH / SCOUT 带 heroId 即随队（一支部队至多一名，同一武将同一时间只能在一支部队里，城守不能出征）。经验与等级在 heroes[] 里实时可查（expNext = 距下一级还差多少）。名将归属见 famousClaims——未被获得的名将按 sourceLabel 的条件争取（在野名将打赢野地守军后结交招揽 / 黄巾老巢首杀 / 黄巾贡献前二 / 攻破势力老巢）。**唯一名将有专属特技**（heroes[].uniqueSkill）：常驻部分总是生效（按匹配兵种 + 统率摊薄），条件部分要满足条件才生效——只有打势力老巢 / 势力城 / 这家势力的围城军 / 黄巾（营地或老巢）时才算，打玩家、普通 NPC 城、竞技场、将星塔都不触发，战报的 hero.uniqueSkillTriggered 给出本场有没有触发。收到 PUSH_HERO_STATE 后重拉本协议对齐。
 
 **示例**
 
@@ -7362,35 +7362,48 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
     ],
     "famousClaims": [
       {
-        "name": "吕布",
-        "sourceLabel": "首占名城「洛阳」",
+        "name": "张角",
+        "sourceLabel": "黄巾老巢首杀",
         "ownerUsername": null,
         "ownerCount": 0,
         "grantedAt": null,
         "wildAt": null,
         "uniqueSkill": {
-          "key": "feijiang",
-          "name": "飞将",
-          "nameEn": "Flying General",
-          "troopGroup": "cavalry",
+          "key": "taipingdao",
+          "name": "太平道",
+          "nameEn": "Way of Great Peace",
+          "troopGroup": "combat",
           "troops": [
+            "militia",
+            "scout",
+            "pikeman",
+            "swordsman",
+            "archer",
             "cavalry",
             "iron_cavalry",
+            "ballista",
+            "siege_ram",
+            "yulin_guard",
+            "danyang_soldier",
+            "baimao_soldier",
+            "huwei_guard",
+            "zhuge_crossbow",
+            "xiandeng_warrior",
             "hubao_cavalry",
             "xiliang_cavalry"
           ],
-          "atkPercent": 15,
-          "defPercent": 6,
+          "atkPercent": 0,
+          "defPercent": 4,
           "siegeOnly": false,
           "condition": {
-            "kind": "any_faction",
+            "kind": "yellow_turban_or_any_faction",
             "target": null,
-            "atkPercent": 6,
-            "defPercent": 3
+            "atkPercent": 8,
+            "defPercent": 4
           }
         }
       },
-      "（共 11 名，其余略）"
+      "（共 45 名，其余略）"
     ]
   }
 }
@@ -7488,7 +7501,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 
 `C→S` 请求-响应 · 需登录后发送
 
-解雇一名普通将或名将：直接消失，不再发俸禄。随队出征中（含返程）的武将不能解雇（HERO_BUSY）；正在任城守的武将解雇同时撤任。**名将解雇后回到全服「可获得」状态**，下次满足条件的玩家（首占名城 / 老巢首杀 / 贡献前二）会得到它。
+解雇一名普通将或名将：直接消失，不再发俸禄。随队出征中（含返程）的武将不能解雇（HERO_BUSY）；正在任城守的武将解雇同时撤任。**唯一名将解雇后回到全服「可获得」状态**，在野名将解雇后本账号可重新结交招揽。
 
 **请求字段**
 
@@ -7505,7 +7518,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 
 **可能错误**：`INVALID_PARAMS`、`HERO_NOT_FOUND`、`HERO_BUSY`（处置建议见第 4 节）
 
-**Agent 提示**：俸禄是持续成本（欠饷武将不能出征），低属性武将留着不划算；在野名将解雇后本账号可以重新结交招揽（v104 起别的账号本来也各有一份），名城 / 黄巾 / 首领名将解雇就没了、全服会被别人拿走。
+**Agent 提示**：俸禄是持续成本（欠饷武将不能出征），低属性武将留着不划算；在野名将解雇后本账号可以重新结交招揽（v104 起别的账号本来也各有一份），黄巾 / 势力首领名将解雇就没了、全服会被别人拿走。
 
 **示例**
 
@@ -9323,7 +9336,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 
 `C→S` 请求-响应 · 需登录后发送
 
-对已获得结交资格（GET_HEROES 的 unlocks 里）的在野名将结交一次：花 500 × 野地等级 金币（主城扣），好感 +10（上限 100）。每个名将每游戏日最多 5 次；同时结交的名将最多 2 名。好感满 100 后不能再结交，改用 RECRUIT_FAMOUS_HERO。在野名将（v54，AISLG-144）：29 名名将隐居在 Lv3 以上的野地里（开服时分配，之后不变）。地图上该野地带 wildFamous 标记；派部队打赢它的原住守军（守军为同级野地的 2 倍）即获得该名将的结交资格（GET_HEROES 的 unlocks）。结交（BEFRIEND_HERO）花主城金币 500 × 野地等级，好感 +10，每个名将每游戏日最多 5 次，同时结交（好感未满、未被招揽）最多 2 名。好感满 100 后招揽（RECRUIT_FAMOUS_HERO）。**v104（AISLG-245）起每个账号各拿一个**：29 名在野名将的唯一性只到「同一账号不能有两个」，不同账号各走一遍流程互不影响（先到先得不再成立）；本账号招到之后结交进度清空，名将解雇 / 下野后本账号可从头再来（别人的同名名将与进度不受影响）。
+对已获得结交资格（GET_HEROES 的 unlocks 里）的在野名将结交一次：花 500 × 野地等级 金币（主城扣），好感 +10（上限 100）。每个名将每游戏日最多 5 次；同时结交的名将最多 2 名。好感满 100 后不能再结交，改用 RECRUIT_FAMOUS_HERO。在野名将（v54，AISLG-144；v158 合入原名城 8 名）：37 名名将隐居在 Lv3 以上的野地里（开服时分配，之后不变；已开服世界重启时自动补刷缺失名将）。地图上该野地带 wildFamous 标记；派部队打赢它的原住守军（守军为同级野地的 2 倍）即获得该名将的结交资格（GET_HEROES 的 unlocks）。结交（BEFRIEND_HERO）花主城金币 500 × 野地等级，好感 +10，每个名将每游戏日最多 5 次，同时结交（好感未满、未被招揽）最多 2 名。好感满 100 后招揽（RECRUIT_FAMOUS_HERO）。**v104（AISLG-245）/ v158 起每个账号各拿一个**：37 名在野名将的唯一性只到「同一账号不能有两个」，不同账号各走一遍流程互不影响（先到先得不再成立）；本账号招到之后结交进度清空，名将解雇 / 下野后本账号可从头再来（别人的同名名将与进度不受影响）。
 
 **请求字段**
 
@@ -19570,7 +19583,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 
 被俘（只在玩家打玩家时判定；打 NPC / 黄巾 / 竞技场 / 将星塔 / 战场都不判定）：进攻玩家城或野地失败 → 随队名将；守城失败 → 该城城守名将。被俘概率 = 5% + (100 − 忠诚度) × 0.25%（忠诚度 100 为 5%，0 为 30%）。每个账号 7 天内最多被俘 1 名，不管赎没赎回。被俘后囚禁 24 小时：不能出征 / 侦察 / 任城守 / 历练 / 赏赐 / 解雇 / 加点 / 洗点 / 施计（HERO_CAPTURED），不扣俸禄、忠诚度不变，城守职位撤掉。主人 24 小时内可 RANSOM_HERO 赎回；赎金 = 2000 × 名将等级（从主城扣全额），胜方主城收 50%（向下取整），另一半销毁。赎回后名将立刻回归，忠诚度 −20（最低 1）。超时未赎回则名将下野，胜方获得这名将的结交资格（已有资格不重复发）。被俘与赎回分别写 hero_captured / hero_ransomed 事件（主人与胜方各一条），被俘另有全服播报。
 
-名将忠诚度（只有 29 位在野名将有，范围 0..100，招揽时为 100；普通将、名城与黄巾名将的 loyalty 为 null，不受影响）：每 24 小时（基准，随时间缩放）自然下降 10，从招揽时刻起各自结算；赏赐（GIFT_HERO）每次 +10（上限 100）；欠饷期间每小时（基准）额外 −1。忠诚度降到 30 及以下发一次 hero_loyalty_low 事件，回到 30 以上后下次再提醒。忠诚度为 0 时名将下野（行军 / 历练中则等回城或历练结束后再下野）。下野 = 解雇的同一删除路径：武将消失、全服归属清除、城守撤掉、该名将的结交进度全部清空（好感从头算），原野地不变，所有玩家可按现有规则重新结交与招揽；已获得的结交资格保留。全服播报 hero_left（不带坐标）。
+名将忠诚度（只有 37 位在野名将有，范围 0..100，招揽时为 100；普通将、黄巾与势力首领名将的 loyalty 为 null，不受影响）：每 24 小时（基准，随时间缩放）自然下降 10，从招揽时刻起各自结算；赏赐（GIFT_HERO）每次 +10（上限 100）；欠饷期间每小时（基准）额外 −1。忠诚度降到 30 及以下发一次 hero_loyalty_low 事件，回到 30 以上后下次再提醒。忠诚度为 0 时名将下野（行军 / 历练中则等回城或历练结束后再下野）。下野 = 解雇的同一删除路径：武将消失、本账号归属清除、城守撤掉、本账号该名将的结交进度清空（好感从头算），原野地不变，可按现有规则重新结交与招揽；已获得的结交资格保留。全服播报 hero_left（不带坐标）。
 
 **请求字段**
 
@@ -24850,7 +24863,7 @@ LOGOUT 吊销本连接登录所用的令牌，服务端随即关闭连接（clos
 - 只加不改：已发布的协议号、字段与错误码只新增、不删除、不改变类型与语义。
 - 新增字段不视为破坏兼容：消费方应容忍请求与响应中出现文档未列出的字段。
 - 必须破坏语义时启用新的协议号承载新行为，旧协议号保留原语义直至正式公告下线。
-- 协议版本随对外协议内容的每次变化递增；当前为 160。
+- 协议版本随对外协议内容的每次变化递增；当前为 161。
 - Agent 可在启动时请求 `GET /agent-api.json`，比对 `version` 字段确认所用文档与所连服务一致；更省事的做法是每次 LOGIN 带 `docVersion`，看响应的 `protocolVersion` / `docNotice`（v32）。
 - 增量变更：`GET /agent-api/changes/{since}`（也接受 `?since=`）返回 `{ version, since, changes: [{ version, summary }] }`，列出 since 之后每个版本的一句话摘要；since 非法返回 HTTP 400。
 
