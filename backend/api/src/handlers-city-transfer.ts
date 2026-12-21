@@ -1,6 +1,6 @@
 // 固定城联盟转让的协议处理（v162，AISLG-343）：
-// GET_CITY_TRANSFERS（163）：玩家与 Agent 通用（查询前惰性过期）；
-// CITY_TRANSFER_CREATE（164）/ CANCEL（165）/ RESPOND（166）：仅限玩家连接。
+// GET_CITY_TRANSFERS（163）/ CITY_TRANSFER_CREATE（164）/ CANCEL（165）/ RESPOND（166）
+// 玩家与 Agent 通用，遵循完全相同的校验规则。
 
 import { Op } from '../../common/src/protocol';
 import {
@@ -38,10 +38,6 @@ export async function handleCityTransferOp(
 ): Promise<void> {
   if (op === Op.GET_CITY_TRANSFERS) {
     await handleGetCityTransfers(ctx, conn, op, seq);
-    return;
-  }
-  if (conn.role !== 'player') {
-    respondError(ctx.registry, conn, op, seq, 'AGENT_FORBIDDEN');
     return;
   }
   switch (op) {

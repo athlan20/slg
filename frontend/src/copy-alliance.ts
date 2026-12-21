@@ -319,7 +319,6 @@ export const ALLIANCE_COPY = {
       TRANSFER_UNDER_ATTACK: '该城正有敌方部队/侦察在途、NPC 袭击或势力围攻进行中',
       TRANSFER_IN_TRUCE: '该城或原主处于免战期中，暂不可转让',
       TRANSFER_FORBIDDEN: '无权操作该转让申请',
-      AGENT_FORBIDDEN: '固定城转让仅限玩家本人操作',
       fallback: '转让操作失败，请稍后再试',
     } as Record<string, string>,
   },

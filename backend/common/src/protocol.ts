@@ -295,11 +295,11 @@ export const Op = {
   CANCEL_CITY_TRUCE: 162,
   /** C→S 查询固定城联盟转让列表（v162，AISLG-343；待接收 / 已发出 / 历史，玩家与 Agent 通用） */
   GET_CITY_TRANSFERS: 163,
-  /** C→S 发起固定城联盟转让申请（v162，AISLG-343；仅玩家连接） */
+  /** C→S 发起固定城联盟转让申请（v162，AISLG-343；玩家与 Agent 通用） */
   CITY_TRANSFER_CREATE: 164,
-  /** C→S 撤回固定城联盟转让申请（v162，AISLG-343；仅发起方玩家） */
+  /** C→S 撤回固定城联盟转让申请（v162，AISLG-343；玩家与 Agent 通用，仅发起方） */
   CITY_TRANSFER_CANCEL: 165,
-  /** C→S 确认或拒绝固定城联盟转让申请（v162，AISLG-343；仅接收方玩家） */
+  /** C→S 确认或拒绝固定城联盟转让申请（v162，AISLG-343；玩家与 Agent 通用，仅接收方） */
   CITY_TRANSFER_RESPOND: 166,
   /** C→S 公告列表（v60，AISLG-162：生效中公告，或 history=true 的往期；玩家与 Agent 通用） */
   GET_ANNOUNCEMENTS: 96,

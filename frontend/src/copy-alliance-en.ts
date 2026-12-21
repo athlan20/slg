@@ -314,7 +314,6 @@ export const ALLIANCE_COPY_EN = {
       TRANSFER_UNDER_ATTACK: 'City has incoming enemy march/scout, NPC raid, or faction siege',
       TRANSFER_IN_TRUCE: 'City or owner is currently in truce',
       TRANSFER_FORBIDDEN: 'Not authorized for this transfer request',
-      AGENT_FORBIDDEN: 'Only players can manage fixed city transfers',
       fallback: 'Transfer action failed, please try again',
     } as Record<string, string>,
   },

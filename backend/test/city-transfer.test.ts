@@ -20,6 +20,8 @@ import {
   respondCityTransferTx,
 } from '../common/src/city-transfer-db';
 import { CITY_TRANSFER_ALLY_MIN_MS, CITY_TRANSFER_COOLDOWN_MS, CITY_TRANSFER_TTL_MS } from '../common/src/protocol-city-transfer';
+import { Op } from '../common/src/protocol';
+import { handleCityTransferOp } from '../api/src/handlers-city-transfer';
 import { setTimeScaleCache } from '../common/src/time-scale';
 import { createTempDatabase } from './season-test-db';
 
@@ -105,6 +107,31 @@ test('纯规则：单城冷却、接收方官府等级、城防 100、敌情/围
 
 test('换季表清单已收录 city_transfers', () => {
   assert.ok(RESET_TABLES.includes('city_transfers'));
+});
+
+test('Agent 连接允许调用发起/撤回/确认/拒绝（不返回 AGENT_FORBIDDEN）', async () => {
+  const sent: Array<Record<string, unknown>> = [];
+  const ctx = {
+    registry: {
+      send(_conn: unknown, frame: Record<string, unknown>) {
+        sent.push(frame);
+      },
+      broadcast() {},
+    },
+    pool: {
+      async connect() {
+        throw new Error('should not hit db for invalid params');
+      },
+    },
+  };
+  const conn = { role: 'agent', accountId: 'acc-agent' };
+  for (const op of [Op.CITY_TRANSFER_CREATE, Op.CITY_TRANSFER_CANCEL, Op.CITY_TRANSFER_RESPOND]) {
+    sent.length = 0;
+    await handleCityTransferOp(ctx as never, conn as never, op, 1, {});
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].ok, false);
+    assert.equal((sent[0].error as { code: string }).code, 'INVALID_PARAMS');
+  }
 });
 
 const dbUrl = process.env.TEST_DATABASE_URL;

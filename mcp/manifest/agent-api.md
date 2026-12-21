@@ -21145,7 +21145,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 | sent | array | 我发起的待处理转让申请列表。 |
 | history | array | 已完结 / 拒绝 / 撤回 / 过期的最近 20 条记录。 |
 
-**Agent 提示**：仅用于查看固定城转让申请状态；发起、撤回、确认与拒绝仅限玩家本人操作。
+**Agent 提示**：玩家与 Agent 通用；可据此查询待接收 / 已发出申请后再调用 CITY_TRANSFER_CREATE / CANCEL / RESPOND。
 
 **示例**
 
@@ -21188,6 +21188,175 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
       }
     ],
     "history": []
+  }
+}
+```
+
+### op 164 · CITY_TRANSFER_CREATE — 发起固定城联盟转让（v162，AISLG-343）
+
+`C→S` 请求-响应 · 需登录后发送
+
+玩家与 Agent 通用。选择名下一座固定城与同盟内一名成员发起转让申请（有效期 24 小时，随 time_scale 缩放）。同一座城同时最多一条待处理申请；发起与接收确认时双重校验全部前置条件。
+
+**请求字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| cityId | string | 必填。待转让的固定城 UUID。 |
+| toAccountId | string | 必填。接收方账号 UUID（须与发起方同盟满 24 小时，主城官府 ≥ 3 级）。 |
+
+**响应 data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| transfer | object | 新建的转让申请对象。 |
+
+**可能错误**：`INVALID_PARAMS`、`TRANSFER_NOT_FIXED_CITY`、`TRANSFER_NOT_SAME_ALLIANCE`、`TRANSFER_ALLY_TOO_SHORT`、`TRANSFER_COOLDOWN`、`TRANSFER_EXISTS`、`TRANSFER_TARGET_GOV_LOW`、`TRANSFER_DURABILITY_LOW`、`TRANSFER_UNDER_ATTACK`、`TRANSFER_IN_TRUCE`（处置建议见第 4 节）
+
+**示例**
+
+请求：
+
+```json
+{
+  "op": 164,
+  "seq": 164,
+  "data": {
+    "cityId": "1a2b3c4d-0000-4000-8000-000000000001",
+    "toAccountId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d"
+  }
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 164,
+  "seq": 164,
+  "ok": true,
+  "data": {
+    "transfer": {
+      "id": "d1e2f3a4-b5c6-47d8-89e0-f1a2b3c4d5e6",
+      "cityId": "1a2b3c4d-0000-4000-8000-000000000001",
+      "cityName": "洛阳",
+      "fixedCityId": 11,
+      "x": 500,
+      "y": 500,
+      "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+      "fromAccountId": "4f0c1a2e-8d3b-4c5e-9a7f-1b2c3d4e5f60",
+      "fromUsername": "example-from",
+      "toAccountId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+      "toUsername": "example-to",
+      "status": "pending",
+      "createdAt": "2026-12-21T06:00:00.000Z",
+      "expiresAt": "2026-12-22T06:00:00.000Z",
+      "resolvedAt": null
+    }
+  }
+}
+```
+
+### op 165 · CITY_TRANSFER_CANCEL — 撤回固定城联盟转让（v162，AISLG-343）
+
+`C→S` 请求-响应 · 需登录后发送
+
+玩家与 Agent 通用。仅发起方可撤回待处理的转让申请；撤回不触发冷却。
+
+**请求字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| transferId | string | 必填。转让申请 UUID。 |
+
+**响应 data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| transferId | string | 转让申请 UUID。 |
+| status | 'cancelled' | 最新状态。 |
+
+**可能错误**：`INVALID_PARAMS`、`TRANSFER_NOT_FOUND`、`TRANSFER_FORBIDDEN`（处置建议见第 4 节）
+
+**示例**
+
+请求：
+
+```json
+{
+  "op": 165,
+  "seq": 165,
+  "data": {
+    "transferId": "d1e2f3a4-b5c6-47d8-89e0-f1a2b3c4d5e6"
+  }
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 165,
+  "seq": 165,
+  "ok": true,
+  "data": {
+    "transferId": "d1e2f3a4-b5c6-47d8-89e0-f1a2b3c4d5e6",
+    "status": "cancelled"
+  }
+}
+```
+
+### op 166 · CITY_TRANSFER_RESPOND — 确认或拒绝固定城联盟转让（v162，AISLG-343）
+
+`C→S` 请求-响应 · 需登录后发送
+
+玩家与 Agent 通用。仅接收方可确认（accept=true）或拒绝（accept=false）。拒绝不触发冷却；确认时在事务内按锁序重新复核全部条件，通过后立即过户（资源与建筑保留、无 6 小时保护、写入 48 小时单城冷却、刷新 created_at 防变主城、驻军与野地驻军回原主主城、盟友协防遣返、原主在途增援/调兵/运输改道返程、洛阳刷新缓存、联盟频道发送系统通知）。
+
+**请求字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| transferId | string | 必填。转让申请 UUID。 |
+| accept | boolean | 必填。true 确认接收，false 拒绝。 |
+
+**响应 data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| transferId | string | 转让申请 UUID。 |
+| status | 'completed' \| 'rejected' | 最新状态。 |
+| cityId | string | 确认成功时返回目标城池 UUID。 |
+| cooldownUntil | string | 确认成功时返回单城冷却截止时刻（ISO 8601）。 |
+
+**可能错误**：`INVALID_PARAMS`、`TRANSFER_NOT_FOUND`、`TRANSFER_EXPIRED`、`TRANSFER_FORBIDDEN`、`TRANSFER_NOT_FIXED_CITY`、`TRANSFER_NOT_SAME_ALLIANCE`、`TRANSFER_ALLY_TOO_SHORT`、`TRANSFER_COOLDOWN`、`TRANSFER_TARGET_GOV_LOW`、`TRANSFER_DURABILITY_LOW`、`TRANSFER_UNDER_ATTACK`、`TRANSFER_IN_TRUCE`（处置建议见第 4 节）
+
+**示例**
+
+请求：
+
+```json
+{
+  "op": 166,
+  "seq": 166,
+  "data": {
+    "transferId": "d1e2f3a4-b5c6-47d8-89e0-f1a2b3c4d5e6",
+    "accept": true
+  }
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 166,
+  "seq": 166,
+  "ok": true,
+  "data": {
+    "transferId": "d1e2f3a4-b5c6-47d8-89e0-f1a2b3c4d5e6",
+    "status": "completed",
+    "cityId": "1a2b3c4d-0000-4000-8000-000000000001",
+    "cooldownUntil": "2026-12-23T06:00:00.000Z"
   }
 }
 ```
@@ -23241,6 +23410,18 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 | `ITEM_TRUCE_INCOMING` | （v158，AISLG-342）目标城池正有其他玩家的进攻或侦察部队在途（不含迷雾盲打），暂时不能使用免战牌，不消耗道具。 | 先应对来袭部队，或在途进攻 / 侦察结算后再使用免战牌。 |
 | `ITEM_TRUCE_DURABILITY` | （v158，AISLG-342）目标分城城防值未满 100，暂时不能使用免战牌，不消耗道具。data.durability 为当前城防值。 | 等待分城城防值恢复至 100 后再使用免战牌（主城不受此限制）。 |
 | `ITEM_TRUCE_NOT_ACTIVE` | （v158，AISLG-342）指定城池没有生效中的道具免战可解除（未开启、已到期、已易主或不是当前挂牌城池）。 | 通过 GET_ITEMS 的 itemTruceCityId / itemTruceUntil 或 GET_STATE 的 city.itemTruceUntil 确认当前挂牌城池后再调用。 |
+| `TRANSFER_NOT_FIXED_CITY` | （v162，AISLG-343）仅限本季登记清单中的 51 座固定城可发起联盟转让（主城、普通分城、旧名城均不可转让）。 | 选择名下的固定城发起转让。 |
+| `TRANSFER_NOT_SAME_ALLIANCE` | （v162，AISLG-343）转让双方不在同一联盟。 | 确认双方均在同一个联盟内。 |
+| `TRANSFER_ALLY_TOO_SHORT` | （v162，AISLG-343）双方处于同一联盟未满 24 小时（按双方较晚入盟时刻 + 24 小时现实时间计算）。data.readyAt / retryAfterSeconds 为最早可转让时刻。 | 等待同盟关系满 24 小时后再试。 |
+| `TRANSFER_COOLDOWN` | （v162，AISLG-343）目标固定城距离上次成功转让未满 48 小时（基准随 time_scale 缩放）。data.cooldownUntil / retryAfterSeconds 为冷却截止。 | 等待该固定城转让冷却结束。 |
+| `TRANSFER_EXISTS` | （v162，AISLG-343）该固定城已有一条待处理的转让申请。 | 先撤回现有申请或等待其处理 / 过期。 |
+| `TRANSFER_NOT_FOUND` | （v162，AISLG-343）转让申请不存在、已处理或已过期。 | 重新调用 GET_CITY_TRANSFERS 刷新列表。 |
+| `TRANSFER_EXPIRED` | （v162，AISLG-343）转让申请已超过 24 小时有效期（随 time_scale 缩放），不触发冷却。 | 如需继续转让，请发起方重新发起申请。 |
+| `TRANSFER_TARGET_GOV_LOW` | （v162，AISLG-343）接收方主城官府等级低于 3 级（固定城占城最低门槛）。data.required / actual。 | 待接收方主城官府升至 3 级后再转让。 |
+| `TRANSFER_DURABILITY_LOW` | （v162，AISLG-343）目标固定城城防值未满 100（按实际结算恢复值计算）。data.durability / required。 | 等待城防值恢复至 100 后再转让。 |
+| `TRANSFER_UNDER_ATTACK` | （v162，AISLG-343）目标固定城正有敌方进攻/侦察部队在途、NPC 袭击未结或五方势力围攻进行中。 | 等待战事/侦察结束后再试。 |
+| `TRANSFER_IN_TRUCE` | （v162，AISLG-343）目标固定城或原主处于被动免战、免费主动免战或该城道具免战生效中（不含账号免战牌冷却）。data.until / retryAfterSeconds。 | 等待免战结束或先解除主动/道具免战。 |
+| `TRANSFER_FORBIDDEN` | （v162，AISLG-343）无权操作该转让申请（仅发起方可撤回，仅接收方可确认/拒绝）。 | 确认当前账号与申请角色匹配。 |
 | `TRUCE_WEEKLY_USED` | （v38，AISLG-122）本周的主动免战已用过（每周一次免费，7 天基准随缩放）。data.nextAvailableAt / retryAfterSeconds 为下次可开启时刻与剩余秒数。提前解除（CANCEL_TRUCE）不返还本周次数。 | 按 retryAfterSeconds 睡满后重发 TRUCE；city.shieldNextAt 可查下次可开时刻。 |
 | `TRUCE_NOT_ACTIVE` | （v71，AISLG-190）没有生效中的主动免战可解除（未开启、已到期，或已提前解除）。 | 无需处理；city.shieldUntil 为空即无主动免战。 |
 | `PASSIVE_TRUCE_NOT_CANCELLABLE` | （v71，AISLG-190）城池处于被动免战中（城池被攻破后的城级保护），被动免战不能主动解除；CANCEL_TRUCE 只解除账号级的主动免战。data.until / data.retryAfterSeconds 为被动免战截止时刻与剩余秒数。 | 等被动免战结束（city.truceUntil）后再行动；期间可开启主动免战（TRUCE）不影响被动免战。 |
