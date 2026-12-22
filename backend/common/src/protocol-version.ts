@@ -1275,4 +1275,5 @@
 /** v160（AISLG-342）：免战牌（truce_card）、单城道具保护及账号共享冷却。 */
 // v161 原 8 名大城绑定唯一名将（颜良、徐晃、吕布、马超、张飞、甘宁、黄忠、张郃）取消与大城绑定，完全合并为在野名将：在野名将 29 → 37 名（每账号各可获得一份、刷在 Lv3+ 野地、三项初始属性 45–65、带忠诚度 100 可俘虏招降、uniqueSkill 为 null）；全服唯一名将 16 → 8 名（仅黄巾 3 名 + 五方势力首领 5 名保留专属特技与 60–75 统率下限），总名将数仍为 45；移除占领名城发放绑定名将的逻辑；已开服世界重启时 ensureWildFamous 自动补刷新增 8 名到空闲 Lv3+ 野地。不增删协议号、字段或错误码。
 /** v162（AISLG-343）：新增固定城联盟转让（普通分城/主城/旧名城不开放）。GET_CITY_TRANSFERS（163）、CITY_TRANSFER_CREATE（164）、CITY_TRANSFER_CANCEL（165）、CITY_TRANSFER_RESPOND（166）（均对玩家与 Agent 通用，遵循相同校验规则）与推送 PUSH_CITY_TRANSFER（2032）；新增 city_transfers 表与 cities.transfer_cooldown_until；新增 EventType.CITY_TRANSFERRED、联盟系统消息 alliance_city_transferred 与 TRANSFER_* 错误码。申请有效期 24h 与单城冷却 48h 随 time_scale 缩放，同盟满 24h 按现实时间计算；洛阳休战窗口外允许同盟内转让。 */
-export const PROTOCOL_VERSION = 162;
+/** v163（AISLG-345）：将星塔扩充至 110 层。1~100 层保持不变；101~110 层为「名将试炼」高层段，全员名将幻影（10 层 30 名互不重复），专属带兵公式 1000 + floor(lead) * 16（敌方再乘层倍率），104 层起配专长，110 层激活 3 位唯一名将常驻特技并首通播报 star_tower_cleared；101~110 层首通奖励新增礼金 gift（共 300 礼金，1~100 层 gift=0）。GET_STAR_TOWER 新增可选 nextStage、rules.highTier 与 nextEnemies[].armySize（101~110 层）。无新 op 或错误码。 */
+export const PROTOCOL_VERSION = 163;

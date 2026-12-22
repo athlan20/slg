@@ -13,6 +13,8 @@ export interface ArenaFighterView {
    *  条件部分不触发（没有「战斗对象」概念）。系统守擂者与旧快照没有这个字段。*/
   uniqueSkill?: UniqueSkillView | null;
   formation?: FormationKind;
+  /** 敌方单号位实际兵力规模（v163，AISLG-345：仅将星塔 101~110 层敌将下发） */
+  armySize?: number;
   /** 本账号武将 id（仅「我的阵容」给出；对手阵容为 null） */
   heroId: string | null;
   name: string;

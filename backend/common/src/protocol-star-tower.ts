@@ -10,6 +10,18 @@ export interface StarTowerRewardView {
   gold: number;
   /** 每名阵容武将获得的经验 */
   exp: number;
+  /** 首通发放的礼金（v163，AISLG-345：1~100 层为 0，101~110 层为 10~50） */
+  gift?: number;
+}
+
+/** 下一层的阶段信息（v163，AISLG-345：区分 1~100 标准层与 101~110 名将试炼） */
+export interface StarTowerStageView {
+  kind: 'standard' | 'famous_trial';
+  theme?: string;
+  themeEn?: string;
+  armyBase: number;
+  armyPerLead: number;
+  armyMultiplier: number;
 }
 
 /** 规则常量（对外下发，客户端 / Agent 不必硬编码） */
@@ -21,6 +33,12 @@ export interface StarTowerRulesView extends FormationCatalog {
   slots: number;
   /** 三局两胜，号位 1 对 1、2 对 2、3 对 3（同竞技场） */
   winRounds: number;
+  /** 名将试炼高层段规则（v163，AISLG-345） */
+  highTier?: {
+    startFloor: number;
+    armyBase: number;
+    armyPerLead: number;
+  };
 }
 
 /** GET_STAR_TOWER（op 83）响应：我的爬塔进度与下一层 */
@@ -34,6 +52,8 @@ export interface StarTowerStateView {
   nextFloor: number | null;
   /** 下一层是否 Boss 层 */
   nextBoss: boolean;
+  /** 下一层阶段信息（v163，AISLG-345）；全部通关为 null */
+  nextStage?: StarTowerStageView | null;
   /** 下一层的敌方阵容（匿名，heroId 恒为 null）；全部通关为空数组 */
   nextEnemies: ArenaFighterView[];
   /** 下一层首通奖励预览；全部通关为 null */
