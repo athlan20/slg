@@ -1,14 +1,13 @@
 // 幕僚令（AISLG-291 v126；AISLG-292 v127；AISLG-344 v163 改版）：配置与规则纯函数（每张 +1 条、封顶 10 条、有效期固定对齐本赛季结束时间、新赛季清空）；
 // USE_ITEM 的校验、满额拒绝不扣道具、无进行中赛季 / 赛季已结束拒绝不扣道具；买道具（100 / 100）；额外名额接入 Agent 连接上限；
-// 换季重置清空已生效幕僚令（保留元宝购买的未用道具）；到期后周期检查踢最早的（4004）且未超额时不查库；迁移幂等并把 291 的旧数据转成 1 条。
-// DB 部分需要 TEST_DATABASE_URL（临时集群，测试在其中新建独立库），否则跳过。
+// 换季重置清空已生效幕僚令（保留元宝购买的未用道具）；到期后周期检查踢最早的（4004）且未超额时不查库。
+// 迁移用例见 advisor-migration.test.ts。DB 部分需要 TEST_DATABASE_URL（临时集群，测试在其中新建独立库），否则跳过。
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import pg from 'pg';
 import { ensureSchema } from '../common/src/db';
 import { ensureWorld } from '../common/src/world-db';
 import { seedArenaNpcs } from '../common/src/arena-db';
-import { migrateAgentSlotColumn } from '../common/src/advisor-schema';
 import {
   advisorOrderNext,
   effectiveExtraSlots,
@@ -169,41 +168,6 @@ describe('幕僚令（需 TEST_DATABASE_URL）', { skip: dbUrl ? false : '未设
 
   const use = (id: string, data: Record<string, unknown> = { itemId: 'advisor_order' }, role: 'player' | 'agent' = 'player') =>
     callAs(id, Op.USE_ITEM, data, role);
-
-  test('迁移幂等：重复执行不报错；新列 until 可空、count 非空默认 0；把 291 时期仍生效的账号转成 1 条', async () => {
-    const live = await newAccount();
-    const expired = await newAccount();
-    const fresh = await newAccount();
-    const multi = await newAccount();
-    // 旧数据：只有 until（count 为默认 0）
-    await pool.query(`UPDATE accounts SET agent_slot_until = now() + interval '3 days' WHERE id = $1`, [live]);
-    await pool.query(`UPDATE accounts SET agent_slot_until = now() - interval '1 day' WHERE id = $1`, [expired]);
-    await pool.query(`UPDATE accounts SET agent_slot_until = now() + interval '5 days', agent_slot_count = 4 WHERE id = $1`, [multi]);
-    const untilBefore = (await pool.query(`SELECT agent_slot_until FROM accounts WHERE id = $1`, [live])).rows[0].agent_slot_until as Date;
-    for (let i = 0; i < 2; i += 1) {
-      const client = await pool.connect();
-      try {
-        await migrateAgentSlotColumn(client);
-      } finally {
-        client.release();
-      }
-    }
-    const row = async (id: string) =>
-      (await pool.query(`SELECT agent_slot_count AS c, agent_slot_until AS u FROM accounts WHERE id = $1`, [id])).rows[0] as { c: number; u: Date | null };
-    const liveRow = await row(live);
-    assert.equal(liveRow.c, 1, '旧的生效中记录转成 1 条');
-    assert.equal(liveRow.u?.getTime(), untilBefore.getTime(), '到期时间不变');
-    assert.equal((await row(expired)).c, 0, '已过期的不转');
-    assert.equal((await row(fresh)).c, 0);
-    assert.equal((await row(fresh)).u, null);
-    assert.equal((await row(multi)).c, 4, '重复迁移不改已有多条的账号');
-    assert.equal(await extraAgentConnSlots(pool, live, 3), 1);
-    const cols = await pool.query(
-      `SELECT column_name, is_nullable FROM information_schema.columns WHERE table_name = 'accounts' AND column_name IN ('agent_slot_until','agent_slot_count')`,
-    );
-    const nullable = Object.fromEntries(cols.rows.map((c) => [c.column_name, c.is_nullable]));
-    assert.deepEqual(nullable, { agent_slot_until: 'YES', agent_slot_count: 'NO' });
-  });
 
   test('礼金 100 / 元宝 100 能买；礼金不足报 INSUFFICIENT_GIFT，元宝不足报 INSUFFICIENT_INGOT', async () => {
     const id = await newAccount();
