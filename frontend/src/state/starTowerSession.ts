@@ -155,7 +155,7 @@ export function useStarTowerSession(deps: StarTowerSessionDeps): StarTowerSessio
         const out = res.data as unknown as StarTowerChallengeResponseData;
         appendLocalEvent('player', STAR_TOWER_COPY.session.challenged(out.floor, out.won));
         if (out.reward) {
-          appendLocalEvent('system', STAR_TOWER_COPY.session.reward(out.floor, out.reward.gold, out.reward.exp));
+          appendLocalEvent('system', STAR_TOWER_COPY.session.reward(out.floor, out.reward.gold, out.reward.exp, out.reward.gift ?? 0));
         }
         for (const up of out.levelUps) {
           appendLocalEvent('system', STAR_TOWER_COPY.session.levelUp(up.name, up.leveledTo));

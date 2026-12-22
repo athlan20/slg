@@ -4,10 +4,21 @@
 import type { ArenaFighterView, ArenaRoundView } from './protocol-arena';
 import type { FormationKind, FormationPreviewRules } from './protocol-combat';
 
-/** 首通奖励：金币进主城，经验给阵容里每名武将 */
+/** 首通奖励：金币进主城，经验给阵容里每名武将，礼金入账号（101~110 层） */
 export interface StarTowerRewardView {
   gold: number;
   exp: number;
+  gift?: number;
+}
+
+/** 下一层阶段信息（v163，AISLG-345） */
+export interface StarTowerStageView {
+  kind: 'standard' | 'famous_trial';
+  theme?: string;
+  themeEn?: string;
+  armyBase: number;
+  armyPerLead: number;
+  armyMultiplier: number;
 }
 
 export interface StarTowerRulesView extends FormationPreviewRules {
@@ -15,6 +26,11 @@ export interface StarTowerRulesView extends FormationPreviewRules {
   bossEvery: number;
   slots: number;
   winRounds: number;
+  highTier?: {
+    startFloor: number;
+    armyBase: number;
+    armyPerLead: number;
+  };
 }
 
 /** GET_STAR_TOWER（op 83）响应 */
@@ -26,6 +42,7 @@ export interface StarTowerStateView {
   /** 下一层（可挑战的层）；全部通关为 null */
   nextFloor: number | null;
   nextBoss: boolean;
+  nextStage?: StarTowerStageView | null;
   /** 下一层敌方阵容（匿名） */
   nextEnemies: ArenaFighterView[];
   nextReward: StarTowerRewardView | null;

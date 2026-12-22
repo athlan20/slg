@@ -8,14 +8,20 @@ import pg from 'pg';
 import { Op, type ErrorCode, type GetStarTowerReportsResponseData, type StarTowerChallengeResponseData, type StarTowerStateView } from '../../common/src/protocol';
 import { ARENA_ARMY_BASE, ARENA_ARMY_PER_LEAD, playArenaMatch, seededRng, type ArenaFighter } from '../../common/src/arena';
 import { creditCapitalGold, entryLineup, loadEntryByAccount } from '../../common/src/arena-db';
+import { creditGift } from '../../common/src/gift-db';
 import { grantHeroExp } from '../../common/src/hero-db';
 import {
   isStarTowerBossFloor,
   nextStarTowerFloor,
   starTowerFloorEnemies,
+  starTowerFloorStage,
+  starTowerMatchOptions,
   starTowerReward,
   STAR_TOWER_BOSS_EVERY,
   STAR_TOWER_FLOORS,
+  STAR_TOWER_HIGH_ARMY_BASE,
+  STAR_TOWER_HIGH_ARMY_PER_LEAD,
+  STAR_TOWER_HIGH_START_FLOOR,
 } from '../../common/src/star-tower';
 import {
   hasAnyCity,
@@ -29,6 +35,7 @@ import {
 import { insertServerBroadcast } from '../../common/src/server-broadcast';
 import type { ArenaFighterView } from '../../common/src/protocol-arena';
 import { readLimitOrNull, readOptionalNonNegativeInt, respondError, respondOk } from './frames';
+import { pushItemsState } from './handlers-items';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
 
@@ -58,13 +65,26 @@ export async function buildStarTowerState(client: pg.PoolClient, accountId: stri
     cleared: nextFloor === null,
     nextFloor,
     nextBoss: nextFloor !== null && isStarTowerBossFloor(nextFloor),
+    nextStage: nextFloor === null ? null : starTowerFloorStage(nextFloor),
     nextEnemies: nextFloor === null ? [] : starTowerEnemyViews(nextFloor),
     nextReward: nextFloor === null ? null : starTowerReward(nextFloor),
     lineup,
     lineupReady: lineup.some((f) => f !== null),
     hasCity: await hasAnyCity(client, accountId),
-    rules: { floors: STAR_TOWER_FLOORS, bossEvery: STAR_TOWER_BOSS_EVERY, slots: 3, winRounds: 2,
-      armyBase: ARENA_ARMY_BASE, armyPerLead: ARENA_ARMY_PER_LEAD, ...formationCatalog() },
+    rules: {
+      floors: STAR_TOWER_FLOORS,
+      bossEvery: STAR_TOWER_BOSS_EVERY,
+      slots: 3,
+      winRounds: 2,
+      armyBase: ARENA_ARMY_BASE,
+      armyPerLead: ARENA_ARMY_PER_LEAD,
+      highTier: {
+        startFloor: STAR_TOWER_HIGH_START_FLOOR,
+        armyBase: STAR_TOWER_HIGH_ARMY_BASE,
+        armyPerLead: STAR_TOWER_HIGH_ARMY_PER_LEAD,
+      },
+      ...formationCatalog(),
+    },
   };
 }
 
@@ -113,7 +133,7 @@ export async function handleStarTowerChallenge(ctx: HandlerContext, conn: ConnIn
     const mine = lineup.map(anonymous);
     const enemies: ArenaFighter[] = starTowerFloorEnemies(floor);
     const seed = randomInt(0, 2 ** 31);
-    const result = playArenaMatch(mine, enemies, seededRng(seed));
+    const result = playArenaMatch(mine, enemies, seededRng(seed), starTowerMatchOptions(floor));
     const boss = isStarTowerBossFloor(floor);
     await insertStarTowerMatch(client, accountId, floor, seed, result, enemies, mine, boss);
 
@@ -122,9 +142,12 @@ export async function handleStarTowerChallenge(ctx: HandlerContext, conn: ConnIn
     let broadcast: unknown = null;
     let bestAfter = bestBefore;
     if (result.challengerWon) {
-      // 有城才会走到这里（上面已校验），金币进主城；进度与金币同事务提交
+      // 有城才会走到这里（上面已校验），金币进主城、礼金进账号；进度与奖励同事务提交
       const r = starTowerReward(floor);
       await creditCapitalGold(client, accountId, r.gold);
+      if (r.gift > 0) {
+        await creditGift(client, accountId, r.gift);
+      }
       for (const f of lineup) {
         if (!f) {
           continue;
@@ -167,6 +190,10 @@ export async function handleStarTowerChallenge(ctx: HandlerContext, conn: ConnIn
     client.release();
   }
   respondOk(ctx.registry, conn, op, seq, { ...out.body });
+  // 提交后推送礼金余额更新（101~110 层首通发放礼金）
+  if (out.body.reward && (out.body.reward.gift ?? 0) > 0) {
+    await pushItemsState(ctx, accountId);
+  }
   // 提交后的全服播报（Boss 层首通，必达）
   if (out.broadcast) {
     ctx.registry.broadcastAll({ op: Op.PUSH_SERVER_BROADCAST, push: true, data: { broadcast: out.broadcast } });

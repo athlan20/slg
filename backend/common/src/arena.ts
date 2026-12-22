@@ -181,14 +181,31 @@ function attrsOf(fighter: ArenaFighter): HeroAttrs {
   return { lead: fighter.lead, force: fighter.force, wit: fighter.wit };
 }
 
+export interface ArenaArmyFormula {
+  base: number;
+  perLead: number;
+}
+
+export interface ArenaMatchOptions {
+  /** 自定义基础带兵公式（缺省使用 ARENA_ARMY_BASE / ARENA_ARMY_PER_LEAD） */
+  armyFormula?: ArenaArmyFormula;
+  /** 守方兵力倍率（缺省为 1；仅用于将星塔 101~110 层） */
+  defenderArmyMultiplier?: number;
+}
+
 /** 单局交战：挑战方当「攻方」。回合耗尽未分胜负（引擎判攻方战败）按守擂方胜处理 */
 export function fightRound(
   challenger: ArenaFighter,
   defender: ArenaFighter,
   rng: () => number,
+  options?: ArenaMatchOptions,
 ): { challengerWon: boolean; result: BattleResult } {
-  const armyC = formationArmy(standardArmySize(challenger.lead), challenger.formation);
-  const armyD = formationArmy(standardArmySize(defender.lead), defender.formation);
+  const formula = options?.armyFormula;
+  const armySize = (lead: number): number =>
+    formula ? formula.base + Math.max(0, Math.floor(lead)) * formula.perLead : standardArmySize(lead);
+  const defMult = options?.defenderArmyMultiplier ?? 1;
+  const armyC = formationArmy(armySize(challenger.lead), challenger.formation);
+  const armyD = formationArmy(Math.max(1, Math.round(armySize(defender.lead) * defMult)), defender.formation);
   // 不传兵数：加成按 scale = 1 计算，不摊薄（竞技场专用，PvE 仍走 heroBattleBonus 的摊薄口径）
   const bonusC = heroBattleBonus(attrsOf(challenger));
   const bonusD = heroBattleBonus(attrsOf(defender));
@@ -222,6 +239,7 @@ export function playArenaMatch(
   challengers: ReadonlyArray<ArenaFighter | null>,
   defenders: ReadonlyArray<ArenaFighter | null>,
   rng: () => number,
+  options?: ArenaMatchOptions,
 ): ArenaMatchResult {
   const rounds: ArenaRoundReport[] = [];
   let challengerWins = 0;
@@ -234,7 +252,7 @@ export function playArenaMatch(
     const d = defenders[slot] ?? null;
     const report: ArenaRoundReport = { slot: slot + 1, winner: 'defender', reason: 'none', challenger: c, defender: d };
     if (c && d) {
-      const fought = fightRound(c, d, rng);
+      const fought = fightRound(c, d, rng, options);
       report.reason = 'fought';
       report.winner = fought.challengerWon ? 'challenger' : 'defender';
       report.battle = {
