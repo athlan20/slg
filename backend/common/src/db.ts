@@ -757,7 +757,7 @@ ALTER TABLE accounts ADD COLUMN IF NOT EXISTS item_truce_next_at timestamptz;
 
 -- v40（AISLG-124 玩家对抗三）：分城城防值。durability = 当前值（NULL = 满值：主城永不落值、
 -- 从未被打过的分城；守城战打赢一次降一截，降到 0 当场换主）；durability_settled_at = 上次结算时刻
---（回涨惰性结算：免战截止前不累计，之后每小时回涨 10，见 common/src/protection.ts settleDurability）
+--（回涨惰性结算：免战截止前不累计，之后每小时回涨 5，见 common/src/protection.ts settleDurability）
 ALTER TABLE cities ADD COLUMN IF NOT EXISTS durability integer;
 ALTER TABLE cities ADD COLUMN IF NOT EXISTS durability_settled_at timestamptz;
 

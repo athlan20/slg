@@ -187,6 +187,7 @@ export function BattleReportModal({ report, onClose, onShare, onLocate }: Battle
   // v118（AISLG-270；v122 起野地与 NPC 城共用）：掠夺收益打折与「仓库已满作废」的资源（缺省 = 全额 / 没作废）
   const lootPercent = report.lootPercent ?? 100;
   const wastedText = cargoText(report.wasted);
+  const conquestLootText = report.kind === 'pvp_conquest' ? cargoText(report.loot) : '';
   const result =
     report.endReason === 'no_contact'
       ? report.contact === 'gone'
@@ -273,6 +274,12 @@ export function BattleReportModal({ report, onClose, onShare, onLocate }: Battle
       {report.protectedUntil ? (
         <p role="战报弹窗-城池保护" className="shrink-0 rounded border border-line-soft bg-panel-2 px-2.5 py-1 text-[12px] text-dim">
           {COPY.battleReport.conquestProtectedUntil(formatReportTime(report.protectedUntil))}
+        </p>
+      ) : null}
+
+      {conquestLootText !== '' ? (
+        <p role="战报弹窗-阶段掠夺" className="shrink-0 rounded border border-line-soft bg-panel-2 px-2.5 py-1 text-[12px] text-gold">
+          {COPY.battleReport.conquestLoot(conquestLootText)}
         </p>
       ) : null}
 

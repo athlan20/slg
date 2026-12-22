@@ -128,7 +128,7 @@ describe('势力围攻的节奏与结算（需 TEST_DATABASE_URL）', { skip: db
     assert.equal(count.rows[0].n, 1, `仍在围 1 座（tick started=${again.started}）`);
   });
 
-  test('势力打赢：扣 35 城防、进入 4 小时被动免战、不掠夺资源', async () => {
+  test('势力打赢：扣 40 城防、进入 4 小时被动免战、不掠夺资源', async () => {
     const siege = await fx.pool.query(`SELECT id, city_id FROM faction_sieges WHERE faction = $1 AND resolved_at IS NULL`, [NANMAN.key]);
     const row = siege.rows[0] as { id: string; city_id: string };
     const goldBefore = (await fx.pool.query(`SELECT gold FROM cities WHERE id = $1`, [row.city_id])).rows[0].gold as number;
@@ -147,8 +147,8 @@ describe('势力围攻的节奏与结算（需 TEST_DATABASE_URL）', { skip: db
     ]);
     const last = events.rows[(events.rowCount ?? 1) - 1].detail as { outcome: string; damage: number; durabilityAfter: number };
     assert.equal(last.outcome, 'hit');
-    assert.equal(last.damage, 35);
-    assert.equal(last.durabilityAfter, 65);
+    assert.equal(last.damage, 40);
+    assert.equal(last.durabilityAfter, 60);
   });
 
   test('势力打输：守方守住后，同账号跨分城、跨五方势力 24 小时内不再被围攻（改选其他账号）', async () => {

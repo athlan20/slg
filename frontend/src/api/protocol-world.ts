@@ -336,6 +336,8 @@ export interface BattleReportView {
   pvpMeritCapped?: boolean;
   /** v158：本次占领攻破或易主时目标城的保护截止。 */
   protectedUntil?: string | null;
+  /** v163（AISLG-346）：pvp_conquest 未换主时的阶段性掠夺明细（普通 PvP 掠夺池 × 50% 再受负重上限约束；换主或战败时缺省）。 */
+  loot?: Resources;
   roundLog: BattleRoundLogEntryView[];
   /** Agent 点评（v23 AISLG-53）；尚无点评时为 null */
   comment: BattleReportCommentView | null;

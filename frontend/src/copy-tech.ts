@@ -80,7 +80,7 @@ export const TECH_COPY = {
     construction: '建造、升级时长每级 −3%（10 级 −30%）',
     research: '科技研究时长每级 −3%（10 级 −30%）',
     looting: '掠夺野地时可抢的资源池每级 +4%（10 级 +40%）',
-    repair: '分城城防值每小时回涨每级 +5%（基础 10 点/小时，10 级 15 点/小时）',
+    repair: '分城城防值每小时回涨每级 +5%（基础 5 点/小时，10 级 7.5 点/小时）',
   } satisfies Record<TechKind, string>,
   session: {
     started: (label: string, level: number) => `开始研究 ${label} Lv${level}`,

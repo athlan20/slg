@@ -77,7 +77,7 @@ export const TECH_COPY_EN = {
     construction: '−3% build and upgrade time per level (−30% at Lv10)',
     research: '−3% tech research time per level (−30% at Lv10)',
     looting: '+4% wilderness plunder pool per level (+40% at Lv10)',
-    repair: '+5% branch-city durability regen per hour per level (base 10/h, 15/h at Lv10)',
+    repair: '+5% branch-city durability regen per hour per level (base 5/h, 7.5/h at Lv10)',
   } satisfies Record<TechKind, string>,
   session: {
     started: (label: string, level: number) => `Started researching ${label} Lv${level}`,

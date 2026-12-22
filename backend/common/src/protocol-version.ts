@@ -1275,4 +1275,5 @@
 /** v160（AISLG-342）：免战牌（truce_card）、单城道具保护及账号共享冷却。 */
 // v161 原 8 名大城绑定唯一名将（颜良、徐晃、吕布、马超、张飞、甘宁、黄忠、张郃）取消与大城绑定，完全合并为在野名将：在野名将 29 → 37 名（每账号各可获得一份、刷在 Lv3+ 野地、三项初始属性 45–65、带忠诚度 100 可俘虏招降、uniqueSkill 为 null）；全服唯一名将 16 → 8 名（仅黄巾 3 名 + 五方势力首领 5 名保留专属特技与 60–75 统率下限），总名将数仍为 45；移除占领名城发放绑定名将的逻辑；已开服世界重启时 ensureWildFamous 自动补刷新增 8 名到空闲 Lv3+ 野地。不增删协议号、字段或错误码。
 /** v162（AISLG-343）：新增固定城联盟转让（普通分城/主城/旧名城不开放）。GET_CITY_TRANSFERS（163）、CITY_TRANSFER_CREATE（164）、CITY_TRANSFER_CANCEL（165）、CITY_TRANSFER_RESPOND（166）（均对玩家与 Agent 通用，遵循相同校验规则）与推送 PUSH_CITY_TRANSFER（2032）；新增 city_transfers 表与 cities.transfer_cooldown_until；新增 EventType.CITY_TRANSFERRED、联盟系统消息 alliance_city_transferred 与 TRANSFER_* 错误码。申请有效期 24h 与单城冷却 48h 随 time_scale 缩放，同盟满 24h 按现实时间计算；洛阳休战窗口外允许同盟内转让。 */
-export const PROTOCOL_VERSION = 162;
+/** v163（AISLG-346）：降低分城 PvP 攻城成本——占领攻破分城未换主时的分档被动免战减半（1~3 级 15 分钟、4~6 级 30 分钟、7~9 级 60 分钟、10~12 级 90 分钟、13 级及以上 120 分钟，随 time_scale 缩放；洛阳例外与普通掠夺 4 小时免战不变）；单次攻城基础城防伤害 35 → 40（冲车加成仍上限 +15，满额 55）；免战后城防回涨 10 → 5 点/小时（维修科技 10 级为 7.5 点/小时）；pvp_conquest 攻方获胜但未换主（城防 > 0 或名额不足）时按普通 PvP 掠夺口径带走 50% 资源（向下取整，仍受仓库保护、等级差衰减与幸存负重约束），从目标城扣减并装入返程行军随残部入账出发城，攻守双方战报 pvp_conquest 新增可选 loot 字段且事件写入 loot/carry；当场换主与战败不发生掠夺。 */
+export const PROTOCOL_VERSION = 163;
