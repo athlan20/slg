@@ -1,5 +1,5 @@
 // 幕僚令（AISLG-291 v126；AISLG-292 v127；AISLG-344 v163 改版）：配置与规则纯函数（每张 +1 条、封顶 10 条、有效期固定对齐本赛季结束时间、新赛季清空）；
-// USE_ITEM 的校验、满额拒绝不扣道具、无进行中赛季 / 赛季已结束拒绝不扣道具；买道具（100 / 100）；额外名额接入 Agent 连接上限；
+// USE_ITEM 的校验、满额拒绝不扣道具、无进行中赛季 / 赛季已结束拒绝不扣道具；买道具（500 / 500）；额外名额接入 Agent 连接上限；
 // 换季重置清空已生效幕僚令（保留元宝购买的未用道具）；到期后周期检查踢最早的（4004）且未超额时不查库。
 // 迁移用例见 advisor-migration.test.ts。DB 部分需要 TEST_DATABASE_URL（临时集群，测试在其中新建独立库），否则跳过。
 import assert from 'node:assert/strict';
@@ -37,10 +37,10 @@ import { createTempDatabase, type TempDatabase } from './season-test-db';
 
 const DAY = 24 * 3600_000;
 
-test('幕僚令配置：礼金 100 / 元宝 100 / 堆叠 99；总数封顶 10；默认基础上限 3；说明含本赛季有效与新赛季清空', () => {
+test('幕僚令配置：礼金 500 / 元宝 500 / 堆叠 99；总数封顶 10；默认基础上限 3；说明含本赛季有效与新赛季清空', () => {
   const def = itemDef('advisor_order');
   assert.ok(def);
-  assert.deepEqual([def.name, def.shopPrice, def.ingotPrice, def.stackMax], ['幕僚令', 100, 100, 99]);
+  assert.deepEqual([def.name, def.shopPrice, def.ingotPrice, def.stackMax], ['幕僚令', 500, 500, 99]);
   assert.equal(def.desc.includes('本赛季有效'), true);
   assert.equal(def.desc.includes('新赛季清空'), true);
   assert.equal(def.desc.includes('7 天'), false);
@@ -169,21 +169,21 @@ describe('幕僚令（需 TEST_DATABASE_URL）', { skip: dbUrl ? false : '未设
   const use = (id: string, data: Record<string, unknown> = { itemId: 'advisor_order' }, role: 'player' | 'agent' = 'player') =>
     callAs(id, Op.USE_ITEM, data, role);
 
-  test('礼金 100 / 元宝 100 能买；礼金不足报 INSUFFICIENT_GIFT，元宝不足报 INSUFFICIENT_INGOT', async () => {
+  test('礼金 500 / 元宝 500 能买；礼金不足报 INSUFFICIENT_GIFT，元宝不足报 INSUFFICIENT_INGOT', async () => {
     const id = await newAccount();
-    const gift = await callAs(id, Op.BUY_ITEM, { itemId: 'advisor_order', count: 2, expectedPrice: 100 });
+    const gift = await callAs(id, Op.BUY_ITEM, { itemId: 'advisor_order', count: 2, expectedPrice: 500 });
     assert.equal(gift.ok, true, JSON.stringify(gift));
-    assert.equal((gift.data as { gift: number }).gift, 1000 - 200);
-    const stale = await callAs(id, Op.BUY_ITEM, { itemId: 'advisor_order', count: 1, expectedPrice: 200 });
-    assert.equal(stale.error?.code, 'ITEM_PRICE_CHANGED', '旧价 200 已失效');
-    const broke = await callAs(id, Op.BUY_ITEM, { itemId: 'advisor_order', count: 9, expectedPrice: 100 });
+    assert.equal((gift.data as { gift: number }).gift, 1000 - 1000);
+    const stale = await callAs(id, Op.BUY_ITEM, { itemId: 'advisor_order', count: 1, expectedPrice: 100 });
+    assert.equal(stale.error?.code, 'ITEM_PRICE_CHANGED', '旧价 100 已失效');
+    const broke = await callAs(id, Op.BUY_ITEM, { itemId: 'advisor_order', count: 1, expectedPrice: 500 });
     assert.equal(broke.error?.code, 'INSUFFICIENT_GIFT');
-    const noIngot = await callAs(id, Op.BUY_ITEM, { itemId: 'advisor_order', count: 1, expectedPrice: 100, currency: 'ingot' });
+    const noIngot = await callAs(id, Op.BUY_ITEM, { itemId: 'advisor_order', count: 1, expectedPrice: 500, currency: 'ingot' });
     assert.equal(noIngot.error?.code, 'INSUFFICIENT_INGOT');
-    await pool.query(`UPDATE accounts SET ingot = 500 WHERE id = $1`, [id]);
-    const paid = await callAs(id, Op.BUY_ITEM, { itemId: 'advisor_order', count: 1, expectedPrice: 100, currency: 'ingot' });
+    await pool.query(`UPDATE accounts SET ingot = 800 WHERE id = $1`, [id]);
+    const paid = await callAs(id, Op.BUY_ITEM, { itemId: 'advisor_order', count: 1, expectedPrice: 500, currency: 'ingot' });
     assert.equal(paid.ok, true, JSON.stringify(paid));
-    assert.equal(await loadIngot(pool, id), 400);
+    assert.equal(await loadIngot(pool, id), 300);
     assert.equal((await loadItems(pool, id)).advisor_order, 3);
   });
 

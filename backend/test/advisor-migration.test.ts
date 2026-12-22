@@ -1,6 +1,6 @@
 // 幕僚令存量迁移测试（AISLG-291 / AISLG-292 / AISLG-344）：
-// 验证 migrateAgentSlotColumn 幂等性：291 旧数据转 1 条、早于或晚于赛季末的生效账号均对齐到本赛季末、
-// 已过期账号不被误拉活、无活跃赛季或活跃赛季已结束时跳过不报错。
+// 验证 migrateAgentSlotColumn 幂等性：291 旧数据转 1 条、本赛季内早到期的存量账号保持不变、
+// 超季存量账号（> active_season.end_at）拉回本赛季结束时间、已过期账号不被误拉活、无活跃赛季或活跃赛季已结束时跳过不报错。
 // 需要 TEST_DATABASE_URL（临时集群，测试在其中新建独立库），否则跳过。
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
@@ -62,9 +62,10 @@ describe('幕僚令存量对齐迁移（需 TEST_DATABASE_URL）', { skip: dbUrl
     };
   }
 
-  test('迁移幂等：291 旧数据转 1 条；早于或晚于赛季末均对齐到本赛季末；已过期不被拉活', async () => {
+  test('迁移幂等：291 旧数据转 1 条；本赛季内早到期不变；超季拉回赛季末；已过期不被拉活', async () => {
     const liveEarly = await newAccount();
     const liveLate = await newAccount();
+    const liveLateZero = await newAccount();
     const expired = await newAccount();
     const fresh = await newAccount();
     const multi = await newAccount();
@@ -77,8 +78,14 @@ describe('幕僚令存量对齐迁移（需 TEST_DATABASE_URL）', { skip: dbUrl
       `UPDATE accounts SET agent_slot_until = $2::timestamptz + interval '10 days', agent_slot_count = 4 WHERE id = $1`,
       [liveLate, season.endAt],
     );
+    await pool.query(
+      `UPDATE accounts SET agent_slot_until = $2::timestamptz + interval '2 days', agent_slot_count = 0 WHERE id = $1`,
+      [liveLateZero, season.endAt],
+    );
     await pool.query(`UPDATE accounts SET agent_slot_until = now() - interval '1 day' WHERE id = $1`, [expired]);
     await pool.query(`UPDATE accounts SET agent_slot_until = now() + interval '5 days', agent_slot_count = 4 WHERE id = $1`, [multi]);
+    const earlyBefore = (await slotRow(liveEarly)).u;
+    const multiBefore = (await slotRow(multi)).u;
     const expiredBefore = (await slotRow(expired)).u;
 
     // 连续执行两次验证幂等
@@ -87,11 +94,15 @@ describe('幕僚令存量对齐迁移（需 TEST_DATABASE_URL）', { skip: dbUrl
 
     const earlyRow = await slotRow(liveEarly);
     assert.equal(earlyRow.c, 1, '旧的生效中记录转成 1 条');
-    assert.equal(earlyRow.u?.getTime(), seasonEndMs, '早于赛季末的存量账号对齐到本赛季结束时间');
+    assert.equal(earlyRow.u?.getTime(), earlyBefore?.getTime(), '本赛季内早到期的存量账号保持不变');
 
     const lateRow = await slotRow(liveLate);
     assert.equal(lateRow.c, 4, '保留原有额外条数');
-    assert.equal(lateRow.u?.getTime(), seasonEndMs, '晚于赛季末的存量账号收敛到本赛季结束时间');
+    assert.equal(lateRow.u?.getTime(), seasonEndMs, '超季存量账号拉回本赛季结束时间');
+
+    const lateZeroRow = await slotRow(liveLateZero);
+    assert.equal(lateZeroRow.c, 1, '历史 0 值超季账号至少补为 1 条');
+    assert.equal(lateZeroRow.u?.getTime(), seasonEndMs, '历史 0 值超季账号拉回本赛季结束时间');
 
     const expiredRow = await slotRow(expired);
     assert.equal(expiredRow.c, 0, '已过期的不转');
@@ -103,7 +114,7 @@ describe('幕僚令存量对齐迁移（需 TEST_DATABASE_URL）', { skip: dbUrl
 
     const multiRow = await slotRow(multi);
     assert.equal(multiRow.c, 4, '重复迁移不改已有多条的账号条数');
-    assert.equal(multiRow.u?.getTime(), seasonEndMs, '重复迁移保持对齐本赛季结束时间');
+    assert.equal(multiRow.u?.getTime(), multiBefore?.getTime(), '本赛季内早到期的多条账号保持不变');
     assert.equal(await extraAgentConnSlots(pool, liveEarly, 3), 1);
 
     const cols = await pool.query(
@@ -118,7 +129,10 @@ describe('幕僚令存量对齐迁移（需 TEST_DATABASE_URL）', { skip: dbUrl
     assert.ok(season);
     const origEndAt = season.endAt;
     const acc = await newAccount();
-    await pool.query(`UPDATE accounts SET agent_slot_until = now() + interval '2 days', agent_slot_count = 2 WHERE id = $1`, [acc]);
+    await pool.query(
+      `UPDATE accounts SET agent_slot_until = $2::timestamptz + interval '5 days', agent_slot_count = 2 WHERE id = $1`,
+      [acc, season.endAt],
+    );
     const untouchedBefore = (await slotRow(acc)).u;
 
     try {

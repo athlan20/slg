@@ -61,8 +61,8 @@ export const ITEM_DEFS: ItemDef[] = [
     desc: '使用后 Agent 连接上限 +1，Agent 请求额度提升一档（最多计 3 张），本赛季有效，新赛季清空；Agent 连接总数最多 10 条。',
     descEn: 'On use, the Agent connection limit +1 and the Agent request quota goes up one step (at most 3 orders count). Valid for the current season only and cleared when the new season starts; at most 10 Agent connections in total.',
     kind: 'order',
-    shopPrice: 100,
-    ingotPrice: 100,
+    shopPrice: 500,
+    ingotPrice: 500,
     stackMax: 99,
   },
   {
