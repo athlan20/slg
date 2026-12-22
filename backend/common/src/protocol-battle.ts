@@ -121,7 +121,7 @@ export interface BattleReportView {
   pvpMeritCapped?: boolean;
   /** v158（AISLG-340）：pvp_conquest 攻方胜利时目标城本次结算的保护截止（ISO 8601）；无被动免战为 null，其他战斗及旧战报缺省。 */
   protectedUntil?: string | null;
-  /** v163（AISLG-346）：pvp_conquest 攻方获胜但未换主时的阶段性掠夺明细（普通 PvP 掠夺池 × 50% 再受负重上限约束；当场换主或战败时缺省）。 */
+  /** v165（AISLG-346）：pvp_conquest 攻方获胜但未换主时的阶段性掠夺明细（普通 PvP 掠夺池 × 50% 再受负重上限约束；当场换主或战败时缺省）。 */
   loot?: Resources;
   /** 报告持有方在本场战斗中的角色（攻方 = 出征者；守方 = 被袭击的驻军主） */
   role: 'attacker' | 'defender';

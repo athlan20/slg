@@ -3,7 +3,7 @@
 
 import pg from 'pg';
 import type { ArenaMatchResult, ArenaFighter } from './arena';
-import { starTowerFloorEnemies, STAR_TOWER_REPORT_KEEP } from './star-tower';
+import { isStarTowerHighFloor, starTowerEnemyArmySize, starTowerFloorEnemies, STAR_TOWER_REPORT_KEEP } from './star-tower';
 import type { ArenaFighterView } from './protocol-arena';
 import type { StarTowerMatchView } from './protocol-star-tower';
 
@@ -115,7 +115,12 @@ export async function loadStarTowerReports(
   return { reports: rows.slice(0, limit).map(toView), hasMore: rows.length > limit };
 }
 
-/** 敌方阵容（按层号生成）的展示快照：匿名，heroId 为 null */
+/** 敌方阵容（按层号生成）的展示快照：匿名，heroId 为 null；101~110 层附带敌方实际兵力规模 armySize */
 export function starTowerEnemyViews(floor: number): ArenaFighterView[] {
-  return starTowerFloorEnemies(floor).map((e) => ({ heroId: null, ...e }));
+  const high = isStarTowerHighFloor(floor);
+  return starTowerFloorEnemies(floor).map((e) => ({
+    heroId: null,
+    ...e,
+    ...(high ? { armySize: starTowerEnemyArmySize(e.lead, floor) } : {}),
+  }));
 }

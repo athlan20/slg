@@ -1,5 +1,5 @@
 import type { ArenaRoundView } from '../api/protocol-arena';
-import { combatText, formationName, specialtyName } from '../copy-combat';
+import { combatText, formationName, specialtyName, uniqueSkillName } from '../copy-combat';
 
 export function ArenaRoundDetails({ rounds }: { rounds: ArenaRoundView[] }) {
   return (
@@ -11,7 +11,7 @@ export function ArenaRoundDetails({ rounds }: { rounds: ArenaRoundView[] }) {
             <p>{combatText('号位', 'Slot')} {round.slot} · {round.winner === 'challenger' ? combatText('挑战方胜', 'Challenger won') : combatText('守方胜', 'Defender won')}</p>
             {[round.challenger, round.defender].map((fighter, index) => (
               <p key={index} className="break-words">
-                {index === 0 ? combatText('攻', 'Attack') : combatText('守', 'Defense')}: {fighter ? `${fighter.name} · ${formationName(fighter.formation ?? 'balanced')}${fighter.specialty ? ` · ${specialtyName(fighter.specialty)}` : ''}` : combatText('空位', 'Empty')}
+                {index === 0 ? combatText('攻', 'Attack') : combatText('守', 'Defense')}: {fighter ? `${fighter.name} · ${formationName(fighter.formation ?? 'balanced')}${fighter.specialty ? ` · ${specialtyName(fighter.specialty)}` : ''}${fighter.uniqueSkill ? ` · ${uniqueSkillName(fighter.uniqueSkill)}` : ''}` : combatText('空位', 'Empty')}
               </p>
             ))}
             {round.battle ? <p>{combatText('兵力', 'Troops')}: {round.battle.challengerTroops} → {round.battle.challengerSurvivors} / {round.battle.defenderTroops} → {round.battle.defenderSurvivors}</p> : null}

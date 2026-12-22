@@ -1,13 +1,14 @@
-// 使用道具（AISLG-291，v126；AISLG-292，v127）：USE_ITEM（op 159）。目前只支持幕僚令 advisor_order：
-// 每张额外名额 +1（总数封顶 10），所有额外名额共用一个到期时刻、每张延期 7 天（最多使用时刻起 28 天）；
-// 额外名额已满且到期时刻已到上限时拒绝（ADVISOR_ORDER_MAX_DURATION，不消耗）。规则见 items.ts 的 advisorOrderNext。
-// 校验顺序：itemId 非字符串 / 缺失 → INVALID_PARAMS；不是 advisor_order（含未知 id）→ ITEM_NOT_USABLE；
-// 事务内：消耗 1 张（不足 INSUFFICIENT_ITEM）→ 锁 accounts 行读到期时刻 → 算新到期（超 28 天回滚，不消耗）→ 写入。
+// 使用道具（AISLG-291 v126；AISLG-292 v127；AISLG-344 v163）：USE_ITEM（op 159）。支持幕僚令 advisor_order 与免战牌 truce_card。
+// 幕僚令规则：每张额外 Agent 连接名额 +1（总数封顶 10，前 3 张提升请求额度），有效期固定对齐当前活跃赛季的 end_at，新赛季换季清空；
+// 额外名额已满或无进行中赛季 / 赛季已结束时拒绝（ADVISOR_ORDER_MAX_DURATION，不消耗）。规则见 items.ts 的 advisorOrderNext。
+// 校验顺序：itemId 非字符串 / 缺失 → INVALID_PARAMS；不是 advisor_order / truce_card → ITEM_NOT_USABLE；
+// 事务内：消耗 1 张（不足 INSUFFICIENT_ITEM）→ 锁 accounts 行读状态与数据库时间 → 读当前活跃赛季 → 校验并计算新状态（失败回滚，不消耗）→ 写入。
 // 锁序与 BUY_ITEM 一致：先 user_items 再 accounts。消耗优先用免费的那部分（consumeItem 的规则）。
 
-import { advisorOrderNext, effectiveExtraSlots, ADVISOR_ORDER_MAX_REMAIN_MS } from '../../common/src/items';
+import { advisorOrderNext, effectiveExtraSlots } from '../../common/src/items';
 import { consumeItem } from '../../common/src/items-db';
 import { lockAgentSlot, setAgentSlot } from '../../common/src/advisor-order-db';
+import { getCurrentSeason } from '../../common/src/season-db';
 import type { UseItemResponseData } from '../../common/src/protocol';
 import { respondError, respondOk } from './frames';
 import type { HandlerContext } from './handlers';
@@ -55,14 +56,30 @@ export async function handleUseItem(
     const slot = await lockAgentSlot(client, accountId);
     const { now } = slot;
     const active = slot.until !== null && slot.until.getTime() > now.getTime() ? slot.until : null;
-    const next = advisorOrderNext(slot.count, slot.until, now, base);
+    const season = await getCurrentSeason(client);
+    const curExtra = effectiveExtraSlots(slot.count, slot.until, now, base);
+    if (!season || season.endAt.getTime() <= now.getTime()) {
+      await client.query('ROLLBACK');
+      respondError(ctx.registry, conn, op, seq, 'ADVISOR_ORDER_MAX_DURATION', {
+        reason: 'season_ended',
+        seasonEndsAt: season ? season.endAt.toISOString() : null,
+        remainSeconds: 0,
+        agentSlotUntil: active ? active.toISOString() : null,
+        agentSlotCount: curExtra,
+        agentConnLimit: base + curExtra,
+      });
+      return;
+    }
+    const next = advisorOrderNext(slot.count, slot.until, now, base, season.endAt);
     if (!next) {
       await client.query('ROLLBACK');
       respondError(ctx.registry, conn, op, seq, 'ADVISOR_ORDER_MAX_DURATION', {
-        maxDays: ADVISOR_ORDER_MAX_REMAIN_MS / 86_400_000,
+        reason: 'slot_full',
+        seasonEndsAt: season.endAt.toISOString(),
         remainSeconds: active ? Math.max(0, Math.round((active.getTime() - now.getTime()) / 1000)) : 0,
         agentSlotUntil: active ? active.toISOString() : null,
-        agentSlotCount: effectiveExtraSlots(slot.count, slot.until, now, base),
+        agentSlotCount: curExtra,
+        agentConnLimit: base + curExtra,
       });
       return;
     }

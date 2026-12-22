@@ -1,4 +1,5 @@
-// 礼金的存取（AISLG-221，v89）：读余额、扣除（spendGift）。发放与清零分别在 auth.ts / season-db.ts / season-reset.ts 内按各自事务完成。
+// 礼金的存取（AISLG-221，v89；v163 AISLG-345 加 creditGift）：读余额、发放（creditGift）、扣除（spendGift）。
+// 赛季发放与清零分别在 auth.ts / season-db.ts / season-reset.ts 内按各自事务完成。
 // spendGift 必须在调用方的事务里执行（它写事件流，事件与扣除同生共死）。扣除是单条带条件的 UPDATE：
 // 并发时第二个请求在行锁上等第一个提交，之后重新判定 gift >= amount，因此总扣额不会超过余额，也不会变负。
 
@@ -46,4 +47,26 @@ export async function spendGift(
     detail: { reason, amount, balance },
   });
   return { ok: true, balance };
+}
+
+/**
+ * 发放礼金（调用方事务内，如将星塔 101~110 层首通奖励）。
+ * amount 必须是正整数，返回入账后的最新余额。
+ */
+export async function creditGift(
+  client: pg.PoolClient,
+  accountId: string,
+  amount: number,
+): Promise<number> {
+  if (!Number.isInteger(amount) || amount <= 0) {
+    throw new Error(`creditGift: amount 必须是正整数，收到 ${amount}`);
+  }
+  const res = await client.query(
+    `UPDATE accounts SET gift = gift + $2 WHERE id = $1 RETURNING gift`,
+    [accountId, amount],
+  );
+  if (!res.rowCount) {
+    throw new Error(`creditGift: 账号 ${accountId} 不存在`);
+  }
+  return Math.max(0, Number((res.rows[0] as { gift: number | string }).gift));
 }

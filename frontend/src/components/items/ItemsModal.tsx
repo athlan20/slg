@@ -11,10 +11,12 @@ import { formatAdvisorUntil } from '../../api/itemText';
 import type { CityRefView, ItemCounts, ItemDefView, ItemId } from '../../api/protocol';
 import type { ItemsSession, ItemsTab } from '../../state/itemsSession';
 import type { RedeemSession } from '../../state/redeemSession';
+import type { SeasonInfo } from '../../state/seasonSession';
 import type { TopupSession } from '../../state/topupSession';
 import type { GiftView } from '../../state/useCityList';
 import { Modal } from '../ui/Modal';
 import { PagedList } from '../ui/PagedList';
+import { AdvisorOrderConfirmModal } from './AdvisorOrderConfirmModal';
 import { ItemShopRow } from './ItemShopRow';
 import { ItemBalanceStrip } from './ItemBalanceStrip';
 import { TopupPanel } from './TopupPanel';
@@ -23,6 +25,7 @@ interface ItemsModalProps {
   session: ItemsSession;
   topup: TopupSession;
   redeem: RedeemSession;
+  season: SeasonInfo | null;
   counts: ItemCounts | null;
   paidCounts: ItemCounts | null;
   gift: GiftView | null;
@@ -44,6 +47,7 @@ export function ItemsModal({
   session,
   topup,
   redeem,
+  season,
   counts,
   paidCounts,
   gift,
@@ -63,6 +67,7 @@ export function ItemsModal({
   const ownedOf = (id: ItemId) => counts?.[id] ?? 0;
   const paidOf = (id: ItemId) => paidCounts?.[id] ?? 0;
   const balances = { gift: gift?.balance ?? null, ingot };
+  const [advisorConfirmOpen, setAdvisorConfirmOpen] = useState(false);
   const [truceCityId, setTruceCityId] = useState<string>(activeCityId ?? cities[0]?.id ?? '');
   const selectedCityId = cities.some((city) => city.id === truceCityId) ? truceCityId : (activeCityId ?? cities[0]?.id ?? '');
   const selectedCityName = tName(cities.find((city) => city.id === selectedCityId)?.name ?? '');
@@ -87,7 +92,13 @@ export function ItemsModal({
   );
 
   return (
-    <Modal role="背包商店" title={ITEM_COPY.title} onClose={session.closePanel} fill>
+    <>
+      <Modal
+        role="背包商店"
+        title={ITEM_COPY.title}
+        onClose={() => (advisorConfirmOpen ? setAdvisorConfirmOpen(false) : session.closePanel())}
+        fill
+      >
       <ItemBalanceStrip gift={balances.gift} ingot={ingot} topup={topup} />
       {topup.panelOpen ? (
         <TopupPanel topup={topup} redeem={redeem} />
@@ -140,7 +151,7 @@ export function ItemsModal({
                       type="button"
                       role="背包商店-背包行-使用"
                       disabled={session.busy || ownedOf(def.id) <= 0}
-                      onClick={() => void session.use(def.id)}
+                      onClick={() => setAdvisorConfirmOpen(true)}
                       className="shrink-0 cursor-pointer rounded border border-accent-dim bg-accent-soft px-2.5 py-1 text-[12px] text-accent disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       {ITEM_COPY.use}
@@ -226,6 +237,22 @@ export function ItemsModal({
       <p role="背包商店-换季提示" className="shrink-0 text-[11.5px] text-faint">
         {ITEM_COPY.seasonNote}
       </p>
-    </Modal>
+      </Modal>
+      {advisorConfirmOpen ? (
+        <AdvisorOrderConfirmModal
+          season={season}
+          agentSlotUntil={agentSlotUntil}
+          agentSlotCount={agentSlotCount}
+          agentConnLimit={agentConnLimit}
+          owned={ownedOf('advisor_order')}
+          busy={session.busy}
+          onCancel={() => setAdvisorConfirmOpen(false)}
+          onConfirm={() => {
+            setAdvisorConfirmOpen(false);
+            void session.use('advisor_order');
+          }}
+        />
+      ) : null}
+    </>
   );
 }

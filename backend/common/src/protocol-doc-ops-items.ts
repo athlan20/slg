@@ -3,11 +3,8 @@
 
 import { Op } from './protocol';
 import type { FieldDoc, RequestOpDoc } from './protocol-doc';
-import { ITEM_DEFS, BUY_COUNT_MAX, ADVISOR_ORDER_DURATION_MS, ADVISOR_ORDER_MAX_REMAIN_MS, AGENT_CONN_TOTAL_MAX, ADVISOR_QUOTA_MAX } from './items';
+import { ITEM_DEFS, BUY_COUNT_MAX, AGENT_CONN_TOTAL_MAX, ADVISOR_QUOTA_MAX } from './items';
 import { AGENT_QUOTA_PER_ORDER, RATE_LIMIT_QUOTAS } from './rate-limit-config';
-
-const ADVISOR_DAYS = ADVISOR_ORDER_DURATION_MS / 86_400_000;
-const ADVISOR_MAX_DAYS = ADVISOR_ORDER_MAX_REMAIN_MS / 86_400_000;
 
 const SHOP_LINES = ITEM_DEFS.filter((def) => def.shopPrice !== null)
   .map(
@@ -39,7 +36,7 @@ export const ITEMS_STATE_FIELDS: FieldDoc[] = [
   {
     name: 'agentSlotUntil',
     type: 'string | null',
-    desc: `（v126，AISLG-291）幕僚令生效到的时刻（ISO 时间）：此前账号的额外 Agent 连接名额有效，所有额外连接共用这个到期时刻；null = 未生效或已过期。与 GET_ITEMS 的 agentSlotUntil 同口径。`,
+    desc: '（v126 AISLG-291；v163 AISLG-344）幕僚令生效到的时刻（ISO 时间，固定对齐本赛季结束时间，新赛季清空）：此前账号的额外 Agent 连接名额有效，所有额外连接共用这个到期时刻；null = 未生效或已过期。与 GET_ITEMS 的 agentSlotUntil 同口径。',
   },
   { name: 'agentSlotCount', type: 'number', desc: '（v127，AISLG-292；v144）幕僚令生效中的额外 Agent 连接条数（未生效为 0）。其中前 3 张同时提升 Agent 请求额度（见「按账号限速」）。与 GET_ITEMS 的 agentSlotCount 同口径。' },
   { name: 'agentConnLimit', type: 'number', desc: '（v127）账号当前的 Agent 连接上限 = 基础上限（默认 3）+ agentSlotCount。' },
@@ -58,7 +55,7 @@ export const REQUEST_GET_ITEMS: RequestOpDoc = {
     { name: 'catalog', type: 'object[]', desc: '道具定义：id、name、nameEn、desc、descEn、kind（目前只有 order）、shopPrice（礼金单价，null = 礼金不卖）、ingotPrice（元宝单价，null = 元宝不卖；目前与礼金价 1:1）、stackMax（堆叠上限，按 count 总数算）。' },
     { name: 'gift', type: 'number', desc: '礼金余额（见 GET_STATE 的 gift）。' },
     { name: 'ingot', type: 'number', desc: '元宝余额（v108；见 GET_STATE 的 ingot，永久保留、换季不清零）。' },
-    { name: 'agentSlotUntil', type: 'string | null', desc: '（v126）幕僚令生效到的时刻（ISO 时间，所有额外连接共用）；null = 未生效或已过期。' },
+    { name: 'agentSlotUntil', type: 'string | null', desc: '（v126；v163）幕僚令生效到的时刻（ISO 时间，固定对齐本赛季结束时间，所有额外连接共用）；null = 未生效或已过期。' },
     { name: 'agentSlotCount', type: 'number', desc: '（v127，AISLG-292；v144）幕僚令生效中的额外 Agent 连接条数；未生效为 0。前 3 张同时提升 Agent 请求额度。' },
     { name: 'agentConnLimit', type: 'number', desc: '（v127）账号当前的 Agent 连接上限 = 基础上限（默认 3）+ agentSlotCount。' },
     { name: 'itemTruceCityId', type: 'string | null', desc: '（v158，AISLG-342）当前免战牌保护的本账号城池 UUID；未生效或城池已失守为 null。' },
@@ -180,9 +177,9 @@ export const REQUEST_BUY_ITEM: RequestOpDoc = {
 export const REQUEST_USE_ITEM: RequestOpDoc = {
   kind: 'request',
   name: 'USE_ITEM',
-  title: '使用道具（幕僚令 / 免战牌；v126 AISLG-291；v158 AISLG-342）',
+  title: '使用道具（幕僚令 / 免战牌；v126 AISLG-291；v158 AISLG-342；v163 AISLG-344）',
   preAuth: false,
-  summary: `使用 1 张背包里的道具。目前支持 advisor_order（幕僚令）与 truce_card（免战牌）：\n\n1) **advisor_order（幕僚令）**：账号的额外 Agent 连接名额 +1（见 LOGIN 的 Agent 连接上限说明），同时把**所有**额外连接的到期时刻延后 ${ADVISOR_DAYS} 天（真实时间，不随游戏时间缩放）。规则（v127，AISLG-292）：所有额外连接共用一个到期时刻，到期一起失效；已过期（或没有）时先视为额外 0 条、到期时刻 = 现在；之后额外条数 = min(原条数 + 1, ${AGENT_CONN_TOTAL_MAX} − 基础上限)，到期时刻 = min(原到期时刻 + ${ADVISOR_DAYS} 天, 现在 + ${ADVISOR_MAX_DAYS} 天)——Agent 连接总数最多 ${AGENT_CONN_TOTAL_MAX} 条，到期时间最长为使用时刻起 ${ADVISOR_MAX_DAYS} 天。若额外条数已满且到期时刻已到上限（条数不变、到期时刻延长不足 1 分钟）则拒绝（ADVISOR_ORDER_MAX_DURATION，不消耗）；只有到期时刻或只有条数变化时照常使用。到期后若在线 Agent 数超过上限，服务端在 1 分钟内关掉登录最早的那条（close code 4004，同 v124，不要自动重连）。成功后向该账号其他在线连接推送 PUSH_ACCOUNT_STATE（reason = items_changed，带 agentSlotUntil / agentSlotCount / agentConnLimit）。v144（AISLG-318）：生效中的幕僚令还提升 Agent 的每分钟请求额度——第 1～3 张每张加 GET_STATE ${AGENT_QUOTA_PER_ORDER.perOp[10]} / GET_WORLD_MAP ${AGENT_QUOTA_PER_ORDER.perOp[30]} / GET_TILE ${AGENT_QUOTA_PER_ORDER.perOp[31]}、合计 +${AGENT_QUOTA_PER_ORDER.total}（基础 ${RATE_LIMIT_QUOTAS.agent.total} → ${RATE_LIMIT_QUOTAS.agent.total + AGENT_QUOTA_PER_ORDER.total} / ${RATE_LIMIT_QUOTAS.agent.total + 2 * AGENT_QUOTA_PER_ORDER.total} / ${RATE_LIMIT_QUOTAS.agent.total + 3 * AGENT_QUOTA_PER_ORDER.total}），第 ${ADVISOR_QUOTA_MAX + 1} 张起只加连接名额；最多计 ${ADVISOR_QUOTA_MAX} 张，与在线 Agent 连接数无关。\n\n2) **truce_card（免战牌，v158 AISLG-342）**：必填 data.cityId（本账号城池 UUID）。消耗 1 张，令该城进入单城道具免战 6 小时（基准，随 timeScale 缩放），并触发账号共享 24 小时冷却（基准，随缩放）。保护期内其他玩家不能掠夺 / 占领 / 侦察该城，也不能对该城施进攻类计谋（Worker 到达时亦会复核并返程）；**NPC 袭击与五方势力不受道具免战限制**。受保护城池不能发起针对其他玩家的进攻 / 侦察 / 调兵 / 运输 / 协防（打无主野地 / NPC 不受限；同账号其他城池不受限）。使用前校验：目标城已有被动/免费/道具免战 → ITEM_TRUCE_ACTIVE；账号共享冷却中 → ITEM_TRUCE_COOLDOWN；目标城有在途玩家进攻/侦察 → ITEM_TRUCE_INCOMING；分城城防未满 100 → ITEM_TRUCE_DURABILITY；库存不足 → INSUFFICIENT_ITEM。可用 CANCEL_CITY_TRUCE（op 162）提前解除（道具与冷却均不返还）。\n\n玩家与 Agent 都可以使用。`,
+  summary: `使用 1 张背包里的道具。目前支持 advisor_order（幕僚令）与 truce_card（免战牌）：\n\n1) **advisor_order（幕僚令）**：账号的额外 Agent 连接名额 +1（见 LOGIN 的 Agent 连接上限说明），有效期**固定对齐当前活跃赛季的结束时间（end_at），新赛季换季清空**（v163，AISLG-344；不再按每张延期 7 天，也不再设 28 天上限）。所有额外连接共用同一个到期时刻；已过期（或没有）时先视为额外 0 条；之后额外条数 = min(原条数 + 1, ${AGENT_CONN_TOTAL_MAX} − 基础上限)，Agent 连接总数最多 ${AGENT_CONN_TOTAL_MAX} 条。若额外条数已满（总数达 ${AGENT_CONN_TOTAL_MAX} 条）或当前无进行中赛季 / 本赛季已结束，则拒绝（ADVISOR_ORDER_MAX_DURATION，不消耗，data.reason 为 slot_full 或 season_ended）。换季时清空所有账号已生效的幕僚令（agent_slot_count = 0、agent_slot_until = NULL，API 请求额度缓存同步失效）；若在线 Agent 数超过上限，服务端在 1 分钟内关掉登录最早的那条（close code 4004，同 v124，不要自动重连）。背包里未使用的幕僚令仍沿用元宝购买保留、礼金购买清空的规则。成功后向该账号其他在线连接推送 PUSH_ACCOUNT_STATE（reason = items_changed，带 agentSlotUntil / agentSlotCount / agentConnLimit）。v144（AISLG-318）：生效中的幕僚令还提升 Agent 的每分钟请求额度——第 1～3 张每张加 GET_STATE ${AGENT_QUOTA_PER_ORDER.perOp[10]} / GET_WORLD_MAP ${AGENT_QUOTA_PER_ORDER.perOp[30]} / GET_TILE ${AGENT_QUOTA_PER_ORDER.perOp[31]}、合计 +${AGENT_QUOTA_PER_ORDER.total}（基础 ${RATE_LIMIT_QUOTAS.agent.total} → ${RATE_LIMIT_QUOTAS.agent.total + AGENT_QUOTA_PER_ORDER.total} / ${RATE_LIMIT_QUOTAS.agent.total + 2 * AGENT_QUOTA_PER_ORDER.total} / ${RATE_LIMIT_QUOTAS.agent.total + 3 * AGENT_QUOTA_PER_ORDER.total}），第 ${ADVISOR_QUOTA_MAX + 1} 张起只加连接名额；最多计 ${ADVISOR_QUOTA_MAX} 张，与在线 Agent 连接数无关。\n\n2) **truce_card（免战牌，v158 AISLG-342）**：必填 data.cityId（本账号城池 UUID）。消耗 1 张，令该城进入单城道具免战 6 小时（基准，随 timeScale 缩放），并触发账号共享 24 小时冷却（基准，随缩放）。保护期内其他玩家不能掠夺 / 占领 / 侦察该城，也不能对该城施进攻类计谋（Worker 到达时亦会复核并返程）；**NPC 袭击与五方势力不受道具免战限制**。受保护城池不能发起针对其他玩家的进攻 / 侦察 / 调兵 / 运输 / 协防（打无主野地 / NPC 不受限；同账号其他城池不受限）。使用前校验：目标城已有被动/免费/道具免战 → ITEM_TRUCE_ACTIVE；账号共享冷却中 → ITEM_TRUCE_COOLDOWN；目标城有在途玩家进攻/侦察 → ITEM_TRUCE_INCOMING；分城城防未满 100 → ITEM_TRUCE_DURABILITY；库存不足 → INSUFFICIENT_ITEM。可用 CANCEL_CITY_TRUCE（op 162）提前解除（道具与冷却均不返还）。\n\n玩家与 Agent 都可以使用。`,
   requestFields: [
     { name: 'itemId', type: 'string', desc: '必填。支持 advisor_order 或 truce_card。' },
     { name: 'cityId', type: 'string', desc: '（v158，truce_card 必填）要挂免战牌的本账号城池 UUID。' },
@@ -191,9 +188,9 @@ export const REQUEST_USE_ITEM: RequestOpDoc = {
     { name: 'itemId', type: 'string', desc: '使用的道具 id。' },
     { name: 'count', type: 'number', desc: '使用后该道具的总数量。' },
     { name: 'paidCount', type: 'number', desc: '使用后其中元宝买的张数（换季保留；消耗时优先用免费的那部分）。' },
-    { name: 'agentSlotUntil', type: 'string', desc: '（仅 advisor_order）幕僚令的新到期时刻（ISO 时间，所有额外连接共用）。' },
+    { name: 'agentSlotUntil', type: 'string', desc: '（仅 advisor_order；v163）幕僚令的到期时刻（ISO 时间，固定对齐本赛季结束时间，所有额外连接共用）。' },
     { name: 'agentSlotCount', type: 'number', desc: '（v127，仅 advisor_order）使用后的额外 Agent 连接条数。' },
-    { name: 'extended', type: 'boolean', desc: '（仅 advisor_order）使用前是否已在生效中（true = 本次是顺延）。' },
+    { name: 'extended', type: 'boolean', desc: '（仅 advisor_order）使用前是否已在生效中（true = 在当前生效期内叠加）。' },
     { name: 'agentConnLimit', type: 'number', desc: '（仅 advisor_order）使用后账号的 Agent 连接上限（基础上限 + agentSlotCount）。' },
     { name: 'cityId', type: 'string', desc: '（v158，仅 truce_card）免战牌生效的城池 UUID。' },
     { name: 'itemTruceUntil', type: 'string | null', desc: '（v158，仅 truce_card）该城道具免战截止时刻（ISO 8601）。' },
@@ -211,14 +208,14 @@ export const REQUEST_USE_ITEM: RequestOpDoc = {
   ],
   examples: [
     {
-      caption: '使用 1 张幕僚令（此前未生效）',
+      caption: '使用 1 张幕僚令（此前未生效，到期对齐本赛季结束时间）',
       request: { op: Op.USE_ITEM, seq: 66, data: { itemId: 'advisor_order' } },
       responses: [
         {
           op: Op.USE_ITEM,
           seq: 66,
           ok: true,
-          data: { itemId: 'advisor_order', count: 2, paidCount: 0, agentSlotUntil: '2026-12-11T08:00:00.000Z', agentSlotCount: 1, extended: false, agentConnLimit: 4 },
+          data: { itemId: 'advisor_order', count: 2, paidCount: 0, agentSlotUntil: '2027-01-17T04:01:30.671Z', agentSlotCount: 1, extended: false, agentConnLimit: 4 },
         },
       ],
     },
@@ -242,19 +239,19 @@ export const REQUEST_USE_ITEM: RequestOpDoc = {
       ],
     },
     {
-      caption: '额外条数已满且到期时刻已到 28 天上限：被拒，不消耗',
+      caption: '额外条数已满（总数达 10 条）：被拒，不消耗',
       request: { op: Op.USE_ITEM, seq: 67, data: { itemId: 'advisor_order' } },
       responses: [
         {
           op: Op.USE_ITEM,
           seq: 67,
           ok: false,
-          error: { code: 'ADVISOR_ORDER_MAX_DURATION', message: '幕僚令已达上限：额外连接已满、到期时间也已到 28 天，现在再用不会有变化' },
-          data: { maxDays: 28, remainSeconds: 2419000, agentSlotUntil: '2027-01-01T08:00:00.000Z', agentSlotCount: 7 },
+          error: { code: 'ADVISOR_ORDER_MAX_DURATION', message: '幕僚令已达上限（Agent 连接总数最多 10 条）或当前不在可生效的赛季内，无法使用（不消耗道具）' },
+          data: { reason: 'slot_full', seasonEndsAt: '2027-01-17T04:01:30.671Z', remainSeconds: 2073600, agentSlotUntil: '2027-01-17T04:01:30.671Z', agentSlotCount: 7, agentConnLimit: 10 },
         },
       ],
     },
   ],
   agentNote:
-    '只在玩家明确要用时调用。幕僚令每张多挂 1 个 Agent 连接并延期 7 天（前 3 张兼提升请求额度）。免战牌仅保护指定单城免受玩家攻击 / 侦察 / 进攻计谋（不防 NPC 与势力），触发全账号 24 小时冷却；使用前请确认 cityId 无来袭玩家部队、分城城防已满 100。',
+    '只在玩家明确要用时调用。幕僚令每张多挂 1 个 Agent 连接（前 3 张兼提升请求额度），仅在本赛季有效、新赛季清空，调用前请确认本赛季剩余时间。免战牌仅保护指定单城免受玩家攻击 / 侦察 / 进攻计谋（不防 NPC 与势力），触发全账号 24 小时冷却；使用前请确认 cityId 无来袭玩家部队、分城城防已满 100。',
 };

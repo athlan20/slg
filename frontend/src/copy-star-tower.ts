@@ -10,9 +10,20 @@ export const STAR_TOWER_COPY = {
     nextFloor: (n: number) => `下一层 第 ${n} 层`,
     bossTag: 'Boss',
     enemies: (n: number) => `敌将 ${n} 名`,
-    reward: (gold: number, exp: number) => `首通奖励 ${gold} 金币 · 阵容每名武将 ${exp} 经验`,
+    reward: (gold: number, exp: number, gift = 0) =>
+      gift > 0
+        ? `首通奖励 ${gold} 金币 · 阵容每名武将 ${exp} 经验 · ${gift} 礼金`
+        : `首通奖励 ${gold} 金币 · 阵容每名武将 ${exp} 经验`,
     rules: (floors: number, bossEvery: number) =>
       `共 ${floors} 层，每 ${bossEvery} 层一个 Boss · 三局两胜 · 输了不扣任何东西，可以立刻重打`,
+    stageTrial: (startFloor: number, endFloor: number, theme?: string) =>
+      theme ? `名将试炼（${startFloor}~${endFloor} 层）· ${theme}` : `名将试炼（${startFloor}~${endFloor} 层）`,
+    stageHint: (armyBase: number, armyPerLead: number, multiplier: number) =>
+      `带兵公式 ${armyBase} + 统率 × ${armyPerLead} · 守方兵力倍率 ×${multiplier.toFixed(2)}`,
+    armySize: (n: number) => `兵力 ${n}`,
+    uniqueSkillTag: (name: string) => `特技·${name}`,
+    rulesHighHint: (startFloor: number, floors: number) =>
+      `${startFloor}~${floors} 层为名将试炼，首通额外奖励礼金`,
     challenge: (n: number) => `挑战第 ${n} 层`,
     challenging: '挑战中…',
     clearedNote: '全部通关，没有可挑战的层了。',
@@ -44,7 +55,10 @@ export const STAR_TOWER_COPY = {
   },
   session: {
     challenged: (floor: number, won: boolean) => `将星塔：挑战第 ${floor} 层，${won ? '通过' : '未过'}`,
-    reward: (floor: number, gold: number, exp: number) => `将星塔第 ${floor} 层首通：${gold} 金币，阵容每名武将 ${exp} 经验`,
+    reward: (floor: number, gold: number, exp: number, gift = 0) =>
+      gift > 0
+        ? `将星塔第 ${floor} 层首通：${gold} 金币，阵容每名武将 ${exp} 经验，${gift} 礼金`
+        : `将星塔第 ${floor} 层首通：${gold} 金币，阵容每名武将 ${exp} 经验`,
     levelUp: (name: string, level: number) => `${name} 升到 ${level} 级`,
     lineupSaved: '将星塔：阵容已保存（与竞技场共用）',
     failedFallback: '将星塔请求失败，请稍后再试',
