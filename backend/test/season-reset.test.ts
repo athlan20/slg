@@ -127,6 +127,7 @@ describe('换季重置端到端（需 TEST_DATABASE_URL）', { skip: dbUrl ? fal
     await pool.query(`INSERT INTO arena_entries (account_id, rank, best_rank) VALUES ($1, 21, 21)`, [accountA]);
     await pool.query(
       `UPDATE accounts SET plunder_total = 500, plunder_day = 20807, plunder_day_count = 32010,
+          agent_slot_count = 3, agent_slot_until = now() + interval '10 days',
           agent_model = 'claude-opus-5-5', agent_last_seen_at = now() WHERE id = $1`,
       [accountA],
     );
@@ -248,8 +249,8 @@ describe('换季重置端到端（需 TEST_DATABASE_URL）', { skip: dbUrl ? fal
     assert.equal(await npcFingerprint(pool), fingerprintFor(season.seed), '地图即新赛季种子生成的那张');
   });
 
-  test('账号、令牌、会话保留；账号赛季字段重置', async () => {
-    const accounts = (await pool.query(`SELECT id, username, agent_model, season_id, plunder_total, plunder_day, plunder_day_count, newbie_until FROM accounts ORDER BY username`)).rows;
+  test('账号、令牌、会话保留；账号赛季字段重置（含已生效幕僚令清空）', async () => {
+    const accounts = (await pool.query(`SELECT id, username, agent_model, season_id, plunder_total, plunder_day, plunder_day_count, newbie_until, agent_slot_count, agent_slot_until FROM accounts ORDER BY username`)).rows;
     assert.equal(accounts.length, 3);
     for (const row of accounts) {
       assert.equal(row.season_id, null, '账号待惰性加入');
@@ -257,6 +258,8 @@ describe('换季重置端到端（需 TEST_DATABASE_URL）', { skip: dbUrl ? fal
       assert.equal(row.plunder_day, null);
       assert.equal(row.plunder_day_count, 0);
       assert.equal(row.newbie_until, null);
+      assert.equal(row.agent_slot_count, 0, '换季清空已生效幕僚令条数');
+      assert.equal(row.agent_slot_until, null, '换季清空已生效幕僚令到期时间');
     }
     const a = accounts.find((row) => row.id === accountA);
     assert.equal(a.agent_model, 'claude-opus-5-5', '自报模型保留');

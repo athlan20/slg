@@ -31,6 +31,7 @@ interface Entry {
 
 const cache = new Map<string, Entry>();
 const inflight = new Set<string>();
+let generation = 0;
 
 function remember(accountId: string, count: number, until: Date | null, at: number): void {
   cache.set(accountId, { count, until, at, refreshAt: at + AGENT_QUOTA_CACHE_TTL_MS });
@@ -45,20 +46,31 @@ function refresh(pool: pg.Pool, accountId: string, now: number): void {
   if (entry && now < entry.refreshAt) {
     return;
   }
+  const gen = generation;
   inflight.add(accountId);
   const startedAt = Math.max(now, Date.now());
   loadAgentSlot(pool, accountId)
-    .then((slot) => remember(accountId, slot.count, slot.until, Date.now()))
+    .then((slot) => {
+      if (gen === generation) {
+        remember(accountId, slot.count, slot.until, Date.now());
+      }
+    })
     .catch((err: Error) => {
       console.warn(`slg-api advisor quota load failed: ${err.message}`);
-      cache.set(accountId, {
-        count: entry?.count ?? 0,
-        until: entry?.until ?? null,
-        at: startedAt,
-        refreshAt: startedAt + AGENT_QUOTA_RETRY_MS,
-      });
+      if (gen === generation) {
+        cache.set(accountId, {
+          count: entry?.count ?? 0,
+          until: entry?.until ?? null,
+          at: startedAt,
+          refreshAt: startedAt + AGENT_QUOTA_RETRY_MS,
+        });
+      }
     })
-    .finally(() => inflight.delete(accountId));
+    .finally(() => {
+      if (gen === generation) {
+        inflight.delete(accountId);
+      }
+    });
 }
 
 /**
@@ -90,8 +102,9 @@ export function sweepAgentQuotaCache(now: number = Date.now()): number {
   return removed;
 }
 
-/** 测试用：清空缓存与在途标记 */
+/** 换季开始或测试用：清空缓存与在途标记（递增代际，丢弃清空前已发出的在途读库结果） */
 export function clearAgentQuotaCache(): void {
+  generation += 1;
   cache.clear();
   inflight.clear();
 }

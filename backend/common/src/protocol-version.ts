@@ -1275,4 +1275,5 @@
 /** v160（AISLG-342）：免战牌（truce_card）、单城道具保护及账号共享冷却。 */
 // v161 原 8 名大城绑定唯一名将（颜良、徐晃、吕布、马超、张飞、甘宁、黄忠、张郃）取消与大城绑定，完全合并为在野名将：在野名将 29 → 37 名（每账号各可获得一份、刷在 Lv3+ 野地、三项初始属性 45–65、带忠诚度 100 可俘虏招降、uniqueSkill 为 null）；全服唯一名将 16 → 8 名（仅黄巾 3 名 + 五方势力首领 5 名保留专属特技与 60–75 统率下限），总名将数仍为 45；移除占领名城发放绑定名将的逻辑；已开服世界重启时 ensureWildFamous 自动补刷新增 8 名到空闲 Lv3+ 野地。不增删协议号、字段或错误码。
 /** v162（AISLG-343）：新增固定城联盟转让（普通分城/主城/旧名城不开放）。GET_CITY_TRANSFERS（163）、CITY_TRANSFER_CREATE（164）、CITY_TRANSFER_CANCEL（165）、CITY_TRANSFER_RESPOND（166）（均对玩家与 Agent 通用，遵循相同校验规则）与推送 PUSH_CITY_TRANSFER（2032）；新增 city_transfers 表与 cities.transfer_cooldown_until；新增 EventType.CITY_TRANSFERRED、联盟系统消息 alliance_city_transferred 与 TRANSFER_* 错误码。申请有效期 24h 与单城冷却 48h 随 time_scale 缩放，同盟满 24h 按现实时间计算；洛阳休战窗口外允许同盟内转让。 */
-export const PROTOCOL_VERSION = 162;
+/** v163（AISLG-344）：幕僚令（advisor_order）改为本赛季有效、新赛季清空——不再每张延期 7 天或封顶 28 天，到期时刻固定对齐当前活跃赛季的 end_at；额外连接数达到总数上限 10 条或无进行中赛季 / 赛季已结束时拒绝（复用 ADVISOR_ORDER_MAX_DURATION，不消耗道具，data 附 reason=slot_full|season_ended / seasonEndsAt / remainSeconds / agentSlotUntil / agentSlotCount / agentConnLimit）；新赛季换季重置清空所有账号的 agent_slot_count / agent_slot_until 并失效 API 额度缓存（背包未用道具仍保留元宝购买部分）；网页端使用幕僚令增加二次确认并展示本赛季剩余时间。 */
+export const PROTOCOL_VERSION = 163;

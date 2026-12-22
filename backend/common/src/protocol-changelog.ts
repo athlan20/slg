@@ -173,6 +173,7 @@ export const PROTOCOL_CHANGELOG: readonly ProtocolChange[] = [
   { version: 160, summary: '免战牌（AISLG-342）：新增 truce_card，50 礼金或元宝，USE_ITEM 指定 cityId 生效 6 小时，账号共享 24 小时冷却；CANCEL_CITY_TRUCE（162）提前解除。单城 itemTruceUntil 与账号 itemTruceNextAt 区分免费及被动免战；NPC 与势力不受道具免战限制。' },
   { version: 161, summary: '原 8 名大城绑定唯一名将（颜良、徐晃、吕布、马超、张飞、甘宁、黄忠、张郃）取消与大城绑定，完全合并为在野名将（29 → 37 名，每账号各可获得一份、刷在 Lv3+ 野地、三项初始属性 45–65、带忠诚度 100 可俘虏招降、uniqueSkill 为 null）；全服唯一名将 16 → 8 名（仅黄巾 3 名 + 五方势力首领 5 名保留专属特技与 60–75 统率下限），总名将数仍为 45；移除名城占领发放绑定名将逻辑；存量世界重启自动补落位新增 8 名在野名将（无需换季）。不增删协议号 / 字段 / 错误码。' },
   { version: 162, summary: '固定城联盟转让（AISLG-343）：新增 GET_CITY_TRANSFERS（163）、CITY_TRANSFER_CREATE（164）、CITY_TRANSFER_CANCEL（165）、CITY_TRANSFER_RESPOND（166）（均对玩家与 Agent 通用，遵循相同校验规则）及推送 PUSH_CITY_TRANSFER（2032）。仅限本季 51 座固定城（主城、普通分城、旧名城不可转让），同盟满 24h（现实时间）、单城冷却 48h（随 time_scale）、申请有效期 24h（随 time_scale），接收方主城官府 ≥ 3 级，城防 100 且无敌方在途/NPC 袭击/势力围攻/免战（不误拦免战牌冷却）；洛阳休战窗口外允许同盟内转让；撤回/拒绝/超时不触发冷却；过户不触发 6h 保护并保留资源与建筑，己方驻军/野地驻军/在外部队回原主主城，协防遣返，己方在途增援/调兵/运输改道返程。' },
+  { version: 163, summary: '幕僚令改为本赛季有效、新赛季清空（AISLG-344）：不再按每张 +7 天顺延或封顶 28 天，使用后 agentSlotUntil 固定对齐当前活跃赛季的 end_at；额外连接数达到总数上限 10 条，或无进行中赛季 / 赛季已结束时拒绝（复用 ADVISOR_ORDER_MAX_DURATION，不消耗道具，附 reason=slot_full|season_ended / seasonEndsAt / remainSeconds / agentSlotUntil / agentSlotCount / agentConnLimit）；新赛季换季重置清空所有账号的 agent_slot_count / agent_slot_until 并失效 API 额度缓存（背包未用道具仍沿用元宝保留 / 礼金清空规则）；网页端点击使用增加二次确认并展示本赛季剩余时间。' },
 ];
 
 /** 增量变更的 HTTP 路径（与 /agent-api.md 同域名；since 为调用方手上文档的版本号） */
