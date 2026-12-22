@@ -208,7 +208,7 @@ export const TECH_INFO: Record<TechKind, TechInfo> = {
     label: '维修',
     category: 'development',
     percentPerLevel: 5,
-    effect: '分城城防值每小时回涨每级 +5%（基础 10 点/小时，10 级 15 点/小时）',
+    effect: '分城城防值每小时回涨每级 +5%（基础 5 点/小时，10 级 7.5 点/小时）',
     baseCost: { gold: 150, wood: 0, food: 0, stone: 150, iron: 0 },
   },
 };

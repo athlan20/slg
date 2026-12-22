@@ -1,5 +1,5 @@
-// 幕僚令的存取（AISLG-291 / AISLG-292）：accounts.agent_slot_count（额外条数）+ agent_slot_until（统一到期时刻）。
-// 规则（每张 +1 条、统一延期 7 天、封顶 10 条 / 28 天）见 items.ts 的 advisorOrderNext。名额判定见 api/src/agent-conn-limit.ts。
+// 幕僚令的存取（AISLG-291 / AISLG-292 / AISLG-344）：accounts.agent_slot_count（额外条数）+ agent_slot_until（统一到期时刻）。
+// 规则（每张 +1 条、封顶 10 条、有效期对齐本赛季结束时间、换季清空）见 items.ts 的 advisorOrderNext。名额判定见 api/src/agent-conn-limit.ts。
 
 import type pg from 'pg';
 

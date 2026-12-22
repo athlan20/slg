@@ -125,7 +125,7 @@ describe('势力围攻的纯规则（无需数据库）', () => {
     assert.ok(winRate(half) >= 0.9, `驻军一半多数失守（势力胜率 ${winRate(half)}）`);
   });
 
-  test('城防 100 → 65 → 50 → 35 → 20 → 5 → 0：隔 6 小时打一次、每次打赢扣 35，跨 30 小时（约 6 次）', () => {
+  test('城防 100 → 70 → 40 → 0：隔 6 小时打一次、每次打赢扣 40（回涨 5/h），跨 12 小时（3 次）', () => {
     setTimeScaleCache(1);
     let durability: number | null = DURABILITY_MAX;
     let settledAt: Date | null = null;
@@ -138,7 +138,7 @@ describe('势力围攻的纯规则（无需数据库）', () => {
       const before = settleDurability(durability, settledAt, truceUntil, now);
       trail.push(before);
       const { damage, ramBonus } = siegeDamage(0, 500);
-      assert.equal(damage, DURABILITY_DAMAGE_PER_WIN, '围城军不带冲车 → 恒 35');
+      assert.equal(damage, DURABILITY_DAMAGE_PER_WIN, '围城军不带冲车 → 恒 40');
       assert.equal(ramBonus, 0);
       durability = Math.max(0, before - damage);
       settledAt = now;
@@ -148,11 +148,11 @@ describe('势力围攻的纯规则（无需数据库）', () => {
         break;
       }
     }
-    assert.deepEqual(trail, [100, 85, 70, 55, 40, 25], '每次先回涨 2 小时共 20 再扣 35');
+    assert.deepEqual(trail, [100, 70, 40], '每次先回涨 2 小时共 10 再扣 40');
     assert.equal(durability, 0);
-    assert.equal(hits, 6, '连赢 6 次');
-    // 第 6 次结算发生在发起后 30 小时
-    assert.equal((6 - 1) * 6, 30);
+    assert.equal(hits, 3, '连赢 3 次');
+    // 第 3 次结算发生在发起后 12 小时
+    assert.equal((3 - 1) * 6, 12);
   });
 
   test('入池条件：满 7 天、不是主城、不是名城、不在新手保护 / 主动免战 / 被动免战', () => {
@@ -542,7 +542,7 @@ describe('势力围攻的纯规则（无需数据库）', () => {
       '满级烽火台在 3h 窗准时发起，到达间隔仍严格为 6h',
     );
 
-    // 10 级维修科技（每小时 15 点，4h 免战期不回涨，剩余 2h 回涨 30 点 < 35 点扣防）：每次净扣 5 点，最终仍归零被吞
+    // 10 级维修科技（每小时 7.5 点，4h 免战期不回涨，剩余 2h 回涨 15 点 < 40 点扣防）：每次净扣 25 点，最终仍归零被吞
     const bonus = repairPercent({ repair: 10 });
     assert.equal(bonus, 50);
     let durability = DURABILITY_MAX;
@@ -561,6 +561,6 @@ describe('势力围攻的纯规则（无需数据库）', () => {
       }
     }
     assert.equal(durability, 0, '持续无人防守分城在 10 级维修科技下仍会被攻下');
-    assert.equal(hits, 14, '100 → 65(+30=95) → … → 35 → 0 共 14 次');
+    assert.equal(hits, 4, '100 → 60(+15=75) → 35(+15=50) → 10(+15=25) → 0 共 4 次');
   });
 });

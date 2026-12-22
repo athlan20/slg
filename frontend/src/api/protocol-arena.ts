@@ -9,6 +9,8 @@ export interface ArenaFighterView {
   /** 专属特技（v120，AISLG-272）：竞技场 / 将星塔里常驻部分满额生效、条件部分不触发 */
   uniqueSkill?: UniqueSkillView | null;
   formation?: FormationKind;
+  /** 敌方单号位实际兵力规模（v163，AISLG-345：仅将星塔 101~110 层敌将下发） */
+  armySize?: number;
   /** 本账号武将 id（仅「我的阵容」给出；对手阵容为 null） */
   heroId: string | null;
   name: string;

@@ -34,7 +34,7 @@ export interface GetItemsResponseData {
   gift: number;
   /** 元宝余额（v108） */
   ingot: number;
-  /** 幕僚令生效到的时刻（ISO，v126 AISLG-291；所有额外连接共用）；null = 未生效 */
+  /** 幕僚令生效到的时刻（ISO，v126 AISLG-291；v163 AISLG-344 对齐本赛季结束时间）；null = 未生效 */
   agentSlotUntil: string | null;
   /** 幕僚令生效中的额外 Agent 连接条数（v127 AISLG-292；未生效 0） */
   agentSlotCount: number;
@@ -97,7 +97,7 @@ export interface UseItemResponseData {
   agentSlotUntil?: string;
   /** 使用后的额外 Agent 连接条数（v127） */
   agentSlotCount?: number;
-  /** 使用前已在生效中（true = 顺延） */
+  /** 使用前已在生效中（true = 在当前生效期内叠加） */
   extended?: boolean;
   /** 使用后的 Agent 连接上限 */
   agentConnLimit?: number;

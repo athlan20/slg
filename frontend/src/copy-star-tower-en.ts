@@ -12,9 +12,20 @@ export const STAR_TOWER_COPY_EN = {
     nextFloor: (n: number) => `Next: floor ${n}`,
     bossTag: 'Boss',
     enemies: (n: number) => `${n} enem${n === 1 ? 'y' : 'ies'}`,
-    reward: (gold: number, exp: number) => `First-clear reward ${gold} gold · ${exp} exp per lineup hero`,
+    reward: (gold: number, exp: number, gift = 0) =>
+      gift > 0
+        ? `First-clear reward ${gold} gold · ${exp} exp per lineup hero · ${gift} gift`
+        : `First-clear reward ${gold} gold · ${exp} exp per lineup hero`,
     rules: (floors: number, bossEvery: number) =>
       `${floors} floors, a boss every ${bossEvery} · best of three · losing costs nothing, retry at once`,
+    stageTrial: (startFloor: number, endFloor: number, theme?: string) =>
+      theme ? `Famous Hero Trial (Floors ${startFloor}–${endFloor}) · ${theme}` : `Famous Hero Trial (Floors ${startFloor}–${endFloor})`,
+    stageHint: (armyBase: number, armyPerLead: number, multiplier: number) =>
+      `Army formula ${armyBase} + LEA × ${armyPerLead} · Defender multiplier ×${multiplier.toFixed(2)}`,
+    armySize: (n: number) => `Troops ${n}`,
+    uniqueSkillTag: (name: string) => `Skill: ${name}`,
+    rulesHighHint: (startFloor: number, floors: number) =>
+      `Floors ${startFloor}–${floors} are the Famous Hero Trial with extra gift rewards`,
     challenge: (n: number) => `Challenge floor ${n}`,
     challenging: 'Challenging…',
     clearedNote: 'Every floor is cleared — nothing left to challenge.',
@@ -46,7 +57,10 @@ export const STAR_TOWER_COPY_EN = {
   },
   session: {
     challenged: (floor: number, won: boolean) => `Star Tower: challenged floor ${floor}, ${won ? 'cleared' : 'failed'}`,
-    reward: (floor: number, gold: number, exp: number) => `Star Tower floor ${floor} first clear: ${gold} gold, ${exp} exp per lineup hero`,
+    reward: (floor: number, gold: number, exp: number, gift = 0) =>
+      gift > 0
+        ? `Star Tower floor ${floor} first clear: ${gold} gold, ${exp} exp per lineup hero, ${gift} gift`
+        : `Star Tower floor ${floor} first clear: ${gold} gold, ${exp} exp per lineup hero`,
     levelUp: (name: string, level: number) => `${name} reached level ${level}`,
     lineupSaved: 'Star Tower: lineup saved (shared with the arena)',
     failedFallback: 'Star Tower request failed, please try again later',
