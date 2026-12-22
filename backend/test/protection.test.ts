@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { scaledMs, setTimeScaleCache } from '../common/src/time-scale';
 import {
   CITY_CONQUEST_PROTECTION_MS,
+  CONQUEST_PARTIAL_PLUNDER_RATIO,
   DURABILITY_DAMAGE_PER_WIN,
   DURABILITY_MAX,
   DURABILITY_RAM_BONUS_MAX,
@@ -25,6 +26,7 @@ import {
   inTruce,
   newbieUntilFrom,
   pvpLevelFactor,
+  pvpConquestPartialPlunderPool,
   pvpPlunderPool,
   selfTruceNextAvailableAt,
   settleDurability,
@@ -120,20 +122,22 @@ test('pvpPlunderPool：等级差 7 级（10 打 3）收益 ×0.55', () => {
   assert.equal(uneven.gold, Math.floor(10000 * PVP_GOLD_SHARE * 0.7));
 });
 
-test('城防值常量：与 AISLG-124 需求占位表一致', () => {
+test('城防值常量：与 AISLG-124 / v163 AISLG-346 数值表一致', () => {
   assert.equal(DURABILITY_MAX, 100);
-  assert.equal(DURABILITY_DAMAGE_PER_WIN, 35);
+  assert.equal(DURABILITY_DAMAGE_PER_WIN, 40);
   assert.equal(DURABILITY_RAM_BONUS_MAX, 15);
-  assert.equal(DURABILITY_REGEN_PER_HOUR, 10);
-  assert.equal(CITY_CONQUEST_PROTECTION_MS, 6 * 24 * 0 + 6 * HOUR);
+  assert.equal(DURABILITY_REGEN_PER_HOUR, 5);
+  assert.equal(CONQUEST_PARTIAL_PLUNDER_RATIO, 0.5);
+  assert.equal(CITY_CONQUEST_PROTECTION_MS, 6 * HOUR);
   assert.ok(DURABILITY_DAMAGE_PER_WIN * 3 > DURABILITY_MAX, '基础伤害需打 3 次');
+  assert.equal(DURABILITY_DAMAGE_PER_WIN + DURABILITY_RAM_BONUS_MAX, 55, '满冲车合计 55');
 });
 
 test('settleDurability：null 为满值、满值不再涨、未到整小时不涨', () => {
   const now = new Date('2026-10-03T12:00:00.000Z');
   assert.equal(settleDurability(null, null, null, now), 100);
   assert.equal(settleDurability(100, new Date(now.getTime() - 10 * HOUR), null, now), 100);
-  assert.equal(settleDurability(65, new Date(now.getTime() - 30 * 60 * 1000), null, now), 65, '半小时不涨');
+  assert.equal(settleDurability(60, new Date(now.getTime() - 30 * 60 * 1000), null, now), 60, '半小时不涨');
 });
 
 test('settleDurability：免战截止前不回涨，之后按小时回涨到满', () => {
@@ -142,63 +146,84 @@ test('settleDurability：免战截止前不回涨，之后按小时回涨到满'
   const truce = new Date('2026-10-03T10:00:00.000Z');
   // 免战未结束：哪怕结算时刻已过 6 小时也不涨
   const before = new Date('2026-10-03T09:00:00.000Z');
-  assert.equal(settleDurability(65, settled, truce, before), 65);
-  // 免战后 2 小时：+20
-  assert.equal(settleDurability(65, settled, truce, now), 85);
+  assert.equal(settleDurability(60, settled, truce, before), 60);
+  // 免战后 2 小时：+10（5 点/小时）
+  assert.equal(settleDurability(60, settled, truce, now), 70);
   // 免战后很久：涨满为止
   const later = new Date('2026-10-04T00:00:00.000Z');
-  assert.equal(settleDurability(65, settled, truce, later), 100);
+  assert.equal(settleDurability(60, settled, truce, later), 100);
 });
 
 test('settleDurability：结算时刻晚于免战时按结算时刻起算', () => {
   const now = new Date('2026-10-03T12:00:00.000Z');
   const settled = new Date('2026-10-03T11:00:00.000Z');
   const truce = new Date('2026-10-03T09:00:00.000Z');
-  // 结算时刻（11:00）晚于免战截止（09:00）：从 11:00 起算，1 小时 +10
-  assert.equal(settleDurability(65, settled, truce, now), 75);
+  // 结算时刻（11:00）晚于免战截止（09:00）：从 11:00 起算，1 小时 +5
+  assert.equal(settleDurability(60, settled, truce, now), 65);
 });
 
-test('siegeDamage：基础 35，冲车占比线性加成、10% 拿满 +15', () => {
-  assert.equal(siegeDamage(0, 100).damage, 35, '无冲车只吃基础');
+test('siegeDamage：基础 40，冲车占比线性加成、10% 拿满 +15（满额 55）', () => {
+  assert.equal(siegeDamage(0, 100).damage, 40, '无冲车只吃基础');
   assert.equal(siegeDamage(0, 100).ramBonus, 0);
   const half = siegeDamage(5, 100); // 5% 占位 → 一半加成
   assert.equal(half.ramBonus, 7);
-  assert.equal(half.damage, 42);
+  assert.equal(half.damage, 47);
   const full = siegeDamage(20, 100); // ≥10% 拿满
   assert.equal(full.ramBonus, 15);
-  assert.equal(full.damage, 50);
+  assert.equal(full.damage, 55);
   assert.equal(siegeDamage(100, 0).ramBonus, 0, '总数为 0 视为无加成');
 });
 
-test('占领攻破分城免战按官府等级分档，时长仅按全局倍速缩放一次', () => {
+test('占领攻破分城免战按官府等级分档减半（15/30/60/90/120 分钟），仅按全局倍速缩放一次', () => {
   const levels = [1, 3, 4, 6, 7, 9, 10, 12, 13, 14, 20, 25];
-  const hours = [0.5, 0.5, 1, 1, 2, 2, 3, 3, 4, 4, 4, 4];
+  const minutes = [15, 15, 30, 30, 60, 60, 90, 90, 120, 120, 120, 120];
   try {
     for (const scale of [1, 50]) {
       setTimeScaleCache(scale);
-      assert.deepEqual(levels.map(level => conquestTruceMs(level)), hours.map(h => h * HOUR));
-      assert.deepEqual(levels.map(level => scaledMs(conquestTruceMs(level))), hours.map(h => h * HOUR / scale));
+      assert.deepEqual(levels.map(level => conquestTruceMs(level)), minutes.map(m => m * 60 * 1000));
+      assert.deepEqual(levels.map(level => scaledMs(conquestTruceMs(level))), minutes.map(m => m * 60 * 1000 / scale));
     }
   } finally {
     setTimeScaleCache(1);
   }
 });
 
-test('3 级分城免战到期即能攻打，满一小时回涨，二次失守从新时刻起算', () => {
+test('3 级分城免战 15 分钟到期即能攻打，满一小时回涨 5 点（维修 10 级 7.5 点/小时）', () => {
   const hit = new Date('2026-10-03T12:00:00.000Z');
   const until = new Date(hit.getTime() + scaledMs(conquestTruceMs(3)));
   const at = (time: string) => new Date(`2026-10-03T${time}:00.000Z`);
-  assert.equal(until.toISOString(), at('12:30').toISOString());
-  assert.equal(inTruce(until, null, at('12:29')), true);
-  assert.equal(inTruce(until, null, at('12:30')), false);
-  assert.equal(settleDurability(65, hit, until, at('13:29'), 50), 65);
-  assert.equal(settleDurability(65, hit, until, at('13:30')), 75);
-  assert.equal(settleDurability(65, hit, until, at('13:30'), 50), 80);
-  const secondHit = at('12:40');
-  const after = settleDurability(65, hit, until, secondHit) - siegeDamage(0, 100).damage;
+  assert.equal(until.toISOString(), at('12:15').toISOString());
+  assert.equal(inTruce(until, null, at('12:14')), true);
+  assert.equal(inTruce(until, null, at('12:15')), false);
+  assert.equal(settleDurability(60, hit, until, at('13:14'), 50), 60);
+  assert.equal(settleDurability(60, hit, until, at('13:15')), 65);
+  assert.equal(settleDurability(60, hit, until, at('13:15'), 50), 67);
+  assert.equal(settleDurability(60, hit, until, at('14:15'), 50), 75, '2 小时 × 7.5 = 15 点');
+  const secondHit = at('12:25');
+  const after = settleDurability(60, hit, until, secondHit) - siegeDamage(0, 100).damage;
   const nextUntil = new Date(secondHit.getTime() + scaledMs(conquestTruceMs(3)));
-  assert.equal(after, 30);
-  assert.equal(nextUntil.toISOString(), at('13:10').toISOString());
-  assert.equal(settleDurability(after, secondHit, nextUntil, at('14:09')), 30);
-  assert.equal(settleDurability(after, secondHit, nextUntil, at('14:10')), 40);
+  assert.equal(after, 20);
+  assert.equal(nextUntil.toISOString(), at('12:40').toISOString());
+  assert.equal(settleDurability(after, secondHit, nextUntil, at('13:39')), 20);
+  assert.equal(settleDurability(after, secondHit, nextUntil, at('13:40')), 25);
+});
+
+test('pvpConquestPartialPlunderPool：复用 pvpPlunderPool 并乘 0.5 向下取整', () => {
+  const res = { gold: 10001, wood: 30001, food: 25000, stone: 12000, iron: 4000 };
+  // 仓库 5 级 → 保护 5000；同等级无衰减
+  const partial = pvpConquestPartialPlunderPool(res, 5, 10, 10);
+  const full = pvpPlunderPool(res, 5, 10, 10);
+  assert.equal(partial.gold, Math.floor(full.gold * 0.5));
+  assert.equal(partial.wood, Math.floor(full.wood * 0.5));
+  assert.equal(partial.food, Math.floor(full.food * 0.5));
+  assert.equal(partial.stone, Math.floor(full.stone * 0.5));
+  assert.equal(partial.iron, 0, '低于仓库保护额仍为 0');
+
+  // 等级差 7 级（12 打 5）：先按 0.7 衰减再 × 0.5 向下取整
+  const decayed = pvpConquestPartialPlunderPool(
+    { gold: 10000, wood: 10000, food: 10000, stone: 10000, iron: 10000 },
+    0, 12, 5,
+  );
+  assert.equal(decayed.gold, Math.floor(Math.floor(10000 * PVP_GOLD_SHARE * 0.7) * 0.5));
+  assert.equal(decayed.food, Math.floor(Math.floor(10000 * PVP_PLUNDER_SHARE * 0.7) * 0.5));
 });

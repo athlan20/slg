@@ -205,7 +205,7 @@ async function main(): Promise<void> {
     await seedArmy(pool, branch.id, { militia: 30 });
   }
 
-  step('验收 1（第一击）+ 验收 2：占领打赢不抢资源、降城防、免战内不回涨');
+  step('验收 1（第一击）+ 验收 2：占领打赢阶段掠夺 50%、降城防、免战内不回涨');
   {
     const branchGold = ((await pool.query(`SELECT gold FROM cities WHERE id = $1`, [branch.id])).rows[0] as { gold: number }).gold;
     const sinceB = await eventCursor(playerB);
@@ -215,14 +215,14 @@ async function main(): Promise<void> {
     const outcome = await waitCityAssault(playerA, since, Math.max(0, Date.parse((dataOf(march).march as { arriveAt: string }).arriveAt) - Date.now()) + 180_000);
     check(outcome.outcome === 'battle_won', '占领打赢');
     check(outcome.detail.occupied === false, '城防未归零不换主（occupied=false）');
-    check(outcome.detail.loot === undefined, '占领不抢资源（无 loot）');
+    check(outcome.detail.loot !== undefined, '占领未换主带 50% 阶段掠夺（有 loot）');
     const conquest = outcome.detail.conquest as { before: number; after: number; damage: number; protectedUntil: string };
-    check(conquest.before === 100 && conquest.after === 65 && conquest.damage === 35, `城防 100→65（一击 −${conquest.damage}）`);
+    check(conquest.before === 100 && conquest.after === 60 && conquest.damage === 40, `城防 100→60（一击 −${conquest.damage}）`);
     const goldAfter = ((await pool.query(`SELECT gold FROM cities WHERE id = $1`, [branch.id])).rows[0] as { gold: number }).gold;
-    check(goldAfter >= branchGold, `占领不抢资源（金 ${branchGold} → ${goldAfter}，只增不减 = 官府产金）`);
-    // 免战内城防不变（GET_TILE 展示）
+    check(goldAfter <= branchGold, `占领未换主扣目标城资源（金 ${branchGold} → ${goldAfter}）`);
+    // 免战内城防不变（惰性结算不回涨）
     const during = (dataOf(await playerA.request(Op.GET_TILE, { x: branch.x, y: branch.y })).tile ?? {}) as { durability: number | null };
-    check(during.durability === 65, `免战内城防不回涨（${during.durability}）`);
+    check(during.durability === 60, `免战内城防不回涨（${during.durability}）`);
     // 双方战报（pvp_conquest）
     const reportsA = (dataOf(await playerA.request(Op.GET_BATTLE_REPORTS, { limit: 5 })).reports ?? []) as Array<{ kind: string; role: string }>;
     check(reportsA.some((r) => r.kind === 'pvp_conquest' && r.role === 'attacker'), 'A 拿到攻城战报（pvp_conquest）');
@@ -232,27 +232,27 @@ async function main(): Promise<void> {
     const bEvents = (dataOf(await playerB.request(Op.GET_EVENTS, { sinceId: sinceB, limit: 30 })).events ?? []) as Array<{ type: string; detail: Record<string, unknown> }>;
     const raid = bEvents.find((e) => e.type === 'pvp_raid' && e.detail.conquest !== undefined);
     check(raid !== undefined, 'B 收到 pvp_raid 事件（带 conquest 细节）');
-    // 验收 2（后半）：免战结束后按小时回涨（模拟免战与结算时刻已过 2 小时 → +20；
+    // 验收 2（后半）：免战结束后按小时回涨（模拟免战与结算时刻已过 2 小时 → +10；
     // 回涨从 max(结算时刻, 免战截止) 起算，两者需一起回拨）
     await pool.query(
       `UPDATE cities SET truce_until = now() - interval '2 hours', durability_settled_at = now() - interval '2 hours' WHERE id = $1`,
       [branch.id],
     );
     const regen = (dataOf(await playerA.request(Op.GET_TILE, { x: branch.x, y: branch.y })).tile ?? {}) as { durability: number | null };
-    check(regen.durability === 85, `免战后回涨 2 小时 +20（${regen.durability}）`);
-    // 复位回「第一击后、无回涨」状态，走干净的三击序列（100→65→30→0 共 3 胜）
-    await pool.query(`UPDATE cities SET durability = 65, durability_settled_at = now(), truce_until = NULL WHERE id = $1`, [branch.id]);
+    check(regen.durability === 70, `免战后回涨 2 小时 +10（${regen.durability}）`);
+    // 复位回「第一击后、无回涨」状态，走干净的三击序列（100→60→20→0 共 3 胜）
+    await pool.query(`UPDATE cities SET durability = 60, durability_settled_at = now(), truce_until = NULL WHERE id = $1`, [branch.id]);
     await seedArmy(pool, branch.id, { militia: 30 });
   }
 
-  step('验收 1（第二击）：城防 65→30');
+  step('验收 1（第二击）：城防 60→20');
   {
     const since = await eventCursor(playerA);
     const march = await playerA.request(Op.MARCH, { x: branch.x, y: branch.y, troops: { militia: 300 }, task: 'occupy' });
     check(march.ok === true, '第二击受理');
     const outcome = await waitCityAssault(playerA, since, Math.max(0, Date.parse((dataOf(march).march as { arriveAt: string }).arriveAt) - Date.now()) + 180_000);
     const conquest = outcome.detail.conquest as { before: number; after: number };
-    check(conquest.before === 65 && conquest.after === 30, `城防 65→30（实际 ${conquest.before}→${conquest.after}）`);
+    check(conquest.before === 60 && conquest.after === 20, `城防 60→20（实际 ${conquest.before}→${conquest.after}）`);
     await pool.query(`UPDATE cities SET truce_until = NULL WHERE id = $1`, [branch.id]);
     await seedArmy(pool, branch.id, { militia: 30 });
   }

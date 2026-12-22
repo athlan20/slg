@@ -7,7 +7,7 @@
 //   先到为准。期内别人不能侦察 / 攻击他；他自己侦察或攻击别的玩家，保护立即失效
 //   （打野地 / NPC 不失效）。
 // - 被动免战（城级，cities.truce_until）：玩家掠夺攻破后 4 小时，玩家占领攻破分城未易主
-//   时按官府等级分档（v158，AISLG-340）；与 NPC 袭城免战共用状态，期间玩家与 NPC 都不能再打。
+//   时按官府等级分档（v158 AISLG-340；v163 AISLG-346 减半为 15/30/60/90/120 分钟）；与 NPC 袭城免战共用状态，期间玩家与 NPC 都不能再打。
 // - 主动免战（账号级，accounts.self_truce_until）：每周可免费开一次、持续 12 小时。
 //   开着时别人打不了他，他自己也不能出兵打玩家（打野地 / NPC 不受影响）。
 // - 等级差衰减：出发城官府比目标城官府高 5 级起，每多 1 级掠夺收益 −15%，最低 25%（v42 维持）
@@ -43,26 +43,29 @@ export const TILE_CAPTURE_PROTECTION_MS = 60 * 60 * 1000;
 // 主城没有城防值、永远不能被占领。城防值是城自己的，不分是谁打的（补刀者得城）。
 // 免战期内不回涨，免战结束后按小时慢慢回涨。
 
-/** 玩家占领攻破分城但未换主时的被动免战基准（v158，AISLG-340）；由调用方缩放一次。 */
+/** 玩家占领攻破分城但未换主时的被动免战基准（v158 AISLG-340；v163 AISLG-346 减半）；由调用方缩放一次。 */
 export function conquestTruceMs(governmentLevel: number): number {
-  const minutes = governmentLevel <= 3 ? 30
-    : governmentLevel <= 6 ? 60
-    : governmentLevel <= 9 ? 120
-    : governmentLevel <= 12 ? 180
-    : 240;
+  const minutes = governmentLevel <= 3 ? 15
+    : governmentLevel <= 6 ? 30
+    : governmentLevel <= 9 ? 60
+    : governmentLevel <= 12 ? 90
+    : 120;
   return minutes * 60 * 1000;
 }
 
+/** 玩家占领攻破分城但未换主时的阶段性掠夺比例（v163，AISLG-346：按普通 PvP 掠夺口径的 50%） */
+export const CONQUEST_PARTIAL_PLUNDER_RATIO = 0.5;
+
 /** 城防值满值 */
 export const DURABILITY_MAX = 100;
-/** 每次打赢（守军全灭）降低的城防值 */
-export const DURABILITY_DAMAGE_PER_WIN = 35;
+/** 每次打赢（守军全灭）降低的城防值（v163，AISLG-346：35 → 40） */
+export const DURABILITY_DAMAGE_PER_WIN = 40;
 /** 冲车额外降低的上限（按攻方幸存冲车占比线性加成） */
 export const DURABILITY_RAM_BONUS_MAX = 15;
 /** 冲车占比达到该比例拿满加成（与 v33 冲车破墙 10% 满额的量级一致） */
 export const DURABILITY_RAM_RATIO_FULL = 0.1;
-/** 免战结束后每小时回涨的城防值（速率类：一小时基准随全局倍速缩放） */
-export const DURABILITY_REGEN_PER_HOUR = 10;
+/** 免战结束后每小时回涨的城防值（速率类：一小时基准随全局倍速缩放；v163 AISLG-346：10 → 5） */
+export const DURABILITY_REGEN_PER_HOUR = 5;
 /** 分城换主后的保护时长基准：6 小时（随缩放；期间谁都不能打这座城） */
 export const CITY_CONQUEST_PROTECTION_MS = 6 * 60 * 60 * 1000;
 
@@ -76,7 +79,7 @@ export function settleDurability(
   settledAt: Date | string | null,
   truceUntil: Date | string | null,
   now: Date,
-  /** v72（AISLG-192）：「维修」科技的回涨加成百分数（每级 5%；10 级 10 → 15 点/小时） */
+  /** v72（AISLG-192）：「维修」科技的回涨加成百分数（每级 5%；v163 起 10 级 5 → 7.5 点/小时） */
   regenBonusPercent = 0,
 ): number {
   const value = Math.min(DURABILITY_MAX, Math.max(0, Math.floor(current ?? DURABILITY_MAX)));
@@ -98,7 +101,7 @@ export function settleDurability(
   return Math.min(DURABILITY_MAX, value + Math.floor(hours * hourly));
 }
 
-/** 攻城胜利对城防值的伤害：基础 35 + 冲车占比加成（占比 10% 拿满 +15） */
+/** 攻城胜利对城防值的伤害：基础 40 + 冲车占比加成（占比 10% 拿满 +15） */
 export function siegeDamage(survivingRams: number, survivingTotal: number): { damage: number; ramBonus: number } {
   const ratio = survivingTotal > 0 ? Math.max(0, survivingRams) / survivingTotal : 0;
   const ramBonus = Math.min(
@@ -206,5 +209,27 @@ export function pvpPlunderPool(
     wood: Math.floor(pool.wood * PVP_PLUNDER_SHARE * factor),
     stone: Math.floor(pool.stone * PVP_PLUNDER_SHARE * factor),
     iron: Math.floor(pool.iron * PVP_PLUNDER_SHARE * factor),
+  };
+}
+
+/**
+ * 玩家占领攻破分城但未换主时的阶段性掠夺可抢池（v163，AISLG-346）：
+ * 按普通 PvP 掠夺池（含仓库保护、名城保护/趁火打劫、比例上限与等级差衰减）乘以 50% 并向下取整；
+ * 实际带走仍受攻方幸存部队负重（loadByCarry）约束。
+ */
+export function pvpConquestPartialPlunderPool(
+  resources: Resources,
+  warehouseLevel: number,
+  attackerGovernment: number,
+  defenderGovernment: number,
+  protectionPercent = 0,
+): Record<PlunderableKey, number> {
+  const base = pvpPlunderPool(resources, warehouseLevel, attackerGovernment, defenderGovernment, protectionPercent);
+  return {
+    gold: Math.floor(base.gold * CONQUEST_PARTIAL_PLUNDER_RATIO),
+    food: Math.floor(base.food * CONQUEST_PARTIAL_PLUNDER_RATIO),
+    wood: Math.floor(base.wood * CONQUEST_PARTIAL_PLUNDER_RATIO),
+    stone: Math.floor(base.stone * CONQUEST_PARTIAL_PLUNDER_RATIO),
+    iron: Math.floor(base.iron * CONQUEST_PARTIAL_PLUNDER_RATIO),
   };
 }

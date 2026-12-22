@@ -71,6 +71,9 @@ export const EXTRA_STATE_EN = {
       `Won the battle at ${pos} and occupied it as a branch city${survivors ? `, ${survivors} survivors garrisoned inside` : ''}`,
     wonNotOccupied: (pos: string, reason: string, survivors: string) =>
       `Won the battle at ${pos} but did not occupy it (${reason}); surviving troops are returning${survivors ? ` (${survivors})` : ''}`,
+    conquestHitWon: (pos: string, defense: string, damage: string, ramTail: string, lootTail: string, survivors: string) =>
+      `Breached defense at ${pos} (${defense}, −${damage} per hit${ramTail})${lootTail}; surviving troops are returning${survivors ? ` (${survivors})` : ''}`,
+    conquestLootTail: (loot: string) => `, partial plunder ${loot}`,
     wonLoot: (pos: string, loot: string, survivors: string) =>
       `Won the battle at ${pos}: loot ${loot}${survivors ? `, ${survivors} survivors` : ''}`,
     pvpCityWhere: (pos: string, owner: string) => `${pos} (the city of ${owner})`,
@@ -125,8 +128,8 @@ export const EXTRA_STATE_EN = {
       `${who} broke through your branch city ${pos} — its defense hit zero and the city changed hands (${defense})`,
     pvpTruceUntil: (clock: string) => `, the city is in truce until ${clock}`,
     pvpRamBonus: (ram: number) => `, rams +${ram}`,
-    pvpConquestHit: (who: string, defense: string, damage: string, ramTail: string, truce: string) =>
-      `${who} breached your city defense (${defense}, −${damage} per hit${ramTail})${truce}`,
+    pvpConquestHit: (who: string, defense: string, damage: string, ramTail: string, truce: string, lootTail = '') =>
+      `${who} breached your city defense (${defense}, −${damage} per hit${ramTail})${lootTail}${truce}`,
     pvpTrucePeriodUntil: (clock: string) => `, the city entered a truce until ${clock}`,
     pvpLooted: (who: string, pos: string, loot: string, truce: string) =>
       `${who} broke into your city ${pos} and looted ${loot}${truce}`,

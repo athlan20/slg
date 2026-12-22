@@ -13,9 +13,10 @@ import { createTempDatabase, type TempDatabase } from './season-test-db';
 
 const url = process.env.TEST_DATABASE_URL;
 const HOUR = 3_600_000;
+const MINUTE = 60_000;
 const STRONG = { archer: 10_000, militia: 1_000 };
 
-describe('玩家攻破分城后的分档免战（AISLG-340，需 TEST_DATABASE_URL）', { skip: !url }, () => {
+describe('玩家攻破分城后的分档免战（AISLG-340 / AISLG-346，需 TEST_DATABASE_URL）', { skip: !url }, () => {
   let db: TempDatabase;
   let pool: pg.Pool;
   let attacker: string;
@@ -91,30 +92,33 @@ describe('玩家攻破分城后的分档免战（AISLG-340，需 TEST_DATABASE_U
   });
 
   test('每档边界正常倍速与 50 倍速真实结算，战报/事件/地图/单城状态共享截止时间', async () => {
-    const tiers = [[1, 0.5], [3, 0.5], [4, 1], [6, 1], [7, 2], [9, 2], [10, 3], [12, 3], [13, 4], [20, 4]];
+    const tiers = [[1, 15], [3, 15], [4, 30], [6, 30], [7, 60], [9, 60], [10, 90], [12, 90], [13, 120], [20, 120]];
     for (const scale of [1, 50]) {
       setTimeScaleCache(scale);
-      for (const [gov, hours] of tiers) {
+      for (const [gov, mins] of tiers) {
         const city = await makeCity(defender, gov);
         const march = await attack(city.x);
         await processDueMarches(pool);
         const actual = await state(city.id);
-        assert.equal(actual.durability, 65);
+        assert.equal(actual.durability, 60);
         assert.equal(actual.account_id, defender);
         assert.ok(actual.truce_until);
-        assert.equal(actual.truce_until.getTime() - actual.durability_settled_at.getTime(), hours * HOUR / scale, `Lv${gov}, x${scale}`);
+        assert.equal(actual.truce_until.getTime() - actual.durability_settled_at.getTime(), mins * MINUTE / scale, `Lv${gov}, x${scale}`);
         const expected = actual.truce_until.toISOString();
         const result = await outcome(march);
-        assert.deepEqual(result.conquest, { before: 100, damage: 35, ramBonus: 0, after: 65, protectedUntil: expected });
+        assert.deepEqual(result.conquest, { before: 100, damage: 40, ramBonus: 0, after: 60, protectedUntil: expected });
         assert.equal(result.occupied, false);
+        assert.ok(result.loot && typeof result.loot === 'object');
         const defenseEvent = (await pool.query(
           "SELECT detail FROM events WHERE account_id=$1 AND city_id=$2 AND type='pvp_raid' ORDER BY id DESC LIMIT 1",
           [defender, city.id],
         )).rows[0].detail;
         assert.equal(defenseEvent.conquest.protectedUntil, expected);
+        assert.deepEqual(defenseEvent.loot, result.loot);
         for (const account of [attacker, defender]) {
           const report = (await listBattleReports(pool, account, { limit: 50 })).find(r => r.x === city.x && r.kind === 'pvp_conquest');
           assert.equal(report?.protectedUntil, expected);
+          assert.deepEqual(report?.loot, result.loot);
         }
         assert.equal((await loadWorldWindow(pool, city.x, 100, 1, 1, attacker))[0].protection?.truceUntil, expected);
         assert.equal((await loadTileDetail(pool, city.x, 100, attacker))?.protection?.truceUntil, expected);
@@ -141,16 +145,16 @@ describe('玩家攻破分城后的分档免战（AISLG-340，需 TEST_DATABASE_U
     const second = await attack(branch.x);
     const third = await attack(other.x);
     await processDueMarches(pool);
-    assert.equal((await outcome(first)).conquest.after, 65);
+    assert.equal((await outcome(first)).conquest.after, 60);
     const initial = await state(branch.id);
     const expiry = initial.truce_until!;
-    assert.equal(expiry.getTime() - initial.durability_settled_at.getTime(), HOUR / 2);
+    assert.equal(expiry.getTime() - initial.durability_settled_at.getTime(), 15 * MINUTE);
     const blocked = await outcome(second);
     assert.equal(blocked.outcome, 'aborted');
     assert.equal(blocked.cause, 'TARGET_IN_TRUCE');
     assert.equal(blocked.until, expiry.toISOString());
-    assert.equal((await outcome(third)).conquest.after, 65);
-    assert.equal((await state(branch.id)).durability, 65);
+    assert.equal((await outcome(third)).conquest.after, 60);
+    assert.equal((await state(branch.id)).durability, 60);
     await pool.query("UPDATE builds SET due_at=now() WHERE city_id=$1", [branch.id]);
     await processDueBuilds(pool);
     assert.equal((await state(branch.id)).truce_until!.getTime(), expiry.getTime());
@@ -162,9 +166,9 @@ describe('玩家攻破分城后的分档免战（AISLG-340，需 TEST_DATABASE_U
     const march = await attack(branch.x);
     await processDueMarches(pool);
     const resolved = await state(branch.id);
-    assert.equal((await outcome(march)).conquest.before, 65);
-    assert.equal(resolved.durability, 30);
-    assert.equal(resolved.truce_until!.getTime() - resolved.durability_settled_at.getTime(), HOUR);
+    assert.equal((await outcome(march)).conquest.before, 60);
+    assert.equal(resolved.durability, 20);
+    assert.equal(resolved.truce_until!.getTime() - resolved.durability_settled_at.getTime(), 30 * MINUTE);
   });
 
   test('归零不能易主继续按档，成功易主用 6 小时，防守获胜和历史免战不改动', async () => {
@@ -172,7 +176,7 @@ describe('玩家攻破分城后的分档免战（AISLG-340，需 TEST_DATABASE_U
     const capture = await makeCity(defender, 3);
     const held = await makeCity(defender, 3);
     const legacy = await makeCity(defender, 1);
-    await pool.query('UPDATE cities SET durability=1 WHERE id=ANY($1::uuid[])', [[denied.id, capture.id]]);
+    await pool.query('UPDATE cities SET durability=1, durability_settled_at=now() WHERE id=ANY($1::uuid[])', [[denied.id, capture.id]]);
     // 发起后攻方出发城官府下降，归零也不能换主。
     await pool.query("UPDATE city_buildings SET level=1 WHERE city_id=$1 AND kind='government'", [fromCity]);
     const failed = await attack(denied.x);
@@ -181,7 +185,7 @@ describe('玩家攻破分城后的分档免战（AISLG-340，需 TEST_DATABASE_U
     const partial = await state(denied.id);
     assert.equal(partial.durability, 0);
     assert.equal(partial.account_id, defender);
-    assert.equal(partial.truce_until!.getTime() - partial.durability_settled_at.getTime(), HOUR / 2);
+    assert.equal(partial.truce_until!.getTime() - partial.durability_settled_at.getTime(), 15 * MINUTE);
     await pool.query("UPDATE city_buildings SET level=20 WHERE city_id=$1 AND kind='government'", [fromCity]);
     const transfer = await attack(capture.x);
     await processDueMarches(pool);
@@ -189,7 +193,9 @@ describe('玩家攻破分城后的分档免战（AISLG-340，需 TEST_DATABASE_U
     assert.equal(captured.account_id, attacker);
     assert.equal(captured.durability, 100);
     assert.equal(captured.truce_until!.getTime() - captured.durability_settled_at.getTime(), 6 * HOUR);
-    assert.equal((await outcome(transfer)).conquest.protectedUntil, captured.truce_until!.toISOString());
+    const transferDetail = await outcome(transfer);
+    assert.equal(transferDetail.conquest.protectedUntil, captured.truce_until!.toISOString());
+    assert.equal(transferDetail.loot, undefined, '当场换主不发生阶段性掠夺');
 
     await pool.query("INSERT INTO city_army(city_id,troop,count) VALUES ($1,'archer',10000)", [held.id]);
     const loss = await attack(held.x, 'occupy', { archer: 0, militia: 1 });

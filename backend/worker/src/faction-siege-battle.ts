@@ -1,6 +1,6 @@
 // 势力围攻的到达结算（AISLG-240，v100）：守城战（城墙 / 箭塔 / 城防器械 / 城守 / 协防全生效）
 // → 城防值 → 吞城。与玩家打分城（worker/src/pvp-conquer.ts）同一套城防规则，不新增数值：
-// - 势力打赢（全灭守军）：扣 35 城防（围城军不带冲车，没有冲车加成），城进入 4 小时被动免战，
+// - 势力打赢（全灭守军）：扣 40 城防（围城军不带冲车，没有冲车加成），城进入 4 小时被动免战，
 //   不掠夺资源；
 // - 势力打输：守方续守，该势力 24 小时内不再打这座城（由 faction_sieges 的行做冷却，改选下一座）；
 // - 城防归零：城被吞（worker/src/faction-swallow.ts）；
@@ -242,7 +242,7 @@ export async function resolveOneSiege(
     return 'repelled';
   }
 
-  // 打赢：守方连胜清零，先惰性回涨城防，再扣一次（围城军不带冲车 → 恒 35）
+  // 打赢：守方连胜清零，先惰性回涨城防，再扣一次（围城军不带冲车 → 恒 40）
   await recordWinStreak(client, city.account_id, false, {});
   const before = settleDurability(
     city.durability, city.durability_settled_at, city.truce_until, args.now, repairPercent(defenderTechs),

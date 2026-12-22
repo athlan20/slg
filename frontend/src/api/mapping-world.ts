@@ -295,8 +295,17 @@ function baseEventText(view: EventView): string {
             return EXTRA_STATE.event.occupiedBranch(pos, survivors);
           }
           if (view.detail.occupied === false) {
+            const conquest = view.detail.conquest as
+              | { before?: number; after?: number; damage?: number; ramBonus?: number }
+              | undefined;
+            const lootTail = loot ? EXTRA_STATE.event.conquestLootTail(loot) : '';
+            if (conquest && typeof view.detail.denial !== 'string') {
+              const defense = EXTRA_STATE.event.pvpDefenseLine(String(conquest.before ?? '?'), String(conquest.after ?? '?'));
+              const ramTail = (conquest.ramBonus ?? 0) > 0 ? EXTRA_STATE.event.pvpRamBonus(conquest.ramBonus ?? 0) : '';
+              return EXTRA_STATE.event.conquestHitWon(pos, defense, String(conquest.damage ?? '?'), ramTail, lootTail, survivors);
+            }
             const reason = typeof view.detail.denial === 'string' ? EXTRA_STATE.denial[view.detail.denial] : undefined;
-            return EXTRA_STATE.event.wonNotOccupied(pos, reason ?? EXTRA_STATE.denial.TERRITORY_LIMIT, survivors);
+            return EXTRA_STATE.event.wonNotOccupied(pos, reason ?? EXTRA_STATE.denial.TERRITORY_LIMIT, survivors) + lootTail;
           }
           return EXTRA_STATE.event.wonLoot(pos, loot || EXTRA_STATE.mapping.noLoot, survivors) + lootWastedTail(view.detail);
         }
@@ -451,7 +460,8 @@ function baseEventText(view: EventView): string {
         }
         const truceLeft = conquest.protectedUntil ? EXTRA_STATE.event.pvpTruceUntil(formatClock(String(conquest.protectedUntil))) : '';
         const ramTail = (conquest.ramBonus ?? 0) > 0 ? EXTRA_STATE.event.pvpRamBonus(conquest.ramBonus ?? 0) : '';
-        return EXTRA_STATE.event.pvpConquestHit(who, defense, String(conquest.damage ?? '?'), ramTail, truceLeft);
+        const lootTail = loot ? EXTRA_STATE.event.conquestLootTail(loot) : '';
+        return EXTRA_STATE.event.pvpConquestHit(who, defense, String(conquest.damage ?? '?'), ramTail, truceLeft, lootTail);
       }
       const truceLeft = view.detail.truceUntil ? EXTRA_STATE.event.pvpTrucePeriodUntil(formatClock(String(view.detail.truceUntil))) : '';
       return EXTRA_STATE.event.pvpLooted(who, posOf(view.detail), loot || EXTRA_STATE.event.pvpNoLoot, truceLeft);

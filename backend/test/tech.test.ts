@@ -190,8 +190,10 @@ test('掠夺科技只放大野地资源池；城防回涨按维修科技加速',
   try {
     const now = new Date();
     const settled = new Date(now.getTime() - 72_000); // 1 个「缩放后小时」
-    assert.equal(settleDurability(0, settled, null, now), 10);
-    assert.equal(settleDurability(0, settled, null, now, 50), 15, '维修 10 级：10 → 15 点/小时');
+    assert.equal(settleDurability(0, settled, null, now), 5);
+    assert.equal(settleDurability(0, settled, null, now, 50), 7, '维修 10 级：5 → 7.5 点/小时（1 小时向下取整 7）');
+    const twoHours = new Date(now.getTime() - 144_000); // 2 个「缩放后小时」
+    assert.equal(settleDurability(0, twoHours, null, now, 50), 15, '维修 10 级 2 小时：15 点');
   } finally {
     setTimeScaleCache(50);
   }
