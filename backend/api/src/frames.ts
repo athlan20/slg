@@ -241,7 +241,7 @@ export const ERROR_MESSAGES: Record<ErrorCodeType, string> = {
   ITEM_STACK_FULL: '该道具已达堆叠上限，不能再买这么多',
   ITEM_PRICE_CHANGED: '道具单价已变化，请刷新后重新确认',
   ITEM_NOT_USABLE: '这个道具不能直接使用',
-  ADVISOR_ORDER_MAX_DURATION: '幕僚令已达上限：额外连接已满、到期时间也已到 28 天，现在再用不会有变化',
+  ADVISOR_ORDER_MAX_DURATION: '幕僚令已达上限（Agent 连接总数最多 10 条）或当前不在可生效的赛季内，无法使用（不消耗道具）',
   MOVE_CITY_FAMOUS: '名城不能迁移',
   MOVE_CITY_FIXED: '固定城不能迁移（名称、编号与坐标本季固定不变）',
   MOVE_CITY_ARMY_OUTSIDE: '本城有部队在外，不能迁移',

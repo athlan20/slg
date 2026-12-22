@@ -8,6 +8,7 @@ import type { SeasonPushData } from '../../common/src/protocol-season';
 import { refreshTimeScale } from '../../common/src/time-scale';
 import type { ConnectionRegistry } from './connections';
 import { invalidateMaintenanceCache } from './maintenance-gate';
+import { clearAgentQuotaCache } from './agent-quota';
 
 /** 赛季通知 reason → PUSH_SEASON 的 phase */
 const SEASON_PHASE_BY_REASON: Readonly<Record<string, SeasonPushData['phase']>> = {
@@ -40,8 +41,9 @@ export function handleSeasonNotice(
   const data = (payload.data ?? {}) as Record<string, unknown>;
   registry.broadcastAll({ op: Op.PUSH_SEASON, push: true, data: { ...data, phase } });
   if (reason === 'season_started') {
-    // 新赛季：维护态与倍速缓存立即失效；旧连接全部断开（推送已排队在前，close 随后发出）
+    // 新赛季：维护态、倍速与幕僚令额度缓存立即失效；旧连接全部断开（推送已排队在前，close 随后发出）
     invalidateMaintenanceCache();
+    clearAgentQuotaCache();
     void refreshTimeScale(pool).catch(() => undefined);
     closeAllAccountConnections(registry, SEASON_RESTART_CLOSE_CODE, 'season_started');
   }

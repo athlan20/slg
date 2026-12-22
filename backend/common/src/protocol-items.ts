@@ -34,7 +34,7 @@ export interface GetItemsResponseData {
   gift: number;
   /** 元宝余额（v108，AISLG-251；永久保留、换季不清零） */
   ingot: number;
-  /** 幕僚令生效到的时刻（ISO；v126，AISLG-291）；null = 未生效或已过期 */
+  /** 幕僚令生效到的时刻（ISO；v126 AISLG-291；v163 AISLG-344 对齐本赛季结束时间）；null = 未生效或已过期 */
   agentSlotUntil: string | null;
   /** 幕僚令生效中的额外 Agent 连接条数（v127，AISLG-292；未生效为 0） */
   agentSlotCount: number;
@@ -86,7 +86,7 @@ export interface ItemsStatePushData {
   gift: number;
   /** 元宝余额（v108，AISLG-251） */
   ingot: number;
-  /** 幕僚令生效到的时刻（v126，AISLG-291）；null = 未生效或已过期 */
+  /** 幕僚令生效到的时刻（v126 AISLG-291；v163 AISLG-344 对齐本赛季结束时间）；null = 未生效或已过期 */
   agentSlotUntil: string | null;
   /** 幕僚令生效中的额外 Agent 连接条数（v127，AISLG-292；未生效为 0） */
   agentSlotCount: number;
@@ -109,11 +109,11 @@ export interface UseItemResponseData {
   count: number;
   /** 使用后其中元宝买的张数 */
   paidCount: number;
-  /** 幕僚令的新到期时刻（ISO；所有额外连接共用；仅 advisor_order） */
+  /** 幕僚令的到期时刻（ISO；v163 起固定对齐本赛季结束时间，所有额外连接共用；仅 advisor_order） */
   agentSlotUntil?: string;
   /** 使用后的额外 Agent 连接条数（v127，AISLG-292；仅 advisor_order） */
   agentSlotCount?: number;
-  /** 使用前是否已在生效中（true = 顺延；仅 advisor_order） */
+  /** 使用前是否已在生效中（true = 在当前生效期叠加；仅 advisor_order） */
   extended?: boolean;
   /** 使用后的 Agent 连接上限（基础上限 + agentSlotCount；仅 advisor_order） */
   agentConnLimit?: number;

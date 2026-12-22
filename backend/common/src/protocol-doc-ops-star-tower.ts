@@ -13,17 +13,17 @@ export const REQUEST_GET_STAR_TOWER: RequestOpDoc = {
   title: '查询将星塔',
   preAuth: false,
   summary:
-    '（v55，AISLG-146；v163，AISLG-345 扩充至 110 层）返回我的爬塔进度：已通过的最高层 bestFloor（0 = 还没通过任何一层）、下一层 nextFloor（只能从它开始打，不能跳层）、下一层是否 Boss 层、下一层阶段信息 nextStage（1~100 层 standard，101~110 层 famous_trial「名将试炼」）、下一层的敌方阵容（匿名）与首通奖励预览（含 101~110 层礼金 gift）、我的阵容（与竞技场共用，保存走 SET_ARENA_LINEUP）、阵容是否可用、账号是否有城。挑战前先调用一次；之后以 STAR_TOWER_CHALLENGE 的响应为准。',
+    '（v55，AISLG-146；v164，AISLG-345 扩充至 110 层）返回我的爬塔进度：已通过的最高层 bestFloor（0 = 还没通过任何一层）、下一层 nextFloor（只能从它开始打，不能跳层）、下一层是否 Boss 层、下一层阶段信息 nextStage（1~100 层 standard，101~110 层 famous_trial「名将试炼」）、下一层的敌方阵容（匿名）与首通奖励预览（含 101~110 层礼金 gift）、我的阵容（与竞技场共用，保存走 SET_ARENA_LINEUP）、阵容是否可用、账号是否有城。挑战前先调用一次；之后以 STAR_TOWER_CHALLENGE 的响应为准。',
   requestFields: [],
   dataFields: [
     { name: 'formations', type: 'string[3]', desc: 'v59: Saved templates shared with arena. Each fighter snapshot includes formation and specialty. Save templates through SET_ARENA_LINEUP. 1~100 层敌将保持均衡阵型且无专长；101~110 层名将幻影带有阵型、专长（104 层起）与常驻特技（110 层）。' },
     { name: 'rules.armyBase / rules.armyPerLead / rules.formationRules / rules.troopPower', type: 'object', desc: 'v59: Same authoritative army-preview parameters and template catalog as arena (applies to floors 1~100).' },
-    { name: 'rules.highTier', type: '{ startFloor, armyBase, armyPerLead }', desc: 'v163（AISLG-345）：101~110 层「名将试炼」专属带兵公式参数（startFloor=101, armyBase=1000, armyPerLead=16；挑战方与守塔方均按此公式计算基础规模，敌方再乘 nextStage.armyMultiplier）。' },
+    { name: 'rules.highTier', type: '{ startFloor, armyBase, armyPerLead }', desc: 'v164（AISLG-345）：101~110 层「名将试炼」专属带兵公式参数（startFloor=101, armyBase=1000, armyPerLead=16；挑战方与守塔方均按此公式计算基础规模，敌方再乘 nextStage.armyMultiplier）。' },
     { name: 'bestFloor', type: 'number', desc: '已通过的最高层（0 = 还没通过任何一层）。' },
     { name: 'cleared', type: 'boolean', desc: '是否已全部通关（bestFloor 等于总层数 110）。' },
     { name: 'nextFloor', type: 'number | null', desc: '下一层，即可挑战的层；全部通关为 null。' },
     { name: 'nextBoss', type: 'boolean', desc: '下一层是否 Boss 层（每 10 层一个，含 100 与 110 层）。' },
-    { name: 'nextStage', type: '{ kind, theme?, themeEn?, armyBase, armyPerLead, armyMultiplier } | null', desc: 'v163（AISLG-345）：下一层阶段元数据。kind 为 standard（1~100 层）或 famous_trial（101~110 层名将试炼，附主题 theme / themeEn）；全部通关为 null。' },
+    { name: 'nextStage', type: '{ kind, theme?, themeEn?, armyBase, armyPerLead, armyMultiplier } | null', desc: 'v164（AISLG-345）：下一层阶段元数据。kind 为 standard（1~100 层）或 famous_trial（101~110 层名将试炼，附主题 theme / themeEn）；全部通关为 null。' },
     { name: 'nextEnemies', type: 'Fighter[]', desc: '下一层的敌方阵容（固定 3 名，号位 1/2/3 一一对应，heroId 恒为 null）。name、lead、force、wit、level；101~110 层另带 formation、specialty（104+）、uniqueSkill（110 层常驻特技）与 armySize（敌方单号位实际兵力）。' },
     { name: 'nextReward', type: '{ gold, exp, gift } | null', desc: '下一层首通奖励预览：gold 进主城，exp 给阵容里每名武将，gift 礼金入账号（1~100 层为 0，101~110 层为 10~50）；全部通关为 null。' },
     { name: 'lineup', type: 'Array<Fighter | null>', desc: '我的阵容（与竞技场共用），3 个号位；空位为 null。自己的武将带 heroId。' },
@@ -77,7 +77,7 @@ export const REQUEST_STAR_TOWER_CHALLENGE: RequestOpDoc = {
   title: '挑战将星塔下一层',
   preAuth: false,
   summary:
-    '（v55，AISLG-146；v163，AISLG-345 扩充至 110 层）挑战下一层（无参数）。阵容与敌方按竞技场的三局两胜当场结算（101~110 层改用专属带兵公式 1000 + floor(lead) * 16 × 层倍率），不消耗真实兵力、不改武将状态（重伤、欠饷、外出都不影响）。赢了：第一次通过这一层，发首通奖励（金币进主城，经验给阵容里每名武将，101~110 层另发礼金 gift 并推送 PUSH_ACCOUNT_STATE items_changed）并推进进度；Boss 层（每 10 层，含 100 与 110 层）首通全服播报。输了：什么都不扣，可以立刻重打。已通过的层不再发奖励。',
+    '（v55，AISLG-146；v164，AISLG-345 扩充至 110 层）挑战下一层（无参数）。阵容与敌方按竞技场的三局两胜当场结算（101~110 层改用专属带兵公式 1000 + floor(lead) * 16 × 层倍率），不消耗真实兵力、不改武将状态（重伤、欠饷、外出都不影响）。赢了：第一次通过这一层，发首通奖励（金币进主城，经验给阵容里每名武将，101~110 层另发礼金 gift 并推送 PUSH_ACCOUNT_STATE items_changed）并推进进度；Boss 层（每 10 层，含 100 与 110 层）首通全服播报。输了：什么都不扣，可以立刻重打。已通过的层不再发奖励。',
   requestFields: [],
   dataFields: [
     { name: 'match', type: 'Match', desc: '本场战报（结构同 GET_STAR_TOWER_REPORTS 的 reports[]）。' },

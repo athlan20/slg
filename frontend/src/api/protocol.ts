@@ -261,7 +261,7 @@ export const Op = {
   OAUTH_AUTH_START: 157,
   /** 用平台令牌握手后换取会话令牌（v113，AISLG-261）：Linux.do 微应用登录 */
   MAPP_LOGIN: 158,
-  /** 使用道具（v126，AISLG-291）：data.itemId，目前只支持 advisor_order 幕僚令（Agent 连接上限 +1，7 天） */
+  /** 使用道具（v126 AISLG-291；v158 AISLG-342；v163 AISLG-344：advisor_order 幕僚令本赛季有效、新赛季清空） */
   USE_ITEM: 159,
   CANCEL_CITY_TRUCE: 162,
   /** C→S 查询固定城联盟转让列表（v162，AISLG-343） */
@@ -547,7 +547,7 @@ export type ErrorCode =
   | 'ITEM_PRICE_CHANGED'
   /** 该道具不能直接使用（v126，AISLG-291） */
   | 'ITEM_NOT_USABLE'
-  /** 幕僚令顺延后剩余超过 28 天（v126，AISLG-291；响应附 maxDays / remainSeconds / agentSlotUntil） */
+  /** 幕僚令额外连接数已满（总数上限 10 条）或无进行中赛季 / 赛季已结束（v126 AISLG-291；v163 AISLG-344 改义） */
   | 'ADVISOR_ORDER_MAX_DURATION'
   /** 元宝不足（v108，AISLG-251；响应附 balance / cost） */
   | 'INSUFFICIENT_INGOT'
