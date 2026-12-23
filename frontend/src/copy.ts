@@ -422,7 +422,11 @@ const WORLD_MAP = {
   attackHintPlayer: '玩家城按守城战结算（城墙 / 箭塔 / 城守生效）；胜利后按幸存部队负重掠走可抢部分（四资源 45%、金币 15%，官府差越大抢得越少），对方会收到来袭预警',
   attackHintEnemyWild: '抢占他人的野地：野地战无城墙，打掉对方驻军后地块归你（名额 = 官府等级；名额满则地块变无主）；对方会收到来袭预警，守方没驻军则直接拿下',
   confirmOccupyEnemyWild: '出兵抢占',
-  attackHintEnemyBranch: '攻占他人的分城：打赢一次城防 −40（带冲车最多再 −15，满额 55），归零且符合占领条件时换主。未换主时按普通掠夺口径带走 50% 资源（随残部返程入账），并按目标城已建成的官府分档免战：1～3 级 15 分钟、4～6 级 30 分钟、7～9 级 60 分钟、10～12 级 90 分钟、13 级以上 120 分钟（基准时长，随倍速缩放，特殊城例外）。免战期间城防不回涨。',
+  attackHintEnemyBranch: '攻占他人的分城：打赢一次城防 −40（配足冲车最多再 −15、满额 55，可 2 波破城；不带冲车需 3 波），归零且符合占领条件时换主。未换主时按普通掠夺口径带走 50% 资源（随残部返程入账），并按目标城已建成的官府分档免战：1～3 级 15 分钟、4～6 级 30 分钟、7～9 级 60 分钟、10～12 级 90 分钟、13 级以上 120 分钟（基准时长，随倍速缩放，特殊城例外）。免战期间城防不回涨。',
+  siegeRamNoRam: (durability: number, waves: number) =>
+    `未带冲车：胜后扣 40 城防（当前 ${durability}，预计需 ${waves} 波）；编入 ≥7% 冲车单波扣 50–55（2 波破城）且可破墙`,
+  siegeRamWithRam: (percent: number, damage: number, bonus: number, waves: number) =>
+    `含冲车（占比 ${percent}%）：胜后预计扣 ${damage} 城防（冲车 +${bonus}，预计需 ${waves} 波）`,
   confirmOccupyEnemyBranch: '出兵攻城',
   durabilityRow: (value: number) => `城防值 ${value}/100`,
   durabilityHint: '守城战打赢一击 −40（冲车最多再 −15，满额 55）；免战结束后每小时回涨 5；归零一击换主',
