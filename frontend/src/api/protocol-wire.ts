@@ -98,6 +98,8 @@ export interface GetEventsRequestData {
   beforeId?: number;
   /** 与 beforeId 二选一：增量游标，返回 id 大于它的旧→新事件 */
   sinceId?: number;
+  /** 可选（v166 AISLG-347）：服务端排除指定登录类型发起的事件 */
+  excludeInitiator?: InitiatorRole;
 }
 
 export interface GetAgentInfoResponseData {
@@ -166,6 +168,10 @@ export interface GetBattleReportsRequestData {
   limit?: number;
   /** 分页游标：返回 id 小于它的最新战报（与 limit 组合） */
   beforeId?: number;
+  /** 可选（v166 AISLG-347）：分类筛选 all / pvp / city */
+  category?: 'all' | 'pvp' | 'city';
+  /** 可选（v166 AISLG-347）：精确按 kind 数组筛选 */
+  kinds?: string[];
 }
 
 /** AGENT_COMMENT_REPORT（op 39）请求载荷（v23，AISLG-53；仅 Agent 连接） */

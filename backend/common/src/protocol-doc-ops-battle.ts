@@ -187,6 +187,8 @@ export const REQUEST_GET_BATTLE_REPORTS: RequestOpDoc = {
   requestFields: [
     { name: 'limit', type: 'number', desc: '可选。返回条数上限，1..50，默认 20。' },
     { name: 'beforeId', type: 'number', desc: '可选。分页游标：返回 id 小于它的最新战报（与 limit 组合）。' },
+    { name: 'category', type: "'all' | 'pvp' | 'city'", desc: "可选（v166，AISLG-347）。快捷分类筛选：all 全部（默认）/ pvp 玩家对抗（pvp_raid / pvp_conquest / pvp_wilderness）/ city 城防战报（pvp_raid / pvp_conquest / city_raid）。非法取值返回 INVALID_PARAMS。" },
+    { name: 'kinds', type: 'string[]', desc: '可选（v166，AISLG-347）。精确按战报 kind 数组筛选（非空；取值见 reports[].kind 枚举）；与 category 同时传入时取交集。' },
   ],
   dataFields: [
     { name: 'reports', type: 'array', desc: '战报列表（新→旧）。' },
@@ -194,7 +196,7 @@ export const REQUEST_GET_BATTLE_REPORTS: RequestOpDoc = {
     { name: 'reports[].attacker.hero.uniqueSkillTriggered / reports[].defender.hero.uniqueSkillTriggered', type: 'boolean | undefined', desc: 'v120 (AISLG-272): whether the unique famous hero exclusive skill condition part triggered in this battle. Only the 16 server-wide unique famous heroes have an exclusive skill and its standing part always applies; the condition part only triggers when the battle target is a faction lair, a faction city, that faction siege army (defending a city against it counts) or a Yellow Turban camp / lair. Reports written before v120 omit the field - treat it as false.' },
     { name: 'reports[].id', type: 'number', desc: '战报自增序号（分页游标）。' },
     { name: 'reports[].x / reports[].y', type: 'number', desc: '战斗发生地块坐标。' },
-    { name: 'reports[].kind', type: "'wilderness' | 'npc_city' | 'npc_raid' | 'city_raid' | 'intercept' | 'yellow_turban' | 'battlefield'", desc: '战斗类别：野地遭遇战 / NPC 城池攻城战 / NPC 袭击驻军 / NPC 袭击主城（v21，守方为守城战）/ 截击移动目标（v28，AISLG-78，含扑空与目标消失）/ 黄巾营地与老巢（v29，AISLG-76，yellow_turban）/ 剧本战场据点（v75，AISLG-198，battlefield）。' },
+    { name: 'reports[].kind', type: "'wilderness' | 'npc_city' | 'npc_raid' | 'city_raid' | 'intercept' | 'yellow_turban' | 'pvp_raid' | 'pvp_wilderness' | 'pvp_conquest' | 'battlefield' | 'faction_lair'", desc: '战斗类别：野地遭遇战 / NPC 城池攻城战 / NPC 袭击驻军 / NPC 袭击主城（v21，守方为守城战）/ 截击移动目标（v28，AISLG-78，含扑空与目标消失）/ 黄巾营地与老巢（v29，AISLG-76，yellow_turban）/ 玩家掠夺城池（v38，pvp_raid）/ 玩家抢占野地（v39，pvp_wilderness）/ 玩家攻城夺城（v40，pvp_conquest）/ 剧本战场据点（v75，AISLG-198，battlefield）/ 势力老巢（v101，faction_lair）。' },
     { name: 'reports[].pvpMerit', type: 'number', desc: '本场获得的战功（v135，AISLG-302）：只出现在攻方视角的 pvp_raid / pvp_conquest 战报，攻破有守军的玩家城（回合数 > 0）基础 10、夺下玩家分城额外 +50，再乘官府等级差系数向下取整；空城 / 输 / 缺省表示无。战功计入战功榜（GET_LEADERBOARD kind=pvp）。' },
     { name: 'reports[].protectedUntil', type: 'string | null | undefined', desc: 'v158（AISLG-340）：pvp_conquest 攻方获胜时目标城本次结算的保护截止（ISO 8601），与城池 truceUntil 以及事件 conquest.protectedUntil 一致；包括易主保护。洛阳等无被动免战时为 null，其他战斗和旧战报缺省。攻守及协防方战报均有相同值。' },
     { name: 'reports[].loot', type: 'object | undefined', desc: 'v165（AISLG-346）：pvp_conquest 攻方获胜但未换主（城防 > 0 或名额不足）时的阶段性掠夺明细 { gold, food, wood, stone, iron }——按普通 PvP 掠夺池 × 50% 向下取整并受仓库保护、等级差衰减与幸存部队负重约束，随残部返程入账出发城；当场换主、战败或其他战斗与旧战报缺省。' },

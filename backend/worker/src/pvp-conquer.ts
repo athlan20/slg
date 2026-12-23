@@ -333,6 +333,7 @@ export async function resolvePvpConquestArrival(
       attackerTechs,
       survivors: result.attacker.survivors,
       defenderLosses: result.defender.losses,
+      defenderCityName: defenderNaming?.cityName ?? null,
       rounds: result.rounds,
       attackerPower,
       defenderPower,

@@ -1010,6 +1010,8 @@ export interface GetEventsRequestData {
   beforeId?: number;
   /** 与 beforeId 二选一：增量游标，返回 id 大于它的旧→新事件 */
   sinceId?: number;
+  /** 可选（v166 AISLG-347）：服务端排除指定登录类型发起的事件（如 'agent'，保留系统事件 initiator=null 与玩家事件） */
+  excludeInitiator?: InitiatorRole;
 }
 
 export interface GetAgentInfoResponseData {

@@ -1,11 +1,11 @@
 # SLG Agent API 参考
 
-> 协议版本：**165** · 兼容策略：只加不改（见「版本与兼容」）
+> 协议版本：**166** · 兼容策略：只加不改（见「版本与兼容」）
 > 本文档由后端协议定义生成（`npm run gen:api-doc`），请勿手工编辑。
 > 运行中的服务提供同版本文档：`GET /agent-api.md`（本文件）与 `GET /agent-api.json`（机器可读清单）。
 > 给 Agent 的用法：把本文件（或 JSON 清单）连同服务器地址与你本账号的 Agent 令牌一起交给 Agent（你只给它令牌，不要给账号密码——Agent 不能密码登录）；它按第 1、2 节连接，用 LOGIN {token, asAgent: true} 登录（接入步骤见 op 1 的 Agent 提示），不要让它自行注册新账号。
 
-> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 165）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
+> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 166）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
 
 > **全局时间缩放（v20）**：当前部署开启了全局时间缩放（time_scale，settings 表运行时配置）：文档中的时长数值为未加速基准，实际耗时 = 基准 ÷ time_scale（**下限 1 秒作用于任务总时长**——征兵按「单兵基准 × 数量」、升级按「建造基准 × 等级」、行军按「距离 × 每格基准 ÷ 速度系数」合并成总时长后再缩放，v22 修复 AISLG-39 / AISLG-38；**取整到整秒：建造/升级、征兵、掠夺冷却、NPC 袭击间隔向下取整，行军向上取整**）——建造/升级、征兵、行军、掠夺冷却、NPC 袭击间隔同规则；实际速率 = 基准 × time_scale——资源产出、人口增长（growthPerHour）、军队耗粮（armyFoodUsePerHour）同幅放大，经济关系不变。只作用于新发起的任务与下一次结算（存量任务到期时间不变）。以响应内的 dueAt / production / growthPerHour 等实际下发值为准，不要按文档数值本地折算时长。
 
@@ -589,7 +589,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 165,
+    "protocolVersion": 166,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -655,7 +655,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 165,
+    "protocolVersion": 166,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -679,7 +679,7 @@
 }
 ```
 
-**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/162 补读增量）**
+**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/163 补读增量）**
 
 请求：
 
@@ -690,7 +690,7 @@
   "data": {
     "token": "session-example-token-for-doc-0000000000000",
     "asAgent": true,
-    "docVersion": 162,
+    "docVersion": 163,
     "agentModel": "claude-opus-5-5"
   }
 }
@@ -709,8 +709,8 @@
     "role": "agent",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": null,
-    "protocolVersion": 165,
-    "docNotice": "接口文档已从 v162 更新到 v165：请 GET /agent-api/changes/162 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
+    "protocolVersion": 166,
+    "docNotice": "接口文档已从 v163 更新到 v166：请 GET /agent-api/changes/163 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
     "season": {
       "id": 2,
       "endsAt": "2026-11-22T00:00:00.000Z"
@@ -2785,6 +2785,7 @@
 | limit | number | 可选。返回条数上限 1..200，默认 50；越界或缺失时取默认值。 |
 | beforeId | number | 可选。分页游标：返回 id 小于该值的最新事件（倒序），用于翻更早的历史。 |
 | sinceId | number | 可选。增量游标：返回 id 大于该值的旧→新事件（正序），用于补读断线期间的事件；与 beforeId 互斥。 |
+| excludeInitiator | 'player' \| 'agent' | 可选（v166，AISLG-347）。服务端排除指定登录类型发起的事件（如传 agent 排除 Agent 操作日志，同时保留 initiator 为 null 的系统/战斗事件与 player 事件）。 |
 
 **响应 data 字段**
 
@@ -4929,7 +4930,7 @@ Agent 连接上报自己的当前计划，供玩家的托管监控界面展示�
 
 **可能错误**：`INVALID_PARAMS`、`MOVE_CITY_ATTACK_LOCK`、`INSUFFICIENT_RESOURCES`、`CARGO_OVER_CAPACITY`、`DEPLOY_LIMIT`、`MOVING_TARGET_GONE`、`TARGET_NOT_ATTACKABLE`、`INSUFFICIENT_TROOPS`、`PLUNDER_COOLDOWN`、`TASK_INVALID_FOR_TARGET`、`TERRITORY_LIMIT`、`GOVERNMENT_TOO_LOW`、`BRANCH_LIMIT`、`NPC_CITY_NOT_OCCUPIABLE`、`DISCARD_COOLDOWN`、`TARGET_LEVEL_TOO_HIGH`、`OUTER_NOT_CLEARED`、`NEWBIE_PROTECTED`、`TARGET_IN_TRUCE`、`SELF_TRUCE_ACTIVE`、`TILE_PROTECTED`、`ALLY_NOT_ATTACKABLE`、`WILD_HERO_UNOCCUPIABLE`、`FACTION_LAIR_TARGET`（处置建议见第 4 节）
 
-**Agent 提示**：到达结算产生 march_completed 事件（purpose=plunder 时 outcome=plunder_won：含 loot 战利品、carry 负重、returning 返程行军 id；purpose=occupy 时 outcome=battle_won：含 occupied（false 时附 denial：野地为 TERRITORY_LIMIT 或 WILD_HERO_UNOCCUPIABLE（在野名将所在野地不可占领，v104），NPC 城为 NPC_CITY_NOT_OCCUPIABLE（特殊 NPC 城或旧名城不可占）/ GOVERNMENT_TOO_LOW / BRANCH_LIMIT（普通分城已满 5 座，v158）/ TARGET_LEVEL_TOO_HIGH / DISCARD_COOLDOWN（旧名城另有 FAMOUS_LIMIT 已占名城 / FAMOUS_BANNED 到期封禁中，v111；固定城不受旧名城与普通分城名额限制）；NPC 城占领成功另含 cityId）），战斗另生成战报。掠夺量由幸存部队的负重封顶——想多带资源就多派民夫（单兵 carry 500，其余兵种 50–100）；同一野地 18 小时、同一 NPC 城 24 小时（基准）只能获得一次掠夺收益（GET_TILE 的 plunderedAt 可判冷却截止），占领不受冷却限制但受官府等级上限。**黄巾营地 / 老巢（v29，AISLG-76）**：目标格有进行中的营地（TileView.camp 非 null）时，MARCH 的掠夺任务即清剿营地——野战（无城墙）打营地当前守军（战后存量每小时恢复 25%），歼灭的黄巾单位数累计为贡献（输赢都算）；普通营地打赢消失并按幸存部队负重（含负重科技）装填掉落池（金 + 四资源）即时入账，清剿数 +1，达到 80% 出现老巢；老巢外围阶段打赢 = 外围清空（无战利品，限时内进入城守阶段），城守阶段打赢 = 老巢被击破（掉落 + 首杀播报 + 事件收场）；输方幸存部队撤回。task=occupy 返回 TASK_INVALID_FOR_TARGET，不受掠夺冷却限制。战报 kind='yellow_turban'，事件 march_completed 的 outcome=camp_won / camp_lost / boss_outer_cleared / boss_won（含 killed 歼敌数、campTier、stage）。**截击移动目标（带 targetId，v28，AISLG-78；v35 AISLG-112 改为「到了先埋伏」）**：目标路线与时刻表固定，发起时就把 arriveAt 定为预计接战时刻 = max(部队到达时刻, 目标进入选定格相邻范围（Chebyshev 距离 ≤ 1）的时刻)——部队提前到达则原地埋伏（MarchView.ambushAt 为埋伏开始时刻）等目标经过再开打，不必掐点；到达时目标已走出范围（太晚）→ 按到达时刻结算、「扑空」返程。接战为野战（无城墙，守军即目标守军，打赢目标消失，按幸存部队负重（含负重科技）装填其携带的资源即时入账，不钳储量上限；打输幸存部队撤回、目标原样留存）；目标已被他人击败或过时 → 「目标消失」，不接战、部队返程。埋伏期间部队照常占校场名额、按在外口径耗粮，可 RECALL_MARCH 撤回。三种结果都有战报（kind='intercept'，扑空 / 消失时 contact='missed' / 'gone'、endReason='no_contact'、rounds=0）与 march_completed 事件（outcome=intercepted / intercept_lost / intercept_missed / intercept_gone）。**运输（task=transport，v26，AISLG-79；v145 加强运粮引导）**：目标必须是本账号的另一座城（出发城自身 / 野地 / NPC 城 / 他人城池返回 TASK_INVALID_FOR_TARGET）。发起即从出发城扣除 cargo 与派出部队；到达后货物**即时入账**目标城（与掠夺所得同规则：不钳储量上限），部队自动返程回出发城；大兵团跨城集结补粮优先使用辎重车（supply_wagon，负重 5000 = 民夫 10 倍，行军速度 1.0 与民夫持平），配合出发城驿站加成可快速把大批粮食直运前线城池且不被仓库上限截断；运输队不会被 NPC 拦截（与「NPC 不攻击行军中的部队」同口径）；途中 RECALL_MARCH 撤回时货物随部队回到出发城，到达目标前目标城失效（如账号重置）同理带回。到达产生两条 march_completed 事件：出发城一条 outcome='transported'（含 cargo / cityId / cityName / returning），目标城一条 outcome='transport_received'（cityId 指向目标城，含 cargo / fromCityName）。同账号在线连接还会收到 PUSH_MARCH_STATE / PUSH_TILE_STATE / PUSH_BATTLE_REPORT。离线期间服务端照常结算，上线后用 GET_EVENTS（sinceId）补读。行军途中可 RECALL_MARCH 折返；城内驻军在 city.army，出征中的部队不在其中。
+**Agent 提示**：到达结算产生 march_completed 事件（purpose=plunder 时 outcome=plunder_won：含 loot 战利品、carry 负重、returning 返程行军 id；purpose=occupy 时 outcome=battle_won：含 occupied（false 时附 denial：野地为 TERRITORY_LIMIT 或 WILD_HERO_UNOCCUPIABLE（在野名将所在野地不可占领，v104），NPC 城为 NPC_CITY_NOT_OCCUPIABLE（特殊 NPC 城或旧名城不可占）/ GOVERNMENT_TOO_LOW / BRANCH_LIMIT（普通分城已满 5 座，v158）/ TARGET_LEVEL_TOO_HIGH / DISCARD_COOLDOWN（旧名城另有 FAMOUS_LIMIT 已占名城 / FAMOUS_BANNED 到期封禁中，v111；固定城不受旧名城与普通分城名额限制）；NPC 城占领成功另含 cityId）），战斗另生成战报。掠夺量由幸存部队的负重封顶——想多带资源就多派民夫（单兵 carry 500，其余兵种 50–100）；**攻占他人分城（task=occupy）建议编入冲车（siege_ram）**：不带冲车单波只扣 40 城防（满城防 100 需 3 波、跨 2 个被动免战周期，易被守方开免战化解），幸存冲车数占总幸存单位 ≥ 7% 即可每波扣 ≥ 50 城防（≥ 10% 拿满 55）实现 **2 波破城**，同时战斗中削弱城墙减伤最高 80%。同一野地 18 小时、同一 NPC 城 24 小时（基准）只能获得一次掠夺收益（GET_TILE 的 plunderedAt 可判冷却截止），占领不受冷却限制但受官府等级上限。**黄巾营地 / 老巢（v29，AISLG-76）**：目标格有进行中的营地（TileView.camp 非 null）时，MARCH 的掠夺任务即清剿营地——野战（无城墙）打营地当前守军（战后存量每小时恢复 25%），歼灭的黄巾单位数累计为贡献（输赢都算）；普通营地打赢消失并按幸存部队负重（含负重科技）装填掉落池（金 + 四资源）即时入账，清剿数 +1，达到 80% 出现老巢；老巢外围阶段打赢 = 外围清空（无战利品，限时内进入城守阶段），城守阶段打赢 = 老巢被击破（掉落 + 首杀播报 + 事件收场）；输方幸存部队撤回。task=occupy 返回 TASK_INVALID_FOR_TARGET，不受掠夺冷却限制。战报 kind='yellow_turban'，事件 march_completed 的 outcome=camp_won / camp_lost / boss_outer_cleared / boss_won（含 killed 歼敌数、campTier、stage）。**截击移动目标（带 targetId，v28，AISLG-78；v35 AISLG-112 改为「到了先埋伏」）**：目标路线与时刻表固定，发起时就把 arriveAt 定为预计接战时刻 = max(部队到达时刻, 目标进入选定格相邻范围（Chebyshev 距离 ≤ 1）的时刻)——部队提前到达则原地埋伏（MarchView.ambushAt 为埋伏开始时刻）等目标经过再开打，不必掐点；到达时目标已走出范围（太晚）→ 按到达时刻结算、「扑空」返程。接战为野战（无城墙，守军即目标守军，打赢目标消失，按幸存部队负重（含负重科技）装填其携带的资源即时入账，不钳储量上限；打输幸存部队撤回、目标原样留存）；目标已被他人击败或过时 → 「目标消失」，不接战、部队返程。埋伏期间部队照常占校场名额、按在外口径耗粮，可 RECALL_MARCH 撤回。三种结果都有战报（kind='intercept'，扑空 / 消失时 contact='missed' / 'gone'、endReason='no_contact'、rounds=0）与 march_completed 事件（outcome=intercepted / intercept_lost / intercept_missed / intercept_gone）。**运输（task=transport，v26，AISLG-79；v145 加强运粮引导）**：目标必须是本账号的另一座城（出发城自身 / 野地 / NPC 城 / 他人城池返回 TASK_INVALID_FOR_TARGET）。发起即从出发城扣除 cargo 与派出部队；到达后货物**即时入账**目标城（与掠夺所得同规则：不钳储量上限），部队自动返程回出发城；大兵团跨城集结补粮优先使用辎重车（supply_wagon，负重 5000 = 民夫 10 倍，行军速度 1.0 与民夫持平），配合出发城驿站加成可快速把大批粮食直运前线城池且不被仓库上限截断；运输队不会被 NPC 拦截（与「NPC 不攻击行军中的部队」同口径）；途中 RECALL_MARCH 撤回时货物随部队回到出发城，到达目标前目标城失效（如账号重置）同理带回。到达产生两条 march_completed 事件：出发城一条 outcome='transported'（含 cargo / cityId / cityName / returning），目标城一条 outcome='transport_received'（cityId 指向目标城，含 cargo / fromCityName）。同账号在线连接还会收到 PUSH_MARCH_STATE / PUSH_TILE_STATE / PUSH_BATTLE_REPORT。离线期间服务端照常结算，上线后用 GET_EVENTS（sinceId）补读。行军途中可 RECALL_MARCH 折返；城内驻军在 city.army，出征中的部队不在其中。
 
 **示例**
 
@@ -5837,6 +5838,8 @@ Agent 连接上报自己的当前计划，供玩家的托管监控界面展示�
 | --- | --- | --- |
 | limit | number | 可选。返回条数上限，1..50，默认 20。 |
 | beforeId | number | 可选。分页游标：返回 id 小于它的最新战报（与 limit 组合）。 |
+| category | 'all' \| 'pvp' \| 'city' | 可选（v166，AISLG-347）。快捷分类筛选：all 全部（默认）/ pvp 玩家对抗（pvp_raid / pvp_conquest / pvp_wilderness）/ city 城防战报（pvp_raid / pvp_conquest / city_raid）。非法取值返回 INVALID_PARAMS。 |
+| kinds | string[] | 可选（v166，AISLG-347）。精确按战报 kind 数组筛选（非空；取值见 reports[].kind 枚举）；与 category 同时传入时取交集。 |
 
 **响应 data 字段**
 
@@ -5847,7 +5850,7 @@ Agent 连接上报自己的当前计划，供玩家的托管监控界面展示�
 | reports[].attacker.hero.uniqueSkillTriggered / reports[].defender.hero.uniqueSkillTriggered | boolean \| undefined | v120 (AISLG-272): whether the unique famous hero exclusive skill condition part triggered in this battle. Only the 16 server-wide unique famous heroes have an exclusive skill and its standing part always applies; the condition part only triggers when the battle target is a faction lair, a faction city, that faction siege army (defending a city against it counts) or a Yellow Turban camp / lair. Reports written before v120 omit the field - treat it as false. |
 | reports[].id | number | 战报自增序号（分页游标）。 |
 | reports[].x / reports[].y | number | 战斗发生地块坐标。 |
-| reports[].kind | 'wilderness' \| 'npc_city' \| 'npc_raid' \| 'city_raid' \| 'intercept' \| 'yellow_turban' \| 'battlefield' | 战斗类别：野地遭遇战 / NPC 城池攻城战 / NPC 袭击驻军 / NPC 袭击主城（v21，守方为守城战）/ 截击移动目标（v28，AISLG-78，含扑空与目标消失）/ 黄巾营地与老巢（v29，AISLG-76，yellow_turban）/ 剧本战场据点（v75，AISLG-198，battlefield）。 |
+| reports[].kind | 'wilderness' \| 'npc_city' \| 'npc_raid' \| 'city_raid' \| 'intercept' \| 'yellow_turban' \| 'pvp_raid' \| 'pvp_wilderness' \| 'pvp_conquest' \| 'battlefield' \| 'faction_lair' | 战斗类别：野地遭遇战 / NPC 城池攻城战 / NPC 袭击驻军 / NPC 袭击主城（v21，守方为守城战）/ 截击移动目标（v28，AISLG-78，含扑空与目标消失）/ 黄巾营地与老巢（v29，AISLG-76，yellow_turban）/ 玩家掠夺城池（v38，pvp_raid）/ 玩家抢占野地（v39，pvp_wilderness）/ 玩家攻城夺城（v40，pvp_conquest）/ 剧本战场据点（v75，AISLG-198，battlefield）/ 势力老巢（v101，faction_lair）。 |
 | reports[].pvpMerit | number | 本场获得的战功（v135，AISLG-302）：只出现在攻方视角的 pvp_raid / pvp_conquest 战报，攻破有守军的玩家城（回合数 > 0）基础 10、夺下玩家分城额外 +50，再乘官府等级差系数向下取整；空城 / 输 / 缺省表示无。战功计入战功榜（GET_LEADERBOARD kind=pvp）。 |
 | reports[].protectedUntil | string \| null \| undefined | v158（AISLG-340）：pvp_conquest 攻方获胜时目标城本次结算的保护截止（ISO 8601），与城池 truceUntil 以及事件 conquest.protectedUntil 一致；包括易主保护。洛阳等无被动免战时为 null，其他战斗和旧战报缺省。攻守及协防方战报均有相同值。 |
 | reports[].loot | object \| undefined | v165（AISLG-346）：pvp_conquest 攻方获胜但未换主（城防 > 0 或名额不足）时的阶段性掠夺明细 { gold, food, wood, stone, iron }——按普通 PvP 掠夺池 × 50% 向下取整并受仓库保护、等级差衰减与幸存部队负重约束，随残部返程入账出发城；当场换主、战败或其他战斗与旧战报缺省。 |
@@ -22182,6 +22185,8 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 | attackId | string | 本次袭击的 id（预警与结算一一对应；仅用于对账，无对应查询协议）。 |
 | x / y | number | 被袭击地块坐标（主城袭击即主城坐标）。 |
 | target | 'wilderness' \| 'city' | wilderness = 袭击占领野地；city = 袭击主城（走守城战）。 |
+| targetCityId | string | （v166，AISLG-347）受袭城池 UUID（野地目标为该野地所属城 UUID）。 |
+| targetCityName | string | （v166，AISLG-347）受袭城池名称（野地目标为该野地所属城名称）。 |
 | terrain | string \| null | 目标地形（仅野地袭击有值；主城为 null）。 |
 | level | number | 袭击强度等级（野地 = 地块等级；主城 = 按发起时守军战力推导的袭击等级）。 |
 | armyMin / armyMax | number | 大致兵力范围（总单位数 ±20% 取整）；恒有。 |
@@ -22520,6 +22525,8 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 | marchId | string | 进攻方行军 id（去重键；同一行军只推一次）。 |
 | x / y | number | 被袭击目标的地块坐标（城池或野地）。 |
 | target | 'city' \| 'wilderness' | 来袭目标：city = 城池（v38）；wilderness = 抢占你占领的野地（v39）。 |
+| targetCityId | string | （v166，AISLG-347）受袭城池 UUID（野地目标为该野地所属城 UUID）。 |
+| targetCityName | string | （v166，AISLG-347）受袭城池名称（野地目标为该野地所属城名称）。 |
 | terrain / level | string \| null / number | （v39，仅 target=wilderness）目标野地的地形与等级；city 为 null / 0。 |
 | attacker | object | 进攻方：{ username 玩家名, cityId 出发城 id, cityName 出发城名 }。 |
 | armyMin / armyMax | number | 来袭兵力的大致范围（编成总单位数 ±20% 取整）。 |
@@ -25090,7 +25097,7 @@ LOGOUT 吊销本连接登录所用的令牌，服务端随即关闭连接（clos
 | 虎豹骑 | hubao_cavalry | 2574 | 889 | 351 | 130 | 10 | 1.8 | Lv9 | 100 | 2 | — |
 | 西凉铁骑 | xiliang_cavalry | 2025 | 675 | 257 | 100 | 10 | 1.5 | Lv9 | 100 | 2 | — |
 
-二期兵种定位（v33；v145 调整冲车；v147 AISLG-324 提升辎重车速度）：**铁骑兵**军营 11 级解锁的后期重装主力（贵、高粮耗，受长枪克制）；**辎重车**军营 3 级解锁的纯后勤——负重 5000（民夫的 10 倍）、行军速度 1.0（与民夫持平，不再拖慢步兵护送编队）、攻击 0，大兵团跨城集结补粮优先使用辎重车（`supply_wagon`），运输到达即时入账且不钳仓库上限，出征 / 运输计入负重，作战出征必须有战斗部队护送；**床弩**军营 7 级解锁、射程 95 的反弓箭器械，脆而慢、需近战掩护，**打不到箭塔**（箭塔是不会被消灭的固定输出）；**冲车**军营 8 级解锁、每辆 5 人口、单兵基准征募 35 秒、行军最慢（0.6）、负重 0，只在攻城战削弱城墙减伤——冲车存活人口每占攻方存活总人口 1%，守方城墙减伤相对降低 8%，最多降 80%（人口占比 ≥ 10% 满额），每回合按当时存活单位人口重新计算，战报 wallBreak 给出开战时的「原减伤 → 破墙后」（例：70% 墙、冲车占总人口 5% → 42%）；野地、流寇等非攻城战斗中冲车只是肉厚攻低的单位。克制倍率表（长枪兵打骑兵 ×1.2、刀盾兵受弓箭兵 / 床弩 ×0.8）在共享规则里，新兵种统一查表。校准记录见 docs/battle-calibration.md「二期兵种」。
+二期兵种定位（v33；v145 调整冲车；v147 AISLG-324 提升辎重车速度）：**铁骑兵**军营 11 级解锁的后期重装主力（贵、高粮耗，受长枪克制）；**辎重车**军营 3 级解锁的纯后勤——负重 5000（民夫的 10 倍）、行军速度 1.0（与民夫持平，不再拖慢步兵护送编队）、攻击 0，大兵团跨城集结补粮优先使用辎重车（`supply_wagon`），运输到达即时入账且不钳仓库上限，出征 / 运输计入负重，作战出征必须有战斗部队护送；**床弩**军营 7 级解锁、射程 95 的反弓箭器械，脆而慢、需近战掩护，**打不到箭塔**（箭塔是不会被消灭的固定输出）；**冲车**军营 8 级解锁、每辆 5 人口、单兵基准征募 35 秒、行军最慢（0.6）、负重 0，攻城战有双重收益：① 削弱城墙减伤——冲车存活人口每占攻方存活总人口 1%，守方城墙减伤相对降低 8%，最多降 80%（人口占比 ≥ 10% 满额），每回合按当时存活单位人口重新计算，战报 wallBreak 给出开战时的「原减伤 → 破墙后」（例：70% 墙、冲车占总人口 5% → 42%）；② **加速破城**——攻占玩家分城（`task=occupy`）时，幸存冲车数量每占总幸存单位 1% 额外多扣 1.5 点城防（上限 +15，单波 40 → 55），**编入 ≥ 7% 数量占比的冲车即可将满城防 100 的分城从 3 波压缩到 2 波破城**，少跨 1 个被动免战周期；野地、流寇等非攻城战斗中冲车只是肉厚攻低的单位。克制倍率表（长枪兵打骑兵 ×1.2、刀盾兵受弓箭兵 / 床弩 ×0.8）在共享规则里，新兵种统一查表。校准记录见 docs/battle-calibration.md「二期兵种」。
 
 ### 编队指南（v21，AISLG-30）
 
@@ -25098,7 +25105,8 @@ LOGOUT 吊销本连接登录所用的令牌，服务端随即关闭连接（clos
 
 - 编队至少混编 1/4 弓箭兵（远程输出位），或以纯近战只打「确认无远程」的目标（先 SCOUT 侦察 NPC 城与野地编成）；
 - 前排承伤（义兵 / 长枪兵 / 刀盾兵）+ 远程输出（弓箭兵）+ 高速反远程（轻骑兵）是通用结构；
-- 防守同理：驻军全近战时，来袭方的弓箭兵几乎无风险输出——驻军建议同样混编远程。
+- 防守同理：驻军全近战时，来袭方的弓箭兵几乎无风险输出——驻军建议同样混编远程；
+- **PvP 攻占他人分城（`task=occupy`）务必配冲车（`siege_ram`）**：纯骑兵/步兵不带冲车每次只扣 40 城防，满城防 100 必须打 **3 波**（跨 2 个被动免战周期，高官府城长达 4 小时，极易被守方上线开免战或增援化解）；编队带足冲车（幸存冲车数占总幸存单位 **≥ 7%** 即可单波扣 ≥ 50 城防、**≥ 10%** 拿满 55），**2 波即可直接破城**，少等一轮免战，且战斗中同时削弱守方城墙减伤最高 80%。建议先斥候侦察确认守军，再派「主力 + 7%–10% 冲车」攻城。
 
 ### 野地进攻口径（v24，AISLG-48；战损口径 v105）
 
@@ -25161,7 +25169,7 @@ LOGOUT 吊销本连接登录所用的令牌，服务端随即关闭连接（clos
 - 只加不改：已发布的协议号、字段与错误码只新增、不删除、不改变类型与语义。
 - 新增字段不视为破坏兼容：消费方应容忍请求与响应中出现文档未列出的字段。
 - 必须破坏语义时启用新的协议号承载新行为，旧协议号保留原语义直至正式公告下线。
-- 协议版本随对外协议内容的每次变化递增；当前为 165。
+- 协议版本随对外协议内容的每次变化递增；当前为 166。
 - Agent 可在启动时请求 `GET /agent-api.json`，比对 `version` 字段确认所用文档与所连服务一致；更省事的做法是每次 LOGIN 带 `docVersion`，看响应的 `protocolVersion` / `docNotice`（v32）。
 - 增量变更：`GET /agent-api/changes/{since}`（也接受 `?since=`）返回 `{ version, since, changes: [{ version, summary }] }`，列出 since 之后每个版本的一句话摘要；since 非法返回 HTTP 400。
 

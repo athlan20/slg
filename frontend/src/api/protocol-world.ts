@@ -302,6 +302,9 @@ export interface BattleReportCommentView {
   updatedAt: string;
 }
 
+/** 战报快捷分类筛选（v166 AISLG-347） */
+export type BattleReportCategory = 'all' | 'pvp' | 'city';
+
 /** 战报视图（GET_BATTLE_REPORTS / PUSH_BATTLE_REPORT 共用；v13） */
 export interface BattleReportView {
   id: number;

@@ -275,6 +275,8 @@ export interface GameSession {
   luoyang: LuoyangSession;
   /** 加载更早的一页事件（滚动到底部触发；游标 = 已加载的最小服务端事件 id） */
   loadOlderEvents: () => Promise<void>;
+  /** 按条件查询事件（v166 AISLG-347 情报页服务端排除 agent 用；失败或断线返回 null） */
+  queryEvents: (opts: { limit?: number; beforeId?: number; sinceId?: number; excludeInitiator?: 'player' | 'agent' }) => Promise<EventView[] | null>;
   /** 账号安全（v43）：Agent 令牌签发 / 吊销、微信绑定状态刷新 */
   security: AccountSecurity;
   /** 微信扫码登录（v43）：建立未登录连接给二维码用；扫码确认后拿会话令牌走令牌登录 */
@@ -755,6 +757,8 @@ export function useGameSession(): GameSession {
           x: data.x,
           y: data.y,
           target: data.target,
+          ...(data.targetCityId ? { targetCityId: data.targetCityId } : {}),
+          ...(data.targetCityName ? { targetCityName: data.targetCityName } : {}),
           terrain: data.terrain ?? null,
           level: data.level ?? 0,
           ...(data.attacker ? { attacker: data.attacker } : {}),
@@ -1744,6 +1748,26 @@ export function useGameSession(): GameSession {
     }
   }, [eventsExhausted]);
 
+  /** 按条件查询事件（v166 AISLG-347：供情报页传 excludeInitiator='agent' 做服务端过滤） */
+  const queryEvents = useCallback(
+    async (opts: { limit?: number; beforeId?: number; sinceId?: number; excludeInitiator?: 'player' | 'agent' }): Promise<EventView[] | null> => {
+      const client = clientRef.current;
+      if (!client?.connected || !accountRef.current) {
+        return null;
+      }
+      try {
+        const res = await client.request(Op.GET_EVENTS, opts);
+        if (!res.ok) {
+          return null;
+        }
+        return (field<EventView[]>(res.data, 'events') ?? []) as EventView[];
+      } catch {
+        return null;
+      }
+    },
+    [],
+  );
+
   /** 切换当前操作的城池（v24）：请求层随之给城池类协议注入 cityId；清掉旧城状态后立即重拉 */
   const { select: selectCity } = cityList;
   const switchCity = useCallback(
@@ -1827,6 +1851,7 @@ export function useGameSession(): GameSession {
     market,
     luoyang,
     loadOlderEvents,
+    queryEvents,
     security,
     connectForWechat,
     loginWithWechatToken,

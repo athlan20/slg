@@ -52,6 +52,8 @@ export interface ListEventsOptions {
   sinceId?: number;
   /** 只看某个登录类型发起的事件（Agent 信息页用） */
   initiator?: InitiatorRole;
+  /** 排除某个登录类型发起的事件（保留系统事件 initiator=null；情报页动态栏过滤 Agent 用） */
+  excludeInitiator?: InitiatorRole;
 }
 
 /**
@@ -71,6 +73,10 @@ export async function listEvents(
   if (opts.initiator) {
     params.push(opts.initiator);
     where += ` AND initiator = $${params.length}`;
+  }
+  if (opts.excludeInitiator) {
+    params.push(opts.excludeInitiator);
+    where += ` AND initiator IS DISTINCT FROM $${params.length}`;
   }
   let order = 'id DESC';
   if (opts.sinceId !== undefined) {

@@ -3,7 +3,7 @@
  *  预警只给兵力估算区间（±20%），精确编成要等战斗结算的战报。顶栏警报胶囊可重新打开。
  */
 
-import type { NpcAttackWarningPushData, TroopKind } from '../api/protocol';
+import type { CityRefView, NpcAttackWarningPushData, TroopKind } from '../api/protocol';
 import { formatClock, formatDurationText } from '../api/mapping';
 import { useCopy } from '../i18n/bundle';
 import { getLang } from '../i18n/lang';
@@ -11,17 +11,20 @@ import { tName } from '../i18n/names';
 import { useNow } from '../state/useNow';
 import { Modal } from './ui/Modal';
 import { StratagemEntry } from './stratagem/StratagemEntry';
+import { formatWarningCityLabel } from './warningTarget';
 
 interface NpcWarningModalProps {
   warning: NpcAttackWarningPushData;
+  /** 己方城池列表（旧预警缺 targetCityName 时按坐标反查城名兜底） */
+  cities?: readonly CityRefView[];
   onDismiss: () => void;
-  /** 增援：主城被袭 → 去征兵；野地被袭 → 定位到地图上的目标 */
+  /** 增援：城池被袭 → 切到受袭城去征兵；野地被袭 → 定位到地图上的目标 */
   onReinforce: () => void;
 }
 
-export function NpcWarningModal({ warning, onDismiss, onReinforce }: NpcWarningModalProps) {
+export function NpcWarningModal({ warning, cities, onDismiss, onReinforce }: NpcWarningModalProps) {
   const copy = useCopy();
-  const { COPY, ALLIANCE_COPY, DEFENSE_COPY, EXTRA_PANEL, EXTRA_MAP, TERRAIN_LABEL, WARN_COPY } = copy;
+  const { COPY, ALLIANCE_COPY, DEFENSE_COPY, EXTRA_PANEL, EXTRA_MAP, EXTRA_STATE, TERRAIN_LABEL, WARN_COPY } = copy;
   // 到达倒计时本地推进；到点后战斗由服务端结算，战报推送随后到达
   const now = useNow(true);
   const secondsLeft = Math.max(0, Math.ceil((Date.parse(warning.arriveAt) - now) / 1000));
@@ -46,11 +49,10 @@ export function NpcWarningModal({ warning, onDismiss, onReinforce }: NpcWarningM
         <p>
           {COPY.npcWarning.targetLabel}
           {siege
-            ? EXTRA_MAP.faction.siege.targetBranch
+            ? `${EXTRA_MAP.faction.siege.targetBranch} ${formatWarningCityLabel(warning, cities, EXTRA_STATE.event.playerTargetCity)}`
             : isCity
-              ? COPY.npcWarning.targetCity
+              ? formatWarningCityLabel(warning, cities, EXTRA_STATE.event.playerTargetCity)
               : COPY.npcWarning.targetWild(warning.x, warning.y, terrain ?? '', warning.level)}
-          {siege?.cityName ? <span className="ml-1 text-dim">{tName(siege.cityName)}</span> : null}
         </p>
         {siege ? (
           <p role="NPC来袭预警弹窗-城防值" className="text-warn">
