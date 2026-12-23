@@ -358,6 +358,7 @@ export function marchErrorText(
     case 'RALLY_NOT_JOINED':
     case 'RALLY_INVALID_STATUS':
     case 'RALLY_EMPTY':
+    case 'RALLY_NO_ARRIVED_MEMBERS':
     case 'RALLY_TARGET_INVALID':
     case 'RALLY_FORBIDDEN':
       return ALLIANCE_COPY.rally.errors[code] ?? ALLIANCE_COPY.rally.errors.fallback;

@@ -1,6 +1,8 @@
 // 联盟集结（v167，AISLG-348）的常量与载荷类型。
-// 盟主 / 副盟主对他人分城（含固定城 / 洛阳）、NPC 城或势力老巢发起集结，盟友原地锁兵待命，
-// 管理者确认后按最慢队伍时长统一 arriveAt 同步发车，落地合并单场战斗并按比例分摊伤亡与掠夺。
+// 二段行军集结：
+// ① 第一段：盟友从各自出发城真实行军赶往集合点（发起人选定的发起城）；发起人从集合点本城出兵则立即到位。
+// ② 第二段：管理者确认发起总攻时，所有已到位（arrived）队伍合并从集合点统一发车前往目标，
+//    尚未到位（marching_to_rally）的队伍自动移出集结并按已走时长原地折返各自出发城。
 // 待命超时（2 小时）按现实时间计算，不受 time_scale 影响。
 // 前端镜像：frontend/src/api/protocol-alliance-rally.ts。
 
@@ -23,6 +25,9 @@ export const RALLY_STATUSES = [
   'expired',
 ] as const;
 export type RallyStatus = (typeof RALLY_STATUSES)[number];
+
+export const RALLY_MEMBER_STATUSES = ['marching_to_rally', 'arrived'] as const;
+export type RallyMemberStatus = (typeof RALLY_MEMBER_STATUSES)[number];
 
 export const RALLY_TASKS = ['plunder', 'occupy'] as const;
 export type RallyTask = (typeof RALLY_TASKS)[number];
@@ -47,13 +52,21 @@ export interface AllianceRallyMemberView {
   /** 仅发起人参战且带将时有值 */
   heroId: string | null;
   heroName: string | null;
-  /** 预计从出发城到目标的单队行军时长（秒，含自身行军科技与政令加成） */
+  /** 第一段集结状态：marching_to_rally=正在赶往集合点 / arrived=已到位待命 */
+  status: RallyMemberStatus;
+  /** 第一段出发时刻（ISO 8601；发起人本城即时到位可为空或等于 joinedAt） */
+  gatherStartedAt: string | null;
+  /** 第一段到达集合点时刻（ISO 8601） */
+  gatherArriveAt: string | null;
+  /** 第一段行军时长（出发城 → 集合点，秒） */
+  gatherTravelSeconds: number;
+  /** 第二段参考行军时长（集合点 → 目标，秒） */
   travelSeconds: number;
   initiator: InitiatorRole;
   joinedAt: string;
 }
 
-/** 攻方合并后的兵力与冲车预估 */
+/** 攻方合并后的兵力与冲车预估（主数值基于「已到位」队伍，另附在途统计） */
 export interface AllianceRallySummaryView {
   totalUnits: number;
   totalPopulation: number;
@@ -72,7 +85,17 @@ export interface AllianceRallySummaryView {
   estimatedWavesFullWall: number;
   /** 按当前目标城防估算需要波数（无城防值时为 null） */
   estimatedWavesCurrent: number | null;
-  /** 若立刻发起总攻，最慢一队的行军秒数（无队伍为 null） */
+  /** 从集合点出发到目标的统一行军秒数（无已到位队伍为 null） */
+  marchFromRallySeconds: number | null;
+  /** 已到位队伍数 */
+  arrivedCount: number;
+  /** 正在赶往集合点的队伍数 */
+  marchingToRallyCount: number;
+  /** 尚在赶往集合点的兵力总数 */
+  inTransitUnits: number;
+  /** 尚在赶往集合点的冲车总数 */
+  inTransitRamCount: number;
+  /** 兼容旧字段：同 marchFromRallySeconds */
   slowestTravelSeconds: number | null;
 }
 
@@ -83,6 +106,11 @@ export interface AllianceRallyView {
   allianceName: string;
   creatorId: string;
   creatorUsername: string;
+  /** 集合点（发起人选定的发起城） */
+  rallyCityId: string | null;
+  rallyCityName: string;
+  rallyX: number;
+  rallyY: number;
   x: number;
   y: number;
   targetKind: RallyTargetKind;
@@ -118,6 +146,8 @@ export interface AllianceRallyCreateRequestData {
   x: number;
   y: number;
   task: RallyTask;
+  /** 可选：指定集合点城池（须属于发起人本账号，缺省主城） */
+  fromCityId?: string;
   /** 可选：发起人创建时同步出兵的出发城（不传则只当指挥官不出兵） */
   cityId?: string;
   /** 可选：发起人创建时同步出兵的编队 */
@@ -146,6 +176,7 @@ export interface AllianceRallyKickRequestData {
 export const ALLIANCE_RALLY_PUSH_REASONS = [
   'created',
   'joined',
+  'member_arrived',
   'left',
   'kicked',
   'launched',

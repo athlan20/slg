@@ -78,15 +78,26 @@ export function slowestTravelSeconds(travels: readonly number[]): number | null 
   return Math.max(1, Math.ceil(max));
 }
 
-/** 计算集结实时汇总（总兵力、冲车占比、预计城防伤害与波数、最慢行军时长） */
+/** 计算集结实时汇总（主数值基于已到位队伍，另附在途队伍数 / 兵力 / 冲车与集合点到目标的统一行军秒数） */
 export function buildRallySummary(
-  members: ReadonlyArray<{ troops: Partial<Record<TroopKind, number>>; travelSeconds: number }>,
+  members: ReadonlyArray<{
+    troops: Partial<Record<TroopKind, number>>;
+    travelSeconds: number;
+    status?: 'marching_to_rally' | 'arrived';
+  }>,
   targetDurability: number | null,
+  marchFromRallySeconds?: number | null,
 ): AllianceRallySummaryView {
+  const arrived = members.filter((m) => (m.status ?? 'arrived') === 'arrived');
+  const inTransit = members.filter((m) => m.status === 'marching_to_rally');
   const totalTroops = mergeRallyTroops(
-    members.map((m, i) => ({ id: String(i), accountId: '', fromCityId: '', troops: m.troops })),
+    arrived.map((m, i) => ({ id: String(i), accountId: '', fromCityId: '', troops: m.troops })),
+  );
+  const inTransitTroops = mergeRallyTroops(
+    inTransit.map((m, i) => ({ id: String(i), accountId: '', fromCityId: '', troops: m.troops })),
   );
   const { units: totalUnits, population: totalPopulation, ramCount, ramPop } = partyStats(totalTroops);
+  const { units: inTransitUnits, ramCount: inTransitRamCount } = partyStats(inTransitTroops);
   const ramCountRatio = totalUnits > 0 ? ramCount / totalUnits : 0;
   const ramPopRatio = totalPopulation > 0 ? ramPop / totalPopulation : 0;
   const { damage: estimatedSiegeDamage, ramBonus: estimatedRamBonus } = siegeDamage(ramCount, totalUnits);
@@ -95,7 +106,10 @@ export function buildRallySummary(
     targetDurability !== null && estimatedSiegeDamage > 0
       ? Math.max(1, Math.ceil(Math.max(0, targetDurability) / estimatedSiegeDamage))
       : null;
-  const slowest = slowestTravelSeconds(members.map((m) => m.travelSeconds));
+  const unifiedSeconds =
+    marchFromRallySeconds !== undefined
+      ? marchFromRallySeconds
+      : slowestTravelSeconds(arrived.map((m) => m.travelSeconds));
   return {
     totalUnits,
     totalPopulation,
@@ -108,7 +122,12 @@ export function buildRallySummary(
     estimatedRamBonus,
     estimatedWavesFullWall,
     estimatedWavesCurrent,
-    slowestTravelSeconds: slowest,
+    marchFromRallySeconds: unifiedSeconds,
+    arrivedCount: arrived.length,
+    marchingToRallyCount: inTransit.length,
+    inTransitUnits,
+    inTransitRamCount,
+    slowestTravelSeconds: unifiedSeconds,
   };
 }
 
@@ -263,4 +282,25 @@ export function recallReturnSeconds(
   const totalMs = Math.max(1000, arriveAt.getTime() - launchedAt.getTime());
   const elapsedMs = Math.max(1000, Math.min(totalMs, now.getTime() - launchedAt.getTime()));
   return Math.max(1, Math.ceil(elapsedMs / 1000));
+}
+
+/** 计算第一段在途部队原地折返时的当前插值坐标（供返程行军落位） */
+export function interpolateRallyPosition(
+  fromX: number,
+  fromY: number,
+  toX: number,
+  toY: number,
+  startedAt: Date | null,
+  arriveAt: Date | null,
+  now: Date,
+): { x: number; y: number } {
+  if (!startedAt || !arriveAt) {
+    return { x: fromX, y: fromY };
+  }
+  const totalMs = Math.max(1, arriveAt.getTime() - startedAt.getTime());
+  const ratio = Math.max(0, Math.min(1, (now.getTime() - startedAt.getTime()) / totalMs));
+  return {
+    x: Math.round(fromX + (toX - fromX) * ratio),
+    y: Math.round(fromY + (toY - fromY) * ratio),
+  };
 }

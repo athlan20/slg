@@ -1,7 +1,7 @@
-// Worker 联盟集结周期任务（v167，AISLG-348）：
-// 1. 待命超时（gathering 且 expires_at <= now()）：自动解散并退还全部兵力；
-// 2. 同步到达（marching 且 arrive_at <= now()）：按目标类型分发合并战斗结算；
-// 提交后统一经 pg_notify 通知 API 推送 PUSH_ALLIANCE_RALLY / 战报 / 地块变化。
+// Worker 联盟集结周期任务（v167，AISLG-348）：二段行军推进。
+// 0. 第一段到达（marching_to_rally 且 gather_arrive_at <= now()）：推进为 arrived 并全盟推送；
+// 1. 待命超时（gathering 且 expires_at <= now()）：自动解散并让各成员真实返程/本城退兵；
+// 2. 第二段到达（marching 且 arrive_at <= now()）：按目标类型分发合并战斗结算。
 
 import type pg from 'pg';
 import { NOTIFY_CHANNEL } from '../../common/src/db';
@@ -18,14 +18,49 @@ import { abortRallyToReturn } from './rally-battle';
 
 const BATCH_LIMIT = 20;
 
-export async function processAllianceRallies(pool: pg.Pool): Promise<{ expired: number; resolved: number }> {
+export async function processAllianceRallies(
+  pool: pg.Pool,
+): Promise<{ arrived: number; expired: number; resolved: number }> {
+  let arrived = 0;
   let expired = 0;
   let resolved = 0;
 
-  // 1) 过期待命集结
+  // 0) 第一段：到期赶往集合点的成员推进为 arrived
+  const arrClient = await pool.connect();
+  try {
+    await arrClient.query('BEGIN');
+    const dueArr = await arrClient.query(
+      `UPDATE alliance_rally_members m
+       SET status = 'arrived'
+       FROM alliance_rallies r
+       WHERE m.rally_id = r.id
+         AND r.status = 'gathering'
+         AND m.status = 'marching_to_rally'
+         AND m.gather_arrive_at <= now()
+       RETURNING r.id AS rally_id, r.alliance_id AS alliance_id`,
+    );
+    arrived = dueArr.rowCount ?? 0;
+    const seen = new Set<string>();
+    for (const row of dueArr.rows as Array<{ rally_id: string; alliance_id: string }>) {
+      if (seen.has(row.rally_id)) continue;
+      seen.add(row.rally_id);
+      await notifyAllianceRally(arrClient, row.alliance_id, row.rally_id, 'member_arrived', 'gathering');
+    }
+    await arrClient.query('COMMIT');
+  } catch (err) {
+    await arrClient.query('ROLLBACK').catch(() => undefined);
+    throw err;
+  } finally {
+    arrClient.release();
+  }
+
+  // 1) 过期待命集结（集合点本城退兵，其余真实返程）
   const expClient = await pool.connect();
+  const expReturnAccounts = new Set<string>();
   try {
     await expClient.query('BEGIN');
+    const nowRes = await expClient.query(`SELECT now() AS now`);
+    const now = nowRes.rows[0].now as Date;
     const dueExp = await expClient.query(
       `SELECT * FROM alliance_rallies
        WHERE status = 'gathering' AND expires_at <= now()
@@ -33,11 +68,18 @@ export async function processAllianceRallies(pool: pg.Pool): Promise<{ expired: 
       [BATCH_LIMIT],
     );
     for (const rally of dueExp.rows as RallyRow[]) {
-      await disbandRallyTx(expClient, rally, 'expired');
+      const affected = await disbandRallyTx(expClient, rally, 'expired', now);
+      for (const id of affected) expReturnAccounts.add(id);
       await notifyAllianceRally(expClient, rally.alliance_id, rally.id, 'expired', 'expired');
       expired += 1;
     }
     await expClient.query('COMMIT');
+    for (const accountId of expReturnAccounts) {
+      await pool.query('SELECT pg_notify($1, $2)', [
+        NOTIFY_CHANNEL,
+        JSON.stringify({ reason: 'march_resolved', accountId }),
+      ]);
+    }
   } catch (err) {
     await expClient.query('ROLLBACK').catch(() => undefined);
     throw err;
@@ -70,7 +112,6 @@ export async function processAllianceRallies(pool: pg.Pool): Promise<{ expired: 
         resolved += 1;
         continue;
       }
-      // 锁序：cities（按 id 升序）→ world_tiles
       const cityIds = [...new Set(members.map((m) => m.from_city_id))];
       if (rally.target_city_id && !cityIds.includes(rally.target_city_id)) {
         cityIds.push(rally.target_city_id);
@@ -109,5 +150,5 @@ export async function processAllianceRallies(pool: pg.Pool): Promise<{ expired: 
   } finally {
     resClient.release();
   }
-  return { expired, resolved };
+  return { arrived, expired, resolved };
 }

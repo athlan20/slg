@@ -139,6 +139,7 @@ export const ERROR_MESSAGES: Record<ErrorCodeType, string> = {
   RALLY_NOT_JOINED: '目标成员未加入该集结',
   RALLY_INVALID_STATUS: '集结当前状态不允许该操作',
   RALLY_EMPTY: '发起总攻时至少需要 1 支参战队伍',
+  RALLY_NO_ARRIVED_MEMBERS: '当前所有参战队伍均仍在赶往集合点，请至少等待 1 支队伍到位后再发起总攻',
   RALLY_TARGET_INVALID: '该目标不可发起联盟集结（仅开放他人分城、NPC 城与势力老巢，拒绝主城与野地）',
   RALLY_FORBIDDEN: '权限不足（仅盟主/副盟主可管理集结，且仅发起人可带将参战）',
   TRUCE_WEEKLY_USED: '本周的主动免战已用过（每周一次免费）；data.nextAvailableAt / retryAfterSeconds 为下次可开启时刻与剩余秒数',

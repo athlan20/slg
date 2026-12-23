@@ -214,8 +214,8 @@ async function main(): Promise<void> {
     try {
       // v167（AISLG-348）：联盟集结——超时解散退兵 / 同步总攻到达结算
       const ralliesDone = await processAllianceRallies(pool);
-      if (ralliesDone.expired > 0 || ralliesDone.resolved > 0) {
-        console.log(`rallies expired=${ralliesDone.expired} resolved=${ralliesDone.resolved}`);
+      if (ralliesDone.arrived > 0 || ralliesDone.expired > 0 || ralliesDone.resolved > 0) {
+        console.log(`rallies arrived=${ralliesDone.arrived} expired=${ralliesDone.expired} resolved=${ralliesDone.resolved}`);
       }
     } catch (err) {
       console.error('worker alliance rally tick failed:', err instanceof Error ? err.message : err);

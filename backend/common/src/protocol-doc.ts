@@ -593,7 +593,11 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
   },
   RALLY_EMPTY: {
     desc: '（v167，AISLG-348）发起总攻时集结内没有任何参战部队。',
-    action: '至少有 1 支参战队伍后再调用 ALLIANCE_RALLY_LAUNCH。',
+    action: '至少有 1 支参战队伍到位后再调用 ALLIANCE_RALLY_LAUNCH。',
+  },
+  RALLY_NO_ARRIVED_MEMBERS: {
+    desc: '（v167，AISLG-348）当前所有参战队伍仍处于第一段行军中（marching_to_rally），尚无已到位（arrived）队伍可发起总攻。',
+    action: '等待至少 1 支队伍抵达集合点（监听 PUSH_ALLIANCE_RALLY reason=member_arrived 或查看 summary.arrivedCount）后再发起总攻。',
   },
   RALLY_TARGET_INVALID: {
     desc: '（v167，AISLG-348）目标不可发起联盟集结（仅开放他人分城、NPC 城与势力老巢，拒绝他人主城、自己城池与野地）。',

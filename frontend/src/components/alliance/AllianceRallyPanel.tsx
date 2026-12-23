@@ -1,6 +1,6 @@
-/** 联盟集结列表面板（AISLG-348）：展示进行中的集结卡片、待命倒计时/统一到达时刻、
- *  参战名单与兵力、总兵力与冲车占比（实时预计城防伤害与波数）、加入/退出、
- *  管理者专属「发起总攻 / 踢出 / 解散 / 整体撤回」。
+/** 联盟集结列表面板（AISLG-348 二段行军版）：展示集合点、待命倒计时/统一到达时刻、
+ *  每位成员「赶往集合点（倒计时）」vs「已到位」状态、已到位兵力与冲车占比（另附在途统计）、
+ *  加入/退出、管理者专属「发起总攻（含未到位自动折返提示）/ 踢出 / 解散 / 整体撤回」。
  */
 
 import { useEffect, useState } from 'react';
@@ -149,6 +149,9 @@ function RallyCard({
       ? Math.max(0, Math.ceil((Date.parse(rally.arriveAt) - now) / 1000))
       : 0;
   const ramPct = Math.round(rally.summary.ramCountRatio * 1000) / 10;
+  const marchSecs = rally.summary.marchFromRallySeconds ?? rally.summary.slowestTravelSeconds;
+  const arrivedCount = rally.summary.arrivedCount ?? rally.members.filter((m) => m.status !== 'marching_to_rally').length;
+  const inTransitCount = rally.summary.marchingToRallyCount ?? rally.members.filter((m) => m.status === 'marching_to_rally').length;
 
   return (
     <section role="联盟集结卡片" className="rounded border border-line-soft bg-panel p-2.5">
@@ -183,15 +186,31 @@ function RallyCard({
         </span>
       </div>
 
-      <div role="联盟集结卡片-汇总" className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-dim">
+      <div role="联盟集结卡片-集合点" className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11.5px] text-dim">
         <span>{R.leader(rally.creatorUsername)}</span>
+        <button
+          type="button"
+          role="联盟集结卡片-集合点定位"
+          onClick={() => onLocate(rally.rallyX, rally.rallyY)}
+          className="cursor-pointer text-accent hover:underline"
+        >
+          {R.stagingPoint(rally.rallyCityName || '—', rally.rallyX, rally.rallyY)}
+        </button>
+      </div>
+
+      <div role="联盟集结卡片-汇总" className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-dim">
         <span>{R.memberCount(rally.members.length, rally.maxMembers)}</span>
         <span>{R.totalUnits(rally.summary.totalUnits)}</span>
         <span className={rally.summary.ramCount > 0 ? 'text-accent' : 'text-warn'}>
           {R.ramSummary(rally.summary.ramCount, ramPct, rally.summary.estimatedSiegeDamage, rally.summary.estimatedWavesCurrent ?? rally.summary.estimatedWavesFullWall)}
         </span>
-        {isGathering && rally.summary.slowestTravelSeconds !== null ? (
-          <span>{R.slowestTravel(formatDurationText(rally.summary.slowestTravelSeconds))}</span>
+        {isGathering && marchSecs !== null ? (
+          <span>{R.marchFromRally(formatDurationText(marchSecs))}</span>
+        ) : null}
+        {isGathering && inTransitCount > 0 ? (
+          <span role="联盟集结卡片-在途汇总" className="text-warn">
+            {R.inTransitSummary(inTransitCount, rally.summary.inTransitUnits ?? 0, rally.summary.inTransitRamCount ?? 0)}
+          </span>
         ) : null}
       </div>
 
@@ -199,36 +218,52 @@ function RallyCard({
         {rally.members.length === 0 ? (
           <p className="text-[11.5px] text-faint">{R.noMembers}</p>
         ) : (
-          rally.members.map((m) => (
-            <div key={m.id} role="联盟集结卡片-成员项" className="flex items-center justify-between gap-2 rounded bg-panel-2 px-2 py-1 text-[11.5px]">
-              <div className="min-w-0 truncate">
-                <span className="font-medium text-fg">{m.username}</span>
-                <span className="ml-1.5 text-faint">
-                  {m.fromCityName} ({m.fromX},{m.fromY})
-                </span>
-                {m.heroName ? <span className="ml-1.5 text-accent">[{m.heroName}]</span> : null}
-                <span className="ml-2 font-mono text-dim">
-                  {TROOP_KINDS.filter((k) => (m.troops[k] ?? 0) > 0)
-                    .map((k) => `${TROOP_LABEL[k].short}${m.troops[k]}`)
-                    .join(' ')}
-                </span>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <span className="font-mono text-[11px] text-faint">{formatDurationText(m.travelSeconds)}</span>
-                {isGathering && isManager && m.accountId !== myId ? (
-                  <button
-                    type="button"
-                    role="联盟集结卡片-踢出"
-                    disabled={busy}
-                    onClick={() => onKick(m.accountId)}
-                    className="cursor-pointer text-[11px] text-st-error hover:underline disabled:opacity-40"
+          rally.members.map((m) => {
+            const marchingToPoint = isGathering && m.status === 'marching_to_rally';
+            const gatherLeft = m.gatherArriveAt
+              ? Math.max(0, Math.ceil((Date.parse(m.gatherArriveAt) - now) / 1000))
+              : 0;
+            return (
+              <div key={m.id} role="联盟集结卡片-成员项" className="flex items-center justify-between gap-2 rounded bg-panel-2 px-2 py-1 text-[11.5px]">
+                <div className="min-w-0 truncate">
+                  <span
+                    role="联盟集结卡片-成员状态"
+                    className={`mr-1.5 rounded px-1 py-0.5 text-[10.5px] font-medium ${
+                      marchingToPoint ? 'bg-warn/15 text-warn' : 'bg-accent-soft text-accent'
+                    }`}
                   >
-                    {R.kick}
-                  </button>
-                ) : null}
+                    {marchingToPoint ? R.memberMarchingToRally(formatDurationText(gatherLeft)) : R.memberArrived}
+                  </span>
+                  <span className="font-medium text-fg">{m.username}</span>
+                  <span className="ml-1.5 text-faint">
+                    {m.fromCityName} ({m.fromX},{m.fromY})
+                  </span>
+                  {m.heroName ? <span className="ml-1.5 text-accent">[{m.heroName}]</span> : null}
+                  <span className="ml-2 font-mono text-dim">
+                    {TROOP_KINDS.filter((k) => (m.troops[k] ?? 0) > 0)
+                      .map((k) => `${TROOP_LABEL[k].short}${m.troops[k]}`)
+                      .join(' ')}
+                  </span>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className="font-mono text-[11px] text-faint">
+                    {formatDurationText(marchingToPoint ? m.gatherTravelSeconds : m.travelSeconds)}
+                  </span>
+                  {isGathering && isManager && m.accountId !== myId ? (
+                    <button
+                      type="button"
+                      role="联盟集结卡片-踢出"
+                      disabled={busy}
+                      onClick={() => onKick(m.accountId)}
+                      className="cursor-pointer text-[11px] text-st-error hover:underline disabled:opacity-40"
+                    >
+                      {R.kick}
+                    </button>
+                  ) : null}
+                </div>
               </div>
-            </div>
-          ))
+            );
+          })
         )}
       </div>
 
@@ -241,6 +276,17 @@ function RallyCard({
           onSubmit={onJoin}
           onCancel={onCancelJoin}
         />
+      ) : null}
+
+      {isGathering && isManager && arrivedCount === 0 && rally.members.length > 0 ? (
+        <p role="联盟集结卡片-无到位提示" className="mt-2 text-[11px] text-warn">
+          {R.noArrivedTip}
+        </p>
+      ) : null}
+      {isGathering && isManager && arrivedCount > 0 && inTransitCount > 0 ? (
+        <p role="联盟集结卡片-提前发车提示" className="mt-2 rounded border border-warn/40 bg-warn/10 px-2 py-1 text-[11px] text-warn">
+          {R.earlyLaunchWarn(inTransitCount)}
+        </p>
       ) : null}
 
       <div role="联盟集结卡片-操作" className="mt-2 flex flex-wrap items-center justify-end gap-1.5">
@@ -280,7 +326,7 @@ function RallyCard({
             <button
               type="button"
               role="联盟集结卡片-总攻"
-              disabled={busy || rally.members.length === 0}
+              disabled={busy || arrivedCount === 0}
               onClick={onLaunch}
               className="cursor-pointer rounded border border-warn bg-warn/15 px-2.5 py-0.5 text-[11.5px] font-medium text-warn hover:bg-warn/25 disabled:opacity-40"
             >

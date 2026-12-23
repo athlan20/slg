@@ -15,6 +15,7 @@ import { loadTileArmy } from './world-db';
 import { destroyFacility } from './facility-db';
 import { cancelSiegesForCity } from './faction-siege-db';
 import { clearCityTroopPools } from './troop-pools-db';
+import { cleanupRalliesForLostRallyCity } from './alliance-rally-db';
 
 export interface DetachCityNotify {
   reason: 'tile_changed';
@@ -103,7 +104,9 @@ export async function detachCityFromOwner(client: pg.PoolClient, args: DetachCit
      WHERE from_city_id = $1 AND status = 'marching' AND ($3::uuid IS NULL OR id <> $3::uuid)`,
     [cityId, mainCityId, keepMarchId],
   );
-  // v167（AISLG-348）：该城参加的集结部队一并改归原主人主城（防级联删表吞兵）
+  // v167（AISLG-348）：若该城是某待命集结的集合点，自动解散并让全员返程回各自城池
+  await cleanupRalliesForLostRallyCity(client, cityId);
+  // 该城参加的集结部队一并改归原主人主城（防级联删表吞兵）
   await client.query(
     `UPDATE alliance_rally_members m SET from_city_id = $2
      FROM alliance_rallies r

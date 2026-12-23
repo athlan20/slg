@@ -393,6 +393,8 @@ export function TargetPanel() {
                 x={x}
                 y={y}
                 allowOccupy={rallyAllowOccupy}
+                cities={session.cityList.cities}
+                defaultCityId={city.id}
                 rallies={session.allianceRallies}
                 onCreated={() => {
                   session.allianceRallies.setOpenOnTab(true);

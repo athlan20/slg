@@ -467,6 +467,7 @@ export type ErrorCode =
   | 'RALLY_NOT_JOINED'
   | 'RALLY_INVALID_STATUS'
   | 'RALLY_EMPTY'
+  | 'RALLY_NO_ARRIVED_MEMBERS'
   | 'RALLY_TARGET_INVALID'
   | 'RALLY_FORBIDDEN'
   | 'TRUCE_WEEKLY_USED'
@@ -796,6 +797,7 @@ export type {
   AttackWarningRallyInfo,
   GetAllianceRalliesResponseData,
   PushAllianceRallyData,
+  RallyMemberStatus,
   RallyStatus,
   RallyTargetKind,
   RallyTask,

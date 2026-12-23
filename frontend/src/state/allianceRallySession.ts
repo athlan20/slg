@@ -31,6 +31,7 @@ export interface AllianceRallySession {
     x: number;
     y: number;
     task: RallyTask;
+    fromCityId?: string;
     cityId?: string;
     troops?: Partial<Record<TroopKind, number>>;
     heroId?: string | null;
@@ -110,6 +111,7 @@ export function useAllianceRallySession(
       x: number;
       y: number;
       task: RallyTask;
+      fromCityId?: string;
       cityId?: string;
       troops?: Partial<Record<TroopKind, number>>;
       heroId?: string | null;
@@ -120,6 +122,7 @@ export function useAllianceRallySession(
           x: args.x,
           y: args.y,
           task: args.task,
+          ...(args.fromCityId ? { fromCityId: args.fromCityId } : {}),
           ...(args.cityId ? { cityId: args.cityId } : {}),
           ...(args.troops ? { troops: args.troops } : {}),
           ...(args.heroId ? { heroId: args.heroId } : {}),

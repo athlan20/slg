@@ -1,4 +1,4 @@
-// 联盟集结协议镜像（v167，AISLG-348）：与 backend/common/src/protocol-alliance-rally.ts 保持一致。
+// 联盟集结协议镜像（v167，AISLG-348）：二段行军版，与 backend/common/src/protocol-alliance-rally.ts 保持一致。
 
 import type { ArmyCounts, InitiatorRole, TroopKind } from './protocol';
 
@@ -13,6 +13,8 @@ export type RallyStatus =
   | 'disbanded'
   | 'recalled'
   | 'expired';
+
+export type RallyMemberStatus = 'marching_to_rally' | 'arrived';
 
 export type RallyTask = 'plunder' | 'occupy';
 export type RallyTargetKind = 'player_branch' | 'npc_city' | 'faction_lair';
@@ -32,6 +34,10 @@ export interface AllianceRallyMemberView {
   ramPop: number;
   heroId: string | null;
   heroName: string | null;
+  status: RallyMemberStatus;
+  gatherStartedAt: string | null;
+  gatherArriveAt: string | null;
+  gatherTravelSeconds: number;
   travelSeconds: number;
   initiator: InitiatorRole;
   joinedAt: string;
@@ -49,6 +55,11 @@ export interface AllianceRallySummaryView {
   estimatedRamBonus: number;
   estimatedWavesFullWall: number;
   estimatedWavesCurrent: number | null;
+  marchFromRallySeconds: number | null;
+  arrivedCount: number;
+  marchingToRallyCount: number;
+  inTransitUnits: number;
+  inTransitRamCount: number;
   slowestTravelSeconds: number | null;
 }
 
@@ -58,6 +69,10 @@ export interface AllianceRallyView {
   allianceName: string;
   creatorId: string;
   creatorUsername: string;
+  rallyCityId: string | null;
+  rallyCityName: string;
+  rallyX: number;
+  rallyY: number;
   x: number;
   y: number;
   targetKind: RallyTargetKind;
@@ -91,6 +106,7 @@ export interface GetAllianceRalliesResponseData {
 export type AllianceRallyPushReason =
   | 'created'
   | 'joined'
+  | 'member_arrived'
   | 'left'
   | 'kicked'
   | 'launched'
@@ -116,6 +132,7 @@ export interface AllianceRallyCreatePayload {
   x: number;
   y: number;
   task: RallyTask;
+  fromCityId?: string;
   cityId?: string;
   troops?: Partial<Record<TroopKind, number>>;
   heroId?: string | null;

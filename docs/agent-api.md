@@ -21432,6 +21432,10 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
         "allianceName": "卧龙盟",
         "creatorId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
         "creatorUsername": "example-leader",
+        "rallyCityId": "1a2b3c4d-0000-4000-8000-000000000001",
+        "rallyCityName": "建业",
+        "rallyX": 490,
+        "rallyY": 495,
         "x": 500,
         "y": 500,
         "targetKind": "player_branch",
@@ -21459,6 +21463,11 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
           "estimatedRamBonus": 12,
           "estimatedWavesFullWall": 2,
           "estimatedWavesCurrent": 2,
+          "marchFromRallySeconds": 180,
+          "arrivedCount": 2,
+          "marchingToRallyCount": 0,
+          "inTransitUnits": 0,
+          "inTransitRamCount": 0,
           "slowestTravelSeconds": 180
         },
         "createdAt": "2026-12-23T06:00:00.000Z",
@@ -21481,7 +21490,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 
 `C→S` 请求-响应 · 需登录后发送
 
-仅联盟盟主（leader）与副盟主（vice）可调用（玩家与 Agent 通用）。开放目标：他人玩家分城（含固定城 / 洛阳，支持 plunder / occupy）、NPC 城（含固定 NPC 城，支持 plunder / occupy）、势力老巢（仅 plunder）。拒绝他人主城、自己城池与野地。occupy 任务接城人默认为发起人，创建时初核占领资格。可选同时传入 cityId + troops（及可选 heroId）在创建时参战锁兵；不传 troops 则仅担任指挥官。
+仅联盟盟主（leader）与副盟主（vice）可调用（玩家与 Agent 通用）。支持通过 fromCityId 指定集合点城池（须属于发起人，缺省主城）。开放目标：他人玩家分城（含固定城 / 洛阳，支持 plunder / occupy）、NPC 城（含固定 NPC 城，支持 plunder / occupy）、势力老巢（仅 plunder）。拒绝他人主城、自己城池与野地。occupy 任务接城人默认为发起人。可选同时传入 cityId + troops（及可选 heroId）在创建时参战锁兵（从集合点本城出兵则立即 arrived，否则进入第一段 marching_to_rally）。
 
 **请求字段**
 
@@ -21490,6 +21499,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 | x | number | 必填。目标地块整数 X 坐标。 |
 | y | number | 必填。目标地块整数 Y 坐标。 |
 | task | 'plunder' \| 'occupy' | 必填。集结任务。 |
+| fromCityId | string | 可选。指定集合点城池 UUID（须属于发起人本账号，缺省主城）。 |
 | cityId | string | 可选。发起人同步出兵的己方出发城 UUID。 |
 | troops | object | 可选。发起人同步出兵的兵种数量映射；不传则暂不出兵。 |
 | heroId | string \| null | 可选。仅传入 troops 时允许附带发起人主将。 |
@@ -21532,6 +21542,10 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
       "allianceName": "卧龙盟",
       "creatorId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
       "creatorUsername": "example-leader",
+      "rallyCityId": "1a2b3c4d-0000-4000-8000-000000000001",
+      "rallyCityName": "建业",
+      "rallyX": 490,
+      "rallyY": 495,
       "x": 500,
       "y": 500,
       "targetKind": "player_branch",
@@ -21559,6 +21573,11 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
         "estimatedRamBonus": 12,
         "estimatedWavesFullWall": 2,
         "estimatedWavesCurrent": 2,
+        "marchFromRallySeconds": 180,
+        "arrivedCount": 2,
+        "marchingToRallyCount": 0,
+        "inTransitUnits": 0,
+        "inTransitRamCount": 0,
         "slowestTravelSeconds": 180
       },
       "createdAt": "2026-12-23T06:00:00.000Z",
@@ -21575,7 +21594,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 
 `C→S` 请求-响应 · 需登录后发送
 
-联盟成员在集结待命期（status=gathering）从任意己方城池出兵加入。每场最多 5 支、每人限出 1 支。入队即原地扣减出发城驻军、占 1 个校场名额并按野外 2 倍耗粮。仅集结发起人（creatorId）参战时允许带随队武将（作为攻方主将）；其他成员传入 heroId 会返回 RALLY_FORBIDDEN。
+联盟成员在集结待命期（status=gathering）从任意己方城池出兵加入。每场最多 5 支、每人限出 1 支。入队即扣出发城驻军、占 1 个校场名额并按野外 2 倍耗粮；若出发城即集合点本城则立即 arrived，否则真实行军赶往集合点（status=marching_to_rally，在途暂不可被截击）。仅集结发起人可带随队武将。
 
 **请求字段**
 
@@ -21626,6 +21645,10 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
       "allianceName": "卧龙盟",
       "creatorId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
       "creatorUsername": "example-leader",
+      "rallyCityId": "1a2b3c4d-0000-4000-8000-000000000001",
+      "rallyCityName": "建业",
+      "rallyX": 490,
+      "rallyY": 495,
       "x": 500,
       "y": 500,
       "targetKind": "player_branch",
@@ -21653,6 +21676,11 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
         "estimatedRamBonus": 12,
         "estimatedWavesFullWall": 2,
         "estimatedWavesCurrent": 2,
+        "marchFromRallySeconds": 180,
+        "arrivedCount": 2,
+        "marchingToRallyCount": 0,
+        "inTransitUnits": 0,
+        "inTransitRamCount": 0,
         "slowestTravelSeconds": 180
       },
       "createdAt": "2026-12-23T06:00:00.000Z",
@@ -21669,7 +21697,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 
 `C→S` 请求-响应 · 需登录后发送
 
-仅待命期（gathering）可用：退出集结并立即把锁定的兵力与武将退回出发城。一旦发车（marching），普通成员不可单独退出，需由管理者整体撤回。
+仅待命期（gathering）可用：退出集结。集合点本城已到位队伍直接退兵入城；第一段在途队伍按已走时长原地折返；非集合点已到位队伍从集合点生成完整返程行军回出发城（含武将）。
 
 **请求字段**
 
@@ -21816,7 +21844,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 
 `C→S` 请求-响应 · 需登录后发送
 
-仅盟主 / 副盟主可确认发车。要求至少包含 1 支有效部队，复核目标状态（非盟友、非新手保护、非免战、洛阳窗口、occupy 资格等）。按所有参战队伍中最慢一队的行军时长对齐同一个 arriveAt 同步发车；发车瞬间向守方与协防方推送带 rally 标记的 PUSH_ATTACK_WARNING。
+仅盟主 / 副盟主可确认发车。要求至少有 1 支已到位（status=arrived）的队伍（若全在赶往集合点途中则返回 RALLY_NO_ARRIVED_MEMBERS）。允许提前发车：尚在 marching_to_rally 的队伍会自动移出并按已走时长原地折返。已到位队伍合并从集合点出发前往目标，按合并编队最慢兵种速度与发起人行军科技统一计算 arriveAt；发车瞬间向守方与协防方推送带 rally 标记的 PUSH_ATTACK_WARNING（进攻方城池为集合点）。
 
 **请求字段**
 
@@ -21829,8 +21857,9 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | rally | object | 状态变为 marching 并带 launchedAt / arriveAt 的集结视图。 |
+| returnedCount | number | 因提前发车而自动折返的未到位队伍数量。 |
 
-**可能错误**：`INVALID_PARAMS`、`ALLIANCE_NOT_IN`、`RALLY_FORBIDDEN`、`RALLY_NOT_FOUND`、`RALLY_INVALID_STATUS`、`RALLY_EMPTY`、`RALLY_TARGET_INVALID`、`ALLY_NOT_ATTACKABLE`、`NEWBIE_PROTECTED`、`TARGET_IN_TRUCE`、`SELF_TRUCE_ACTIVE`、`LUOYANG_CLOSED`、`PLUNDER_COOLDOWN`（处置建议见第 4 节）
+**可能错误**：`INVALID_PARAMS`、`ALLIANCE_NOT_IN`、`RALLY_FORBIDDEN`、`RALLY_NOT_FOUND`、`RALLY_INVALID_STATUS`、`RALLY_EMPTY`、`RALLY_NO_ARRIVED_MEMBERS`、`RALLY_TARGET_INVALID`、`ALLY_NOT_ATTACKABLE`、`NEWBIE_PROTECTED`、`TARGET_IN_TRUCE`、`SELF_TRUCE_ACTIVE`、`LUOYANG_CLOSED`、`PLUNDER_COOLDOWN`（处置建议见第 4 节）
 
 **示例**
 
@@ -21860,6 +21889,10 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
       "allianceName": "卧龙盟",
       "creatorId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
       "creatorUsername": "example-leader",
+      "rallyCityId": "1a2b3c4d-0000-4000-8000-000000000001",
+      "rallyCityName": "建业",
+      "rallyX": 490,
+      "rallyY": 495,
       "x": 500,
       "y": 500,
       "targetKind": "player_branch",
@@ -21887,6 +21920,11 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
         "estimatedRamBonus": 12,
         "estimatedWavesFullWall": 2,
         "estimatedWavesCurrent": 2,
+        "marchFromRallySeconds": 180,
+        "arrivedCount": 2,
+        "marchingToRallyCount": 0,
+        "inTransitUnits": 0,
+        "inTransitRamCount": 0,
         "slowestTravelSeconds": 180
       },
       "createdAt": "2026-12-23T06:00:00.000Z",
@@ -23911,13 +23949,13 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 
 `S→C` 服务端推送 · 无 `seq`
 
-联盟集结发生创建 / 加入 / 退出 / 踢出 / 发车 / 撤回 / 解散 / 超时过期 / 落地结算时，推给本联盟全体在线成员（含 Agent）。收到后重新调用 GET_ALLIANCE_RALLIES 刷新。
+联盟集结发生创建 / 加入 / 成员抵达集合点 / 退出 / 踢出 / 发车 / 撤回 / 解散 / 超时过期 / 落地结算时，推给本联盟全体在线成员（含 Agent）。收到后重新调用 GET_ALLIANCE_RALLIES 刷新。
 
 **data 字段**
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| reason | 'created' \| 'joined' \| 'left' \| 'kicked' \| 'launched' \| 'recalled' \| 'disbanded' \| 'expired' \| 'resolved' | 变更原因。 |
+| reason | 'created' \| 'joined' \| 'member_arrived' \| 'left' \| 'kicked' \| 'launched' \| 'recalled' \| 'disbanded' \| 'expired' \| 'resolved' | 变更原因。 |
 | allianceId | string | 联盟 UUID。 |
 | rallyId | string | 集结 UUID。 |
 | status | 'gathering' \| 'marching' \| 'resolved' \| 'disbanded' \| 'recalled' \| 'expired' | 最新状态。 |
@@ -24054,7 +24092,8 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 | `RALLY_ALREADY_JOINED` | （v167，AISLG-348）当前账号已在该集结中出兵（每人每场限 1 支）。 | 如需调整兵力，在待命期先退出（ALLIANCE_RALLY_LEAVE）再重新加入。 |
 | `RALLY_NOT_JOINED` | （v167，AISLG-348）目标账号未加入该集结。 | 调用 GET_ALLIANCE_RALLIES 确认参战成员列表。 |
 | `RALLY_INVALID_STATUS` | （v167，AISLG-348）集结当前状态不允许该操作（例如已发车后不能加入/退出/踢人/解散，待命中不能整体撤回）。 | 调用 GET_ALLIANCE_RALLIES 检查最新状态。 |
-| `RALLY_EMPTY` | （v167，AISLG-348）发起总攻时集结内没有任何参战部队。 | 至少有 1 支参战队伍后再调用 ALLIANCE_RALLY_LAUNCH。 |
+| `RALLY_EMPTY` | （v167，AISLG-348）发起总攻时集结内没有任何参战部队。 | 至少有 1 支参战队伍到位后再调用 ALLIANCE_RALLY_LAUNCH。 |
+| `RALLY_NO_ARRIVED_MEMBERS` | （v167，AISLG-348）当前所有参战队伍仍处于第一段行军中（marching_to_rally），尚无已到位（arrived）队伍可发起总攻。 | 等待至少 1 支队伍抵达集合点（监听 PUSH_ALLIANCE_RALLY reason=member_arrived 或查看 summary.arrivedCount）后再发起总攻。 |
 | `RALLY_TARGET_INVALID` | （v167，AISLG-348）目标不可发起联盟集结（仅开放他人分城、NPC 城与势力老巢，拒绝他人主城、自己城池与野地）。 | 改选可集结目标；单人攻打主城或野地请直接用 MARCH。 |
 | `RALLY_FORBIDDEN` | （v167，AISLG-348）权限不足：创建、踢人、解散、发起总攻、整体撤回仅限盟主/副盟主；非发起人参战不能携带武将。 | 确认联盟职位；普通成员加入集结时不要传 heroId。 |
 | `TRUCE_WEEKLY_USED` | （v38，AISLG-122）本周的主动免战已用过（每周一次免费，7 天基准随缩放）。data.nextAvailableAt / retryAfterSeconds 为下次可开启时刻与剩余秒数。提前解除（CANCEL_TRUCE）不返还本周次数。 | 按 retryAfterSeconds 睡满后重发 TRUCE；city.shieldNextAt 可查下次可开时刻。 |
