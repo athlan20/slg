@@ -232,6 +232,8 @@ export function useSessionExtras(clientRef: RefObject<ApiClient | null>): Sessio
           x: push.x,
           y: push.y,
           target: 'city' as const,
+          ...(push.cityId ? { targetCityId: push.cityId } : {}),
+          ...(push.cityName ? { targetCityName: push.cityName } : {}),
           terrain: null,
           level: 0,
           armyMin: push.armyMin ?? 0,

@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ApiClient } from '../api/client';
 import {
   Op,
+  type BattleReportCategory,
   type BattleReportCommentView,
   type BattleReportView,
   type CityRefView,
@@ -127,6 +128,8 @@ export interface WorldSession {
   fetchBattleReports: () => Promise<void>;
   /** 加载更早的一页战报（beforeId 游标 = 已加载的最小战报 id） */
   loadOlderBattleReports: () => Promise<void>;
+  /** 按条件查询战报（v166 AISLG-347：供情报页分类筛选 Tab 使用；失败或断线返回 null） */
+  queryBattleReports: (opts: { category?: BattleReportCategory; limit?: number; beforeId?: number }) => Promise<BattleReportView[] | null>;
   /** 按 id 取单份战报（事件流入口：战斗类事件只带 reportId；找不到 / 网络异常返回 null） */
   fetchBattleReportById: (reportId: number) => Promise<BattleReportView | null>;
   /** 侦察记录（v23 AISLG-62，GET_EVENTS 筛 outcome='scouted'；null = 尚未拉取） */
@@ -634,6 +637,26 @@ export function useWorldSession(deps: WorldSessionDeps): WorldSession {
     }
   }, [clientRef]);
 
+  /** 按条件查询战报（v166 AISLG-347：支持 category 筛选与 beforeId 分页） */
+  const queryBattleReports = useCallback(
+    async (opts: { category?: BattleReportCategory; limit?: number; beforeId?: number }): Promise<BattleReportView[] | null> => {
+      const client = clientRef.current;
+      if (!client?.connected) {
+        return null;
+      }
+      try {
+        const res = await client.request(Op.GET_BATTLE_REPORTS, opts);
+        if (!res.ok) {
+          return null;
+        }
+        return field<BattleReportView[]>(res.data, 'reports') ?? [];
+      } catch {
+        return null;
+      }
+    },
+    [clientRef],
+  );
+
   /** 按 id 取单份战报（v13）：协议没有按 id 单查的 op，用 beforeId「id 小于它的最新一条」
    *  游标语义恰好取回该 id（docs/battle-report-api.md 第 6 节）。先查已加载列表与小缓存。 */
   const fetchBattleReportById = useCallback(
@@ -787,7 +810,7 @@ export function useWorldSession(deps: WorldSessionDeps): WorldSession {
 
   /** PUSH_BATTLE_REPORT 到达（v13）：置顶新战报（列表未加载时不预取，按需拉取覆盖） */
   const onBattleReportPush = useCallback((report: BattleReportView) => {
-    setBattleReports((prev) => (prev ? [report, ...prev.filter((r) => r.id !== report.id)].slice(0, 50) : prev));
+    setBattleReports((prev) => (prev ? [report, ...prev.filter((r) => r.id !== report.id)] : prev));
   }, []);
 
   /** PUSH_BATTLE_REPORT_COMMENT 到达（v23 AISLG-53）：就地更新列表与缓存中该战报的点评 */
@@ -852,6 +875,7 @@ export function useWorldSession(deps: WorldSessionDeps): WorldSession {
       reportsLoadingOlder,
       fetchBattleReports,
       loadOlderBattleReports,
+      queryBattleReports,
       fetchBattleReportById,
       scoutRecords,
       fetchScoutRecords,
@@ -895,6 +919,7 @@ export function useWorldSession(deps: WorldSessionDeps): WorldSession {
       fetchEnemyMarches,
       fetchBattleReports,
       loadOlderBattleReports,
+      queryBattleReports,
       fetchBattleReportById,
       fetchScoutRecords,
       findScoutIntel,

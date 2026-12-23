@@ -54,6 +54,7 @@ interface FactionStamp {
 interface PendingAttack {
   accountId: string;
   targetCityId: string;
+  targetCityName?: string | null;
   x: number;
   y: number;
   target: 'wilderness' | 'city';
@@ -130,6 +131,8 @@ async function insertAttack(client: pg.PoolClient, attack: PendingAttack): Promi
     x: attack.x,
     y: attack.y,
     target: attack.target,
+    targetCityId: attack.targetCityId,
+    ...(attack.targetCityName ? { targetCityName: attack.targetCityName } : {}),
     terrain: attack.terrain,
     level: attack.level,
     // 敌情随烽火台等级：range 只给总兵力范围 / kinds 另给各兵种范围 / exact 另给精确编成（总范围恒有）
@@ -186,7 +189,7 @@ export async function createNpcAttack(pool: pg.Pool): Promise<number> {
     // v38（AISLG-122）：新手保护与主动免战中的账号同样不入池（保护是硬规则，NPC 也不打）
     if (Math.random() < NPC_RAID_CITY_SHARE) {
       const cityRes = await client.query(
-        `SELECT c.id, c.account_id, c.x, c.y, ${effectiveLevelSql('g.level', "'government'", 'c.famous_name')} AS gov_level
+        `SELECT c.id, c.name, c.account_id, c.x, c.y, ${effectiveLevelSql('g.level', "'government'", 'c.famous_name')} AS gov_level
          FROM cities c
          JOIN city_buildings g ON g.city_id = c.id AND g.kind = 'government'
            AND ${effectiveLevelSql('g.level', "'government'", 'c.famous_name')} >= $1
@@ -202,7 +205,7 @@ export async function createNpcAttack(pool: pg.Pool): Promise<number> {
          ORDER BY random() LIMIT 1`,
         [NPC_RAID_CITY_MIN_GOVERNMENT],
       );
-      const city = cityRes.rows[0] as { id: string; account_id: string; x: number; y: number; gov_level: number } | undefined;
+      const city = cityRes.rows[0] as { id: string; name: string; account_id: string; x: number; y: number; gov_level: number } | undefined;
       if (city) {
         // 袭击强度按发起时刻的守军战力推导（到达时用固定编成结算）
         const armyRes = await client.query(`SELECT troop, count FROM city_army WHERE city_id = $1 AND count > 0`, [city.id]);
@@ -214,6 +217,7 @@ export async function createNpcAttack(pool: pg.Pool): Promise<number> {
         const attack: PendingAttack = {
           accountId: city.account_id,
           targetCityId: city.id,
+          targetCityName: city.name,
           x: city.x,
           y: city.y,
           target: 'city',
@@ -229,7 +233,7 @@ export async function createNpcAttack(pool: pg.Pool): Promise<number> {
     // 野地目标（80% 或主城池为空）
     if (!warning) {
       const candidate = await client.query(
-        `SELECT wt.x, wt.y, wt.terrain, wt.level, wt.owner_city_id, c.account_id
+        `SELECT wt.x, wt.y, wt.terrain, wt.level, wt.owner_city_id, c.name AS city_name, c.account_id
          FROM world_tiles wt
          JOIN cities c ON c.id = wt.owner_city_id
          WHERE wt.kind = 'wilderness' AND wt.owner_city_id IS NOT NULL
@@ -243,11 +247,13 @@ export async function createNpcAttack(pool: pg.Pool): Promise<number> {
           terrain: string;
           level: number;
           owner_city_id: string;
+          city_name: string;
           account_id: string;
         };
         const attack: PendingAttack = {
           accountId: tile.account_id,
           targetCityId: tile.owner_city_id,
+          targetCityName: tile.city_name,
           x: tile.x,
           y: tile.y,
           target: 'wilderness',
@@ -292,14 +298,14 @@ export async function createNearbyNpcAttack(
   level: number,
 ): Promise<{ accountId: string; data: Record<string, unknown>; assistIds: string[] } | null> {
   const res = await client.query(
-    `SELECT target, x, y, terrain, level, city_id, account_id FROM (
-       SELECT 'wilderness' AS target, wt.x, wt.y, wt.terrain, wt.level, wt.owner_city_id AS city_id, c.account_id,
+    `SELECT target, x, y, terrain, level, city_id, city_name, account_id FROM (
+       SELECT 'wilderness' AS target, wt.x, wt.y, wt.terrain, wt.level, wt.owner_city_id AS city_id, c.name AS city_name, c.account_id,
               GREATEST(ABS(wt.x - $1), ABS(wt.y - $2)) AS dist
        FROM world_tiles wt JOIN cities c ON c.id = wt.owner_city_id
        WHERE wt.kind = 'wilderness' AND wt.owner_city_id IS NOT NULL
          AND (wt.owner_changed_until IS NULL OR wt.owner_changed_until <= now())
        UNION ALL
-       SELECT 'city', c.x, c.y, NULL, 0, c.id, c.account_id, GREATEST(ABS(c.x - $1), ABS(c.y - $2))
+       SELECT 'city', c.x, c.y, NULL, 0, c.id, c.name, c.account_id, GREATEST(ABS(c.x - $1), ABS(c.y - $2))
        FROM cities c
        JOIN city_buildings g ON g.city_id = c.id AND g.kind = 'government'
          AND ${effectiveLevelSql('g.level', "'government'", 'c.famous_name')} >= $4
@@ -316,7 +322,7 @@ export async function createNearbyNpcAttack(
     [fromX, fromY, radius, NPC_RAID_CITY_MIN_GOVERNMENT],
   );
   const hit = res.rows[0] as
-    | { target: 'wilderness' | 'city'; x: number; y: number; terrain: string | null; level: number; city_id: string; account_id: string }
+    | { target: 'wilderness' | 'city'; x: number; y: number; terrain: string | null; level: number; city_id: string; city_name: string; account_id: string }
     | undefined;
   if (!hit) {
     return null;
@@ -324,6 +330,7 @@ export async function createNearbyNpcAttack(
   const attack: PendingAttack = {
     accountId: hit.account_id,
     targetCityId: hit.city_id,
+    targetCityName: hit.city_name,
     x: hit.x,
     y: hit.y,
     target: hit.target,

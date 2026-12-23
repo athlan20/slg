@@ -414,9 +414,12 @@ function baseEventText(view: EventView): string {
         : EXTRA_STATE.event.npcRaidWiped(posOf(view.detail), who);
     }
     case 'npc_attack_warning': {
-      // v23 AISLG-57：预警 = 位置 + 预计到达时刻 + 大致兵力范围
+      // v23 AISLG-57：预警 = 位置 + 预计到达时刻 + 大致兵力范围；v166 AISLG-347 优先展示受袭城名
       const where = posOf(view.detail);
-      const target = view.detail.target === 'city' ? COPY.npcWarning.targetCity : `${terrainName(view.detail.terrain)} ${where}`;
+      const cityName = typeof view.detail.targetCityName === 'string' && view.detail.targetCityName ? tName(view.detail.targetCityName) : null;
+      const target = view.detail.target === 'city'
+        ? (cityName ? `${cityName} ${where}` : EXTRA_STATE.event.playerTargetCity(where))
+        : `${terrainName(view.detail.terrain)} ${where}`;
       const arriveAt = typeof view.detail.arriveAt === 'string' ? formatClock(view.detail.arriveAt) : '?';
       const minutesLeft = Math.max(0, Math.ceil((Date.parse(String(view.detail.arriveAt ?? '')) - Date.now()) / 60_000));
       const mins = Number.isFinite(minutesLeft) ? EXTRA_STATE.event.minutesLeft(minutesLeft) : '';
@@ -435,20 +438,26 @@ function baseEventText(view: EventView): string {
       const mins = Number.isFinite(minutesLeft) ? EXTRA_STATE.event.minutesLeft(minutesLeft) : '';
       const armyMin = String(typeof view.detail.armyMin === 'number' ? view.detail.armyMin : '?');
       const armyMax = String(typeof view.detail.armyMax === 'number' ? view.detail.armyMax : '?');
+      const pos = posOf(view.detail);
+      const cityName = typeof view.detail.targetCityName === 'string' && view.detail.targetCityName ? tName(view.detail.targetCityName) : null;
       const where =
         view.detail.target === 'wilderness'
-          ? EXTRA_STATE.event.playerTargetWild(posOf(view.detail), terrainName(view.detail.terrain), typeof view.detail.level === 'number' ? view.detail.level : null)
-          : EXTRA_STATE.event.playerTargetCity(posOf(view.detail));
+          ? EXTRA_STATE.event.playerTargetWild(pos, terrainName(view.detail.terrain), typeof view.detail.level === 'number' ? view.detail.level : null)
+          : (cityName ? `${cityName} ${pos}` : EXTRA_STATE.event.playerTargetCity(pos));
       return EXTRA_STATE.event.playerWarning(who, where, arriveAt, mins, armyMin, armyMax);
     }
     case 'pvp_raid': {
-      // v38 AISLG-122 玩家攻城结算（守方视角）；v40 AISLG-124 占领攻打带 conquest（降城防 / 换主）
+      // v38 AISLG-122 玩家攻城结算（守方视角）；v40 AISLG-124 占领攻打带 conquest（降城防 / 换主）；v166 AISLG-347 补城名与我方战损摘要
       const attacker = view.detail.attacker as { username?: string } | undefined;
       const who = attacker?.username ?? EXTRA_STATE.event.pvpUnknown;
       const loot = resourcesSuffix(view.detail.loot as Partial<Resources> | undefined);
+      const pos = posOf(view.detail);
+      const cityName = typeof view.detail.cityName === 'string' && view.detail.cityName ? tName(view.detail.cityName) : null;
+      const cityLabel = cityName ? `${cityName} ${pos}` : pos;
+      const losses = troopsSuffix(view.detail.losses as Record<string, unknown> | undefined);
+      const lossTail = losses ? EXTRA_STATE.event.pvpLossTail(losses) : '';
       if (view.detail.outcome === 'repelled') {
-        const losses = troopsSuffix(view.detail.losses as Record<string, unknown> | undefined);
-        return EXTRA_STATE.event.pvpRepelled(who, posOf(view.detail), losses);
+        return EXTRA_STATE.event.pvpRepelled(who, cityLabel, losses);
       }
       const conquest = view.detail.conquest as
         | { before?: number; after?: number; damage?: number; ramBonus?: number; protectedUntil?: string; transferred?: boolean }
@@ -456,15 +465,15 @@ function baseEventText(view: EventView): string {
       if (conquest) {
         const defense = EXTRA_STATE.event.pvpDefenseLine(String(conquest.before ?? '?'), String(conquest.after ?? '?'));
         if (conquest.transferred) {
-          return EXTRA_STATE.event.pvpTransferred(who, posOf(view.detail), defense);
+          return EXTRA_STATE.event.pvpTransferred(who, cityLabel, defense);
         }
         const truceLeft = conquest.protectedUntil ? EXTRA_STATE.event.pvpTruceUntil(formatClock(String(conquest.protectedUntil))) : '';
         const ramTail = (conquest.ramBonus ?? 0) > 0 ? EXTRA_STATE.event.pvpRamBonus(conquest.ramBonus ?? 0) : '';
         const lootTail = loot ? EXTRA_STATE.event.conquestLootTail(loot) : '';
-        return EXTRA_STATE.event.pvpConquestHit(who, defense, String(conquest.damage ?? '?'), ramTail, truceLeft, lootTail);
+        return EXTRA_STATE.event.pvpConquestHit(who, cityLabel, defense, String(conquest.damage ?? '?'), ramTail, truceLeft, lootTail, lossTail);
       }
       const truceLeft = view.detail.truceUntil ? EXTRA_STATE.event.pvpTrucePeriodUntil(formatClock(String(view.detail.truceUntil))) : '';
-      return EXTRA_STATE.event.pvpLooted(who, posOf(view.detail), loot || EXTRA_STATE.event.pvpNoLoot, truceLeft);
+      return EXTRA_STATE.event.pvpLooted(who, cityLabel, loot || EXTRA_STATE.event.pvpNoLoot, truceLeft, lossTail);
     }
     case 'city_conquered': {
       // v40 AISLG-124：分城易主（原主 lost / 新主 gained）

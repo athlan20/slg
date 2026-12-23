@@ -148,6 +148,7 @@ export async function settleConquestHold(
     attackerTechs: TechLevels;
     survivors: Partial<Record<TroopKind, number>>;
     defenderLosses: Partial<Record<TroopKind, number>>;
+    defenderCityName?: string | null;
     rounds: number;
     attackerPower: number;
     defenderPower: number;
@@ -209,6 +210,7 @@ export async function settleConquestHold(
     initiator: null,
     detail: {
       x: tile.x, y: tile.y, target: 'city',
+      ...(args.defenderCityName ? { cityName: args.defenderCityName } : {}),
       outcome: 'garrison_lost',
       attacker: { username: args.attackerNaming?.username ?? null, cityId: march.from_city_id, cityName: args.attackerNaming?.cityName ?? null },
       loot,

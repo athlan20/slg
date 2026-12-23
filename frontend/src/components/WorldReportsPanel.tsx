@@ -7,13 +7,15 @@
  */
 
 import { useEffect } from 'react';
-import { TROOP_KINDS, type BattleReportView, type TroopKind } from '../api/protocol';
+import { TROOP_KINDS, type BattleReportCategory, type BattleReportView, type TroopKind } from '../api/protocol';
 import { formatReportTime } from '../api/mapping';
 import { getCopy, useCopy } from '../i18n/bundle';
 import { Card } from './ui/Card';
 import { PagedList } from './ui/PagedList';
+import { battleKindTitle } from './BattleReportModal';
 import { useBattleReportModal } from '../state/battleReportModal';
 import { useScoutReportModal } from '../state/scoutReportModal';
+import { useFilteredBattleReports } from '../state/useFilteredBattleReports';
 import type { ScoutRecord, WorldSession } from '../state/worldSession';
 
 interface WorldReportsPanelProps {
@@ -21,6 +23,12 @@ interface WorldReportsPanelProps {
   /** 战报行已看到的最大 id 变化时回调（情报页进入后角标清零用） */
   onSeen?: (maxId: number) => void;
 }
+
+const FILTER_TABS: Array<{ key: BattleReportCategory; role: string }> = [
+  { key: 'all', role: '战报-筛选-全部' },
+  { key: 'pvp', role: '战报-筛选-玩家对抗' },
+  { key: 'city', role: '战报-筛选-城防战报' },
+];
 
 /** 非零损失的编队摘要（战报列表行用）：「义兵×10 弓箭兵×2」 */
 function armyLosses(army: Record<TroopKind, number>): string {
@@ -30,24 +38,12 @@ function armyLosses(army: Record<TroopKind, number>): string {
 }
 
 function reportKindLabel(report: BattleReportView): string {
-  const { COPY, MOVING_COPY, YT_COPY, EXTRA_MAP } = getCopy();
-  if (report.kind === 'intercept') {
-    return MOVING_COPY.report.kind;
-  }
-  if (report.kind === 'faction_lair') {
-    // v101（AISLG-241）：打老巢的战报
-    return EXTRA_MAP.faction.reportKind;
-  }
-  if (report.kind === 'yellow_turban') {
-    return YT_COPY.report.kind;
-  }
-  if (report.kind === 'wilderness') {
-    return COPY.worldMap.reportKindWilderness;
-  }
-  if (report.kind === 'city_raid') {
-    return COPY.worldMap.reportKindCityRaid;
-  }
-  return report.kind === 'npc_city' ? COPY.worldMap.reportKindNpcCity : COPY.worldMap.reportKindNpcRaid;
+  const { COPY } = getCopy();
+  if (report.kind === 'wilderness') return COPY.worldMap.reportKindWilderness;
+  if (report.kind === 'npc_city') return COPY.worldMap.reportKindNpcCity;
+  if (report.kind === 'city_raid') return COPY.worldMap.reportKindCityRaid;
+  if (report.kind === 'npc_raid') return COPY.worldMap.reportKindNpcRaid;
+  return battleKindTitle(report.kind);
 }
 
 /** 侦察记录行摘要的目标描述：「森林 Lv3」/「NPC 城池 Lv2」 */
@@ -62,6 +58,7 @@ export function WorldReportsPanel({ world, onSeen }: WorldReportsPanelProps) {
   const { COPY, INTEL_COPY, EXTRA_MAP } = copy;
   const { openBattleReport } = useBattleReportModal();
   const { openScoutReport } = useScoutReportModal();
+  const filtered = useFilteredBattleReports(world);
 
   // 首屏拉一次首页对齐（推送只在在线期间到达，断线期间的战报靠拉取兜底）；侦察记录一并拉取（v23 AISLG-62）
   useEffect(() => {
@@ -81,13 +78,15 @@ export function WorldReportsPanel({ world, onSeen }: WorldReportsPanelProps) {
     }
   }, [maxId, onSeen]);
 
-  // 合并列表（新→旧）：战报按 createdAt、侦察记录按事件时间各带时间戳排序
+  // 合并列表（新→旧）：全部 Tab 混排战报与侦察记录；分类 Tab 只展示命中类别的战报（无硬截断 50 条）
   type ReportRow =
     | { key: string; time: number; kind: 'battle'; battle: BattleReportView }
     | { key: string; time: number; kind: 'scout'; scout: ScoutRecord };
-  const battleRows: ReportRow[] = (world.battleReports ?? []).map((report) => ({ key: `battle-${report.id}`, time: Date.parse(report.createdAt), kind: 'battle' as const, battle: report }));
-  const scoutRows: ReportRow[] = (world.scoutRecords ?? []).map((record) => ({ key: `scout-${record.id}`, time: Date.parse(record.at), kind: 'scout' as const, scout: record }));
-  const rows = [...battleRows, ...scoutRows].sort((a, b) => b.time - a.time).slice(0, 50);
+  const battleRows: ReportRow[] = filtered.reports.map((report) => ({ key: `battle-${report.id}`, time: Date.parse(report.createdAt), kind: 'battle' as const, battle: report }));
+  const scoutRows: ReportRow[] = filtered.category === 'all'
+    ? (world.scoutRecords ?? []).map((record) => ({ key: `scout-${record.id}`, time: Date.parse(record.at), kind: 'scout' as const, scout: record }))
+    : [];
+  const rows = [...battleRows, ...scoutRows].sort((a, b) => b.time - a.time);
 
   return (
     <Card
@@ -97,25 +96,51 @@ export function WorldReportsPanel({ world, onSeen }: WorldReportsPanelProps) {
         <button
           type="button"
           role="左列-战报刷新按钮"
-          disabled={world.reportsLoading}
-          onClick={() => {
-            void world.fetchBattleReports();
-            void world.fetchScoutRecords();
-          }}
+          disabled={filtered.refreshing}
+          onClick={filtered.refresh}
           className="ml-auto cursor-pointer rounded border border-line px-1.5 text-[11.5px] text-dim disabled:cursor-not-allowed disabled:opacity-40"
         >
           {COPY.worldMap.reportsRefresh}
         </button>
       }
     >
+      <div role="战报-筛选标签栏" className="flex shrink-0 items-center gap-1 border-b border-line-soft pb-1.5">
+        {FILTER_TABS.map((tab) => {
+          const active = filtered.category === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              role={tab.role}
+              aria-pressed={active}
+              onClick={() => filtered.setCategory(tab.key)}
+              className={`cursor-pointer rounded border px-2 py-0.5 text-[11.5px] transition-colors ${
+                active
+                  ? 'border-accent-dim bg-accent-soft text-accent'
+                  : 'border-line-soft bg-panel-2 text-dim hover:border-accent-dim/60'
+              }`}
+            >
+              {INTEL_COPY.reportFilter[tab.key]}
+            </button>
+          );
+        })}
+      </div>
       <PagedList
         role="战报-列表"
         items={rows}
         keyOf={(row) => row.key}
-        hasMore={!world.reportsExhausted && world.battleReports !== null}
-        loadingMore={world.reportsLoadingOlder}
-        onLoadMore={() => void world.loadOlderBattleReports()}
-        empty={<p className="py-3 text-center text-[12.5px] text-faint">{world.battleReports === null && world.reportsLoading ? COPY.worldMap.reportsLoading : COPY.worldMap.reportsEmpty}</p>}
+        hasMore={filtered.hasMore}
+        loadingMore={filtered.loadingMore}
+        onLoadMore={filtered.loadMore}
+        empty={
+          <p className="py-3 text-center text-[12.5px] text-faint">
+            {filtered.loading
+              ? COPY.worldMap.reportsLoading
+              : filtered.category === 'all'
+                ? COPY.worldMap.reportsEmpty
+                : INTEL_COPY.reportsFilterEmpty}
+          </p>
+        }
         renderRow={(row) => {
           if (row.kind === 'battle') {
             const report = row.battle;

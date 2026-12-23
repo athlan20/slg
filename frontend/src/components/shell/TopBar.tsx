@@ -119,7 +119,7 @@ export function TopBar({
           ) : null}
         </button>
       ) : null}
-      <AlertPills city={city} incoming={incoming} onOpenWarning={onOpenWarning} />
+      <AlertPills city={city} cities={cityList.cities} incoming={incoming} onOpenWarning={onOpenWarning} />
       {city ? (
         <div className="shrink-0 max-lg:hidden">
           <TruceShieldBadge

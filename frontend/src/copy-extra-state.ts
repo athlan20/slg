@@ -146,11 +146,12 @@ export const EXTRA_STATE = {
       `${who} 攻破了你的分城 ${pos}——城防归零，城已易主（${defense}）`,
     pvpTruceUntil: (clock: string) => `，城免战至 ${clock}`,
     pvpRamBonus: (ram: number) => `，含冲车 +${ram}`,
-    pvpConquestHit: (who: string, defense: string, damage: string, ramTail: string, truce: string, lootTail = '') =>
-      `${who} 攻破了你的城防（${defense}，一击 −${damage}${ramTail}）${lootTail}${truce}`,
+    pvpLossTail: (losses: string) => `，我方损失 ${losses}`,
+    pvpConquestHit: (who: string, pos: string, defense: string, damage: string, ramTail: string, truce: string, lootTail = '', lossTail = '') =>
+      `${who} 攻破了你的城 ${pos}（${defense}，一击 −${damage}${ramTail}）${lossTail}${lootTail}${truce}`,
     pvpTrucePeriodUntil: (clock: string) => `，城进入免战期至 ${clock}`,
-    pvpLooted: (who: string, pos: string, loot: string, truce: string) =>
-      `${who} 攻破了你的城 ${pos}，被掠${loot}${truce}`,
+    pvpLooted: (who: string, pos: string, loot: string, truce: string, lossTail = '') =>
+      `${who} 攻破了你的城 ${pos}${lossTail}，被掠${loot}${truce}`,
     pvpNoLoot: '空手而归',
     /** city_conquered 事件的城名兜底 */
     branchFallback: '分城',

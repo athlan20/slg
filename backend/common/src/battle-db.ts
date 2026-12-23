@@ -3,10 +3,65 @@
 // API（GET_BATTLE_REPORTS / GET_TILE）与 Worker（战斗结算 / 侦察到达）共用。
 
 import pg from 'pg';
-import type { BattleRoundLogEntryView, BattleReportView, BattleSideView, ScoutIntel } from './protocol-battle';
+import {
+  BATTLE_REPORT_CATEGORIES,
+  BATTLE_REPORT_KINDS,
+  type BattleReportCategory,
+  type BattleReportKind,
+  type BattleRoundLogEntryView,
+  type BattleReportView,
+  type BattleSideView,
+  type ScoutIntel,
+} from './protocol-battle';
 import { TROOP_STATS } from './battle';
 
 // ---- 战报（battle_reports 表） ----
+
+/** 战报快捷分类对应的 kind 列表（v166 AISLG-347）；all 返回 null 表示不按类别过滤 */
+export const BATTLE_REPORT_CATEGORY_KINDS: Record<Exclude<BattleReportCategory, 'all'>, readonly BattleReportKind[]> = {
+  pvp: ['pvp_raid', 'pvp_conquest', 'pvp_wilderness'],
+  city: ['pvp_raid', 'pvp_conquest', 'city_raid'],
+};
+
+const VALID_REPORT_CATEGORIES = new Set<string>(BATTLE_REPORT_CATEGORIES);
+const VALID_REPORT_KINDS = new Set<string>(BATTLE_REPORT_KINDS);
+
+/** 解析 GET_BATTLE_REPORTS 的可选 category / kinds 过滤参数（非法返回 ok=false） */
+export function parseBattleReportFilter(
+  data: Record<string, unknown> | undefined,
+): { ok: true; kinds?: readonly BattleReportKind[] } | { ok: false } {
+  const rawCategory = data?.category;
+  let categoryKinds: readonly BattleReportKind[] | undefined;
+  if (rawCategory !== undefined && rawCategory !== null) {
+    if (typeof rawCategory !== 'string' || !VALID_REPORT_CATEGORIES.has(rawCategory)) {
+      return { ok: false };
+    }
+    const category = rawCategory as BattleReportCategory;
+    if (category !== 'all') {
+      categoryKinds = BATTLE_REPORT_CATEGORY_KINDS[category];
+    }
+  }
+  const rawKinds = data?.kinds;
+  let explicitKinds: BattleReportKind[] | undefined;
+  if (rawKinds !== undefined && rawKinds !== null) {
+    if (!Array.isArray(rawKinds) || rawKinds.length === 0) {
+      return { ok: false };
+    }
+    const dedup = new Set<BattleReportKind>();
+    for (const item of rawKinds) {
+      if (typeof item !== 'string' || !VALID_REPORT_KINDS.has(item)) {
+        return { ok: false };
+      }
+      dedup.add(item as BattleReportKind);
+    }
+    explicitKinds = [...dedup];
+  }
+  if (categoryKinds && explicitKinds) {
+    const allowed = new Set<BattleReportKind>(categoryKinds);
+    return { ok: true, kinds: explicitKinds.filter((kind) => allowed.has(kind)) };
+  }
+  return { ok: true, kinds: explicitKinds ?? categoryKinds };
+}
 
 /** battle_reports 的行形态（detail 即战报视图载荷，读出时补 id / createdAt / comment） */
 export interface BattleReportRow {
@@ -14,7 +69,7 @@ export interface BattleReportRow {
   account_id: string;
   x: number;
   y: number;
-  kind: 'wilderness' | 'npc_city' | 'npc_raid' | 'city_raid' | 'intercept' | 'yellow_turban' | 'battlefield';
+  kind: BattleReportKind;
   /** v76（AISLG-197）：本场获得的声望 */
   prestigeGained?: number;
   detail: Omit<BattleReportView, 'id' | 'createdAt' | 'comment'> & { createdAt?: string };
@@ -102,18 +157,28 @@ export async function insertBattleReport(
   };
 }
 
-/** 查询账号战报（新→旧；beforeId 分页；limit 上限由调用方钳制） */
+/** 查询账号战报（新→旧；beforeId 分页；limit 上限由调用方钳制；kinds 可选过滤类别） */
 export async function listBattleReports(
   q: pg.Pool | pg.PoolClient,
   accountId: string,
-  opts: { limit: number; beforeId?: number },
+  opts: { limit: number; beforeId?: number; kinds?: readonly BattleReportKind[] },
 ): Promise<BattleReportView[]> {
+  if (opts.kinds && opts.kinds.length === 0) {
+    return [];
+  }
+  const params: unknown[] = [accountId, opts.beforeId ?? null];
+  let kindClause = '';
+  if (opts.kinds && opts.kinds.length > 0) {
+    params.push(opts.kinds);
+    kindClause = ` AND kind = ANY($${params.length}::text[])`;
+  }
+  params.push(opts.limit);
   const res = await q.query(
     `SELECT * FROM battle_reports
-     WHERE account_id = $1 AND ($2::bigint IS NULL OR id < $2)
+     WHERE account_id = $1 AND ($2::bigint IS NULL OR id < $2)${kindClause}
      ORDER BY id DESC
-     LIMIT $3`,
-    [accountId, opts.beforeId ?? null, opts.limit],
+     LIMIT $${params.length}`,
+    params,
   );
   return (res.rows as BattleReportRow[]).map(battleReportView);
 }

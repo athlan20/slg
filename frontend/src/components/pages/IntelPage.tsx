@@ -3,6 +3,7 @@
 
 import { useCopy } from '../../i18n/bundle';
 import { useGame } from '../../state/GameContext';
+import { useIntelEvents } from '../../state/useIntelEvents';
 import { useNav } from '../../state/NavContext';
 import { MarchesCard } from '../army/MarchesCard';
 import { EventsPanel } from '../EventsPanel';
@@ -14,6 +15,7 @@ export function IntelPage() {
   const { ARMY_COPY, INTEL_COPY } = copy;
   const { session } = useGame();
   const { markReportsSeen } = useNav();
+  const intelEvents = useIntelEvents(session);
   return (
     <PageGrid
       role="情报页"
@@ -27,10 +29,11 @@ export function IntelPage() {
           node: (
             <EventsPanel
               excludeActor="agent"
-              events={session.events}
-              hasMoreEvents={!session.eventsExhausted}
-              loadingOlder={session.eventsLoadingOlder}
-              onLoadOlder={() => void session.loadOlderEvents()}
+              serverFiltered
+              events={intelEvents.events}
+              hasMoreEvents={intelEvents.hasMoreEvents}
+              loadingOlder={intelEvents.loadingOlder}
+              onLoadOlder={() => void intelEvents.loadOlder()}
             />
           ),
         },

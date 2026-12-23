@@ -408,10 +408,10 @@ export async function handleMarch(
     const warnings: Array<{ accountId: string; detail: Record<string, unknown> }> = [];
     if (target.pvp) {
       const targetCity = await client.query(
-        `SELECT a.username FROM cities c JOIN accounts a ON a.id = c.account_id WHERE c.id = $1`,
+        `SELECT a.username, c.name AS city_name FROM cities c JOIN accounts a ON a.id = c.account_id WHERE c.id = $1`,
         [target.pvp.targetCityId],
       );
-      const row = targetCity.rows[0] as { username: string } | undefined;
+      const row = targetCity.rows[0] as { username: string; city_name: string } | undefined;
       const namingRes = await client.query(
         `SELECT a.username, c.name AS city_name FROM cities c JOIN accounts a ON a.id = c.account_id WHERE c.id = $1`,
         [snap.cityId],
@@ -423,6 +423,7 @@ export async function handleMarch(
           {
             accountId: target.pvp.targetAccountId,
             cityId: target.pvp.targetCityId,
+            cityName: row.city_name,
             // 城池目标：x/y = 城池坐标；野地目标：x/y = 地块坐标 + 地形与等级
             x: march.x,
             y: march.y,

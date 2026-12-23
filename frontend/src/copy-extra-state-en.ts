@@ -128,11 +128,12 @@ export const EXTRA_STATE_EN = {
       `${who} broke through your branch city ${pos} — its defense hit zero and the city changed hands (${defense})`,
     pvpTruceUntil: (clock: string) => `, the city is in truce until ${clock}`,
     pvpRamBonus: (ram: number) => `, rams +${ram}`,
-    pvpConquestHit: (who: string, defense: string, damage: string, ramTail: string, truce: string, lootTail = '') =>
-      `${who} breached your city defense (${defense}, −${damage} per hit${ramTail})${lootTail}${truce}`,
+    pvpLossTail: (losses: string) => `, our losses: ${losses}`,
+    pvpConquestHit: (who: string, pos: string, defense: string, damage: string, ramTail: string, truce: string, lootTail = '', lossTail = '') =>
+      `${who} breached your city ${pos} (${defense}, −${damage} per hit${ramTail})${lossTail}${lootTail}${truce}`,
     pvpTrucePeriodUntil: (clock: string) => `, the city entered a truce until ${clock}`,
-    pvpLooted: (who: string, pos: string, loot: string, truce: string) =>
-      `${who} broke into your city ${pos} and looted ${loot}${truce}`,
+    pvpLooted: (who: string, pos: string, loot: string, truce: string, lossTail = '') =>
+      `${who} broke into your city ${pos}${lossTail} and looted ${loot}${truce}`,
     pvpNoLoot: 'nothing',
     branchFallback: 'branch city',
     conquestLost: (cityName: string, pos: string, by: string) =>

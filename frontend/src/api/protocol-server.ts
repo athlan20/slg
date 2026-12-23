@@ -179,6 +179,10 @@ export interface PlayerAttackWarningPushData {
   x: number;
   y: number;
   target: 'city' | 'wilderness';
+  /** 受袭城 id（v166 AISLG-347；野地目标为所属城 id） */
+  targetCityId?: string;
+  /** 受袭城名（v166 AISLG-347；野地目标为所属城名） */
+  targetCityName?: string;
   /** 目标地形（仅 wilderness；city 为 null） */
   terrain: string | null;
   /** 目标等级（仅 wilderness；city 为 0） */
@@ -207,6 +211,10 @@ export interface NpcAttackWarningPushData {
   x: number;
   y: number;
   target: 'wilderness' | 'city';
+  /** 受袭城 id（v166 AISLG-347；野地目标为所属城 id） */
+  targetCityId?: string;
+  /** 受袭城名（v166 AISLG-347；野地目标为所属城名） */
+  targetCityName?: string;
   terrain: string | null;
   level: number;
   /** 进攻方（v38 AISLG-122 玩家来袭预警，op 2017 归一化进本形态时携带；NPC 预警无） */

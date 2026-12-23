@@ -256,6 +256,7 @@ export async function resolvePvpPlunderArrival(
       initiator: null,
       detail: {
         x: tile.x, y: tile.y, target: 'city',
+        cityName: targetCityName,
         outcome: 'repelled',
         attacker: { username: attackerNaming?.username ?? null, cityId: march.from_city_id, cityName: attackerNaming?.cityName ?? null },
         losses: result.defender.losses,
@@ -347,6 +348,7 @@ export async function resolvePvpPlunderArrival(
     initiator: null,
     detail: {
       x: tile.x, y: tile.y, target: 'city',
+      cityName: targetCityName,
       outcome: 'garrison_lost',
       attacker: { username: attackerNaming?.username ?? null, cityId: march.from_city_id, cityName: attackerNaming?.cityName ?? null },
       loot,
