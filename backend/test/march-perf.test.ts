@@ -70,7 +70,7 @@ test('lockCityForMarch: 仅查询出征必需表，跳过 builds / recruits / ci
         return { rowCount: 1, rows: [{ troop: 'swordsman', count: 500 }] };
       }
       if (sql.includes('AS marches') && sql.includes('AS assists')) {
-        return { rowCount: 1, rows: [{ marches: 3, assists: 1 }] };
+        return { rowCount: 1, rows: [{ marches: 3, assists: 1, rallies: 0 }] };
       }
       return { rowCount: 0, rows: [] };
     },

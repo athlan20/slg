@@ -567,6 +567,46 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     desc: '（v162，AISLG-343）无权操作该转让申请（仅发起方可撤回，仅接收方可确认/拒绝）。',
     action: '确认当前账号与申请角色匹配。',
   },
+  RALLY_NOT_FOUND: {
+    desc: '（v167，AISLG-348）联盟集结不存在、已结束或不属于当前联盟。',
+    action: '调用 GET_ALLIANCE_RALLIES 刷新列表。',
+  },
+  RALLY_LIMIT: {
+    desc: '（v167，AISLG-348）当前联盟进行中（gathering + marching）的集结已达上限（2 个）。',
+    action: '等待现有集结结束或解散待命集结后再创建。',
+  },
+  RALLY_FULL: {
+    desc: '（v167，AISLG-348）该集结已达上限（5 支队伍）。',
+    action: '等待空位或选择其他集结加入。',
+  },
+  RALLY_ALREADY_JOINED: {
+    desc: '（v167，AISLG-348）当前账号已在该集结中出兵（每人每场限 1 支）。',
+    action: '如需调整兵力，在待命期先退出（ALLIANCE_RALLY_LEAVE）再重新加入。',
+  },
+  RALLY_NOT_JOINED: {
+    desc: '（v167，AISLG-348）目标账号未加入该集结。',
+    action: '调用 GET_ALLIANCE_RALLIES 确认参战成员列表。',
+  },
+  RALLY_INVALID_STATUS: {
+    desc: '（v167，AISLG-348）集结当前状态不允许该操作（例如已发车后不能加入/退出/踢人/解散，待命中不能整体撤回）。',
+    action: '调用 GET_ALLIANCE_RALLIES 检查最新状态。',
+  },
+  RALLY_EMPTY: {
+    desc: '（v167，AISLG-348）发起总攻时集结内没有任何参战部队。',
+    action: '至少有 1 支参战队伍到位后再调用 ALLIANCE_RALLY_LAUNCH。',
+  },
+  RALLY_NO_ARRIVED_MEMBERS: {
+    desc: '（v167，AISLG-348）当前所有参战队伍仍处于第一段行军中（marching_to_rally），尚无已到位（arrived）队伍可发起总攻。',
+    action: '等待至少 1 支队伍抵达集合点（监听 PUSH_ALLIANCE_RALLY reason=member_arrived 或查看 summary.arrivedCount）后再发起总攻。',
+  },
+  RALLY_TARGET_INVALID: {
+    desc: '（v167，AISLG-348）目标不可发起联盟集结（仅开放他人分城、NPC 城与势力老巢，拒绝他人主城、自己城池与野地）。',
+    action: '改选可集结目标；单人攻打主城或野地请直接用 MARCH。',
+  },
+  RALLY_FORBIDDEN: {
+    desc: '（v167，AISLG-348）权限不足：创建、踢人、解散、发起总攻、整体撤回仅限盟主/副盟主；非发起人参战不能携带武将。',
+    action: '确认联盟职位；普通成员加入集结时不要传 heroId。',
+  },
   TRUCE_WEEKLY_USED: {
     desc: '（v38，AISLG-122）本周的主动免战已用过（每周一次免费，7 天基准随缩放）。data.nextAvailableAt / retryAfterSeconds 为下次可开启时刻与剩余秒数。提前解除（CANCEL_TRUCE）不返还本周次数。',
     action: '按 retryAfterSeconds 睡满后重发 TRUCE；city.shieldNextAt 可查下次可开时刻。',

@@ -96,7 +96,7 @@ export async function loadHero(q: Queryable, heroId: string, forUpdate = false):
   return res.rowCount ? (res.rows[0] as AccountHeroRow) : null;
 }
 
-/** 随行占用：hero_id → 行军 id（status='marching'，含返程；行军结束自然释放） */
+/** 随行占用：hero_id → 行军 id（status='marching'，含返程；v167 起亦含待命/行军中的集结） */
 export async function heroBusyMarchMap(q: Queryable, accountId: string): Promise<Map<string, string>> {
   const res = await q.query(
     `SELECT id, hero_id FROM marches WHERE account_id = $1 AND status = 'marching' AND hero_id IS NOT NULL`,
@@ -105,6 +105,16 @@ export async function heroBusyMarchMap(q: Queryable, accountId: string): Promise
   const map = new Map<string, string>();
   for (const row of res.rows as Array<{ id: string; hero_id: string }>) {
     map.set(row.hero_id, row.id);
+  }
+  const rallyRes = await q.query(
+    `SELECT m.rally_id, m.hero_id
+     FROM alliance_rally_members m
+     JOIN alliance_rallies r ON r.id = m.rally_id
+     WHERE m.account_id = $1 AND m.hero_id IS NOT NULL AND r.status IN ('gathering', 'marching')`,
+    [accountId],
+  );
+  for (const row of rallyRes.rows as Array<{ rally_id: string; hero_id: string }>) {
+    map.set(row.hero_id, `rally:${row.rally_id}`);
   }
   return map;
 }

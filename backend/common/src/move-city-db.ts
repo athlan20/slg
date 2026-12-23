@@ -35,7 +35,8 @@ export async function loadMoveCityFacts(q: Queryable, accountId: string, cityId:
             (SELECT id FROM cities WHERE account_id = $1 ORDER BY created_at LIMIT 1) = c.id AS is_main,
             EXISTS (SELECT 1 FROM fixed_cities f WHERE f.x = c.x AND f.y = c.y) AS fixed,
             ((SELECT count(*) FROM marches WHERE from_city_id = c.id AND status = 'marching')
-             + (SELECT count(*) FROM city_assist WHERE from_city_id = c.id))::int AS army_outside,
+             + (SELECT count(*) FROM city_assist WHERE from_city_id = c.id)
+             + (SELECT count(*) FROM alliance_rally_members rm JOIN alliance_rallies rr ON rr.id = rm.rally_id WHERE rm.from_city_id = c.id AND rr.status IN ('gathering', 'marching')))::int AS army_outside,
             (SELECT count(*) FROM city_assist WHERE city_id = c.id AND account_id <> $1)::int AS ally_force
      FROM cities c WHERE c.id = $2 AND c.account_id = $1`,
     [accountId, cityId],
@@ -116,7 +117,8 @@ export async function loadMoveCityView(q: Queryable, accountId: string, items: R
      )
      SELECT c.id, c.famous_name, c.move_lock_until, now() AS db_now,
             EXISTS (SELECT 1 FROM fixed_cities f WHERE f.x = c.x AND f.y = c.y) AS fixed,
-            (COALESCE(mo.n, 0) + COALESCE(ao.n, 0))::int AS army_outside,
+            (COALESCE(mo.n, 0) + COALESCE(ao.n, 0)
+             + (SELECT count(*) FROM alliance_rally_members rm JOIN alliance_rallies rr ON rr.id = rm.rally_id WHERE rm.from_city_id = c.id AND rr.status IN ('gathering', 'marching')))::int AS army_outside,
             COALESCE(al.n, 0)::int AS ally_force,
             (bm.city_id IS NOT NULL OR bn.city_id IS NOT NULL) AS in_battle
      FROM acct c

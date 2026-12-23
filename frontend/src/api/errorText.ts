@@ -351,6 +351,17 @@ export function marchErrorText(
     case 'TRANSFER_IN_TRUCE':
     case 'TRANSFER_FORBIDDEN':
       return ALLIANCE_COPY.transfer.errors[code] ?? ALLIANCE_COPY.transfer.errors.fallback;
+    case 'RALLY_NOT_FOUND':
+    case 'RALLY_LIMIT':
+    case 'RALLY_FULL':
+    case 'RALLY_ALREADY_JOINED':
+    case 'RALLY_NOT_JOINED':
+    case 'RALLY_INVALID_STATUS':
+    case 'RALLY_EMPTY':
+    case 'RALLY_NO_ARRIVED_MEMBERS':
+    case 'RALLY_TARGET_INVALID':
+    case 'RALLY_FORBIDDEN':
+      return ALLIANCE_COPY.rally.errors[code] ?? ALLIANCE_COPY.rally.errors.fallback;
     case 'TILE_PROTECTED':
       return EXTRA_STATE.errorText.tileProtected;
     case 'ALLY_NOT_ATTACKABLE':

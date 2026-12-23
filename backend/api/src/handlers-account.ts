@@ -7,6 +7,7 @@ import { INITIAL_POPULATION, INITIAL_RESOURCES } from '../../common/src/rules';
 import { insertInitialBuildings } from '../../common/src/main-city';
 import { newbieUntilFrom } from '../../common/src/protection';
 import { lockArena } from '../../common/src/arena-db';
+import { cleanupRalliesForAccountReset } from '../../common/src/alliance-rally-db';
 import { readString, respondError, respondOk } from './frames';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
@@ -207,6 +208,8 @@ export async function handleResetAccount(
         `DELETE FROM city_assist WHERE account_id = $1 OR city_id IN (SELECT id FROM cities WHERE account_id = $1)`,
         [accountId],
       );
+      // 联盟集结（v167，AISLG-348）：解散其创建的待命集结并退还他方兵力，删除自身参战记录
+      await cleanupRalliesForAccountReset(client, accountId);
       // v27（AISLG-77）：科技等级与研究记录一并清空（回到开号初始状态）
       await client.query(`DELETE FROM tech_research WHERE account_id = $1`, [accountId]);
       // v29（AISLG-76）：黄巾之乱的个人贡献一并清空
