@@ -95,6 +95,7 @@ export const PUSH_ATTACK_WARNING: PushOpDoc = {
     { name: 'armyKinds', type: 'object', desc: '（intel=kinds）各兵种的数量范围 { min, max }。' },
     { name: 'army', type: 'object', desc: '（intel=exact）精确编成（按兵种的数量）。' },
     { name: 'arriveAt', type: 'string', desc: '预计到达时刻（ISO 8601；即战斗结算时刻，以此为增援的截止线）。' },
+    { name: 'rally', type: 'object | null', desc: '（v167，AISLG-348）仅联盟集结总攻发车时有值：{ allianceId, allianceName, memberCount }，标明「联盟集结来袭」与参战队伍数。' },
   ],
   examples: [
     {

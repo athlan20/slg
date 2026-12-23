@@ -1,11 +1,11 @@
 # SLG Agent API 参考
 
-> 协议版本：**166** · 兼容策略：只加不改（见「版本与兼容」）
+> 协议版本：**167** · 兼容策略：只加不改（见「版本与兼容」）
 > 本文档由后端协议定义生成（`npm run gen:api-doc`），请勿手工编辑。
 > 运行中的服务提供同版本文档：`GET /agent-api.md`（本文件）与 `GET /agent-api.json`（机器可读清单）。
 > 给 Agent 的用法：把本文件（或 JSON 清单）连同服务器地址与你本账号的 Agent 令牌一起交给 Agent（你只给它令牌，不要给账号密码——Agent 不能密码登录）；它按第 1、2 节连接，用 LOGIN {token, asAgent: true} 登录（接入步骤见 op 1 的 Agent 提示），不要让它自行注册新账号。
 
-> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 166）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
+> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 167）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
 
 > **全局时间缩放（v20）**：当前部署开启了全局时间缩放（time_scale，settings 表运行时配置）：文档中的时长数值为未加速基准，实际耗时 = 基准 ÷ time_scale（**下限 1 秒作用于任务总时长**——征兵按「单兵基准 × 数量」、升级按「建造基准 × 等级」、行军按「距离 × 每格基准 ÷ 速度系数」合并成总时长后再缩放，v22 修复 AISLG-39 / AISLG-38；**取整到整秒：建造/升级、征兵、掠夺冷却、NPC 袭击间隔向下取整，行军向上取整**）——建造/升级、征兵、行军、掠夺冷却、NPC 袭击间隔同规则；实际速率 = 基准 × time_scale——资源产出、人口增长（growthPerHour）、军队耗粮（armyFoodUsePerHour）同幅放大，经济关系不变。只作用于新发起的任务与下一次结算（存量任务到期时间不变）。以响应内的 dueAt / production / growthPerHour 等实际下发值为准，不要按文档数值本地折算时长。
 
@@ -589,7 +589,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 166,
+    "protocolVersion": 167,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -655,7 +655,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 166,
+    "protocolVersion": 167,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -679,7 +679,7 @@
 }
 ```
 
-**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/163 补读增量）**
+**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/164 补读增量）**
 
 请求：
 
@@ -690,7 +690,7 @@
   "data": {
     "token": "session-example-token-for-doc-0000000000000",
     "asAgent": true,
-    "docVersion": 163,
+    "docVersion": 164,
     "agentModel": "claude-opus-5-5"
   }
 }
@@ -709,8 +709,8 @@
     "role": "agent",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": null,
-    "protocolVersion": 166,
-    "docNotice": "接口文档已从 v163 更新到 v166：请 GET /agent-api/changes/163 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
+    "protocolVersion": 167,
+    "docNotice": "接口文档已从 v164 更新到 v167：请 GET /agent-api/changes/164 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
     "season": {
       "id": 2,
       "endsAt": "2026-11-22T00:00:00.000Z"
@@ -21382,6 +21382,572 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 }
 ```
 
+### op 167 · GET_ALLIANCE_RALLIES — 查询本联盟进行中的集结（v167，AISLG-348）
+
+`C→S` 请求-响应 · 需登录后发送
+
+玩家与 Agent 通用。返回本联盟所有进行中（gathering 待命中 / marching 行军中）的集结列表，含参战成员与兵力、总兵力、冲车占比、预计城防伤害与波数、以及若立刻发车最慢一队的行军秒数。每联盟最多同时进行 2 个集结，每场最多 5 支队伍，待命最长 2 小时（现实时间，超时自动解散退兵）。
+
+**请求字段**
+
+无请求字段（`data` 可省略）。
+
+**响应 data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| allianceId | string \| null | 所在联盟 UUID；未入盟为 null。 |
+| myRole | 'leader' \| 'vice' \| 'member' \| null | 我在联盟中的职位。 |
+| rallies | array | 进行中的集结列表（AllianceRallyView[]）。 |
+| limits | object | { maxActivePerAlliance, maxMembersPerRally, gatherTtlMs }。 |
+
+**Agent 提示**：Agent 协同流程：① 监听 PUSH_ALLIANCE_RALLY 或定期调用 GET_ALLIANCE_RALLIES；② 看到 status=gathering 的集结时检查 targetKind / task / summary.ramCountRatio / expiresAt；③ 未满 5 支且己方未参战时，评估自身驻军与冲车需求后调用 ALLIANCE_RALLY_JOIN（原地锁兵、占 1 个校场位、按野外 2 倍耗粮，普通成员不可带将）；④ 盟主/副盟主确认兵力与冲车足够后调用 ALLIANCE_RALLY_LAUNCH 统一对齐 arriveAt 发车；⑤ 发车瞬间才会向守方推送带 rally 标记的 PUSH_ATTACK_WARNING。
+
+**示例**
+
+请求：
+
+```json
+{
+  "op": 167,
+  "seq": 167,
+  "data": {}
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 167,
+  "seq": 167,
+  "ok": true,
+  "data": {
+    "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+    "myRole": "member",
+    "rallies": [
+      {
+        "id": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7",
+        "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+        "allianceName": "卧龙盟",
+        "creatorId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+        "creatorUsername": "example-leader",
+        "x": 500,
+        "y": 500,
+        "targetKind": "player_branch",
+        "targetCityId": "1a2b3c4d-0000-4000-8000-000000000001",
+        "targetAccountId": "4f0c1a2e-8d3b-4c5e-9a7f-1b2c3d4e5f60",
+        "targetName": "enemy · 许昌",
+        "targetDurability": 100,
+        "task": "occupy",
+        "status": "gathering",
+        "maxMembers": 5,
+        "members": [],
+        "summary": {
+          "totalUnits": 120,
+          "totalPopulation": 160,
+          "totalTroops": {
+            "swordsman": 60,
+            "archer": 50,
+            "siege_ram": 10
+          },
+          "ramCount": 10,
+          "ramPopulation": 50,
+          "ramCountRatio": 0.08333333333333333,
+          "ramPopRatio": 0.3125,
+          "estimatedSiegeDamage": 52,
+          "estimatedRamBonus": 12,
+          "estimatedWavesFullWall": 2,
+          "estimatedWavesCurrent": 2,
+          "slowestTravelSeconds": 180
+        },
+        "createdAt": "2026-12-23T06:00:00.000Z",
+        "expiresAt": "2026-12-23T08:00:00.000Z",
+        "launchedAt": null,
+        "arriveAt": null,
+        "resolvedAt": null
+      }
+    ],
+    "limits": {
+      "maxActivePerAlliance": 2,
+      "maxMembersPerRally": 5,
+      "gatherTtlMs": 7200000
+    }
+  }
+}
+```
+
+### op 168 · ALLIANCE_RALLY_CREATE — 发起联盟集结（v167，AISLG-348）
+
+`C→S` 请求-响应 · 需登录后发送
+
+仅联盟盟主（leader）与副盟主（vice）可调用（玩家与 Agent 通用）。开放目标：他人玩家分城（含固定城 / 洛阳，支持 plunder / occupy）、NPC 城（含固定 NPC 城，支持 plunder / occupy）、势力老巢（仅 plunder）。拒绝他人主城、自己城池与野地。occupy 任务接城人默认为发起人，创建时初核占领资格。可选同时传入 cityId + troops（及可选 heroId）在创建时参战锁兵；不传 troops 则仅担任指挥官。
+
+**请求字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| x | number | 必填。目标地块整数 X 坐标。 |
+| y | number | 必填。目标地块整数 Y 坐标。 |
+| task | 'plunder' \| 'occupy' | 必填。集结任务。 |
+| cityId | string | 可选。发起人同步出兵的己方出发城 UUID。 |
+| troops | object | 可选。发起人同步出兵的兵种数量映射；不传则暂不出兵。 |
+| heroId | string \| null | 可选。仅传入 troops 时允许附带发起人主将。 |
+
+**响应 data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| rally | object | 新建的集结详情视图。 |
+
+**可能错误**：`INVALID_PARAMS`、`ALLIANCE_NOT_IN`、`RALLY_FORBIDDEN`、`RALLY_LIMIT`、`RALLY_TARGET_INVALID`、`ALLY_NOT_ATTACKABLE`、`NEWBIE_PROTECTED`、`TARGET_IN_TRUCE`、`SELF_TRUCE_ACTIVE`、`LUOYANG_CLOSED`、`PLUNDER_COOLDOWN`、`NPC_CITY_NOT_OCCUPIABLE`、`GOVERNMENT_TOO_LOW`、`BRANCH_LIMIT`、`TARGET_LEVEL_TOO_HIGH`、`NOBILITY_TOO_LOW`、`FAMOUS_BANNED`、`DISCARD_COOLDOWN`、`CITY_AMBUSHED`、`DEPLOY_LIMIT`、`INSUFFICIENT_TROOPS`（处置建议见第 4 节）
+
+**示例**
+
+请求：
+
+```json
+{
+  "op": 168,
+  "seq": 168,
+  "data": {
+    "x": 500,
+    "y": 500,
+    "task": "occupy"
+  }
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 168,
+  "seq": 168,
+  "ok": true,
+  "data": {
+    "rally": {
+      "id": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7",
+      "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+      "allianceName": "卧龙盟",
+      "creatorId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+      "creatorUsername": "example-leader",
+      "x": 500,
+      "y": 500,
+      "targetKind": "player_branch",
+      "targetCityId": "1a2b3c4d-0000-4000-8000-000000000001",
+      "targetAccountId": "4f0c1a2e-8d3b-4c5e-9a7f-1b2c3d4e5f60",
+      "targetName": "enemy · 许昌",
+      "targetDurability": 100,
+      "task": "occupy",
+      "status": "gathering",
+      "maxMembers": 5,
+      "members": [],
+      "summary": {
+        "totalUnits": 120,
+        "totalPopulation": 160,
+        "totalTroops": {
+          "swordsman": 60,
+          "archer": 50,
+          "siege_ram": 10
+        },
+        "ramCount": 10,
+        "ramPopulation": 50,
+        "ramCountRatio": 0.08333333333333333,
+        "ramPopRatio": 0.3125,
+        "estimatedSiegeDamage": 52,
+        "estimatedRamBonus": 12,
+        "estimatedWavesFullWall": 2,
+        "estimatedWavesCurrent": 2,
+        "slowestTravelSeconds": 180
+      },
+      "createdAt": "2026-12-23T06:00:00.000Z",
+      "expiresAt": "2026-12-23T08:00:00.000Z",
+      "launchedAt": null,
+      "arriveAt": null,
+      "resolvedAt": null
+    }
+  }
+}
+```
+
+### op 169 · ALLIANCE_RALLY_JOIN — 加入集结并原地锁兵（v167，AISLG-348）
+
+`C→S` 请求-响应 · 需登录后发送
+
+联盟成员在集结待命期（status=gathering）从任意己方城池出兵加入。每场最多 5 支、每人限出 1 支。入队即原地扣减出发城驻军、占 1 个校场名额并按野外 2 倍耗粮。仅集结发起人（creatorId）参战时允许带随队武将（作为攻方主将）；其他成员传入 heroId 会返回 RALLY_FORBIDDEN。
+
+**请求字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| rallyId | string | 必填。集结 UUID。 |
+| cityId | string | 可选。出发城 UUID（缺省主城）。 |
+| troops | object | 必填。出战兵种数量映射（至少 1 兵）。 |
+| heroId | string \| null | 可选。仅集结发起人可传。 |
+
+**响应 data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| rally | object | 更新后的集结详情视图。 |
+
+**可能错误**：`INVALID_PARAMS`、`ALLIANCE_NOT_IN`、`RALLY_NOT_FOUND`、`RALLY_INVALID_STATUS`、`RALLY_ALREADY_JOINED`、`RALLY_FULL`、`RALLY_FORBIDDEN`、`CITY_AMBUSHED`、`DEPLOY_LIMIT`、`INSUFFICIENT_TROOPS`（处置建议见第 4 节）
+
+**示例**
+
+请求：
+
+```json
+{
+  "op": 169,
+  "seq": 169,
+  "data": {
+    "rallyId": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7",
+    "troops": {
+      "swordsman": 30,
+      "siege_ram": 5
+    }
+  }
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 169,
+  "seq": 169,
+  "ok": true,
+  "data": {
+    "rally": {
+      "id": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7",
+      "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+      "allianceName": "卧龙盟",
+      "creatorId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+      "creatorUsername": "example-leader",
+      "x": 500,
+      "y": 500,
+      "targetKind": "player_branch",
+      "targetCityId": "1a2b3c4d-0000-4000-8000-000000000001",
+      "targetAccountId": "4f0c1a2e-8d3b-4c5e-9a7f-1b2c3d4e5f60",
+      "targetName": "enemy · 许昌",
+      "targetDurability": 100,
+      "task": "occupy",
+      "status": "gathering",
+      "maxMembers": 5,
+      "members": [],
+      "summary": {
+        "totalUnits": 120,
+        "totalPopulation": 160,
+        "totalTroops": {
+          "swordsman": 60,
+          "archer": 50,
+          "siege_ram": 10
+        },
+        "ramCount": 10,
+        "ramPopulation": 50,
+        "ramCountRatio": 0.08333333333333333,
+        "ramPopRatio": 0.3125,
+        "estimatedSiegeDamage": 52,
+        "estimatedRamBonus": 12,
+        "estimatedWavesFullWall": 2,
+        "estimatedWavesCurrent": 2,
+        "slowestTravelSeconds": 180
+      },
+      "createdAt": "2026-12-23T06:00:00.000Z",
+      "expiresAt": "2026-12-23T08:00:00.000Z",
+      "launchedAt": null,
+      "arriveAt": null,
+      "resolvedAt": null
+    }
+  }
+}
+```
+
+### op 170 · ALLIANCE_RALLY_LEAVE — 退出待命集结（v167，AISLG-348）
+
+`C→S` 请求-响应 · 需登录后发送
+
+仅待命期（gathering）可用：退出集结并立即把锁定的兵力与武将退回出发城。一旦发车（marching），普通成员不可单独退出，需由管理者整体撤回。
+
+**请求字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| rallyId | string | 必填。集结 UUID。 |
+
+**响应 data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| rallyId | string | 集结 UUID。 |
+
+**可能错误**：`INVALID_PARAMS`、`ALLIANCE_NOT_IN`、`RALLY_NOT_FOUND`、`RALLY_INVALID_STATUS`、`RALLY_NOT_JOINED`（处置建议见第 4 节）
+
+**示例**
+
+请求：
+
+```json
+{
+  "op": 170,
+  "seq": 170,
+  "data": {
+    "rallyId": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7"
+  }
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 170,
+  "seq": 170,
+  "ok": true,
+  "data": {
+    "rallyId": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7"
+  }
+}
+```
+
+### op 171 · ALLIANCE_RALLY_KICK — 踢出待命集结成员（v167，AISLG-348）
+
+`C→S` 请求-响应 · 需登录后发送
+
+仅盟主 / 副盟主在待命期（gathering）可踢出某名参战成员，其锁定的兵力与武将立即退回出发城。
+
+**请求字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| rallyId | string | 必填。集结 UUID。 |
+| accountId | string | 必填。被踢成员账号 UUID。 |
+
+**响应 data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| rallyId | string | 集结 UUID。 |
+| accountId | string | 被踢成员账号 UUID。 |
+
+**可能错误**：`INVALID_PARAMS`、`ALLIANCE_NOT_IN`、`RALLY_FORBIDDEN`、`RALLY_NOT_FOUND`、`RALLY_INVALID_STATUS`、`RALLY_NOT_JOINED`（处置建议见第 4 节）
+
+**示例**
+
+请求：
+
+```json
+{
+  "op": 171,
+  "seq": 171,
+  "data": {
+    "rallyId": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7",
+    "accountId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d"
+  }
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 171,
+  "seq": 171,
+  "ok": true,
+  "data": {
+    "rallyId": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7",
+    "accountId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d"
+  }
+}
+```
+
+### op 172 · ALLIANCE_RALLY_DISBAND — 解散待命集结（v167，AISLG-348）
+
+`C→S` 请求-响应 · 需登录后发送
+
+仅盟主 / 副盟主在待命期（gathering）可解散集结，所有参战成员的锁定兵力与武将立即退回各自出发城。
+
+**请求字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| rallyId | string | 必填。集结 UUID。 |
+
+**响应 data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| rallyId | string | 集结 UUID。 |
+| status | 'disbanded' | 最新状态。 |
+
+**可能错误**：`INVALID_PARAMS`、`ALLIANCE_NOT_IN`、`RALLY_FORBIDDEN`、`RALLY_NOT_FOUND`、`RALLY_INVALID_STATUS`（处置建议见第 4 节）
+
+**示例**
+
+请求：
+
+```json
+{
+  "op": 172,
+  "seq": 172,
+  "data": {
+    "rallyId": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7"
+  }
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 172,
+  "seq": 172,
+  "ok": true,
+  "data": {
+    "rallyId": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7",
+    "status": "disbanded"
+  }
+}
+```
+
+### op 173 · ALLIANCE_RALLY_LAUNCH — 确认发起同步总攻（v167，AISLG-348）
+
+`C→S` 请求-响应 · 需登录后发送
+
+仅盟主 / 副盟主可确认发车。要求至少包含 1 支有效部队，复核目标状态（非盟友、非新手保护、非免战、洛阳窗口、occupy 资格等）。按所有参战队伍中最慢一队的行军时长对齐同一个 arriveAt 同步发车；发车瞬间向守方与协防方推送带 rally 标记的 PUSH_ATTACK_WARNING。
+
+**请求字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| rallyId | string | 必填。集结 UUID。 |
+
+**响应 data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| rally | object | 状态变为 marching 并带 launchedAt / arriveAt 的集结视图。 |
+
+**可能错误**：`INVALID_PARAMS`、`ALLIANCE_NOT_IN`、`RALLY_FORBIDDEN`、`RALLY_NOT_FOUND`、`RALLY_INVALID_STATUS`、`RALLY_EMPTY`、`RALLY_TARGET_INVALID`、`ALLY_NOT_ATTACKABLE`、`NEWBIE_PROTECTED`、`TARGET_IN_TRUCE`、`SELF_TRUCE_ACTIVE`、`LUOYANG_CLOSED`、`PLUNDER_COOLDOWN`（处置建议见第 4 节）
+
+**示例**
+
+请求：
+
+```json
+{
+  "op": 173,
+  "seq": 173,
+  "data": {
+    "rallyId": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7"
+  }
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 173,
+  "seq": 173,
+  "ok": true,
+  "data": {
+    "rally": {
+      "id": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7",
+      "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+      "allianceName": "卧龙盟",
+      "creatorId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+      "creatorUsername": "example-leader",
+      "x": 500,
+      "y": 500,
+      "targetKind": "player_branch",
+      "targetCityId": "1a2b3c4d-0000-4000-8000-000000000001",
+      "targetAccountId": "4f0c1a2e-8d3b-4c5e-9a7f-1b2c3d4e5f60",
+      "targetName": "enemy · 许昌",
+      "targetDurability": 100,
+      "task": "occupy",
+      "status": "marching",
+      "maxMembers": 5,
+      "members": [],
+      "summary": {
+        "totalUnits": 120,
+        "totalPopulation": 160,
+        "totalTroops": {
+          "swordsman": 60,
+          "archer": 50,
+          "siege_ram": 10
+        },
+        "ramCount": 10,
+        "ramPopulation": 50,
+        "ramCountRatio": 0.08333333333333333,
+        "ramPopRatio": 0.3125,
+        "estimatedSiegeDamage": 52,
+        "estimatedRamBonus": 12,
+        "estimatedWavesFullWall": 2,
+        "estimatedWavesCurrent": 2,
+        "slowestTravelSeconds": 180
+      },
+      "createdAt": "2026-12-23T06:00:00.000Z",
+      "expiresAt": "2026-12-23T08:00:00.000Z",
+      "launchedAt": "2026-12-23T06:10:00.000Z",
+      "arriveAt": "2026-12-23T06:13:00.000Z",
+      "resolvedAt": null
+    }
+  }
+}
+```
+
+### op 174 · ALLIANCE_RALLY_RECALL — 整体撤回总攻（v167，AISLG-348）
+
+`C→S` 请求-响应 · 需登录后发送
+
+仅盟主 / 副盟主在集结行军中（marching）可整体撤回，所有参战部队原地折返各自出发城（生成 return 行军）。
+
+**请求字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| rallyId | string | 必填。集结 UUID。 |
+
+**响应 data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| rallyId | string | 集结 UUID。 |
+| status | 'recalled' | 最新状态。 |
+
+**可能错误**：`INVALID_PARAMS`、`ALLIANCE_NOT_IN`、`RALLY_FORBIDDEN`、`RALLY_NOT_FOUND`、`RALLY_INVALID_STATUS`（处置建议见第 4 节）
+
+**示例**
+
+请求：
+
+```json
+{
+  "op": 174,
+  "seq": 174,
+  "data": {
+    "rallyId": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7"
+  }
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 174,
+  "seq": 174,
+  "ok": true,
+  "data": {
+    "rallyId": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7",
+    "status": "recalled"
+  }
+}
+```
+
 ### op 2000 · PUSH_BUILD_STATE — 推送：建筑建造状态变化
 
 `S→C` 服务端推送 · 无 `seq`
@@ -22535,6 +23101,7 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 | armyKinds | object | （intel=kinds）各兵种的数量范围 { min, max }。 |
 | army | object | （intel=exact）精确编成（按兵种的数量）。 |
 | arriveAt | string | 预计到达时刻（ISO 8601；即战斗结算时刻，以此为增援的截止线）。 |
+| rally | object \| null | （v167，AISLG-348）仅联盟集结总攻发车时有值：{ allianceId, allianceName, memberCount }，标明「联盟集结来袭」与参战队伍数。 |
 
 **Agent 提示**：收到预警先看 target 与 armyMax：城池目标比该城守军——守得住就原地不动（守城战有城墙 / 箭塔 / 城守加成），守不住就在 arriveAt 前把资源用掉（建造 / 征兵 / 研究锁定资源）、必要时从其他城调兵增援（MARCH 到自己的城 = 调兵），被掠夺攻破后该城进入 4 小时（基准）免战，玩家占领攻破分城未易主时按目标城官府等级分档免战（见 MARCH，特殊城例外）；野地目标（v39）看地块驻军——来得及就向该地块增援（MARCH 打自己的地块 = 增援，不战斗并入驻军），守不住可考虑主动召回（RECALL_GARRISON 弃守保兵，袭击 / 抢占随之作废）。
 
@@ -23340,6 +23907,40 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 }
 ```
 
+### op 2033 · PUSH_ALLIANCE_RALLY — 联盟集结状态变化推送（v167，AISLG-348）
+
+`S→C` 服务端推送 · 无 `seq`
+
+联盟集结发生创建 / 加入 / 退出 / 踢出 / 发车 / 撤回 / 解散 / 超时过期 / 落地结算时，推给本联盟全体在线成员（含 Agent）。收到后重新调用 GET_ALLIANCE_RALLIES 刷新。
+
+**data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| reason | 'created' \| 'joined' \| 'left' \| 'kicked' \| 'launched' \| 'recalled' \| 'disbanded' \| 'expired' \| 'resolved' | 变更原因。 |
+| allianceId | string | 联盟 UUID。 |
+| rallyId | string | 集结 UUID。 |
+| status | 'gathering' \| 'marching' \| 'resolved' \| 'disbanded' \| 'recalled' \| 'expired' | 最新状态。 |
+
+**Agent 提示**：只作提示；收到 created / joined 等变化时调用 GET_ALLIANCE_RALLIES 查看详情与冲车占比，决定是否参团。
+
+**示例**
+
+推送（`created`）：
+
+```json
+{
+  "op": 2033,
+  "push": true,
+  "data": {
+    "reason": "created",
+    "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+    "rallyId": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7",
+    "status": "gathering"
+  }
+}
+```
+
 ## 4. 错误码参考
 
 所有错误响应的 `error.message` 为人读文案（中文），程序逻辑应依据 `error.code` 判断。
@@ -23447,6 +24048,15 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 | `TRANSFER_UNDER_ATTACK` | （v162，AISLG-343）目标固定城正有敌方进攻/侦察部队在途、NPC 袭击未结或五方势力围攻进行中。 | 等待战事/侦察结束后再试。 |
 | `TRANSFER_IN_TRUCE` | （v162，AISLG-343）目标固定城或原主处于被动免战、免费主动免战或该城道具免战生效中（不含账号免战牌冷却）。data.until / retryAfterSeconds。 | 等待免战结束或先解除主动/道具免战。 |
 | `TRANSFER_FORBIDDEN` | （v162，AISLG-343）无权操作该转让申请（仅发起方可撤回，仅接收方可确认/拒绝）。 | 确认当前账号与申请角色匹配。 |
+| `RALLY_NOT_FOUND` | （v167，AISLG-348）联盟集结不存在、已结束或不属于当前联盟。 | 调用 GET_ALLIANCE_RALLIES 刷新列表。 |
+| `RALLY_LIMIT` | （v167，AISLG-348）当前联盟进行中（gathering + marching）的集结已达上限（2 个）。 | 等待现有集结结束或解散待命集结后再创建。 |
+| `RALLY_FULL` | （v167，AISLG-348）该集结已达上限（5 支队伍）。 | 等待空位或选择其他集结加入。 |
+| `RALLY_ALREADY_JOINED` | （v167，AISLG-348）当前账号已在该集结中出兵（每人每场限 1 支）。 | 如需调整兵力，在待命期先退出（ALLIANCE_RALLY_LEAVE）再重新加入。 |
+| `RALLY_NOT_JOINED` | （v167，AISLG-348）目标账号未加入该集结。 | 调用 GET_ALLIANCE_RALLIES 确认参战成员列表。 |
+| `RALLY_INVALID_STATUS` | （v167，AISLG-348）集结当前状态不允许该操作（例如已发车后不能加入/退出/踢人/解散，待命中不能整体撤回）。 | 调用 GET_ALLIANCE_RALLIES 检查最新状态。 |
+| `RALLY_EMPTY` | （v167，AISLG-348）发起总攻时集结内没有任何参战部队。 | 至少有 1 支参战队伍后再调用 ALLIANCE_RALLY_LAUNCH。 |
+| `RALLY_TARGET_INVALID` | （v167，AISLG-348）目标不可发起联盟集结（仅开放他人分城、NPC 城与势力老巢，拒绝他人主城、自己城池与野地）。 | 改选可集结目标；单人攻打主城或野地请直接用 MARCH。 |
+| `RALLY_FORBIDDEN` | （v167，AISLG-348）权限不足：创建、踢人、解散、发起总攻、整体撤回仅限盟主/副盟主；非发起人参战不能携带武将。 | 确认联盟职位；普通成员加入集结时不要传 heroId。 |
 | `TRUCE_WEEKLY_USED` | （v38，AISLG-122）本周的主动免战已用过（每周一次免费，7 天基准随缩放）。data.nextAvailableAt / retryAfterSeconds 为下次可开启时刻与剩余秒数。提前解除（CANCEL_TRUCE）不返还本周次数。 | 按 retryAfterSeconds 睡满后重发 TRUCE；city.shieldNextAt 可查下次可开时刻。 |
 | `TRUCE_NOT_ACTIVE` | （v71，AISLG-190）没有生效中的主动免战可解除（未开启、已到期，或已提前解除）。 | 无需处理；city.shieldUntil 为空即无主动免战。 |
 | `PASSIVE_TRUCE_NOT_CANCELLABLE` | （v71，AISLG-190）城池处于被动免战中（城池被攻破后的城级保护），被动免战不能主动解除；CANCEL_TRUCE 只解除账号级的主动免战。data.until / data.retryAfterSeconds 为被动免战截止时刻与剩余秒数。 | 等被动免战结束（city.truceUntil）后再行动；期间可开启主动免战（TRUCE）不影响被动免战。 |
@@ -25169,7 +25779,7 @@ LOGOUT 吊销本连接登录所用的令牌，服务端随即关闭连接（clos
 - 只加不改：已发布的协议号、字段与错误码只新增、不删除、不改变类型与语义。
 - 新增字段不视为破坏兼容：消费方应容忍请求与响应中出现文档未列出的字段。
 - 必须破坏语义时启用新的协议号承载新行为，旧协议号保留原语义直至正式公告下线。
-- 协议版本随对外协议内容的每次变化递增；当前为 166。
+- 协议版本随对外协议内容的每次变化递增；当前为 167。
 - Agent 可在启动时请求 `GET /agent-api.json`，比对 `version` 字段确认所用文档与所连服务一致；更省事的做法是每次 LOGIN 带 `docVersion`，看响应的 `protocolVersion` / `docNotice`（v32）。
 - 增量变更：`GET /agent-api/changes/{since}`（也接受 `?since=`）返回 `{ version, since, changes: [{ version, summary }] }`，列出 since 之后每个版本的一句话摘要；since 非法返回 HTTP 400。
 

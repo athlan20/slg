@@ -69,10 +69,11 @@ export async function lockCityForMarch(
   const deployRes = await client.query(
     `SELECT
        (SELECT count(*)::int FROM marches WHERE from_city_id = $1 AND status = 'marching' AND purpose <> 'caravan') AS marches,
-       (SELECT count(*)::int FROM city_assist WHERE from_city_id = $1) AS assists`,
+       (SELECT count(*)::int FROM city_assist WHERE from_city_id = $1) AS assists,
+       (SELECT count(*)::int FROM alliance_rally_members m JOIN alliance_rallies r ON r.id = m.rally_id WHERE m.from_city_id = $1 AND r.status IN ('gathering', 'marching')) AS rallies`,
     [row.id],
   );
-  const counts = deployRes.rows[0] as { marches: number; assists: number };
+  const counts = deployRes.rows[0] as { marches: number; assists: number; rallies: number };
   return {
     cityId: row.id,
     x: row.x,
@@ -83,7 +84,7 @@ export async function lockCityForMarch(
     techs,
     resources: settled.resources,
     army,
-    deployCount: counts.marches + territory.length + counts.assists,
+    deployCount: counts.marches + territory.length + counts.assists + counts.rallies,
     dbNow: row.db_now,
   };
 }

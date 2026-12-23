@@ -82,6 +82,7 @@ import {
 } from '../../common/src/city-defense-db';
 import { assistCap } from '../../common/src/city-assist';
 import { loadAssistsFromCity, loadCityAssists } from '../../common/src/city-assist-db';
+import { countCityRallyDeployments } from '../../common/src/alliance-rally-db';
 import type { AssistOutView, AssistView } from '../../common/src/protocol-assist';
 import { loadTechLevels } from '../../common/src/tech-db';
 import { cityStratagemView, loadActiveCityEffects } from '../../common/src/stratagem-db';
@@ -244,6 +245,8 @@ export interface CitySnapshot {
   /** 协防（v74）：驻扎在本城的盟友部队与本城派出的部队 */
   assistsIn: AssistView[];
   assistsOut: AssistOutView[];
+  /** 联盟集结（v167，AISLG-348）：本城参加的待命/行军中集结数量（计入校场占用） */
+  ralliesOutCount?: number;
   /** 本城进行中的行军（v12） */
   marches: MarchRow[];
   /** 本城占领的野地（v12，含驻军总数） */
@@ -380,6 +383,7 @@ export async function lockCitySnapshot(
   const defenseCrafts = await loadDefenseCrafts(client, row.id);
   const assistsIn = await loadCityAssists(client, row.id);
   const assistsOut = await loadAssistsFromCity(client, row.id);
+  const ralliesOutCount = await countCityRallyDeployments(client, row.id);
   const marchRes = await client.query(
     `SELECT * FROM marches
      WHERE from_city_id = $1 AND status = 'marching'
@@ -434,6 +438,7 @@ export async function lockCitySnapshot(
     defenseCrafts,
     assistsIn,
     assistsOut,
+    ralliesOutCount,
     marches: marchRes.rows as MarchRow[],
     territory,
     facilities,
@@ -442,9 +447,9 @@ export async function lockCitySnapshot(
 }
 
 /** 本城在外部队数（v30，AISLG-80）：进行中的行军（含返程）+ 本城占领野地的驻军（每块野地算一支）；交易所商队不带兵，不占名额 */
-export function deployCountOf(snap: Pick<CitySnapshot, 'marches' | 'territory'> & { assistsOut?: unknown[] }): number {
+export function deployCountOf(snap: Pick<CitySnapshot, 'marches' | 'territory'> & { assistsOut?: unknown[]; ralliesOutCount?: number }): number {
   const troopMarches = snap.marches.filter((march) => march.purpose !== 'caravan').length;
-  return troopMarches + snap.territory.length + (snap.assistsOut?.length ?? 0);
+  return troopMarches + snap.territory.length + (snap.assistsOut?.length ?? 0) + (snap.ralliesOutCount ?? 0);
 }
 
 /** 按建筑类型展开数量（0/1）与等级两张映射（v7 起为九种建筑） */

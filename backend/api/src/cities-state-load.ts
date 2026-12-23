@@ -50,6 +50,7 @@ export interface BatchCitySnapshot {
   recruitQueue: RecruitRow[];
   marches: MarchRow[];
   assistsOutCount: number;
+  ralliesOutCount: number;
   inBattle: boolean;
   resources: Record<ProducedResource, number>;
   population: number;
@@ -122,10 +123,12 @@ export async function loadCitiesState(
       const army = data.armyByCity.get(row.id) as ArmyCounts;
       const marches = data.marchesByFrom.get(row.id) ?? [];
       const assists = data.assistsByCity.get(row.id) ?? [];
+      const rallies = data.ralliesByCity.get(row.id) ?? [];
       const fieldTroops: Partial<Record<TroopKind, number>> = {};
       addTroops(fieldTroops, data.tileArmyByCity.get(row.id));
       for (const march of marches) addTroops(fieldTroops, march.troops);
       for (const assist of assists) addTroops(fieldTroops, assist.troops);
+      for (const rally of rallies) addTroops(fieldTroops, rally.troops);
       const grossFood = armyFoodOf(army) + FIELD_TROOP_FOOD_MULTIPLIER * armyFoodOf(fieldTroops);
       const armyFoodUse = scaledRate(grossFood * (1 - supplyPercent / 100));
 
@@ -215,6 +218,7 @@ export async function loadCitiesState(
         recruitQueue: data.recruitsByCity.get(row.id) ?? [],
         marches,
         assistsOutCount: assists.length,
+        ralliesOutCount: rallies.length,
         inBattle: data.inBattle.has(row.id),
         resources,
         population: population.current,

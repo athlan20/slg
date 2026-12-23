@@ -272,6 +272,15 @@ export const Op = {
   CITY_TRANSFER_CANCEL: 165,
   /** C→S 确认或拒绝固定城联盟转让申请（v162，AISLG-343） */
   CITY_TRANSFER_RESPOND: 166,
+  /** C→S 联盟集结（v167，AISLG-348） */
+  GET_ALLIANCE_RALLIES: 167,
+  ALLIANCE_RALLY_CREATE: 168,
+  ALLIANCE_RALLY_JOIN: 169,
+  ALLIANCE_RALLY_LEAVE: 170,
+  ALLIANCE_RALLY_KICK: 171,
+  ALLIANCE_RALLY_DISBAND: 172,
+  ALLIANCE_RALLY_LAUNCH: 173,
+  ALLIANCE_RALLY_RECALL: 174,
   /** 用一次性登录码换会话令牌（v45）：data.code；OAuth 回跳进页面时使用 */
   OAUTH_REDEEM: 63,
   PUSH_BUILD_STATE: 2000,
@@ -333,6 +342,8 @@ export const Op = {
   PUSH_FACTION_LAIR: 2031,
   /** S→C 推送：固定城联盟转让状态变更（v162，AISLG-343） */
   PUSH_CITY_TRANSFER: 2032,
+  /** S→C 推送：联盟集结状态变化（v167，AISLG-348） */
+  PUSH_ALLIANCE_RALLY: 2033,
   /** 赛季预告 / 换季中 / 新赛季开始（v65，AISLG-134）：全部在线连接收到，含 Agent；started 后服务端断开全部连接 */
   PUSH_SEASON: 2023,
   /** 查询将星塔（v55，AISLG-146） */
@@ -449,6 +460,15 @@ export type ErrorCode =
   | 'TRANSFER_UNDER_ATTACK'
   | 'TRANSFER_IN_TRUCE'
   | 'TRANSFER_FORBIDDEN'
+  | 'RALLY_NOT_FOUND'
+  | 'RALLY_LIMIT'
+  | 'RALLY_FULL'
+  | 'RALLY_ALREADY_JOINED'
+  | 'RALLY_NOT_JOINED'
+  | 'RALLY_INVALID_STATUS'
+  | 'RALLY_EMPTY'
+  | 'RALLY_TARGET_INVALID'
+  | 'RALLY_FORBIDDEN'
   | 'TRUCE_WEEKLY_USED'
   | 'TRUCE_NOT_ACTIVE'
   | 'PASSIVE_TRUCE_NOT_CANCELLABLE'
@@ -762,6 +782,24 @@ export type {
 } from './protocol-server';
 export { SERVER_BROADCAST_TYPES } from './protocol-server';
 export { ANNOUNCEMENT_CATEGORIES, ANNOUNCEMENT_LANGS } from './protocol-announcement';
+export {
+  RALLY_GATHER_TTL_MS,
+  RALLY_MAX_ACTIVE_PER_ALLIANCE,
+  RALLY_MAX_MEMBERS,
+} from './protocol-alliance-rally';
+export type {
+  AllianceRallyCreatePayload,
+  AllianceRallyMemberView,
+  AllianceRallyPushReason,
+  AllianceRallySummaryView,
+  AllianceRallyView,
+  AttackWarningRallyInfo,
+  GetAllianceRalliesResponseData,
+  PushAllianceRallyData,
+  RallyStatus,
+  RallyTargetKind,
+  RallyTask,
+} from './protocol-alliance-rally';
 export type {
   AnnouncementCategory,
   AnnouncementDetailView,

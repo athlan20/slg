@@ -39,6 +39,8 @@ export interface PlayerAttackWarningPushData {
   arriveAt: string;
   /** 进攻方联盟与你所在联盟是敌对关系（v77，AISLG-195）；否则缺省 / null */
   hostileAlliance?: { id: string; name: string } | null;
+  /** 联盟集结来袭标识（v167，AISLG-348；发车瞬间推送给守方与协防方） */
+  rally?: { allianceId: string; allianceName: string; memberCount: number } | null;
 }
 
 /** TRUCE（op 53）请求载荷：开启主动免战，无参数 */

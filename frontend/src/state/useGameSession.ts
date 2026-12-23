@@ -42,6 +42,7 @@ import {
   type PushAllianceStateData,
   type PushAllianceMarkData,
   type PushCityTransferData,
+  type PushAllianceRallyData,
   PLAYER_REPLACED_CLOSE_CODE,
 } from '../api/protocol';
 import { buildErrorText, formatClock, loginErrorText, renameErrorText, toSessionEvent } from '../api/mapping';
@@ -88,6 +89,7 @@ import { useSeasonSession, type SeasonSession } from './seasonSession';
 import { useAllianceSession, type AllianceSession } from './allianceSession';
 import { useAllianceMarks, type AllianceMarksSession } from './allianceMarks';
 import { useCityTransferSession, type CityTransferSession } from './cityTransferSession';
+import { useAllianceRallySession, type AllianceRallySession } from './allianceRallySession';
 import { useHallOfFame, type HallOfFameSession } from './hallOfFame';
 import { useStratagemSession, type StratagemSession } from './stratagemSession';
 import { useItemsSession, type ItemsSession } from './itemsSession';
@@ -255,6 +257,7 @@ export interface GameSession {
   alliance: AllianceSession;
   allianceMarks: AllianceMarksSession;
   cityTransfers: CityTransferSession;
+  allianceRallies: AllianceRallySession;
   /** 赛季（v65 AISLG-134）：当前赛季 / 荣誉 / 预告弹窗 / 换季遮罩与新赛季提示 */
   season: SeasonSession;
   /** 名人堂（v65 AISLG-134）：赛季列表 / 榜种 / 分页累积 */
@@ -638,6 +641,8 @@ export function useGameSession(): GameSession {
   const { clear: allianceMarksClear, onPush: onAllianceMarkPush } = allianceMarks;
   const cityTransfers = useCityTransferSession(clientRef, connection === 'online', Boolean(alliance.state?.alliance));
   const { clear: cityTransfersClear, onPush: onCityTransferPush } = cityTransfers;
+  const allianceRallies = useAllianceRallySession(clientRef, connection === 'online', Boolean(alliance.state?.alliance));
+  const { clear: allianceRalliesClear, onPush: onAllianceRallyPush } = allianceRallies;
   const { checkOfflineReportRef, fetchServerBroadcasts, eventBroadcasts, onBroadcastPush, onNpcWarningPush, onFactionSiegePush, resetNpcWarnings } = extras;
   const chat = useChat({
     clientRef,
@@ -734,6 +739,10 @@ export function useGameSession(): GameSession {
         // 固定城联盟转让状态变更（v162，AISLG-343）
         onCityTransferPush(frame.data as unknown as PushCityTransferData);
         return;
+      } else if (frame.op === Op.PUSH_ALLIANCE_RALLY) {
+        // 联盟集结状态变化（v167，AISLG-348）
+        onAllianceRallyPush(frame.data as unknown as PushAllianceRallyData);
+        return;
       } else if (frame.op === Op.PUSH_ANNOUNCEMENT) {
         // v60（AISLG-162）：新公告——重拉列表与红点；强提醒在切片内弹窗（不记本地事件）
         onAnnouncementPush(frame.data as unknown as PushAnnouncementData);
@@ -762,6 +771,7 @@ export function useGameSession(): GameSession {
           terrain: data.terrain ?? null,
           level: data.level ?? 0,
           ...(data.attacker ? { attacker: data.attacker } : {}),
+          ...(data.rally ? { rally: data.rally } : {}),
           armyMin: data.armyMin,
           armyMax: data.armyMax,
           ...(data.intel ? { intel: data.intel } : {}),
@@ -845,7 +855,7 @@ export function useGameSession(): GameSession {
       }
       scheduleSync();
     },
-    [scheduleSync, syncAll, applyCityItems, onIngotPush, onMarchPush, onTilePush, onBattleReportPush, onBattleReportCommentPush, onBroadcastPush, onNpcWarningPush, onFactionSiegePush, fetchFactions, onTechPush, onArenaPush, onHeroPush, onMovingPush, onYtPush, onBattlefieldPush, onAnnouncementPush, onSeasonPush, onAlliancePush, onAllianceMarkPush, onCityTransferPush, onStratagemPush],
+    [scheduleSync, syncAll, applyCityItems, onIngotPush, onMarchPush, onTilePush, onBattleReportPush, onBattleReportCommentPush, onBroadcastPush, onNpcWarningPush, onFactionSiegePush, fetchFactions, onTechPush, onArenaPush, onHeroPush, onMovingPush, onYtPush, onBattlefieldPush, onAnnouncementPush, onSeasonPush, onAlliancePush, onAllianceMarkPush, onCityTransferPush, onAllianceRallyPush, onStratagemPush],
   );
 
   const ensureClient = useCallback((): ApiClient => {
@@ -925,6 +935,7 @@ export function useGameSession(): GameSession {
       allianceClear();
       allianceMarksClear();
       cityTransfersClear();
+      allianceRalliesClear();
       clientRef.current?.close();
       clientRef.current = null;
     },
@@ -964,7 +975,8 @@ export function useGameSession(): GameSession {
     allianceClear();
     allianceMarksClear();
     cityTransfersClear();
-  }, [resetCityList, resetNpcWarnings, resetAnnouncements, worldClear, techClear, arenaClear, starTowerClear, heroClear, movingClear, ytClear, factionClear, battlefieldClear, nobilityClear, marketClear, luoyangClear, questClear, hallClear, allianceClear, allianceMarksClear, cityTransfersClear, topupClear, redeemClear, moveCityCancelPick]);
+    allianceRalliesClear();
+  }, [resetCityList, resetNpcWarnings, resetAnnouncements, worldClear, techClear, arenaClear, starTowerClear, heroClear, movingClear, ytClear, factionClear, battlefieldClear, nobilityClear, marketClear, luoyangClear, questClear, hallClear, allianceClear, allianceMarksClear, cityTransfersClear, allianceRalliesClear, topupClear, redeemClear, moveCityCancelPick]);
 
   const scheduleReconnect = useCallback(() => {
     if (reconnectTimerRef.current !== null || !aliveRef.current) {
@@ -1841,6 +1853,7 @@ export function useGameSession(): GameSession {
     alliance,
     allianceMarks,
     cityTransfers,
+    allianceRallies,
     season,
     hallOfFame,
     moving,

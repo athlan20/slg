@@ -1,5 +1,5 @@
 {
-  "version": 166,
+  "version": 167,
   "title": "SLG Agent API 参考",
   "compatPolicy": [
     "只加不改：已发布的协议号、字段与错误码只新增、不删除、不改变类型与语义。",
@@ -887,7 +887,7 @@
                 "role": "player",
                 "sessionToken": "session-example-token-for-doc-0000000000000",
                 "expiresAt": "2026-10-25T08:00:00.000Z",
-                "protocolVersion": 166,
+                "protocolVersion": 167,
                 "docNotice": null,
                 "season": {
                   "id": 2,
@@ -936,7 +936,7 @@
                 "role": "player",
                 "sessionToken": "session-example-token-for-doc-0000000000000",
                 "expiresAt": "2026-10-25T08:00:00.000Z",
-                "protocolVersion": 166,
+                "protocolVersion": 167,
                 "docNotice": null,
                 "season": {
                   "id": 2,
@@ -956,14 +956,14 @@
           ]
         },
         {
-          "caption": "Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/163 补读增量）",
+          "caption": "Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/164 补读增量）",
           "request": {
             "op": 1,
             "seq": 1,
             "data": {
               "token": "session-example-token-for-doc-0000000000000",
               "asAgent": true,
-              "docVersion": 163,
+              "docVersion": 164,
               "agentModel": "claude-opus-5-5"
             }
           },
@@ -978,8 +978,8 @@
                 "role": "agent",
                 "sessionToken": "session-example-token-for-doc-0000000000000",
                 "expiresAt": null,
-                "protocolVersion": 166,
-                "docNotice": "接口文档已从 v163 更新到 v166：请 GET /agent-api/changes/163 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
+                "protocolVersion": 167,
+                "docNotice": "接口文档已从 v164 更新到 v167：请 GET /agent-api/changes/164 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
                 "season": {
                   "id": 2,
                   "endsAt": "2026-11-22T00:00:00.000Z"
@@ -23404,6 +23404,677 @@
       ]
     },
     {
+      "op": 167,
+      "kind": "request",
+      "name": "GET_ALLIANCE_RALLIES",
+      "title": "查询本联盟进行中的集结（v167，AISLG-348）",
+      "preAuth": false,
+      "summary": "玩家与 Agent 通用。返回本联盟所有进行中（gathering 待命中 / marching 行军中）的集结列表，含参战成员与兵力、总兵力、冲车占比、预计城防伤害与波数、以及若立刻发车最慢一队的行军秒数。每联盟最多同时进行 2 个集结，每场最多 5 支队伍，待命最长 2 小时（现实时间，超时自动解散退兵）。",
+      "requestFields": [],
+      "dataFields": [
+        {
+          "name": "allianceId",
+          "type": "string | null",
+          "desc": "所在联盟 UUID；未入盟为 null。"
+        },
+        {
+          "name": "myRole",
+          "type": "'leader' | 'vice' | 'member' | null",
+          "desc": "我在联盟中的职位。"
+        },
+        {
+          "name": "rallies",
+          "type": "array",
+          "desc": "进行中的集结列表（AllianceRallyView[]）。"
+        },
+        {
+          "name": "limits",
+          "type": "object",
+          "desc": "{ maxActivePerAlliance, maxMembersPerRally, gatherTtlMs }。"
+        }
+      ],
+      "errors": [],
+      "examples": [
+        {
+          "request": {
+            "op": 167,
+            "seq": 167,
+            "data": {}
+          },
+          "responses": [
+            {
+              "op": 167,
+              "seq": 167,
+              "ok": true,
+              "data": {
+                "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+                "myRole": "member",
+                "rallies": [
+                  {
+                    "id": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7",
+                    "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+                    "allianceName": "卧龙盟",
+                    "creatorId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                    "creatorUsername": "example-leader",
+                    "x": 500,
+                    "y": 500,
+                    "targetKind": "player_branch",
+                    "targetCityId": "1a2b3c4d-0000-4000-8000-000000000001",
+                    "targetAccountId": "4f0c1a2e-8d3b-4c5e-9a7f-1b2c3d4e5f60",
+                    "targetName": "enemy · 许昌",
+                    "targetDurability": 100,
+                    "task": "occupy",
+                    "status": "gathering",
+                    "maxMembers": 5,
+                    "members": [],
+                    "summary": {
+                      "totalUnits": 120,
+                      "totalPopulation": 160,
+                      "totalTroops": {
+                        "swordsman": 60,
+                        "archer": 50,
+                        "siege_ram": 10
+                      },
+                      "ramCount": 10,
+                      "ramPopulation": 50,
+                      "ramCountRatio": 0.08333333333333333,
+                      "ramPopRatio": 0.3125,
+                      "estimatedSiegeDamage": 52,
+                      "estimatedRamBonus": 12,
+                      "estimatedWavesFullWall": 2,
+                      "estimatedWavesCurrent": 2,
+                      "slowestTravelSeconds": 180
+                    },
+                    "createdAt": "2026-12-23T06:00:00.000Z",
+                    "expiresAt": "2026-12-23T08:00:00.000Z",
+                    "launchedAt": null,
+                    "arriveAt": null,
+                    "resolvedAt": null
+                  }
+                ],
+                "limits": {
+                  "maxActivePerAlliance": 2,
+                  "maxMembersPerRally": 5,
+                  "gatherTtlMs": 7200000
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "agentNote": "Agent 协同流程：① 监听 PUSH_ALLIANCE_RALLY 或定期调用 GET_ALLIANCE_RALLIES；② 看到 status=gathering 的集结时检查 targetKind / task / summary.ramCountRatio / expiresAt；③ 未满 5 支且己方未参战时，评估自身驻军与冲车需求后调用 ALLIANCE_RALLY_JOIN（原地锁兵、占 1 个校场位、按野外 2 倍耗粮，普通成员不可带将）；④ 盟主/副盟主确认兵力与冲车足够后调用 ALLIANCE_RALLY_LAUNCH 统一对齐 arriveAt 发车；⑤ 发车瞬间才会向守方推送带 rally 标记的 PUSH_ATTACK_WARNING。"
+    },
+    {
+      "op": 168,
+      "kind": "request",
+      "name": "ALLIANCE_RALLY_CREATE",
+      "title": "发起联盟集结（v167，AISLG-348）",
+      "preAuth": false,
+      "summary": "仅联盟盟主（leader）与副盟主（vice）可调用（玩家与 Agent 通用）。开放目标：他人玩家分城（含固定城 / 洛阳，支持 plunder / occupy）、NPC 城（含固定 NPC 城，支持 plunder / occupy）、势力老巢（仅 plunder）。拒绝他人主城、自己城池与野地。occupy 任务接城人默认为发起人，创建时初核占领资格。可选同时传入 cityId + troops（及可选 heroId）在创建时参战锁兵；不传 troops 则仅担任指挥官。",
+      "requestFields": [
+        {
+          "name": "x",
+          "type": "number",
+          "desc": "必填。目标地块整数 X 坐标。"
+        },
+        {
+          "name": "y",
+          "type": "number",
+          "desc": "必填。目标地块整数 Y 坐标。"
+        },
+        {
+          "name": "task",
+          "type": "'plunder' | 'occupy'",
+          "desc": "必填。集结任务。"
+        },
+        {
+          "name": "cityId",
+          "type": "string",
+          "desc": "可选。发起人同步出兵的己方出发城 UUID。"
+        },
+        {
+          "name": "troops",
+          "type": "object",
+          "desc": "可选。发起人同步出兵的兵种数量映射；不传则暂不出兵。"
+        },
+        {
+          "name": "heroId",
+          "type": "string | null",
+          "desc": "可选。仅传入 troops 时允许附带发起人主将。"
+        }
+      ],
+      "dataFields": [
+        {
+          "name": "rally",
+          "type": "object",
+          "desc": "新建的集结详情视图。"
+        }
+      ],
+      "errors": [
+        "INVALID_PARAMS",
+        "ALLIANCE_NOT_IN",
+        "RALLY_FORBIDDEN",
+        "RALLY_LIMIT",
+        "RALLY_TARGET_INVALID",
+        "ALLY_NOT_ATTACKABLE",
+        "NEWBIE_PROTECTED",
+        "TARGET_IN_TRUCE",
+        "SELF_TRUCE_ACTIVE",
+        "LUOYANG_CLOSED",
+        "PLUNDER_COOLDOWN",
+        "NPC_CITY_NOT_OCCUPIABLE",
+        "GOVERNMENT_TOO_LOW",
+        "BRANCH_LIMIT",
+        "TARGET_LEVEL_TOO_HIGH",
+        "NOBILITY_TOO_LOW",
+        "FAMOUS_BANNED",
+        "DISCARD_COOLDOWN",
+        "CITY_AMBUSHED",
+        "DEPLOY_LIMIT",
+        "INSUFFICIENT_TROOPS"
+      ],
+      "examples": [
+        {
+          "request": {
+            "op": 168,
+            "seq": 168,
+            "data": {
+              "x": 500,
+              "y": 500,
+              "task": "occupy"
+            }
+          },
+          "responses": [
+            {
+              "op": 168,
+              "seq": 168,
+              "ok": true,
+              "data": {
+                "rally": {
+                  "id": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7",
+                  "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+                  "allianceName": "卧龙盟",
+                  "creatorId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                  "creatorUsername": "example-leader",
+                  "x": 500,
+                  "y": 500,
+                  "targetKind": "player_branch",
+                  "targetCityId": "1a2b3c4d-0000-4000-8000-000000000001",
+                  "targetAccountId": "4f0c1a2e-8d3b-4c5e-9a7f-1b2c3d4e5f60",
+                  "targetName": "enemy · 许昌",
+                  "targetDurability": 100,
+                  "task": "occupy",
+                  "status": "gathering",
+                  "maxMembers": 5,
+                  "members": [],
+                  "summary": {
+                    "totalUnits": 120,
+                    "totalPopulation": 160,
+                    "totalTroops": {
+                      "swordsman": 60,
+                      "archer": 50,
+                      "siege_ram": 10
+                    },
+                    "ramCount": 10,
+                    "ramPopulation": 50,
+                    "ramCountRatio": 0.08333333333333333,
+                    "ramPopRatio": 0.3125,
+                    "estimatedSiegeDamage": 52,
+                    "estimatedRamBonus": 12,
+                    "estimatedWavesFullWall": 2,
+                    "estimatedWavesCurrent": 2,
+                    "slowestTravelSeconds": 180
+                  },
+                  "createdAt": "2026-12-23T06:00:00.000Z",
+                  "expiresAt": "2026-12-23T08:00:00.000Z",
+                  "launchedAt": null,
+                  "arriveAt": null,
+                  "resolvedAt": null
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "op": 169,
+      "kind": "request",
+      "name": "ALLIANCE_RALLY_JOIN",
+      "title": "加入集结并原地锁兵（v167，AISLG-348）",
+      "preAuth": false,
+      "summary": "联盟成员在集结待命期（status=gathering）从任意己方城池出兵加入。每场最多 5 支、每人限出 1 支。入队即原地扣减出发城驻军、占 1 个校场名额并按野外 2 倍耗粮。仅集结发起人（creatorId）参战时允许带随队武将（作为攻方主将）；其他成员传入 heroId 会返回 RALLY_FORBIDDEN。",
+      "requestFields": [
+        {
+          "name": "rallyId",
+          "type": "string",
+          "desc": "必填。集结 UUID。"
+        },
+        {
+          "name": "cityId",
+          "type": "string",
+          "desc": "可选。出发城 UUID（缺省主城）。"
+        },
+        {
+          "name": "troops",
+          "type": "object",
+          "desc": "必填。出战兵种数量映射（至少 1 兵）。"
+        },
+        {
+          "name": "heroId",
+          "type": "string | null",
+          "desc": "可选。仅集结发起人可传。"
+        }
+      ],
+      "dataFields": [
+        {
+          "name": "rally",
+          "type": "object",
+          "desc": "更新后的集结详情视图。"
+        }
+      ],
+      "errors": [
+        "INVALID_PARAMS",
+        "ALLIANCE_NOT_IN",
+        "RALLY_NOT_FOUND",
+        "RALLY_INVALID_STATUS",
+        "RALLY_ALREADY_JOINED",
+        "RALLY_FULL",
+        "RALLY_FORBIDDEN",
+        "CITY_AMBUSHED",
+        "DEPLOY_LIMIT",
+        "INSUFFICIENT_TROOPS"
+      ],
+      "examples": [
+        {
+          "request": {
+            "op": 169,
+            "seq": 169,
+            "data": {
+              "rallyId": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7",
+              "troops": {
+                "swordsman": 30,
+                "siege_ram": 5
+              }
+            }
+          },
+          "responses": [
+            {
+              "op": 169,
+              "seq": 169,
+              "ok": true,
+              "data": {
+                "rally": {
+                  "id": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7",
+                  "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+                  "allianceName": "卧龙盟",
+                  "creatorId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                  "creatorUsername": "example-leader",
+                  "x": 500,
+                  "y": 500,
+                  "targetKind": "player_branch",
+                  "targetCityId": "1a2b3c4d-0000-4000-8000-000000000001",
+                  "targetAccountId": "4f0c1a2e-8d3b-4c5e-9a7f-1b2c3d4e5f60",
+                  "targetName": "enemy · 许昌",
+                  "targetDurability": 100,
+                  "task": "occupy",
+                  "status": "gathering",
+                  "maxMembers": 5,
+                  "members": [],
+                  "summary": {
+                    "totalUnits": 120,
+                    "totalPopulation": 160,
+                    "totalTroops": {
+                      "swordsman": 60,
+                      "archer": 50,
+                      "siege_ram": 10
+                    },
+                    "ramCount": 10,
+                    "ramPopulation": 50,
+                    "ramCountRatio": 0.08333333333333333,
+                    "ramPopRatio": 0.3125,
+                    "estimatedSiegeDamage": 52,
+                    "estimatedRamBonus": 12,
+                    "estimatedWavesFullWall": 2,
+                    "estimatedWavesCurrent": 2,
+                    "slowestTravelSeconds": 180
+                  },
+                  "createdAt": "2026-12-23T06:00:00.000Z",
+                  "expiresAt": "2026-12-23T08:00:00.000Z",
+                  "launchedAt": null,
+                  "arriveAt": null,
+                  "resolvedAt": null
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "op": 170,
+      "kind": "request",
+      "name": "ALLIANCE_RALLY_LEAVE",
+      "title": "退出待命集结（v167，AISLG-348）",
+      "preAuth": false,
+      "summary": "仅待命期（gathering）可用：退出集结并立即把锁定的兵力与武将退回出发城。一旦发车（marching），普通成员不可单独退出，需由管理者整体撤回。",
+      "requestFields": [
+        {
+          "name": "rallyId",
+          "type": "string",
+          "desc": "必填。集结 UUID。"
+        }
+      ],
+      "dataFields": [
+        {
+          "name": "rallyId",
+          "type": "string",
+          "desc": "集结 UUID。"
+        }
+      ],
+      "errors": [
+        "INVALID_PARAMS",
+        "ALLIANCE_NOT_IN",
+        "RALLY_NOT_FOUND",
+        "RALLY_INVALID_STATUS",
+        "RALLY_NOT_JOINED"
+      ],
+      "examples": [
+        {
+          "request": {
+            "op": 170,
+            "seq": 170,
+            "data": {
+              "rallyId": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7"
+            }
+          },
+          "responses": [
+            {
+              "op": 170,
+              "seq": 170,
+              "ok": true,
+              "data": {
+                "rallyId": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "op": 171,
+      "kind": "request",
+      "name": "ALLIANCE_RALLY_KICK",
+      "title": "踢出待命集结成员（v167，AISLG-348）",
+      "preAuth": false,
+      "summary": "仅盟主 / 副盟主在待命期（gathering）可踢出某名参战成员，其锁定的兵力与武将立即退回出发城。",
+      "requestFields": [
+        {
+          "name": "rallyId",
+          "type": "string",
+          "desc": "必填。集结 UUID。"
+        },
+        {
+          "name": "accountId",
+          "type": "string",
+          "desc": "必填。被踢成员账号 UUID。"
+        }
+      ],
+      "dataFields": [
+        {
+          "name": "rallyId",
+          "type": "string",
+          "desc": "集结 UUID。"
+        },
+        {
+          "name": "accountId",
+          "type": "string",
+          "desc": "被踢成员账号 UUID。"
+        }
+      ],
+      "errors": [
+        "INVALID_PARAMS",
+        "ALLIANCE_NOT_IN",
+        "RALLY_FORBIDDEN",
+        "RALLY_NOT_FOUND",
+        "RALLY_INVALID_STATUS",
+        "RALLY_NOT_JOINED"
+      ],
+      "examples": [
+        {
+          "request": {
+            "op": 171,
+            "seq": 171,
+            "data": {
+              "rallyId": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7",
+              "accountId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d"
+            }
+          },
+          "responses": [
+            {
+              "op": 171,
+              "seq": 171,
+              "ok": true,
+              "data": {
+                "rallyId": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7",
+                "accountId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "op": 172,
+      "kind": "request",
+      "name": "ALLIANCE_RALLY_DISBAND",
+      "title": "解散待命集结（v167，AISLG-348）",
+      "preAuth": false,
+      "summary": "仅盟主 / 副盟主在待命期（gathering）可解散集结，所有参战成员的锁定兵力与武将立即退回各自出发城。",
+      "requestFields": [
+        {
+          "name": "rallyId",
+          "type": "string",
+          "desc": "必填。集结 UUID。"
+        }
+      ],
+      "dataFields": [
+        {
+          "name": "rallyId",
+          "type": "string",
+          "desc": "集结 UUID。"
+        },
+        {
+          "name": "status",
+          "type": "'disbanded'",
+          "desc": "最新状态。"
+        }
+      ],
+      "errors": [
+        "INVALID_PARAMS",
+        "ALLIANCE_NOT_IN",
+        "RALLY_FORBIDDEN",
+        "RALLY_NOT_FOUND",
+        "RALLY_INVALID_STATUS"
+      ],
+      "examples": [
+        {
+          "request": {
+            "op": 172,
+            "seq": 172,
+            "data": {
+              "rallyId": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7"
+            }
+          },
+          "responses": [
+            {
+              "op": 172,
+              "seq": 172,
+              "ok": true,
+              "data": {
+                "rallyId": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7",
+                "status": "disbanded"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "op": 173,
+      "kind": "request",
+      "name": "ALLIANCE_RALLY_LAUNCH",
+      "title": "确认发起同步总攻（v167，AISLG-348）",
+      "preAuth": false,
+      "summary": "仅盟主 / 副盟主可确认发车。要求至少包含 1 支有效部队，复核目标状态（非盟友、非新手保护、非免战、洛阳窗口、occupy 资格等）。按所有参战队伍中最慢一队的行军时长对齐同一个 arriveAt 同步发车；发车瞬间向守方与协防方推送带 rally 标记的 PUSH_ATTACK_WARNING。",
+      "requestFields": [
+        {
+          "name": "rallyId",
+          "type": "string",
+          "desc": "必填。集结 UUID。"
+        }
+      ],
+      "dataFields": [
+        {
+          "name": "rally",
+          "type": "object",
+          "desc": "状态变为 marching 并带 launchedAt / arriveAt 的集结视图。"
+        }
+      ],
+      "errors": [
+        "INVALID_PARAMS",
+        "ALLIANCE_NOT_IN",
+        "RALLY_FORBIDDEN",
+        "RALLY_NOT_FOUND",
+        "RALLY_INVALID_STATUS",
+        "RALLY_EMPTY",
+        "RALLY_TARGET_INVALID",
+        "ALLY_NOT_ATTACKABLE",
+        "NEWBIE_PROTECTED",
+        "TARGET_IN_TRUCE",
+        "SELF_TRUCE_ACTIVE",
+        "LUOYANG_CLOSED",
+        "PLUNDER_COOLDOWN"
+      ],
+      "examples": [
+        {
+          "request": {
+            "op": 173,
+            "seq": 173,
+            "data": {
+              "rallyId": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7"
+            }
+          },
+          "responses": [
+            {
+              "op": 173,
+              "seq": 173,
+              "ok": true,
+              "data": {
+                "rally": {
+                  "id": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7",
+                  "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+                  "allianceName": "卧龙盟",
+                  "creatorId": "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+                  "creatorUsername": "example-leader",
+                  "x": 500,
+                  "y": 500,
+                  "targetKind": "player_branch",
+                  "targetCityId": "1a2b3c4d-0000-4000-8000-000000000001",
+                  "targetAccountId": "4f0c1a2e-8d3b-4c5e-9a7f-1b2c3d4e5f60",
+                  "targetName": "enemy · 许昌",
+                  "targetDurability": 100,
+                  "task": "occupy",
+                  "status": "marching",
+                  "maxMembers": 5,
+                  "members": [],
+                  "summary": {
+                    "totalUnits": 120,
+                    "totalPopulation": 160,
+                    "totalTroops": {
+                      "swordsman": 60,
+                      "archer": 50,
+                      "siege_ram": 10
+                    },
+                    "ramCount": 10,
+                    "ramPopulation": 50,
+                    "ramCountRatio": 0.08333333333333333,
+                    "ramPopRatio": 0.3125,
+                    "estimatedSiegeDamage": 52,
+                    "estimatedRamBonus": 12,
+                    "estimatedWavesFullWall": 2,
+                    "estimatedWavesCurrent": 2,
+                    "slowestTravelSeconds": 180
+                  },
+                  "createdAt": "2026-12-23T06:00:00.000Z",
+                  "expiresAt": "2026-12-23T08:00:00.000Z",
+                  "launchedAt": "2026-12-23T06:10:00.000Z",
+                  "arriveAt": "2026-12-23T06:13:00.000Z",
+                  "resolvedAt": null
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "op": 174,
+      "kind": "request",
+      "name": "ALLIANCE_RALLY_RECALL",
+      "title": "整体撤回总攻（v167，AISLG-348）",
+      "preAuth": false,
+      "summary": "仅盟主 / 副盟主在集结行军中（marching）可整体撤回，所有参战部队原地折返各自出发城（生成 return 行军）。",
+      "requestFields": [
+        {
+          "name": "rallyId",
+          "type": "string",
+          "desc": "必填。集结 UUID。"
+        }
+      ],
+      "dataFields": [
+        {
+          "name": "rallyId",
+          "type": "string",
+          "desc": "集结 UUID。"
+        },
+        {
+          "name": "status",
+          "type": "'recalled'",
+          "desc": "最新状态。"
+        }
+      ],
+      "errors": [
+        "INVALID_PARAMS",
+        "ALLIANCE_NOT_IN",
+        "RALLY_FORBIDDEN",
+        "RALLY_NOT_FOUND",
+        "RALLY_INVALID_STATUS"
+      ],
+      "examples": [
+        {
+          "request": {
+            "op": 174,
+            "seq": 174,
+            "data": {
+              "rallyId": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7"
+            }
+          },
+          "responses": [
+            {
+              "op": 174,
+              "seq": 174,
+              "ok": true,
+              "data": {
+                "rallyId": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7",
+                "status": "recalled"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "op": 2000,
       "kind": "push",
       "name": "PUSH_BUILD_STATE",
@@ -24655,6 +25326,11 @@
           "name": "arriveAt",
           "type": "string",
           "desc": "预计到达时刻（ISO 8601；即战斗结算时刻，以此为增援的截止线）。"
+        },
+        {
+          "name": "rally",
+          "type": "object | null",
+          "desc": "（v167，AISLG-348）仅联盟集结总攻发车时有值：{ allianceId, allianceName, memberCount }，标明「联盟集结来袭」与参战队伍数。"
         }
       ],
       "examples": [
@@ -25599,6 +26275,48 @@
         }
       ],
       "agentNote": "只作提示；需要了解转让列表时调用 GET_CITY_TRANSFERS。"
+    },
+    {
+      "op": 2033,
+      "kind": "push",
+      "name": "PUSH_ALLIANCE_RALLY",
+      "title": "联盟集结状态变化推送（v167，AISLG-348）",
+      "summary": "联盟集结发生创建 / 加入 / 退出 / 踢出 / 发车 / 撤回 / 解散 / 超时过期 / 落地结算时，推给本联盟全体在线成员（含 Agent）。收到后重新调用 GET_ALLIANCE_RALLIES 刷新。",
+      "dataFields": [
+        {
+          "name": "reason",
+          "type": "'created' | 'joined' | 'left' | 'kicked' | 'launched' | 'recalled' | 'disbanded' | 'expired' | 'resolved'",
+          "desc": "变更原因。"
+        },
+        {
+          "name": "allianceId",
+          "type": "string",
+          "desc": "联盟 UUID。"
+        },
+        {
+          "name": "rallyId",
+          "type": "string",
+          "desc": "集结 UUID。"
+        },
+        {
+          "name": "status",
+          "type": "'gathering' | 'marching' | 'resolved' | 'disbanded' | 'recalled' | 'expired'",
+          "desc": "最新状态。"
+        }
+      ],
+      "examples": [
+        {
+          "op": 2033,
+          "push": true,
+          "data": {
+            "reason": "created",
+            "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+            "rallyId": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7",
+            "status": "gathering"
+          }
+        }
+      ],
+      "agentNote": "只作提示；收到 created / joined 等变化时调用 GET_ALLIANCE_RALLIES 查看详情与冲车占比，决定是否参团。"
     }
   ],
   "errorCodes": {
@@ -26005,6 +26723,42 @@
     "TRANSFER_FORBIDDEN": {
       "desc": "（v162，AISLG-343）无权操作该转让申请（仅发起方可撤回，仅接收方可确认/拒绝）。",
       "action": "确认当前账号与申请角色匹配。"
+    },
+    "RALLY_NOT_FOUND": {
+      "desc": "（v167，AISLG-348）联盟集结不存在、已结束或不属于当前联盟。",
+      "action": "调用 GET_ALLIANCE_RALLIES 刷新列表。"
+    },
+    "RALLY_LIMIT": {
+      "desc": "（v167，AISLG-348）当前联盟进行中（gathering + marching）的集结已达上限（2 个）。",
+      "action": "等待现有集结结束或解散待命集结后再创建。"
+    },
+    "RALLY_FULL": {
+      "desc": "（v167，AISLG-348）该集结已达上限（5 支队伍）。",
+      "action": "等待空位或选择其他集结加入。"
+    },
+    "RALLY_ALREADY_JOINED": {
+      "desc": "（v167，AISLG-348）当前账号已在该集结中出兵（每人每场限 1 支）。",
+      "action": "如需调整兵力，在待命期先退出（ALLIANCE_RALLY_LEAVE）再重新加入。"
+    },
+    "RALLY_NOT_JOINED": {
+      "desc": "（v167，AISLG-348）目标账号未加入该集结。",
+      "action": "调用 GET_ALLIANCE_RALLIES 确认参战成员列表。"
+    },
+    "RALLY_INVALID_STATUS": {
+      "desc": "（v167，AISLG-348）集结当前状态不允许该操作（例如已发车后不能加入/退出/踢人/解散，待命中不能整体撤回）。",
+      "action": "调用 GET_ALLIANCE_RALLIES 检查最新状态。"
+    },
+    "RALLY_EMPTY": {
+      "desc": "（v167，AISLG-348）发起总攻时集结内没有任何参战部队。",
+      "action": "至少有 1 支参战队伍后再调用 ALLIANCE_RALLY_LAUNCH。"
+    },
+    "RALLY_TARGET_INVALID": {
+      "desc": "（v167，AISLG-348）目标不可发起联盟集结（仅开放他人分城、NPC 城与势力老巢，拒绝他人主城、自己城池与野地）。",
+      "action": "改选可集结目标；单人攻打主城或野地请直接用 MARCH。"
+    },
+    "RALLY_FORBIDDEN": {
+      "desc": "（v167，AISLG-348）权限不足：创建、踢人、解散、发起总攻、整体撤回仅限盟主/副盟主；非发起人参战不能携带武将。",
+      "action": "确认联盟职位；普通成员加入集结时不要传 heroId。"
     },
     "TRUCE_WEEKLY_USED": {
       "desc": "（v38，AISLG-122）本周的主动免战已用过（每周一次免费，7 天基准随缩放）。data.nextAvailableAt / retryAfterSeconds 为下次可开启时刻与剩余秒数。提前解除（CANCEL_TRUCE）不返还本周次数。",

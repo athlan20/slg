@@ -197,6 +197,8 @@ export interface PlayerAttackWarningPushData {
   armyKinds?: Partial<Record<TroopKind, { min: number; max: number }>>;
   army?: Partial<Record<TroopKind, number>>;
   arriveAt: string;
+  /** 联盟集结来袭标记（v167，AISLG-348） */
+  rally?: { allianceId: string; allianceName: string; memberCount: number } | null;
 }
 
 /** 势力旗号（v100，AISLG-240）：袭击 / 围攻预警里说明是哪一家 */
@@ -221,6 +223,8 @@ export interface NpcAttackWarningPushData {
   attacker?: { username: string; cityId: string; cityName: string };
   /** v77（AISLG-195）：进攻方联盟与你敌对时给出 */
   hostileAlliance?: { id: string; name: string } | null;
+  /** v167（AISLG-348）：联盟集结来袭标记 */
+  rally?: { allianceId: string; allianceName: string; memberCount: number } | null;
   armyMin: number;
   armyMax: number;
   /** 敌情详细度（v31 AISLG-81，由被袭击城烽火台等级决定）：缺省视为 range */

@@ -36,6 +36,7 @@ import { processHeroTraining } from './hero-training-tick';
 import { processHeroLoyalty } from './hero-loyalty-tick';
 import { processArenaRewards } from './arena-tick';
 import { processAlliances } from './alliance-tick';
+import { processAllianceRallies } from './rally-tick';
 import { processInactiveTerritories } from './inactive-tick';
 import { processBattlefield } from './battlefield-tick';
 import { processMarketOrders } from './market-tick';
@@ -209,6 +210,15 @@ async function main(): Promise<void> {
       await processAlliances(pool);
     } catch (err) {
       console.error('worker alliance tick failed:', err instanceof Error ? err.message : err);
+    }
+    try {
+      // v167（AISLG-348）：联盟集结——超时解散退兵 / 同步总攻到达结算
+      const ralliesDone = await processAllianceRallies(pool);
+      if (ralliesDone.expired > 0 || ralliesDone.resolved > 0) {
+        console.log(`rallies expired=${ralliesDone.expired} resolved=${ralliesDone.resolved}`);
+      }
+    } catch (err) {
+      console.error('worker alliance rally tick failed:', err instanceof Error ? err.message : err);
     }
     try {
       // v98（AISLG-238）：本人和 Agent 都 7 天没上线的账号，名下野地全部收回（内部节流到每小时）

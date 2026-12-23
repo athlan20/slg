@@ -83,6 +83,7 @@ export interface RawCitiesData {
   tileArmyByCity: Map<string, Partial<Record<TroopKind, number>>>;
   marchesByFrom: Map<string, MarchRow[]>;
   assistsByCity: Map<string, Array<{ city_id: string; troops: Partial<Record<TroopKind, number>> | null }>>;
+  ralliesByCity: Map<string, Array<{ city_id: string; troops: Partial<Record<TroopKind, number>> | null }>>;
   buildsByCity: Map<string, BuildRow[]>;
   recruitsByCity: Map<string, RecruitRow[]>;
   inBattle: Set<string>;
@@ -228,6 +229,13 @@ export async function fetchRawCitiesData(
     `SELECT from_city_id AS city_id, troops FROM city_assist WHERE from_city_id = ANY($1::uuid[])`,
     [ids],
   );
+  const rallyRes = await client.query(
+    `SELECT m.from_city_id AS city_id, m.troops
+     FROM alliance_rally_members m
+     JOIN alliance_rallies r ON r.id = m.rally_id
+     WHERE m.from_city_id = ANY($1::uuid[]) AND r.status IN ('gathering', 'marching')`,
+    [ids],
+  );
   const buildRes = await client.query(
     `SELECT * FROM builds
      WHERE city_id = ANY($1::uuid[]) AND status IN ('building', 'queued')
@@ -308,6 +316,9 @@ export async function fetchRawCitiesData(
   const assistsByCity = groupByCity(
     assistRes.rows as Array<{ city_id: string; troops: Partial<Record<TroopKind, number>> | null }>,
   );
+  const ralliesByCity = groupByCity(
+    rallyRes.rows as Array<{ city_id: string; troops: Partial<Record<TroopKind, number>> | null }>,
+  );
   const buildsByCity = groupByCity(buildRes.rows as Array<BuildRow & { city_id: string }>);
   const recruitsByCity = groupByCity(recruitRes.rows as Array<RecruitRow & { city_id: string }>);
   const inBattle = new Set<string>([
@@ -333,6 +344,7 @@ export async function fetchRawCitiesData(
       tileArmyByCity,
       marchesByFrom,
       assistsByCity,
+      ralliesByCity,
       buildsByCity,
       recruitsByCity,
       inBattle,

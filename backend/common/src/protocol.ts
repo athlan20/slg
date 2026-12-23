@@ -301,6 +301,22 @@ export const Op = {
   CITY_TRANSFER_CANCEL: 165,
   /** C→S 确认或拒绝固定城联盟转让申请（v162，AISLG-343；玩家与 Agent 通用，仅接收方） */
   CITY_TRANSFER_RESPOND: 166,
+  /** C→S 查询本联盟进行中的集结（v167，AISLG-348；玩家与 Agent 通用） */
+  GET_ALLIANCE_RALLIES: 167,
+  /** C→S 发起联盟集结（v167，AISLG-348；仅盟主/副盟主） */
+  ALLIANCE_RALLY_CREATE: 168,
+  /** C→S 加入待命集结并原地锁兵（v167，AISLG-348） */
+  ALLIANCE_RALLY_JOIN: 169,
+  /** C→S 退出待命集结（v167，AISLG-348） */
+  ALLIANCE_RALLY_LEAVE: 170,
+  /** C→S 踢出待命集结成员（v167，AISLG-348；仅盟主/副盟主） */
+  ALLIANCE_RALLY_KICK: 171,
+  /** C→S 解散待命集结（v167，AISLG-348；仅盟主/副盟主） */
+  ALLIANCE_RALLY_DISBAND: 172,
+  /** C→S 确认发起联盟集结总攻（v167，AISLG-348；仅盟主/副盟主） */
+  ALLIANCE_RALLY_LAUNCH: 173,
+  /** C→S 整体撤回行军中的联盟集结（v167，AISLG-348；仅盟主/副盟主） */
+  ALLIANCE_RALLY_RECALL: 174,
   /** C→S 公告列表（v60，AISLG-162：生效中公告，或 history=true 的往期；玩家与 Agent 通用） */
   GET_ANNOUNCEMENTS: 96,
   /** C→S 公告正文（v60，AISLG-162：可见的公告，含往期；玩家与 Agent 通用） */
@@ -381,6 +397,8 @@ export const Op = {
   PUSH_FACTION_LAIR: 2031,
   /** S→C 推送：固定城联盟转让状态变更（v162，AISLG-343；推给发起方与接收方） */
   PUSH_CITY_TRANSFER: 2032,
+  /** S→C 推送：联盟集结状态变化（v167，AISLG-348；推给本联盟全部在线成员含 Agent） */
+  PUSH_ALLIANCE_RALLY: 2033,
 } as const;
 
 export type Op = (typeof Op)[keyof typeof Op];
@@ -588,6 +606,16 @@ export const ErrorCode = {
   TRANSFER_UNDER_ATTACK: 'TRANSFER_UNDER_ATTACK',
   TRANSFER_IN_TRUCE: 'TRANSFER_IN_TRUCE',
   TRANSFER_FORBIDDEN: 'TRANSFER_FORBIDDEN',
+  /** 联盟集结错误码（v167，AISLG-348） */
+  RALLY_NOT_FOUND: 'RALLY_NOT_FOUND',
+  RALLY_LIMIT: 'RALLY_LIMIT',
+  RALLY_FULL: 'RALLY_FULL',
+  RALLY_ALREADY_JOINED: 'RALLY_ALREADY_JOINED',
+  RALLY_NOT_JOINED: 'RALLY_NOT_JOINED',
+  RALLY_INVALID_STATUS: 'RALLY_INVALID_STATUS',
+  RALLY_EMPTY: 'RALLY_EMPTY',
+  RALLY_TARGET_INVALID: 'RALLY_TARGET_INVALID',
+  RALLY_FORBIDDEN: 'RALLY_FORBIDDEN',
   /** 本周主动免战已用过（v38，AISLG-122；每周一次），响应附 nextAvailableAt 与 retryAfterSeconds */
   TRUCE_WEEKLY_USED: 'TRUCE_WEEKLY_USED',
   /** 没有生效中的主动免战可解除（v71，AISLG-190） */
