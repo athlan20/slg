@@ -58,12 +58,6 @@ export function pushCityRefresh(ctx: HandlerContext, accountIds: readonly string
   }
 }
 
-export function pushMarchRefresh(ctx: HandlerContext, accountIds: readonly string[], reason = 'march_recalled'): void {
-  for (const id of new Set(accountIds)) {
-    ctx.registry.broadcast(id, { op: Op.PUSH_MARCH_STATE, push: true, data: { reason } });
-  }
-}
-
 export async function runTx(
   ctx: HandlerContext,
   conn: ConnInfo,

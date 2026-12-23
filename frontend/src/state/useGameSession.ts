@@ -675,7 +675,9 @@ export function useGameSession(): GameSession {
         // v12：行军状态变化（其他连接发起的出征 / 到达结算 / 返程回城）乐观合并 + 地图刷新；
         // 侦察行军到达时另拉一轮侦察记录（v23 AISLG-62）
         const data = frame.data as unknown as MarchStatePushData;
-        setCity((prev) => (prev && data.march.fromCityId === prev.id ? applyMarchPush(prev, data.reason, data.march) : prev));
+        if (data.march) {
+          setCity((prev) => (prev && data.march.fromCityId === prev.id ? applyMarchPush(prev, data.reason, data.march) : prev));
+        }
         onMarchPush(data.reason === 'march_arrived' && data.march?.purpose === 'scout');
       } else if (frame.op === Op.PUSH_TILE_STATE) {
         // v12：地块归属 / 驻军变化 → 更新地图窗口并刷新选中详情

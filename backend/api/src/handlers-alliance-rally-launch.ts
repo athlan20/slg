@@ -25,7 +25,6 @@ import {
   allianceMemberIds,
   fail,
   pushCityRefresh,
-  pushMarchRefresh,
   pushRally,
   runTx,
 } from './handlers-alliance-rally-helpers';
@@ -221,7 +220,6 @@ export async function handleRallyLaunch(
         pushRally(ctx, allianceMembers, { reason: 'launched', allianceId: membership.allianceId, rallyId, status: 'marching' });
         if (returnedAccounts.length > 0) {
           pushCityRefresh(ctx, returnedAccounts, 'rally_changed');
-          pushMarchRefresh(ctx, returnedAccounts);
         }
         for (const w of warnings) {
           pushAttackWarning(ctx, w.accountId, w.detail);
@@ -261,7 +259,6 @@ export async function handleRallyRecall(
       after: () => {
         pushRally(ctx, members, { reason: 'recalled', allianceId: membership.allianceId, rallyId, status: 'recalled' });
         pushCityRefresh(ctx, affectedAccounts, 'rally_changed');
-        pushMarchRefresh(ctx, affectedAccounts);
       },
     };
   });

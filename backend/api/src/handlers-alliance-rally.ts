@@ -32,7 +32,6 @@ import {
   parseHeroId,
   parseTroops,
   pushCityRefresh,
-  pushMarchRefresh,
   pushRally,
   runTx,
 } from './handlers-alliance-rally-helpers';
@@ -303,7 +302,6 @@ async function handleLeave(
       after: () => {
         pushRally(ctx, members, { reason: 'left', allianceId: membership.allianceId, rallyId, status: 'gathering' });
         pushCityRefresh(ctx, [me], 'rally_changed');
-        if (returnMarchId) pushMarchRefresh(ctx, [me]);
       },
     };
   });
@@ -345,7 +343,6 @@ async function handleKick(
       after: () => {
         pushRally(ctx, members, { reason: 'kicked', allianceId: membership.allianceId, rallyId, status: 'gathering' });
         pushCityRefresh(ctx, [targetAccountId], 'rally_changed');
-        if (returnMarchId) pushMarchRefresh(ctx, [targetAccountId]);
       },
     };
   });
@@ -381,7 +378,6 @@ async function handleDisband(
       after: () => {
         pushRally(ctx, members, { reason: 'disbanded', allianceId: membership.allianceId, rallyId, status: 'disbanded' });
         pushCityRefresh(ctx, affected, 'rally_changed');
-        pushMarchRefresh(ctx, affected);
       },
     };
   });
