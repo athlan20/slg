@@ -37,6 +37,25 @@ export function MarchForm({ ctx, act }: { ctx: TargetCtx; act: MarchAct }) {
   const enemyWild = detail?.kind === 'wilderness' && detail.owner !== null && act === 'occupy';
   const withHero = act === 'plunder' || act === 'occupy' || act === 'clear';
 
+  // 攻占他人分城时的冲车破城实时提示（与服务端 siegeDamage 同口径：基础 40 + 幸存冲车占比/10% × 15，上限 +15）
+  const siegeRamHint = useMemo(() => {
+    if (act !== 'occupy' || !enemyBranch || detail?.durability == null) {
+      return null;
+    }
+    const durability = Math.max(1, detail.durability);
+    const rams = Math.max(0, troops.siege_ram ?? 0);
+    if (rams === 0) {
+      return { warn: true, text: COPY.worldMap.siegeRamNoRam(durability, Math.ceil(durability / 40)) };
+    }
+    const ratio = total > 0 ? rams / total : 0;
+    const bonus = Math.min(15, Math.floor((Math.min(ratio, 0.1) / 0.1) * 15));
+    const damage = 40 + bonus;
+    return {
+      warn: bonus < 10 && durability > damage,
+      text: COPY.worldMap.siegeRamWithRam(Math.round(ratio * 1000) / 10, damage, bonus, Math.ceil(durability / damage)),
+    };
+  }, [act, enemyBranch, detail?.durability, troops.siege_ram, total, COPY.worldMap]);
+
   // 行军时长预估（AISLG-72）：驿站（v30 AISLG-83）只在调兵到自己另一座城时再加每级 +10%
   const eta = useMemo(() => {
     if (!origin || total <= 0) {
@@ -124,6 +143,14 @@ export function MarchForm({ ctx, act }: { ctx: TargetCtx; act: MarchAct }) {
           title={plunderRow.hint}
         >
           {plunderRow.text}
+        </p>
+      ) : null}
+      {siegeRamHint ? (
+        <p
+          role="世界地图详情区-出征表单-冲车攻城提示"
+          className={`shrink-0 rounded border border-line-soft bg-panel-2 px-2 py-1 text-[11.5px] leading-snug ${siegeRamHint.warn ? 'text-warn' : 'text-ok'}`}
+        >
+          {siegeRamHint.text}
         </p>
       ) : null}
       <div className="min-h-0 flex-1 overflow-hidden">
