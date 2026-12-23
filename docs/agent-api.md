@@ -1,11 +1,11 @@
 # SLG Agent API 参考
 
-> 协议版本：**165** · 兼容策略：只加不改（见「版本与兼容」）
+> 协议版本：**166** · 兼容策略：只加不改（见「版本与兼容」）
 > 本文档由后端协议定义生成（`npm run gen:api-doc`），请勿手工编辑。
 > 运行中的服务提供同版本文档：`GET /agent-api.md`（本文件）与 `GET /agent-api.json`（机器可读清单）。
 > 给 Agent 的用法：把本文件（或 JSON 清单）连同服务器地址与你本账号的 Agent 令牌一起交给 Agent（你只给它令牌，不要给账号密码——Agent 不能密码登录）；它按第 1、2 节连接，用 LOGIN {token, asAgent: true} 登录（接入步骤见 op 1 的 Agent 提示），不要让它自行注册新账号。
 
-> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 165）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
+> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 166）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
 
 > **全局时间缩放（v20）**：当前部署开启了全局时间缩放（time_scale，settings 表运行时配置）：文档中的时长数值为未加速基准，实际耗时 = 基准 ÷ time_scale（**下限 1 秒作用于任务总时长**——征兵按「单兵基准 × 数量」、升级按「建造基准 × 等级」、行军按「距离 × 每格基准 ÷ 速度系数」合并成总时长后再缩放，v22 修复 AISLG-39 / AISLG-38；**取整到整秒：建造/升级、征兵、掠夺冷却、NPC 袭击间隔向下取整，行军向上取整**）——建造/升级、征兵、行军、掠夺冷却、NPC 袭击间隔同规则；实际速率 = 基准 × time_scale——资源产出、人口增长（growthPerHour）、军队耗粮（armyFoodUsePerHour）同幅放大，经济关系不变。只作用于新发起的任务与下一次结算（存量任务到期时间不变）。以响应内的 dueAt / production / growthPerHour 等实际下发值为准，不要按文档数值本地折算时长。
 
@@ -589,7 +589,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 165,
+    "protocolVersion": 166,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -655,7 +655,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 165,
+    "protocolVersion": 166,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -679,7 +679,7 @@
 }
 ```
 
-**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/162 补读增量）**
+**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/163 补读增量）**
 
 请求：
 
@@ -690,7 +690,7 @@
   "data": {
     "token": "session-example-token-for-doc-0000000000000",
     "asAgent": true,
-    "docVersion": 162,
+    "docVersion": 163,
     "agentModel": "claude-opus-5-5"
   }
 }
@@ -709,8 +709,8 @@
     "role": "agent",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": null,
-    "protocolVersion": 165,
-    "docNotice": "接口文档已从 v162 更新到 v165：请 GET /agent-api/changes/162 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
+    "protocolVersion": 166,
+    "docNotice": "接口文档已从 v163 更新到 v166：请 GET /agent-api/changes/163 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
     "season": {
       "id": 2,
       "endsAt": "2026-11-22T00:00:00.000Z"
@@ -2785,6 +2785,7 @@
 | limit | number | 可选。返回条数上限 1..200，默认 50；越界或缺失时取默认值。 |
 | beforeId | number | 可选。分页游标：返回 id 小于该值的最新事件（倒序），用于翻更早的历史。 |
 | sinceId | number | 可选。增量游标：返回 id 大于该值的旧→新事件（正序），用于补读断线期间的事件；与 beforeId 互斥。 |
+| excludeInitiator | 'player' \| 'agent' | 可选（v166，AISLG-347）。服务端排除指定登录类型发起的事件（如传 agent 排除 Agent 操作日志，同时保留 initiator 为 null 的系统/战斗事件与 player 事件）。 |
 
 **响应 data 字段**
 
@@ -5837,6 +5838,8 @@ Agent 连接上报自己的当前计划，供玩家的托管监控界面展示�
 | --- | --- | --- |
 | limit | number | 可选。返回条数上限，1..50，默认 20。 |
 | beforeId | number | 可选。分页游标：返回 id 小于它的最新战报（与 limit 组合）。 |
+| category | 'all' \| 'pvp' \| 'city' | 可选（v166，AISLG-347）。快捷分类筛选：all 全部（默认）/ pvp 玩家对抗（pvp_raid / pvp_conquest / pvp_wilderness）/ city 城防战报（pvp_raid / pvp_conquest / city_raid）。非法取值返回 INVALID_PARAMS。 |
+| kinds | string[] | 可选（v166，AISLG-347）。精确按战报 kind 数组筛选（非空；取值见 reports[].kind 枚举）；与 category 同时传入时取交集。 |
 
 **响应 data 字段**
 
@@ -5847,7 +5850,7 @@ Agent 连接上报自己的当前计划，供玩家的托管监控界面展示�
 | reports[].attacker.hero.uniqueSkillTriggered / reports[].defender.hero.uniqueSkillTriggered | boolean \| undefined | v120 (AISLG-272): whether the unique famous hero exclusive skill condition part triggered in this battle. Only the 16 server-wide unique famous heroes have an exclusive skill and its standing part always applies; the condition part only triggers when the battle target is a faction lair, a faction city, that faction siege army (defending a city against it counts) or a Yellow Turban camp / lair. Reports written before v120 omit the field - treat it as false. |
 | reports[].id | number | 战报自增序号（分页游标）。 |
 | reports[].x / reports[].y | number | 战斗发生地块坐标。 |
-| reports[].kind | 'wilderness' \| 'npc_city' \| 'npc_raid' \| 'city_raid' \| 'intercept' \| 'yellow_turban' \| 'battlefield' | 战斗类别：野地遭遇战 / NPC 城池攻城战 / NPC 袭击驻军 / NPC 袭击主城（v21，守方为守城战）/ 截击移动目标（v28，AISLG-78，含扑空与目标消失）/ 黄巾营地与老巢（v29，AISLG-76，yellow_turban）/ 剧本战场据点（v75，AISLG-198，battlefield）。 |
+| reports[].kind | 'wilderness' \| 'npc_city' \| 'npc_raid' \| 'city_raid' \| 'intercept' \| 'yellow_turban' \| 'pvp_raid' \| 'pvp_wilderness' \| 'pvp_conquest' \| 'battlefield' \| 'faction_lair' | 战斗类别：野地遭遇战 / NPC 城池攻城战 / NPC 袭击驻军 / NPC 袭击主城（v21，守方为守城战）/ 截击移动目标（v28，AISLG-78，含扑空与目标消失）/ 黄巾营地与老巢（v29，AISLG-76，yellow_turban）/ 玩家掠夺城池（v38，pvp_raid）/ 玩家抢占野地（v39，pvp_wilderness）/ 玩家攻城夺城（v40，pvp_conquest）/ 剧本战场据点（v75，AISLG-198，battlefield）/ 势力老巢（v101，faction_lair）。 |
 | reports[].pvpMerit | number | 本场获得的战功（v135，AISLG-302）：只出现在攻方视角的 pvp_raid / pvp_conquest 战报，攻破有守军的玩家城（回合数 > 0）基础 10、夺下玩家分城额外 +50，再乘官府等级差系数向下取整；空城 / 输 / 缺省表示无。战功计入战功榜（GET_LEADERBOARD kind=pvp）。 |
 | reports[].protectedUntil | string \| null \| undefined | v158（AISLG-340）：pvp_conquest 攻方获胜时目标城本次结算的保护截止（ISO 8601），与城池 truceUntil 以及事件 conquest.protectedUntil 一致；包括易主保护。洛阳等无被动免战时为 null，其他战斗和旧战报缺省。攻守及协防方战报均有相同值。 |
 | reports[].loot | object \| undefined | v165（AISLG-346）：pvp_conquest 攻方获胜但未换主（城防 > 0 或名额不足）时的阶段性掠夺明细 { gold, food, wood, stone, iron }——按普通 PvP 掠夺池 × 50% 向下取整并受仓库保护、等级差衰减与幸存部队负重约束，随残部返程入账出发城；当场换主、战败或其他战斗与旧战报缺省。 |
@@ -22182,6 +22185,8 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 | attackId | string | 本次袭击的 id（预警与结算一一对应；仅用于对账，无对应查询协议）。 |
 | x / y | number | 被袭击地块坐标（主城袭击即主城坐标）。 |
 | target | 'wilderness' \| 'city' | wilderness = 袭击占领野地；city = 袭击主城（走守城战）。 |
+| targetCityId | string | （v166，AISLG-347）受袭城池 UUID（野地目标为该野地所属城 UUID）。 |
+| targetCityName | string | （v166，AISLG-347）受袭城池名称（野地目标为该野地所属城名称）。 |
 | terrain | string \| null | 目标地形（仅野地袭击有值；主城为 null）。 |
 | level | number | 袭击强度等级（野地 = 地块等级；主城 = 按发起时守军战力推导的袭击等级）。 |
 | armyMin / armyMax | number | 大致兵力范围（总单位数 ±20% 取整）；恒有。 |
@@ -22520,6 +22525,8 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 | marchId | string | 进攻方行军 id（去重键；同一行军只推一次）。 |
 | x / y | number | 被袭击目标的地块坐标（城池或野地）。 |
 | target | 'city' \| 'wilderness' | 来袭目标：city = 城池（v38）；wilderness = 抢占你占领的野地（v39）。 |
+| targetCityId | string | （v166，AISLG-347）受袭城池 UUID（野地目标为该野地所属城 UUID）。 |
+| targetCityName | string | （v166，AISLG-347）受袭城池名称（野地目标为该野地所属城名称）。 |
 | terrain / level | string \| null / number | （v39，仅 target=wilderness）目标野地的地形与等级；city 为 null / 0。 |
 | attacker | object | 进攻方：{ username 玩家名, cityId 出发城 id, cityName 出发城名 }。 |
 | armyMin / armyMax | number | 来袭兵力的大致范围（编成总单位数 ±20% 取整）。 |
@@ -25161,7 +25168,7 @@ LOGOUT 吊销本连接登录所用的令牌，服务端随即关闭连接（clos
 - 只加不改：已发布的协议号、字段与错误码只新增、不删除、不改变类型与语义。
 - 新增字段不视为破坏兼容：消费方应容忍请求与响应中出现文档未列出的字段。
 - 必须破坏语义时启用新的协议号承载新行为，旧协议号保留原语义直至正式公告下线。
-- 协议版本随对外协议内容的每次变化递增；当前为 165。
+- 协议版本随对外协议内容的每次变化递增；当前为 166。
 - Agent 可在启动时请求 `GET /agent-api.json`，比对 `version` 字段确认所用文档与所连服务一致；更省事的做法是每次 LOGIN 带 `docVersion`，看响应的 `protocolVersion` / `docNotice`（v32）。
 - 增量变更：`GET /agent-api/changes/{since}`（也接受 `?since=`）返回 `{ version, since, changes: [{ version, summary }] }`，列出 since 之后每个版本的一句话摘要；since 非法返回 HTTP 400。
 

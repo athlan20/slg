@@ -1,5 +1,5 @@
 {
-  "version": 165,
+  "version": 166,
   "title": "SLG Agent API 参考",
   "compatPolicy": [
     "只加不改：已发布的协议号、字段与错误码只新增、不删除、不改变类型与语义。",
@@ -887,7 +887,7 @@
                 "role": "player",
                 "sessionToken": "session-example-token-for-doc-0000000000000",
                 "expiresAt": "2026-10-25T08:00:00.000Z",
-                "protocolVersion": 165,
+                "protocolVersion": 166,
                 "docNotice": null,
                 "season": {
                   "id": 2,
@@ -936,7 +936,7 @@
                 "role": "player",
                 "sessionToken": "session-example-token-for-doc-0000000000000",
                 "expiresAt": "2026-10-25T08:00:00.000Z",
-                "protocolVersion": 165,
+                "protocolVersion": 166,
                 "docNotice": null,
                 "season": {
                   "id": 2,
@@ -956,14 +956,14 @@
           ]
         },
         {
-          "caption": "Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/162 补读增量）",
+          "caption": "Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/163 补读增量）",
           "request": {
             "op": 1,
             "seq": 1,
             "data": {
               "token": "session-example-token-for-doc-0000000000000",
               "asAgent": true,
-              "docVersion": 162,
+              "docVersion": 163,
               "agentModel": "claude-opus-5-5"
             }
           },
@@ -978,8 +978,8 @@
                 "role": "agent",
                 "sessionToken": "session-example-token-for-doc-0000000000000",
                 "expiresAt": null,
-                "protocolVersion": 165,
-                "docNotice": "接口文档已从 v162 更新到 v165：请 GET /agent-api/changes/162 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
+                "protocolVersion": 166,
+                "docNotice": "接口文档已从 v163 更新到 v166：请 GET /agent-api/changes/163 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
                 "season": {
                   "id": 2,
                   "endsAt": "2026-11-22T00:00:00.000Z"
@@ -3270,6 +3270,11 @@
           "name": "sinceId",
           "type": "number",
           "desc": "可选。增量游标：返回 id 大于该值的旧→新事件（正序），用于补读断线期间的事件；与 beforeId 互斥。"
+        },
+        {
+          "name": "excludeInitiator",
+          "type": "'player' | 'agent'",
+          "desc": "可选（v166，AISLG-347）。服务端排除指定登录类型发起的事件（如传 agent 排除 Agent 操作日志，同时保留 initiator 为 null 的系统/战斗事件与 player 事件）。"
         }
       ],
       "dataFields": [
@@ -6592,6 +6597,16 @@
           "name": "beforeId",
           "type": "number",
           "desc": "可选。分页游标：返回 id 小于它的最新战报（与 limit 组合）。"
+        },
+        {
+          "name": "category",
+          "type": "'all' | 'pvp' | 'city'",
+          "desc": "可选（v166，AISLG-347）。快捷分类筛选：all 全部（默认）/ pvp 玩家对抗（pvp_raid / pvp_conquest / pvp_wilderness）/ city 城防战报（pvp_raid / pvp_conquest / city_raid）。非法取值返回 INVALID_PARAMS。"
+        },
+        {
+          "name": "kinds",
+          "type": "string[]",
+          "desc": "可选（v166，AISLG-347）。精确按战报 kind 数组筛选（非空；取值见 reports[].kind 枚举）；与 category 同时传入时取交集。"
         }
       ],
       "dataFields": [
@@ -6622,8 +6637,8 @@
         },
         {
           "name": "reports[].kind",
-          "type": "'wilderness' | 'npc_city' | 'npc_raid' | 'city_raid' | 'intercept' | 'yellow_turban' | 'battlefield'",
-          "desc": "战斗类别：野地遭遇战 / NPC 城池攻城战 / NPC 袭击驻军 / NPC 袭击主城（v21，守方为守城战）/ 截击移动目标（v28，AISLG-78，含扑空与目标消失）/ 黄巾营地与老巢（v29，AISLG-76，yellow_turban）/ 剧本战场据点（v75，AISLG-198，battlefield）。"
+          "type": "'wilderness' | 'npc_city' | 'npc_raid' | 'city_raid' | 'intercept' | 'yellow_turban' | 'pvp_raid' | 'pvp_wilderness' | 'pvp_conquest' | 'battlefield' | 'faction_lair'",
+          "desc": "战斗类别：野地遭遇战 / NPC 城池攻城战 / NPC 袭击驻军 / NPC 袭击主城（v21，守方为守城战）/ 截击移动目标（v28，AISLG-78，含扑空与目标消失）/ 黄巾营地与老巢（v29，AISLG-76，yellow_turban）/ 玩家掠夺城池（v38，pvp_raid）/ 玩家抢占野地（v39，pvp_wilderness）/ 玩家攻城夺城（v40，pvp_conquest）/ 剧本战场据点（v75，AISLG-198，battlefield）/ 势力老巢（v101，faction_lair）。"
         },
         {
           "name": "reports[].pvpMerit",
@@ -24181,6 +24196,16 @@
           "desc": "wilderness = 袭击占领野地；city = 袭击主城（走守城战）。"
         },
         {
+          "name": "targetCityId",
+          "type": "string",
+          "desc": "（v166，AISLG-347）受袭城池 UUID（野地目标为该野地所属城 UUID）。"
+        },
+        {
+          "name": "targetCityName",
+          "type": "string",
+          "desc": "（v166，AISLG-347）受袭城池名称（野地目标为该野地所属城名称）。"
+        },
+        {
           "name": "terrain",
           "type": "string | null",
           "desc": "目标地形（仅野地袭击有值；主城为 null）。"
@@ -24580,6 +24605,16 @@
           "name": "target",
           "type": "'city' | 'wilderness'",
           "desc": "来袭目标：city = 城池（v38）；wilderness = 抢占你占领的野地（v39）。"
+        },
+        {
+          "name": "targetCityId",
+          "type": "string",
+          "desc": "（v166，AISLG-347）受袭城池 UUID（野地目标为该野地所属城 UUID）。"
+        },
+        {
+          "name": "targetCityName",
+          "type": "string",
+          "desc": "（v166，AISLG-347）受袭城池名称（野地目标为该野地所属城名称）。"
         },
         {
           "name": "terrain / level",

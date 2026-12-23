@@ -482,6 +482,8 @@ export const PUSH_NPC_ATTACK_WARNING: PushOpDoc = {
     { name: 'attackId', type: 'string', desc: '本次袭击的 id（预警与结算一一对应；仅用于对账，无对应查询协议）。' },
     { name: 'x / y', type: 'number', desc: '被袭击地块坐标（主城袭击即主城坐标）。' },
     { name: 'target', type: "'wilderness' | 'city'", desc: 'wilderness = 袭击占领野地；city = 袭击主城（走守城战）。' },
+    { name: 'targetCityId', type: 'string', desc: '（v166，AISLG-347）受袭城池 UUID（野地目标为该野地所属城 UUID）。' },
+    { name: 'targetCityName', type: 'string', desc: '（v166，AISLG-347）受袭城池名称（野地目标为该野地所属城名称）。' },
     { name: 'terrain', type: 'string | null', desc: '目标地形（仅野地袭击有值；主城为 null）。' },
     { name: 'level', type: 'number', desc: '袭击强度等级（野地 = 地块等级；主城 = 按发起时守军战力推导的袭击等级）。' },
     { name: 'armyMin / armyMax', type: 'number', desc: '大致兵力范围（总单位数 ±20% 取整）；恒有。' },

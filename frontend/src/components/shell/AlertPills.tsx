@@ -2,25 +2,26 @@
  *  1024–1239 隐藏断粮 / 免战胶囊（总览军情里有），< 1024 整组隐藏（docs 第 3 节断点）。
  */
 
-import type { NpcAttackWarningPushData } from '../../api/protocol';
-import type { CityView } from '../../api/protocol';
+import type { CityRefView, CityView, NpcAttackWarningPushData } from '../../api/protocol';
 import { formatDurationText } from '../../api/format';
 import { useCopy } from '../../i18n/bundle';
 import { useNow } from '../../state/useNow';
 import { getLang } from '../../i18n/lang';
 import { factionAlertText } from '../map/factionAlert';
+import { formatWarningCityLabel } from '../warningTarget';
 
 interface AlertPillsProps {
   city: CityView | null;
+  cities?: readonly CityRefView[];
   incoming: NpcAttackWarningPushData[];
   onOpenWarning: () => void;
 }
 
 const pill = 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11.5px]';
 
-export function AlertPills({ city, incoming, onOpenWarning }: AlertPillsProps) {
+export function AlertPills({ city, cities, incoming, onOpenWarning }: AlertPillsProps) {
   const copy = useCopy();
-  const { COPY, STARVE_COPY, TOP_COPY, EXTRA_MAP } = copy;
+  const { COPY, STARVE_COPY, TOP_COPY, EXTRA_MAP, EXTRA_STATE } = copy;
   const truceDeadline = city?.truceUntil ? Date.parse(city.truceUntil) : NaN;
   const itemTruceDeadline = city?.itemTruceUntil ? Date.parse(city.itemTruceUntil) : NaN;
   const starveAt = city?.starveAt ?? null;
@@ -57,8 +58,13 @@ export function AlertPills({ city, incoming, onOpenWarning }: AlertPillsProps) {
           onClick={onOpenWarning}
           className={`${pill} animate-pulse cursor-pointer border-st-error bg-st-error/10 text-st-error`}
         >
-          ⚠ {factionAlertText(first, EXTRA_MAP.faction.siege, first.target === 'city' ? TOP_COPY.alertNpcCity : `(${first.x},${first.y})`)
-            ?? (first.attacker ? TOP_COPY.alertPlayer : TOP_COPY.alertNpc)(first.target === 'city' ? TOP_COPY.alertNpcCity : `(${first.x},${first.y})`)}
+          ⚠ {(() => {
+            const target = first.target === 'city'
+              ? formatWarningCityLabel(first, cities, EXTRA_STATE.event.playerTargetCity)
+              : `(${first.x},${first.y})`;
+            return factionAlertText(first, EXTRA_MAP.faction.siege, target)
+              ?? (first.attacker ? TOP_COPY.alertPlayer : TOP_COPY.alertNpc)(target);
+          })()}
           {incoming.length > 1 ? ` ×${incoming.length}` : ''}
           <b className="font-mono tabular-nums">{formatDurationText(Math.max(0, Math.ceil((Date.parse(first.arriveAt) - now) / 1000)))}</b>
         </button>

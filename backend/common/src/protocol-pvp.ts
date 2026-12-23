@@ -16,6 +16,10 @@ export interface PlayerAttackWarningPushData {
   y: number;
   /** 来袭目标：city = 城池（v38）；wilderness = 抢占占领野地（v39） */
   target: 'city' | 'wilderness';
+  /** 受袭城 id（v166 AISLG-347；野地目标为所属城 id，向后兼容旧数据缺省） */
+  targetCityId?: string;
+  /** 受袭城名（v166 AISLG-347；野地目标为所属城名，向后兼容旧数据缺省） */
+  targetCityName?: string;
   /** 目标地形（仅 wilderness；city 为 null） */
   terrain: string | null;
   /** 目标等级（仅 wilderness；city 为 0） */

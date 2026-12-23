@@ -20,7 +20,9 @@ import {
   Op,
   EventType,
   isBuildingKind,
+  isInitiatorRole,
   type ClientFrame,
+  type InitiatorRole,
 } from '../../common/src/protocol';
 import { listEvents, toEventView } from '../../common/src/events';
 import {
@@ -876,10 +878,20 @@ async function handleGetEvents(
     respondError(ctx.registry, conn, op, seq, 'INVALID_PARAMS');
     return;
   }
+  const rawExclude = data?.excludeInitiator;
+  let excludeInitiator: InitiatorRole | undefined;
+  if (rawExclude !== undefined && rawExclude !== null) {
+    if (!isInitiatorRole(rawExclude)) {
+      respondError(ctx.registry, conn, op, seq, 'INVALID_PARAMS');
+      return;
+    }
+    excludeInitiator = rawExclude;
+  }
   const rows = await listEvents(readPoolOf(ctx), conn.accountId as string, {
     limit,
     beforeId,
     sinceId,
+    excludeInitiator,
   });
   respondOk(ctx.registry, conn, op, seq, { events: rows.map(toEventView) });
 }

@@ -865,6 +865,7 @@ export type {
   TileStatePushData,
   BattleSideView,
   BattleRoundLogEntryView,
+  BattleReportCategory,
   BattleReportView,
   BattleReportCommentView,
   BattleReportCommentPushData,

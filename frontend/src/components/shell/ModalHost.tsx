@@ -12,6 +12,7 @@ import { AnnouncementModal } from '../announcement/AnnouncementModal';
 import { AllianceModal } from '../alliance/AllianceModal';
 import { StrongRemindModal } from '../announcement/StrongRemindModal';
 import { NpcWarningModal } from '../NpcWarningModal';
+import { resolveWarningCity } from '../warningTarget';
 import { SeasonWarningModal } from '../season/SeasonWarningModal';
 import { OfflineReportModal } from '../OfflineReportModal';
 import { YellowTurbanModal } from '../YellowTurbanModal';
@@ -78,10 +79,16 @@ export function ModalHost(props: ModalHostProps) {
       {warning ? (
         <NpcWarningModal
           warning={warning}
+          cities={session.cityList.cities}
           onDismiss={dismiss}
           onReinforce={() => {
             if (warning.target === 'city') {
-              go('army');
+              const targetCityId = resolveWarningCity(warning, session.cityList.cities).cityId;
+              if (targetCityId && targetCityId !== session.cityList.activeCityId) {
+                void session.switchCity(targetCityId).then(() => go('army'));
+              } else {
+                go('army');
+              }
             } else {
               world.centerOn(warning.x, warning.y);
               world.selectTile(warning.x, warning.y);

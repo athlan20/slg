@@ -261,6 +261,12 @@ export const ARMY_COPY_EN = {
 
 export const INTEL_COPY_EN = {
   reportsTitle: 'Battle Reports',
+  reportFilter: {
+    all: 'All',
+    pvp: 'PvP',
+    city: 'City Defense',
+  },
+  reportsFilterEmpty: 'No battle reports in this category yet',
   eventsTitle: 'Activity',
   agentLogTitle: 'Agent Activity Log',
   agentLogMeta: (n: number) => `${n} entries`,

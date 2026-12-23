@@ -261,6 +261,12 @@ export const ARMY_COPY = {
 
 export const INTEL_COPY = {
   reportsTitle: '战报',
+  reportFilter: {
+    all: '全部',
+    pvp: '玩家对抗',
+    city: '城防战报',
+  },
+  reportsFilterEmpty: '暂无该类别战报',
   eventsTitle: '动态',
   agentLogTitle: 'Agent 操作记录',
   agentLogMeta: (n: number) => `${n} 条`,

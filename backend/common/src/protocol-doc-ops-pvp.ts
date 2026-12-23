@@ -85,6 +85,8 @@ export const PUSH_ATTACK_WARNING: PushOpDoc = {
     { name: 'marchId', type: 'string', desc: '进攻方行军 id（去重键；同一行军只推一次）。' },
     { name: 'x / y', type: 'number', desc: '被袭击目标的地块坐标（城池或野地）。' },
     { name: 'target', type: "'city' | 'wilderness'", desc: '来袭目标：city = 城池（v38）；wilderness = 抢占你占领的野地（v39）。' },
+    { name: 'targetCityId', type: 'string', desc: '（v166，AISLG-347）受袭城池 UUID（野地目标为该野地所属城 UUID）。' },
+    { name: 'targetCityName', type: 'string', desc: '（v166，AISLG-347）受袭城池名称（野地目标为该野地所属城名称）。' },
     { name: 'terrain / level', type: 'string | null / number', desc: '（v39，仅 target=wilderness）目标野地的地形与等级；city 为 null / 0。' },
     { name: 'attacker', type: 'object', desc: '进攻方：{ username 玩家名, cityId 出发城 id, cityName 出发城名 }。' },
     { name: 'armyMin / armyMax', type: 'number', desc: '来袭兵力的大致范围（编成总单位数 ±20% 取整）。' },

@@ -17,7 +17,11 @@ import { recordMarchExploration } from '../../common/src/fog-record';
 import type { ErrorCode } from '../../common/src/protocol';
 import { cellVisibility } from './fog-march';
 import { walkedFractionOf } from '../../common/src/fog';
-import { listBattleReports, saveBattleReportComment } from '../../common/src/battle-db';
+import {
+  listBattleReports,
+  parseBattleReportFilter,
+  saveBattleReportComment,
+} from '../../common/src/battle-db';
 import { inWorld, marchTravelSeconds } from '../../common/src/world';
 import { activeAt, inNewbieProtection } from '../../common/src/protection';
 import { breakNewbieProtection } from './pvp';
@@ -327,7 +331,7 @@ export async function handleRecallMarch(
   }
 }
 
-/** GET_BATTLE_REPORTS：账号战报倒序分页（limit 1..50 缺省 20；beforeId 游标） */
+/** GET_BATTLE_REPORTS：账号战报倒序分页（limit 1..50 缺省 20；beforeId 游标；可选 category / kinds 过滤） */
 export async function handleGetBattleReports(
   ctx: HandlerContext,
   conn: ConnInfo,
@@ -339,7 +343,16 @@ export async function handleGetBattleReports(
   const rawBefore = data?.beforeId;
   const beforeId =
     typeof rawBefore === 'number' && Number.isInteger(rawBefore) && rawBefore > 0 ? rawBefore : undefined;
-  const reports = await listBattleReports(readPoolOf(ctx), conn.accountId as string, { limit, beforeId });
+  const filter = parseBattleReportFilter(data);
+  if (!filter.ok) {
+    respondError(ctx.registry, conn, op, seq, 'INVALID_PARAMS');
+    return;
+  }
+  const reports = await listBattleReports(readPoolOf(ctx), conn.accountId as string, {
+    limit,
+    beforeId,
+    kinds: filter.kinds,
+  });
   respondOk(ctx.registry, conn, op, seq, { reports });
 }
 

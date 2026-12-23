@@ -18,6 +18,8 @@ interface EventsPanelProps {
   actor?: Actor;
   /** 排除某类发起者（情报页动态不重复显示 Agent 操作，Agent 的战斗 / 侦察条目也在此隐藏，战报仍在情报页战报卡里）；缺省不排除 */
   excludeActor?: Actor;
+  /** 是否已在服务端完成 excludeActor 过滤（为真时关闭前端空页自动补拉） */
+  serverFiltered?: boolean;
   title?: string;
   role?: string;
 }
@@ -47,6 +49,7 @@ export function EventsPanel({
   onLoadOlder,
   actor,
   excludeActor,
+  serverFiltered = false,
   title,
   role = '事件面板',
 }: EventsPanelProps) {
@@ -77,8 +80,8 @@ export function EventsPanel({
         hasMore={hasMoreEvents}
         loadingMore={loadingOlder}
         onLoadMore={onLoadOlder}
-        // 排除发起者时过滤后可能整页为空：自动补更早的历史（Agent 页保持原行为，不补）
-        autoLoadMore={excludeActor !== undefined}
+        // 排除发起者时过滤后可能整页为空：自动补更早的历史（服务端已过滤时不必空翻）
+        autoLoadMore={excludeActor !== undefined && !serverFiltered}
         autoLoadKey={events.length}
         empty={
           <p className="py-3 text-center text-[12.5px] text-faint" role="事件面板-空状态">

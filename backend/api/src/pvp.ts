@@ -41,6 +41,8 @@ export async function insertAttackWarning(
     accountId: string;
     /** 城池目标 = 该城；野地目标 = 占领该地块的城（烽火台归属） */
     cityId: string;
+    /** 受袭城名（城池目标 = 该城名；野地目标 = 所属城名） */
+    cityName?: string;
     x: number;
     y: number;
     kind: 'city' | 'wilderness';
@@ -55,6 +57,8 @@ export async function insertAttackWarning(
     x: target.x,
     y: target.y,
     target: target.kind,
+    targetCityId: target.cityId,
+    ...(target.cityName ? { targetCityName: target.cityName } : {}),
     terrain: target.terrain,
     level: target.level,
     ...intel,

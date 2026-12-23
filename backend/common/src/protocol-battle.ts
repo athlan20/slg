@@ -101,6 +101,28 @@ export interface BattleReportCommentView {
   updatedAt: string;
 }
 
+/** 战报类别枚举（v166 AISLG-347 统一导出供查询筛选与校验复用） */
+export const BATTLE_REPORT_KINDS = [
+  'wilderness',
+  'npc_city',
+  'npc_raid',
+  'city_raid',
+  'intercept',
+  'yellow_turban',
+  'pvp_raid',
+  'pvp_wilderness',
+  'pvp_conquest',
+  'battlefield',
+  'faction_lair',
+] as const;
+
+export type BattleReportKind = (typeof BATTLE_REPORT_KINDS)[number];
+
+/** 战报快捷分类筛选（v166 AISLG-347：all 全部 / pvp 玩家对抗 / city 城防战报） */
+export const BATTLE_REPORT_CATEGORIES = ['all', 'pvp', 'city'] as const;
+
+export type BattleReportCategory = (typeof BATTLE_REPORT_CATEGORIES)[number];
+
 /** 战报视图（GET_BATTLE_REPORTS / PUSH_BATTLE_REPORT 共用） */
 export interface BattleReportView {
   /** 战报序号（自增，查询游标用） */
@@ -112,7 +134,7 @@ export interface BattleReportView {
    *  pvp_raid 玩家攻打玩家城（v38，AISLG-122；守城战同 city_raid，攻守双方各得一份战报） /
    *  pvp_wilderness 玩家抢占玩家野地（v39，AISLG-123；野地战无城墙，双方各得一份） /
    *  pvp_conquest 玩家攻打玩家分城「占领」（v40，AISLG-124；守城战，打赢降城防值 / 归零换主） */
-  kind: 'wilderness' | 'npc_city' | 'npc_raid' | 'city_raid' | 'intercept' | 'yellow_turban' | 'pvp_raid' | 'pvp_wilderness' | 'pvp_conquest' | 'battlefield' | 'faction_lair';
+  kind: BattleReportKind;
   /** v76（AISLG-197）：本场获得的声望（按歼灭敌军参考战力；0 / 缺省 = 无） */
   prestigeGained?: number;
   /** v135（AISLG-302）：本场获得的战功（仅攻方视角的玩家城战报；0 / 缺省 = 无） */
@@ -191,6 +213,10 @@ export interface GetBattleReportsRequestData {
   limit?: number;
   /** 分页游标：返回 id 小于它的最新战报（与 limit 组合） */
   beforeId?: number;
+  /** 可选分类筛选（v166 AISLG-347）：all 全部 / pvp 玩家对抗 / city 城防战报 */
+  category?: BattleReportCategory;
+  /** 可选精确类别过滤（v166 AISLG-347）：只返回 kind 在列表内的战报 */
+  kinds?: BattleReportKind[];
 }
 
 export interface GetBattleReportsResponseData {

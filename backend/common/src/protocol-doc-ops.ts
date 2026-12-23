@@ -322,6 +322,11 @@ const REQUEST_GET_EVENTS: RequestOpDoc = {
       type: 'number',
       desc: '可选。增量游标：返回 id 大于该值的旧→新事件（正序），用于补读断线期间的事件；与 beforeId 互斥。',
     },
+    {
+      name: 'excludeInitiator',
+      type: "'player' | 'agent'",
+      desc: '可选（v166，AISLG-347）。服务端排除指定登录类型发起的事件（如传 agent 排除 Agent 操作日志，同时保留 initiator 为 null 的系统/战斗事件与 player 事件）。',
+    },
   ],
   dataFields: [
     { name: 'events', type: 'array', desc: '事件数组，顺序见各游标说明。' },
