@@ -21,6 +21,7 @@ import { ALLIANCE_COPY as ALLIANCE_COPY_ZH } from '../../copy-alliance';
 import { InterceptForm } from './forms/InterceptForm';
 import { MarchForm } from './forms/MarchForm';
 import { MarkForm } from './forms/MarkForm';
+import { RallyCreateForm } from './forms/RallyCreateForm';
 import { RecallForm } from './forms/RecallForm';
 import { ScoutForm } from './forms/ScoutForm';
 import { TransportForm } from './forms/TransportForm';
@@ -34,7 +35,7 @@ import { WatchtowerNote } from './WatchtowerNote';
 import { StratagemEntry } from '../stratagem/StratagemEntry';
 import { remainingSeconds } from '../stratagem/StratagemCityNote';
 
-type Act = 'plunder' | 'occupy' | 'scout' | 'clear' | 'intercept' | 'reinforce' | 'recall' | 'transfer' | 'transport' | 'mark' | 'assist' | 'stratagem';
+type Act = 'plunder' | 'occupy' | 'scout' | 'clear' | 'intercept' | 'reinforce' | 'recall' | 'transfer' | 'transport' | 'mark' | 'assist' | 'stratagem' | 'rally';
 
 /** 攻击类操作（AISLG-182 / F2）：目标是盟友时禁用，运输 / 增援 / 调兵 / 截击不受影响 */
 const ATTACK_ACTS: readonly Act[] = ['plunder', 'occupy', 'scout', 'clear'];
@@ -130,6 +131,21 @@ export function TargetPanel() {
     detail?.owner?.relation === 'ally' || detail?.owner?.relation === 'friendly' || detail?.owner?.ally === true;
   /** 有联盟才能打标记（AISLG-184 / F2） */
   const inAlliance = session.alliance.state?.alliance != null;
+  const isRallyManager =
+    session.alliance.state?.myRole === 'leader' || session.alliance.state?.myRole === 'vice';
+  const canRallyTarget =
+    isRallyManager &&
+    !unknownCell &&
+    !allyBlocked &&
+    detail !== null &&
+    ((detail.kind === 'city' && detail.owner !== null && !isOwn && detail.durability != null) ||
+      detail.kind === 'npc_city' ||
+      (detail.faction?.isLair && !detail.faction.destroyed));
+  const rallyAllowOccupy =
+    detail !== null &&
+    !detail.faction?.isLair &&
+    ((detail.kind === 'city' && detail.durability != null) ||
+      (detail.kind === 'npc_city' && npcOccupiable));
 
   const acts: Act[] = [];
   if (detail) {
@@ -174,6 +190,9 @@ export function TargetPanel() {
       acts.push('stratagem');
     } else {
       acts.push('scout');
+    }
+    if (canRallyTarget) {
+      acts.push('rally');
     }
     if (inAlliance) {
       acts.push('mark');
@@ -293,7 +312,7 @@ export function TargetPanel() {
                   <button
                     key={item}
                     type="button"
-                    role={`选中详情-操作-${item === 'mark' ? ALLIANCE_COPY_ZH.marks.formTitle : TARGET_COPY_ZH.actions[item]}`}
+                    role={`选中详情-操作-${item === 'mark' ? ALLIANCE_COPY_ZH.marks.formTitle : item === 'rally' ? ALLIANCE_COPY_ZH.rally.tabAction : TARGET_COPY_ZH.actions[item]}`}
                     aria-pressed={item === current}
                     disabled={blocked}
                     title={blocked ? ALLIANCE_COPY.ally.blockedShort : undefined}
@@ -304,7 +323,9 @@ export function TargetPanel() {
                   >
                     {item === 'mark'
                       ? ALLIANCE_COPY.marks.formTitle
-                      : item === 'plunder' && detail.faction?.isLair
+                      : item === 'rally'
+                        ? ALLIANCE_COPY.rally.tabAction
+                        : item === 'plunder' && detail.faction?.isLair
                         ? copy.EXTRA_MAP.faction.lairAttack
                         : TARGET_COPY.actions[item]}
                   </button>
@@ -366,6 +387,21 @@ export function TargetPanel() {
             {!blockedNow && !ambushBlocked && current === 'intercept' ? <InterceptForm ctx={ctx} candidates={candidates} onPickCell={world.selectTile} /> : null}
             {!blockedNow && !ambushBlocked && current === 'transport' ? <TransportForm key={`${x},${y}`} ctx={ctx} /> : null}
             {!blockedNow && current === 'recall' ? <RecallForm key={`${x},${y}`} ctx={ctx} /> : null}
+            {!blockedNow && current === 'rally' ? (
+              <RallyCreateForm
+                key={`rally-${x},${y}`}
+                x={x}
+                y={y}
+                allowOccupy={rallyAllowOccupy}
+                cities={session.cityList.cities}
+                defaultCityId={city.id}
+                rallies={session.allianceRallies}
+                onCreated={() => {
+                  session.allianceRallies.setOpenOnTab(true);
+                  session.alliance.openPanel();
+                }}
+              />
+            ) : null}
             {!blockedNow && current === 'mark' ? (
               <MarkForm
                 key={`${x},${y}`}

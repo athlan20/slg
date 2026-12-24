@@ -66,7 +66,8 @@ export function toCitiesStateResponse(loaded: LoadedCitiesState): GetCitiesState
     const queue = snap.queue.map(buildView);
     const deployCount = snap.marches.filter((march) => march.purpose !== 'caravan').length
       + snap.territory.length
-      + snap.assistsOutCount;
+      + snap.assistsOutCount
+      + snap.ralliesOutCount;
     const durability = isMainCity
       ? null
       : row.famous_name === '洛阳'

@@ -142,6 +142,7 @@ import { STAR_TOWER_OP_DOCS } from './protocol-doc-ops-star-tower';
 import { ANNOUNCEMENT_OP_DOCS } from './protocol-doc-ops-announcement';
 import { ALLIANCE_OP_DOCS } from './protocol-doc-ops-alliance';
 import { ALLIANCE_MARK_OP_DOCS } from './protocol-doc-ops-alliance-mark';
+import { ALLIANCE_RALLY_OP_DOCS } from './protocol-doc-ops-alliance-rally';
 import { SEASON_OP_DOCS } from './protocol-doc-ops-season';
 import { HERO_GROWTH_OP_DOCS } from './protocol-doc-ops-hero-growth';
 import { REQUEST_GET_DAILY, REQUEST_CLAIM_DAILY, REQUEST_GET_SIGNIN, REQUEST_SIGNIN } from './protocol-doc-ops-quest';
@@ -648,4 +649,6 @@ export const OP_DOC: Record<Op, OpDoc> = {
   [Op.FACILITY_BUILD]: REQUEST_FACILITY_BUILD,
   // 固定城联盟转让（v162，AISLG-343）
   ...CITY_TRANSFER_OP_DOCS,
+  // 联盟集结（v167，AISLG-348）
+  ...ALLIANCE_RALLY_OP_DOCS,
 };

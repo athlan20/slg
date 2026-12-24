@@ -21,7 +21,7 @@ const pill = 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bo
 
 export function AlertPills({ city, cities, incoming, onOpenWarning }: AlertPillsProps) {
   const copy = useCopy();
-  const { COPY, STARVE_COPY, TOP_COPY, EXTRA_MAP, EXTRA_STATE } = copy;
+  const { COPY, ALLIANCE_COPY, STARVE_COPY, TOP_COPY, EXTRA_MAP, EXTRA_STATE } = copy;
   const truceDeadline = city?.truceUntil ? Date.parse(city.truceUntil) : NaN;
   const itemTruceDeadline = city?.itemTruceUntil ? Date.parse(city.itemTruceUntil) : NaN;
   const starveAt = city?.starveAt ?? null;
@@ -51,7 +51,9 @@ export function AlertPills({ city, cities, incoming, onOpenWarning }: AlertPills
               ? EXTRA_MAP.faction.siege.warningTitle(getLang() === 'en' ? first.siege.faction.nameEn : first.siege.faction.name)
               : first.faction
                 ? EXTRA_MAP.faction.siege.raidTitle(getLang() === 'en' ? first.faction.nameEn : first.faction.name)
-                : first.attacker
+                : first.rally
+                  ? ALLIANCE_COPY.rally.warningBanner(first.rally.allianceName, first.rally.memberCount)
+                  : first.attacker
                 ? COPY.npcWarning.titlePlayer
                 : COPY.npcWarning.title
           }
@@ -63,7 +65,9 @@ export function AlertPills({ city, cities, incoming, onOpenWarning }: AlertPills
               ? formatWarningCityLabel(first, cities, EXTRA_STATE.event.playerTargetCity)
               : `(${first.x},${first.y})`;
             return factionAlertText(first, EXTRA_MAP.faction.siege, target)
-              ?? (first.attacker ? TOP_COPY.alertPlayer : TOP_COPY.alertNpc)(target);
+              ?? (first.rally
+                ? ALLIANCE_COPY.rally.pillLabel(first.rally.memberCount, target)
+                : (first.attacker ? TOP_COPY.alertPlayer : TOP_COPY.alertNpc)(target));
           })()}
           {incoming.length > 1 ? ` ×${incoming.length}` : ''}
           <b className="font-mono tabular-nums">{formatDurationText(Math.max(0, Math.ceil((Date.parse(first.arriveAt) - now) / 1000)))}</b>

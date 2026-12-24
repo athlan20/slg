@@ -122,9 +122,13 @@ async function discardCityTx(client: pg.PoolClient, accountId: string, cityId: s
   }
   const tile = tileRes.rows[0] as { x: number; y: number; level: number };
 
-  // 部队在外：本城发出的行军（含返程、运输、侦察）
+  // 部队在外：本城发出的行军（含返程、运输、侦察）或参加的活跃集结
   const outside = await client.query(
-    `SELECT 1 FROM marches WHERE from_city_id = $1 AND status = 'marching' LIMIT 1`,
+    `SELECT 1 FROM marches WHERE from_city_id = $1 AND status = 'marching'
+     UNION ALL
+     SELECT 1 FROM alliance_rally_members m JOIN alliance_rallies r ON r.id = m.rally_id
+     WHERE m.from_city_id = $1 AND r.status IN ('gathering', 'marching')
+     LIMIT 1`,
     [cityId],
   );
   if (outside.rowCount) {

@@ -39,9 +39,11 @@ export function NpcWarningModal({ warning, cities, onDismiss, onReinforce }: Npc
     ? EXTRA_MAP.faction.siege.warningTitle(siegeName)
     : raidName
       ? EXTRA_MAP.faction.siege.raidTitle(raidName)
-      : warning.attacker
-        ? COPY.npcWarning.titlePlayer
-        : COPY.npcWarning.title;
+      : warning.rally
+        ? ALLIANCE_COPY.rally.warningTitle
+        : warning.attacker
+          ? COPY.npcWarning.titlePlayer
+          : COPY.npcWarning.title;
 
   return (
     <Modal role="NPC来袭预警弹窗" title={<span className="text-warn">{title}</span>} size="sm" accent="warn" onClose={onDismiss}>
@@ -62,6 +64,11 @@ export function NpcWarningModal({ warning, cities, onDismiss, onReinforce }: Npc
         {raidName ? (
           <p role="NPC来袭预警弹窗-势力旗号" className="text-warn">
             {EXTRA_MAP.faction.siege.raidFrom(raidName, warning.lair?.x ?? 0, warning.lair?.y ?? 0)}
+          </p>
+        ) : null}
+        {warning.rally ? (
+          <p role="NPC来袭预警弹窗-联盟集结" className="font-semibold text-st-error">
+            {ALLIANCE_COPY.rally.warningBanner(warning.rally.allianceName, warning.rally.memberCount)}
           </p>
         ) : null}
         {warning.attacker ? (
