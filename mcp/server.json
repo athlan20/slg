@@ -8,12 +8,12 @@
     "subfolder": "mcp"
   },
   "websiteUrl": "https://slg.yuntianyou.cc",
-  "version": "0.2.41",
+  "version": "0.2.42",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "slg-mcp",
-      "version": "0.2.41",
+      "version": "0.2.42",
       "transport": {
         "type": "stdio"
       },
