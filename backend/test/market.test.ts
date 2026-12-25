@@ -16,6 +16,7 @@ import {
   marketPriceRange,
   marketReferenceValue,
 } from '../common/src/market';
+import { marketDailyUsed } from '../common/src/market-db';
 import { setTimeScaleCache } from '../common/src/time-scale';
 
 test('单价范围：资源 0.5–2，收金币 0.125–0.5', () => {
@@ -74,4 +75,22 @@ test('挂单收付不同物：同资源挂单非法，收金币或其他资源�
       }
     }
   }
+});
+
+// AISLG-351：每日已用成交额度必须按北京日 0 点过滤，且买卖条件加括号避免 OR 优先级错误
+test('marketDailyUsed 按北京日 0 点过滤且同时计入买卖双方', async () => {
+  let capturedSql = '';
+  let capturedParams: unknown[] = [];
+  const fakeDb = {
+    async query(sql: string, params?: unknown[]) {
+      capturedSql = sql;
+      capturedParams = params ?? [];
+      return { rows: [{ used: '12345' }], rowCount: 1 } as never;
+    },
+  };
+  const used = await marketDailyUsed(fakeDb as never, 'acc-1');
+  assert.equal(used, 12345);
+  assert.deepEqual(capturedParams, ['acc-1']);
+  assert.match(capturedSql, /\(buyer_account_id = \$1 OR seller_account_id = \$1\)/);
+  assert.match(capturedSql, /created_at\s*>=\s*\(date_trunc\('day',\s*now\(\) AT TIME ZONE 'Asia\/Shanghai'\) AT TIME ZONE 'Asia\/Shanghai'\)/);
 });
