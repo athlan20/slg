@@ -54,6 +54,15 @@ function systemView(system: ChatSystemView, filter: BannedWordFilter, nobility?:
       return { kind: system.kind, player: mask(system.player), decreeKind: system.decreeKind, until: system.until };
     case 'alliance_city_transferred':
       return { kind: system.kind, from: mask(system.from), to: mask(system.to), cityName: system.cityName, x: system.x, y: system.y };
+    case 'alliance_help_donated':
+      return {
+        kind: system.kind,
+        donor: mask(system.donor),
+        recipient: mask(system.recipient),
+        resource: system.resource,
+        amount: system.amount,
+        delivered: system.delivered,
+      };
   }
 }
 

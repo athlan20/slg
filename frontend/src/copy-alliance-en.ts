@@ -26,6 +26,7 @@ export const ALLIANCE_COPY_EN = {
     recruit: 'Recruit',
     marks: 'Markers',
     rallies: 'Rallies',
+    helps: 'Help',
     transfers: 'Transfer',
   },
   create: {
@@ -389,6 +390,73 @@ export const ALLIANCE_COPY_EN = {
       RALLY_TARGET_INVALID: 'Target is not eligible for rally (branch cities, NPC cities, or faction lairs only)',
       RALLY_FORBIDDEN: 'Only leader/vice can manage rallies, and only the creator may bring a hero',
       fallback: 'Rally action failed, please try again',
+    } as Record<string, string>,
+  },
+  help: {
+    rules: (fee: number, cdHours: number, ttlHours: number) =>
+      `4 resources only, caravan ${fee}% loss (non-interceptable, no parade slot) · ${cdHours}h CD · ${ttlHours}h TTL`,
+    quotaLine: (gov: number, single: string, dailyRem: string, daily: string) =>
+      `Main Gov Lv${gov} · Max ${single}/req · Daily left ${dailyRem} / ${daily} (resets 00:00 BJT)`,
+    refresh: 'Refresh',
+    statsLine: (count: number, amount: string) => `My donations: ${count} times / ${amount} total`,
+    firstRewardAvailable: (gold: string) => `Daily first-donate bonus: +${gold} Gold`,
+    firstRewardClaimed: 'Daily first-donate bonus claimed',
+    mySectionTitle: 'My Request',
+    listTitle: 'Ally Requests',
+    recentTitle: 'Recent Donations',
+    emptyList: 'No active requests from allies',
+    emptyDonations: 'No donation history yet',
+    govBadge: (gov: number) => `Gov Lv${gov}`,
+    expireCountdown: (left: string) => `${left} left`,
+    requesting: (res: string, amount: string) => `Needs ${amount} ${res}`,
+    progress: (got: string, total: string, rem: string) => `${got} / ${total} (${rem} left)`,
+    myRequestHint: 'Max 1 active request per player; cancel anytime',
+    cancel: 'Cancel',
+    donate: 'Donate',
+    donateAll: (rem: string) => `Fill All (${rem})`,
+    fillMax: 'Max',
+    submitRequest: 'Request Help',
+    amountPlaceholder: (max: number) => `Amount (1–${max})`,
+    lossPreview: (raw: string, fee: number, delivered: string) =>
+      `Deducts ${raw}, caravan delivers ${delivered} after ${fee}% loss`,
+    lossFullPreview: (fee: number, delivered: string) =>
+      `Fill all delivers ${delivered} after ${fee}% loss (boosted by Post Station & Marching tech)`,
+    cooldownHint: (left: string) => `Request cooldown: ${left} left (real time)`,
+    dailyExhausted: 'Daily receive limit reached; resets at 00:00 Beijing Time',
+    requestNote: 'No Gov/tenure gate to request; cancelling keeps the 4h cooldown',
+    ineligibleGov: (minGov: number, current: number) =>
+      `Main Gov Lv${minGov}+ required to donate (current Lv${current})`,
+    ineligibleJoinTime: (hours: number, left: string) =>
+      `Must be in alliance for ${hours}h to donate (${left} left)`,
+    ineligibleJoinPending: (hours: number) => `Must be in alliance for ${hours}h to donate`,
+    cannotDonate: 'Not eligible to donate yet',
+    donationLine: (donor: string, recipient: string, amount: string, res: string, delivered: string) =>
+      `${donor} supported ${recipient} with ${amount} ${res} (${delivered} delivered)`,
+    resourceLabel: {
+      food: 'Food',
+      wood: 'Wood',
+      stone: 'Stone',
+      iron: 'Iron',
+    } as Record<string, string>,
+    doneRequested: 'Resource help request posted.',
+    doneCancelled: 'Request cancelled (in-transit caravans still deliver).',
+    doneDonated: (delivered: number, rewardGold: number) =>
+      rewardGold > 0
+        ? `Donated! Caravan delivers ${delivered.toLocaleString()}, first-donate bonus +${rewardGold.toLocaleString()} Gold`
+        : `Donated! Caravan dispatched (${delivered.toLocaleString()} delivered)`,
+    errors: {
+      HELP_NOT_FOUND: 'Help request not found or not in your alliance',
+      HELP_REQUEST_EXISTS: 'You already have an active help request',
+      HELP_COOLDOWN: 'Help request is on a 4h real-time cooldown',
+      HELP_DAILY_LIMIT: 'Amount exceeds your remaining daily limit (resets 00:00 BJT)',
+      HELP_SINGLE_LIMIT: 'Amount exceeds your single-request limit for your Gov level',
+      HELP_EXPIRED: 'This help request has expired (12h TTL)',
+      HELP_INVALID_STATUS: 'Action not allowed in current request status',
+      HELP_SELF_DONATE: 'Cannot donate to your own request',
+      HELP_GOVERNMENT_TOO_LOW: 'Main Gov Lv6+ required to donate',
+      HELP_JOIN_TIME_TOO_SHORT: 'Must be in alliance for 24h (real time) to donate',
+      HELP_AMOUNT_EXCEEDS_REMAINING: 'Donation exceeds remaining needed amount',
+      fallback: 'Help action failed, please try again',
     } as Record<string, string>,
   },
 } satisfies typeof ALLIANCE_COPY;

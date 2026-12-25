@@ -19,12 +19,14 @@ import { SEASON_SCHEMA_SQL } from './season-schema';
 import { FIXED_CITIES_SCHEMA_SQL } from './fixed-cities-schema';
 import { CITY_TRANSFER_SCHEMA_SQL } from './city-transfer-schema';
 import { ALLIANCE_RALLY_SCHEMA_SQL } from './alliance-rally-schema';
+import { ALLIANCE_HELP_SCHEMA_SQL } from './alliance-help-schema';
 import { seedFirstSeason } from './season-seed';
 import { attachPoolDiagnostics, logConnError } from './db-diag';
 import { migrateMainOnlyBuildings } from './main-only-db';
 import { migrateGiftColumn } from './gift-schema';
 import { migrateIngotColumns } from './ingot-schema';
 import { migrateAgentSlotColumn } from './advisor-schema';
+import { migrateTradePermitColumn } from './trade-permit-schema';
 import { TOPUP_SCHEMA_SQL } from './topup-schema';
 import { FOG_SCHEMA_SQL } from './fog-schema';
 import { FACILITY_SCHEMA_SQL } from './facility-schema';
@@ -892,6 +894,8 @@ async function migrateDataOnce(client: pg.PoolClient): Promise<void> {
     await migrateIngotColumns(client);
     // v126（AISLG-291）：幕僚令生效记录列 accounts.agent_slot_until（可空，只加列）
     await migrateAgentSlotColumn(client);
+    // v168（AISLG-349）：通商令生效截止列 accounts.trade_permit_until（可空，只加列）
+    await migrateTradePermitColumn(client);
     // v111（AISLG-259）：存量名城回填任期（7 天，按全局时间缩放）——只补 famous_expires_at IS NULL 的行，
     // 上线不会立刻掉城；已经占着多座的账号各自保留到各自到期（只靠名额校验拦新的）
     await client.query(
@@ -943,7 +947,7 @@ export async function ensureSchema(pool: pg.Pool): Promise<void> {
     await client.query(`SELECT pg_advisory_lock(${SCHEMA_LOCK_ID})`);
     for (let attempt = 1; ; attempt += 1) {
       try {
-        await client.query(SCHEMA_SQL + ALLIANCE_SCHEMA_SQL + CHAT_SCHEMA_SQL + ARENA_SCHEMA_SQL + HERO_SCHEMA_SQL + STAR_TOWER_SCHEMA_SQL + ANNOUNCEMENT_SCHEMA_SQL + SEASON_SCHEMA_SQL + BATTLEFIELD_SCHEMA_SQL + NOBILITY_SCHEMA_SQL + MARKET_SCHEMA_SQL + STRATAGEM_SCHEMA_SQL + ITEMS_SCHEMA_SQL + MOVE_CITY_SCHEMA_SQL + FOG_SCHEMA_SQL + FACILITY_SCHEMA_SQL + FACTION_SCHEMA_SQL + TOPUP_SCHEMA_SQL + REDEEM_SCHEMA_SQL + FIXED_CITIES_SCHEMA_SQL + CITY_TRANSFER_SCHEMA_SQL + ALLIANCE_RALLY_SCHEMA_SQL);
+        await client.query(SCHEMA_SQL + ALLIANCE_SCHEMA_SQL + CHAT_SCHEMA_SQL + ARENA_SCHEMA_SQL + HERO_SCHEMA_SQL + STAR_TOWER_SCHEMA_SQL + ANNOUNCEMENT_SCHEMA_SQL + SEASON_SCHEMA_SQL + BATTLEFIELD_SCHEMA_SQL + NOBILITY_SCHEMA_SQL + MARKET_SCHEMA_SQL + STRATAGEM_SCHEMA_SQL + ITEMS_SCHEMA_SQL + MOVE_CITY_SCHEMA_SQL + FOG_SCHEMA_SQL + FACILITY_SCHEMA_SQL + FACTION_SCHEMA_SQL + TOPUP_SCHEMA_SQL + REDEEM_SCHEMA_SQL + FIXED_CITIES_SCHEMA_SQL + CITY_TRANSFER_SCHEMA_SQL + ALLIANCE_RALLY_SCHEMA_SQL + ALLIANCE_HELP_SCHEMA_SQL);
         // 赛季（AISLG-134）：seasons 为空时播种第 1 季（幂等，咨询锁内执行）
         await seedFirstSeason(client);
         // 数据迁移（幂等，咨询锁内、独立事务）

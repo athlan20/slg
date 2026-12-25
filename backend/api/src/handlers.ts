@@ -79,6 +79,7 @@ import { handleAllianceOp } from './handlers-alliance';
 import { handleAllianceMarkOp } from './handlers-alliance-mark';
 import { handleCityTransferOp } from './handlers-city-transfer';
 import { handleAllianceRallyOp } from './handlers-alliance-rally';
+import { handleAllianceHelpOp } from './handlers-alliance-help';
 import { readMarchParams } from './march-target';
 import { handleGetMovingTargets } from './handlers-moving';
 import { handleGetYellowTurban } from './handlers-yt';
@@ -121,7 +122,7 @@ import { loadItems, loadPaidCounts } from '../../common/src/items-db';
 import { loadIngot } from '../../common/src/ingot-db';
 import { loadPlunderDaily } from '../../common/src/plunder-daily-db';
 import type { PaymentService } from '../../common/src/payments';
-import { handleBuyItem, handleGetItems, agentSlotView } from './handlers-items';
+import { handleBuyItem, handleGetItems, agentSlotView, tradePermitView } from './handlers-items';
 import { handleUseItem } from './handlers-use-item';
 import { handleRedeemCode } from './handlers-redeem';
 import { handleCreateTopup } from './handlers-topup';
@@ -354,6 +355,12 @@ async function dispatchOp(
     case Op.ALLIANCE_RALLY_LAUNCH:
     case Op.ALLIANCE_RALLY_RECALL:
       await handleAllianceRallyOp(ctx, conn, op, seq, data);
+      break;
+    case Op.GET_ALLIANCE_HELPS:
+    case Op.ALLIANCE_HELP_REQUEST:
+    case Op.ALLIANCE_HELP_CANCEL:
+    case Op.ALLIANCE_HELP_DONATE:
+      await handleAllianceHelpOp(ctx, conn, op, seq, data);
       break;
     case Op.GET_TILE: {
       const x = data?.x;
@@ -852,6 +859,8 @@ async function handleGetState(
   const ingot = await loadIngot(ctx.pool, accountId);
   // v126（AISLG-291）：幕僚令生效到的时刻（Agent 连接上限 +1；未生效为 null）
   const agentSlot = await agentSlotView(ctx, accountId);
+  // v168（AISLG-349）：通商令生效截止时刻（交易所每日成交上限 +50 万×缩放、挂单上限 +5；未生效为 null）
+  const tradePermit = await tradePermitView(ctx, accountId);
   // v91（AISLG-220）：逐城迁城不可迁原因、出限截止时刻与两种令的持有数
   const moveCity = await loadMoveCityView(ctx.pool, accountId, items);
   // v118 / v122（AISLG-270 / AISLG-275）：今日掠夺次数（野地与 NPC 城合计）与下一次的收益倍数（超门槛递减）
@@ -871,6 +880,7 @@ async function handleGetState(
     paidCounts,
     ingot,
     ...agentSlot,
+    ...tradePermit,
     moveCity,
   });
 }

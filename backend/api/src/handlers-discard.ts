@@ -28,6 +28,7 @@ import { settleExpansionBeforeOwnershipChange } from '../../common/src/city-econ
 import { returnAssistsForCity } from '../../common/src/city-assist-db';
 import { destroyFacilitiesOfCity } from '../../common/src/facility-db';
 import { cancelSiegesForCity } from '../../common/src/faction-siege-db';
+import { cancelOpenHelpsForCity } from '../../common/src/alliance-help-db';
 
 type DiscardOutcome =
   | { ok: true; cityId: string; x: number; y: number; cooldownUntil: Date; assistProviders: string[] }
@@ -181,6 +182,8 @@ async function discardCityTx(client: pg.PoolClient, accountId: string, cityId: s
   await destroyFacilitiesOfCity(client, cityId, 'city_lost');
   // v100（AISLG-240）：城被放弃，正在围攻这座城的势力本次围攻作废（不战斗）
   await cancelSiegesForCity(client, cityId);
+  // v168（AISLG-350）：受助城被放弃，取消指向该城的未募满资源求助（已发出商队照常送达）
+  await cancelOpenHelpsForCity(client, cityId, 'city_discarded');
   // 名下野地转为无主（owner_city_id 外键 ON DELETE SET NULL），随后删除城池行：
   // 建筑、城内驻军、建造 / 征兵 / 研究队列与城守任命随外键级联清理（资源随城作废）
   await client.query(`DELETE FROM cities WHERE id = $1`, [cityId]);

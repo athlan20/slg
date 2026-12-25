@@ -8,14 +8,18 @@ import {
   MARKET_MIN_AMOUNT,
   MARKET_ORDER_TTL_MS,
   MARKET_RESOURCES,
+  TRADE_PERMIT_DAILY_BONUS,
+  TRADE_PERMIT_ORDER_BONUS,
   isMarketOrderPair,
   isPriceAllowed,
   marketAfterFee,
   marketDailyLimit,
+  marketMaxOpenOrders,
   marketPayment,
   marketPriceRange,
   marketReferenceValue,
 } from '../common/src/market';
+import { marketDailyUsed } from '../common/src/market-db';
 import { setTimeScaleCache } from '../common/src/time-scale';
 
 test('单价范围：资源 0.5–2，收金币 0.125–0.5', () => {
@@ -47,13 +51,17 @@ test('手续费 5%：双方实收向下取整，差额为手续费', () => {
   assert.equal(MARKET_FEE_PERCENT, 5);
 });
 
-test('参考价与额度：1 资源 = 1，金币 × 4；日额度 = 官府 × 3000 × 缩放', () => {
+test('参考价与额度：1 资源 = 1，金币 × 4；日额度 = 官府 × 3000 × 缩放；通商令 +500,000 × 缩放、挂单 +5', () => {
   assert.equal(marketReferenceValue('food', 1000), 1000);
   assert.equal(marketReferenceValue('gold', 100), 400);
   setTimeScaleCache(1);
   assert.equal(marketDailyLimit(10), 30_000);
+  assert.equal(marketDailyLimit(10, true), 30_000 + TRADE_PERMIT_DAILY_BONUS);
+  assert.equal(marketMaxOpenOrders(false), 5);
+  assert.equal(marketMaxOpenOrders(true), 5 + TRADE_PERMIT_ORDER_BONUS);
   setTimeScaleCache(50);
   assert.equal(marketDailyLimit(10), 1_500_000);
+  assert.equal(marketDailyLimit(10, true), 1_500_000 + TRADE_PERMIT_DAILY_BONUS * 50);
   setTimeScaleCache(1);
 });
 
@@ -74,4 +82,22 @@ test('挂单收付不同物：同资源挂单非法，收金币或其他资源�
       }
     }
   }
+});
+
+// AISLG-351：每日已用成交额度必须按北京日 0 点过滤，且买卖条件加括号避免 OR 优先级错误
+test('marketDailyUsed 按北京日 0 点过滤且同时计入买卖双方', async () => {
+  let capturedSql = '';
+  let capturedParams: unknown[] = [];
+  const fakeDb = {
+    async query(sql: string, params?: unknown[]) {
+      capturedSql = sql;
+      capturedParams = params ?? [];
+      return { rows: [{ used: '12345' }], rowCount: 1 } as never;
+    },
+  };
+  const used = await marketDailyUsed(fakeDb as never, 'acc-1');
+  assert.equal(used, 12345);
+  assert.deepEqual(capturedParams, ['acc-1']);
+  assert.match(capturedSql, /\(buyer_account_id = \$1 OR seller_account_id = \$1\)/);
+  assert.match(capturedSql, /created_at\s*>=\s*\(date_trunc\('day',\s*now\(\) AT TIME ZONE 'Asia\/Shanghai'\) AT TIME ZONE 'Asia\/Shanghai'\)/);
 });

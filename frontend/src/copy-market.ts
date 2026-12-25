@@ -62,6 +62,7 @@ export const MARKET_COPY = {
   limits: {
     title: '交易额度',
     line: (active: number, max: number, used: number, limit: number) => `在挂 ${active}/${max} · 今日已成交 ${used}/${limit}`,
+    tradePermitActive: (until: string) => `通商令生效中（至 ${until}）`,
     lockedGovernment: '主城官府达到 5 级后才能交易',
     lockedNewbie: '新手保护期内不能交易',
     fee: (percent: number) => `成交双方各扣 ${percent}% 手续费`,
@@ -70,7 +71,7 @@ export const MARKET_COPY = {
     fallback: '交易操作失败，请稍后再试',
     MARKET_LOCKED: '主城官府达到 5 级且不在新手保护期才能交易',
     PRICE_OUT_OF_RANGE: (min: number, max: number) => `单价超出范围（${min}–${max}）`,
-    ORDER_LIMIT: '同时挂单已达 5 张',
+    ORDER_LIMIT: (limit?: number) => (limit ? `同时挂单已达 ${limit} 张` : '同时挂单已达上限'),
     DAILY_TRADE_LIMIT: (remaining: number) => `今日成交额度不足，还剩 ${remaining}`,
     ORDER_NOT_FOUND: '挂单不存在、已售罄或已过期',
     MARKET_ALLY_ONLY: '这张挂单只卖给盟友',

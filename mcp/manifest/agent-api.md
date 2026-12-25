@@ -1,11 +1,11 @@
 # SLG Agent API 参考
 
-> 协议版本：**167** · 兼容策略：只加不改（见「版本与兼容」）
+> 协议版本：**169** · 兼容策略：只加不改（见「版本与兼容」）
 > 本文档由后端协议定义生成（`npm run gen:api-doc`），请勿手工编辑。
 > 运行中的服务提供同版本文档：`GET /agent-api.md`（本文件）与 `GET /agent-api.json`（机器可读清单）。
 > 给 Agent 的用法：把本文件（或 JSON 清单）连同服务器地址与你本账号的 Agent 令牌一起交给 Agent（你只给它令牌，不要给账号密码——Agent 不能密码登录）；它按第 1、2 节连接，用 LOGIN {token, asAgent: true} 登录（接入步骤见 op 1 的 Agent 提示），不要让它自行注册新账号。
 
-> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 167）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
+> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 169）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
 
 > **全局时间缩放（v20）**：当前部署开启了全局时间缩放（time_scale，settings 表运行时配置）：文档中的时长数值为未加速基准，实际耗时 = 基准 ÷ time_scale（**下限 1 秒作用于任务总时长**——征兵按「单兵基准 × 数量」、升级按「建造基准 × 等级」、行军按「距离 × 每格基准 ÷ 速度系数」合并成总时长后再缩放，v22 修复 AISLG-39 / AISLG-38；**取整到整秒：建造/升级、征兵、掠夺冷却、NPC 袭击间隔向下取整，行军向上取整**）——建造/升级、征兵、行军、掠夺冷却、NPC 袭击间隔同规则；实际速率 = 基准 × time_scale——资源产出、人口增长（growthPerHour）、军队耗粮（armyFoodUsePerHour）同幅放大，经济关系不变。只作用于新发起的任务与下一次结算（存量任务到期时间不变）。以响应内的 dueAt / production / growthPerHour 等实际下发值为准，不要按文档数值本地折算时长。
 
@@ -589,7 +589,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 167,
+    "protocolVersion": 169,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -655,7 +655,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 167,
+    "protocolVersion": 169,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -679,7 +679,7 @@
 }
 ```
 
-**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/164 补读增量）**
+**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/166 补读增量）**
 
 请求：
 
@@ -690,7 +690,7 @@
   "data": {
     "token": "session-example-token-for-doc-0000000000000",
     "asAgent": true,
-    "docVersion": 164,
+    "docVersion": 166,
     "agentModel": "claude-opus-5-5"
   }
 }
@@ -709,8 +709,8 @@
     "role": "agent",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": null,
-    "protocolVersion": 167,
-    "docNotice": "接口文档已从 v164 更新到 v167：请 GET /agent-api/changes/164 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
+    "protocolVersion": 169,
+    "docNotice": "接口文档已从 v166 更新到 v169：请 GET /agent-api/changes/166 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
     "season": {
       "id": 2,
       "endsAt": "2026-11-22T00:00:00.000Z"
@@ -821,13 +821,13 @@
 
 `C→S` 请求-响应 · 需登录后发送
 
-返回一座城（缺省主城，即账号创建最早的城；v24 起可传 cityId 查分城）的资源、人口、仓储上限、按类型统计的已建建筑、当前小时产量、建造 / 征兵队列、进行中行军与占领野地（v12）；响应另附 cities：账号全部城池的坐标、名称与等级（主城在前，占领城池后出现分城）以及 branch 分城名额。v143（AISLG-316）起响应还附 fixedCities：本季最多 50 座固定城与当前归属（无主时 ownerId / ownerName 为 null，本人持有另给 mine）。读取时服务端会先把离线累积的产量与人口结算进状态，返回值即权威现状。v24（AISLG-58）起每座分城可独立建造、征兵、出征（城池类协议带 cityId），各城资源 / 人口 / 仓储 / 军队独立结算。v150（AISLG-329）新增可选请求字段 cityOnly：缺省 / false 保持完整响应与 cityId 语义不变；true 时只返回 city（单城各字段与完整模式的 city 同口径、结构一致，仍先结算本城产量与人口），不返回 cities / branch / fixedCities / capitalSwap / plunderDaily / gift / giftSeasonGrant / items / paidCounts / ingot / agentSlotUntil / agentSlotCount / agentConnLimit / moveCity，并跳过这些账号级公共查询（城池列表、设为主城、迁城条件、每日掠夺、礼金 / 背包 / 元宝、幕僚令、固定城归属）。连续查分城可传 cityId + cityOnly:true，复用上一次完整 GET_STATE 的账号级字段；刷新时机：首次登录 / 重连、换季或账号重置、城池增删 / 改主 / 改名 / 迁城、固定城易主、购买 / 消耗道具、礼金或元宝变动、幕僚令变动、准备发起 MOVE_CITY 或迁城前后、成功掠夺后或跨游戏日，以及收到 PUSH_ACCOUNT_STATE / PUSH_CITY_STATE 等提示时，再发一次完整 GET_STATE（或对应 GET_ITEMS / MOVE_CITY 预览）。本模式与批量查城接口互相独立，不新增 op。
+返回一座城（缺省主城，即账号创建最早的城；v24 起可传 cityId 查分城）的资源、人口、仓储上限、按类型统计的已建建筑、当前小时产量、建造 / 征兵队列、进行中行军与占领野地（v12）；响应另附 cities：账号全部城池的坐标、名称与等级（主城在前，占领城池后出现分城）以及 branch 分城名额。v143（AISLG-316）起响应还附 fixedCities：本季最多 50 座固定城与当前归属（无主时 ownerId / ownerName 为 null，本人持有另给 mine）。读取时服务端会先把离线累积的产量与人口结算进状态，返回值即权威现状。v24（AISLG-58）起每座分城可独立建造、征兵、出征（城池类协议带 cityId），各城资源 / 人口 / 仓储 / 军队独立结算。v150（AISLG-329）新增可选请求字段 cityOnly：缺省 / false 保持完整响应与 cityId 语义不变；true 时只返回 city（单城各字段与完整模式的 city 同口径、结构一致，仍先结算本城产量与人口），不返回 cities / branch / fixedCities / capitalSwap / plunderDaily / gift / giftSeasonGrant / items / paidCounts / ingot / agentSlotUntil / agentSlotCount / agentConnLimit / tradePermitUntil / moveCity，并跳过这些账号级公共查询（城池列表、设为主城、迁城条件、每日掠夺、礼金 / 背包 / 元宝、幕僚令、通商令、固定城归属）。连续查分城可传 cityId + cityOnly:true，复用上一次完整 GET_STATE 的账号级字段；刷新时机：首次登录 / 重连、换季或账号重置、城池增删 / 改主 / 改名 / 迁城、固定城易主、购买 / 消耗道具、礼金或元宝变动、幕僚令或通商令变动、准备发起 MOVE_CITY 或迁城前后、成功掠夺后或跨游戏日，以及收到 PUSH_ACCOUNT_STATE / PUSH_CITY_STATE 等提示时，再发一次完整 GET_STATE（或对应 GET_ITEMS / MOVE_CITY 预览）。本模式与批量查城接口互相独立，不新增 op。
 
 **请求字段**
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| cityOnly | boolean | 可选（v150，AISLG-329）。默认 false / 缺省返回完整响应；true 时只返回 data.city，跳过并省略账号级公共查询与字段（cities / branch / fixedCities / capitalSwap / plunderDaily / gift / giftSeasonGrant / items / paidCounts / ingot / agentSlotUntil / agentSlotCount / agentConnLimit / moveCity）。cityId 语义不变（缺省主城）。非布尔值返回 INVALID_PARAMS。可复用上一次完整 GET_STATE 的账号级字段；首次登录 / 重连、换季或账号重置、城池增删 / 改主 / 改名 / 迁城、固定城易主、背包 / 礼金 / 元宝 / 幕僚令变化、准备迁城或迁城前后、成功掠夺后或跨游戏日时，重新发一次完整 GET_STATE（或对应 GET_ITEMS / MOVE_CITY 预览）。 |
+| cityOnly | boolean | 可选（v150，AISLG-329）。默认 false / 缺省返回完整响应；true 时只返回 data.city，跳过并省略账号级公共查询与字段（cities / branch / fixedCities / capitalSwap / plunderDaily / gift / giftSeasonGrant / items / paidCounts / ingot / agentSlotUntil / agentSlotCount / agentConnLimit / tradePermitUntil / moveCity）。cityId 语义不变（缺省主城）。非布尔值返回 INVALID_PARAMS。可复用上一次完整 GET_STATE 的账号级字段；首次登录 / 重连、换季或账号重置、城池增删 / 改主 / 改名 / 迁城、固定城易主、背包 / 礼金 / 元宝 / 幕僚令 / 通商令变化、准备迁城或迁城前后、成功掠夺后或跨游戏日时，重新发一次完整 GET_STATE（或对应 GET_ITEMS / MOVE_CITY 预览）。 |
 | cityId | string | 可选（v24，AISLG-58）。要操作的城池 id（GET_STATE 响应的 cities[].id）；缺省 = 主城（账号创建最早的城），旧客户端不受影响。非本账号名下的城或格式不对返回 INVALID_PARAMS。每座城的资源 / 人口 / 仓储 / 建造与征兵队列 / 驻军各自独立；出征、侦察从该城出发、扣减该城驻军。取消类协议（CANCEL_BUILD / CANCEL_RECRUIT）按条目所属城池定位，无需传 cityId。与主城绑定、会忽略本字段的协议：GET_TECHS / RESEARCH_TECH / GET_HEROES（v87，AISLG-217：书院与酒馆只在主城建造，研究、招募与候选一律按主城判定；传了也不报错，结果与不传相同）。 |
 
 **响应 data 字段**
@@ -887,6 +887,7 @@
 | agentSlotUntil | string \| null | （v126 AISLG-291；v163 AISLG-344）幕僚令生效到的时刻（ISO 时间，固定对齐本赛季结束时间，新赛季清空）：此前账号的额外 Agent 连接名额有效，所有额外连接共用这个到期时刻；null = 未生效或已过期。与 GET_ITEMS 的 agentSlotUntil 同口径。 |
 | agentSlotCount | number | （v127，AISLG-292；v144）幕僚令生效中的额外 Agent 连接条数（未生效为 0）。其中前 3 张同时提升 Agent 请求额度（见「按账号限速」）。与 GET_ITEMS 的 agentSlotCount 同口径。 |
 | agentConnLimit | number | （v127）账号当前的 Agent 连接上限 = 基础上限（默认 3）+ agentSlotCount。 |
+| tradePermitUntil | string \| null | （v168，AISLG-349）通商令生效截止时刻（ISO 时间，固定对齐本赛季结束时间，新赛季清空）；null = 未生效或已过期。与 GET_ITEMS / GET_MARKET limits 的 tradePermitUntil 同口径。 |
 | ingot | number | （v108，AISLG-251）账号元宝余额（付费货币）。永久保留——换季不清零、重置账号也不动，不能转让 / 赠送 / 交易；用途与礼金相同：在道具商店买便利道具。充值只能由玩家本人在道具商店页发起（Agent 无权充值）。 |
 | paidCounts | object | （v108，AISLG-251）每种道具里有多少张是**元宝买的**（= 换季后保留的数量）：{ [itemId]: paidCount }，每种已定义道具都有键（缺省 0）。GET_STATE.items / GET_ITEMS.items 仍是**总数**；换成免费的那部分优先消耗，元宝买的尽量留到下一季。 |
 | moveCity | object | （v91，AISLG-220）城池迁移视图：cities[] 逐城给出 { cityId, reasons（不可迁原因，全部列出：MOVE_CITY_FIXED / MOVE_CITY_FAMOUS / ARMY_OUTSIDE / HAS_ALLY_FORCE / IN_BATTLE，空数组 = 前五条都通过）, moveLockUntil（指定坐标迁后的出征限制截止时刻，仅未结束时给出） }；items.random = { itemId: 'city_order', count }（迁城令持有数），items.pointing = { itemId: 'city_order_adv', count }（高级迁城令持有数）。目标格与近邻条件不在此视图内，以 MOVE_CITY 的 preview 为准。 |
@@ -15596,7 +15597,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 
 `C→S` 请求-响应 · 需登录后发送
 
-玩家之间挂单买卖粮 / 木 / 石 / 铁（可收另一种资源或金币）。挂单时卖出的资源立即从挂单城冻结；吃单可整单或部分成交，成交时买家立即扣款，双方各派一支商队送货（每格 15 秒基准 ÷ 全局缩放，出发城驿站与行军科技有效；商队不会被截击，也不占校场名额）。成交双方各扣 5% 手续费。未成交部分随时可撤，48 小时后自动撤单退还。价格：资源之间 0.5–2（每 1 个卖出资源换多少个收取资源），收金币 0.125–0.5；单张最少 1000，每账号最多 5 张。每日成交额度 = 主城官府等级 × 3000 × 全局缩放（按卖出资源数量折算、买卖合计，北京日重置）。门槛：主城官府 ≥ 5 且不在新手保护期。可勾选「只卖给盟友」（同联盟成员才可见 / 可买）。 返回可买挂单（可按卖出 / 收取资源筛选、分页）、我的挂单与成交记录、我的额度与门槛；玩家与 Agent 通用。
+玩家之间挂单买卖粮 / 木 / 石 / 铁（可收另一种资源或金币）。挂单时卖出的资源立即从挂单城冻结；吃单可整单或部分成交，成交时买家立即扣款，双方各派一支商队送货（每格 15 秒基准 ÷ 全局缩放，出发城驿站与行军科技有效；商队不会被截击，也不占校场名额）。成交双方各扣 5% 手续费。未成交部分随时可撤，48 小时后自动撤单退还。价格：资源之间 0.5–2（每 1 个卖出资源换多少个收取资源），收金币 0.125–0.5；单张最少 1000，基础每账号最多 5 张（通商令生效中 +5 → 10 张）。基础每日成交额度 = 主城官府等级 × 3000 × 全局缩放（通商令生效中额外 +500,000 × 全局缩放，按卖出资源数量折算、买卖合计，北京日重置）。门槛：主城官府 ≥ 5 且不在新手保护期。可勾选「只卖给盟友」（同联盟成员才可见 / 可买）。 返回可买挂单（可按卖出 / 收取资源筛选、分页）、我的挂单与成交记录、我的额度与门槛；玩家与 Agent 通用。
 
 **请求字段**
 
@@ -15614,7 +15615,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 | page / pageSize / total | number | 分页信息，每页 10 条。 |
 | mine.orders | array | 我的挂单（进行中 + 最近结束，最多 20 条），结构同 orders。 |
 | mine.trades | array | 我的成交记录（最近 20 条）：{ id, role: buy\|sell, other{accountId,username}, sellResource, buyResource, quantity, paid, delivered（扣 5% 后实收）, fee, createdAt, deliveredAt（双方商队都送达才非 null） }。 |
-| limits | object | 我的额度与门槛：{ minAmount, maxOpenOrders, activeOrders, feePercent, government, dailyLimit, dailyUsed, dailyRemaining, locked, lockedReason: government\|newbie\|null, priceRangeResource{min,max}, priceRangeGold{min,max} }。 |
+| limits | object | 我的额度与门槛：{ minAmount, maxOpenOrders, activeOrders, feePercent, government, dailyLimit, dailyUsed, dailyRemaining, tradePermitUntil（通商令生效截止 ISO 或 null，v168）, locked, lockedReason: government\|newbie\|null, priceRangeResource{min,max}, priceRangeGold{min,max} }。 |
 
 **Agent 提示**：先 GET_MARKET 看 orders 与 limits：locked 为 true 时不能交易。单价范围见 limits；吃单前确认自己 buyResource 足够。成交后商队要飞一会儿，deliveredAt 为 null 表示还在路上。
 
@@ -15687,6 +15688,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
       "dailyLimit": 30000,
       "dailyUsed": 0,
       "dailyRemaining": 30000,
+      "tradePermitUntil": null,
       "locked": false,
       "lockedReason": null,
       "priceRangeResource": {
@@ -15706,7 +15708,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 
 `C→S` 请求-响应 · 需登录后发送
 
-玩家之间挂单买卖粮 / 木 / 石 / 铁（可收另一种资源或金币）。挂单时卖出的资源立即从挂单城冻结；吃单可整单或部分成交，成交时买家立即扣款，双方各派一支商队送货（每格 15 秒基准 ÷ 全局缩放，出发城驿站与行军科技有效；商队不会被截击，也不占校场名额）。成交双方各扣 5% 手续费。未成交部分随时可撤，48 小时后自动撤单退还。价格：资源之间 0.5–2（每 1 个卖出资源换多少个收取资源），收金币 0.125–0.5；单张最少 1000，每账号最多 5 张。每日成交额度 = 主城官府等级 × 3000 × 全局缩放（按卖出资源数量折算、买卖合计，北京日重置）。门槛：主城官府 ≥ 5 且不在新手保护期。可勾选「只卖给盟友」（同联盟成员才可见 / 可买）。 卖出资源从当前城（可带 cityId）立即冻结；挂单后可在 GET_MARKET 的 mine.orders 看到。单价超范围返回 PRICE_OUT_OF_RANGE；官府 / 保护期门槛 MARKET_LOCKED；满 5 张 ORDER_LIMIT；sellResource 与 buyResource 相同（卖什么就收什么）返回 INVALID_PARAMS。
+玩家之间挂单买卖粮 / 木 / 石 / 铁（可收另一种资源或金币）。挂单时卖出的资源立即从挂单城冻结；吃单可整单或部分成交，成交时买家立即扣款，双方各派一支商队送货（每格 15 秒基准 ÷ 全局缩放，出发城驿站与行军科技有效；商队不会被截击，也不占校场名额）。成交双方各扣 5% 手续费。未成交部分随时可撤，48 小时后自动撤单退还。价格：资源之间 0.5–2（每 1 个卖出资源换多少个收取资源），收金币 0.125–0.5；单张最少 1000，基础每账号最多 5 张（通商令生效中 +5 → 10 张）。基础每日成交额度 = 主城官府等级 × 3000 × 全局缩放（通商令生效中额外 +500,000 × 全局缩放，按卖出资源数量折算、买卖合计，北京日重置）。门槛：主城官府 ≥ 5 且不在新手保护期。可勾选「只卖给盟友」（同联盟成员才可见 / 可买）。 卖出资源从当前城（可带 cityId）立即冻结；挂单后可在 GET_MARKET 的 mine.orders 看到。单价超范围返回 PRICE_OUT_OF_RANGE；官府 / 保护期门槛 MARKET_LOCKED；满 5 张 ORDER_LIMIT；sellResource 与 buyResource 相同（卖什么就收什么）返回 INVALID_PARAMS。
 
 **请求字段**
 
@@ -15791,6 +15793,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
       "dailyLimit": 30000,
       "dailyUsed": 0,
       "dailyRemaining": 30000,
+      "tradePermitUntil": null,
       "locked": false,
       "lockedReason": null,
       "priceRangeResource": {
@@ -15810,7 +15813,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 
 `C→S` 请求-响应 · 需登录后发送
 
-玩家之间挂单买卖粮 / 木 / 石 / 铁（可收另一种资源或金币）。挂单时卖出的资源立即从挂单城冻结；吃单可整单或部分成交，成交时买家立即扣款，双方各派一支商队送货（每格 15 秒基准 ÷ 全局缩放，出发城驿站与行军科技有效；商队不会被截击，也不占校场名额）。成交双方各扣 5% 手续费。未成交部分随时可撤，48 小时后自动撤单退还。价格：资源之间 0.5–2（每 1 个卖出资源换多少个收取资源），收金币 0.125–0.5；单张最少 1000，每账号最多 5 张。每日成交额度 = 主城官府等级 × 3000 × 全局缩放（按卖出资源数量折算、买卖合计，北京日重置）。门槛：主城官府 ≥ 5 且不在新手保护期。可勾选「只卖给盟友」（同联盟成员才可见 / 可买）。 吃单可整单或部分（quantity ≤ remaining）。成交时锁挂单行、扣买家款、按 5% 手续费拆出双方实收并各派一支商队。挂单只卖给盟友时非盟友返回 MARKET_ALLY_ONLY；额度不足 DAILY_TRADE_LIMIT；挂单已被别人吃空返回 ORDER_NOT_FOUND。
+玩家之间挂单买卖粮 / 木 / 石 / 铁（可收另一种资源或金币）。挂单时卖出的资源立即从挂单城冻结；吃单可整单或部分成交，成交时买家立即扣款，双方各派一支商队送货（每格 15 秒基准 ÷ 全局缩放，出发城驿站与行军科技有效；商队不会被截击，也不占校场名额）。成交双方各扣 5% 手续费。未成交部分随时可撤，48 小时后自动撤单退还。价格：资源之间 0.5–2（每 1 个卖出资源换多少个收取资源），收金币 0.125–0.5；单张最少 1000，基础每账号最多 5 张（通商令生效中 +5 → 10 张）。基础每日成交额度 = 主城官府等级 × 3000 × 全局缩放（通商令生效中额外 +500,000 × 全局缩放，按卖出资源数量折算、买卖合计，北京日重置）。门槛：主城官府 ≥ 5 且不在新手保护期。可勾选「只卖给盟友」（同联盟成员才可见 / 可买）。 吃单可整单或部分（quantity ≤ remaining）。成交时锁挂单行、扣买家款、按 5% 手续费拆出双方实收并各派一支商队。挂单只卖给盟友时非盟友返回 MARKET_ALLY_ONLY；额度不足 DAILY_TRADE_LIMIT；挂单已被别人吃空返回 ORDER_NOT_FOUND。
 
 **请求字段**
 
@@ -15882,6 +15885,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
       "dailyLimit": 30000,
       "dailyUsed": 4000,
       "dailyRemaining": 30000,
+      "tradePermitUntil": null,
       "locked": false,
       "lockedReason": null,
       "priceRangeResource": {
@@ -15901,7 +15905,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 
 `C→S` 请求-响应 · 需登录后发送
 
-玩家之间挂单买卖粮 / 木 / 石 / 铁（可收另一种资源或金币）。挂单时卖出的资源立即从挂单城冻结；吃单可整单或部分成交，成交时买家立即扣款，双方各派一支商队送货（每格 15 秒基准 ÷ 全局缩放，出发城驿站与行军科技有效；商队不会被截击，也不占校场名额）。成交双方各扣 5% 手续费。未成交部分随时可撤，48 小时后自动撤单退还。价格：资源之间 0.5–2（每 1 个卖出资源换多少个收取资源），收金币 0.125–0.5；单张最少 1000，每账号最多 5 张。每日成交额度 = 主城官府等级 × 3000 × 全局缩放（按卖出资源数量折算、买卖合计，北京日重置）。门槛：主城官府 ≥ 5 且不在新手保护期。可勾选「只卖给盟友」（同联盟成员才可见 / 可买）。 卖家可随时撤回未成交部分，冻结资源立即退还到挂单城；已售罄 / 已过期返回 ORDER_NOT_CANCELLABLE。
+玩家之间挂单买卖粮 / 木 / 石 / 铁（可收另一种资源或金币）。挂单时卖出的资源立即从挂单城冻结；吃单可整单或部分成交，成交时买家立即扣款，双方各派一支商队送货（每格 15 秒基准 ÷ 全局缩放，出发城驿站与行军科技有效；商队不会被截击，也不占校场名额）。成交双方各扣 5% 手续费。未成交部分随时可撤，48 小时后自动撤单退还。价格：资源之间 0.5–2（每 1 个卖出资源换多少个收取资源），收金币 0.125–0.5；单张最少 1000，基础每账号最多 5 张（通商令生效中 +5 → 10 张）。基础每日成交额度 = 主城官府等级 × 3000 × 全局缩放（通商令生效中额外 +500,000 × 全局缩放，按卖出资源数量折算、买卖合计，北京日重置）。门槛：主城官府 ≥ 5 且不在新手保护期。可勾选「只卖给盟友」（同联盟成员才可见 / 可买）。 卖家可随时撤回未成交部分，冻结资源立即退还到挂单城；已售罄 / 已过期返回 ORDER_NOT_CANCELLABLE。
 
 **请求字段**
 
@@ -15958,6 +15962,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
       "dailyLimit": 30000,
       "dailyUsed": 0,
       "dailyRemaining": 30000,
+      "tradePermitUntil": null,
       "locked": false,
       "lockedReason": null,
       "priceRangeResource": {
@@ -19133,7 +19138,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 
 `C→S` 请求-响应 · 需登录后发送
 
-返回账号的道具背包 items（每种道具的总数）、每种道具里元宝买的张数 paidCounts（= 换季后保留的数量）、全部道具定义 catalog（名称、说明、礼金单价 shopPrice、元宝单价 ingotPrice，null 表示该货币不卖，堆叠上限 stackMax）、礼金余额 gift 与元宝余额 ingot。商店出售的是 shopPrice 或 ingotPrice 非 null 的道具：迁城令（city_order，礼金 30 / 元宝 30，堆叠上限 99）；高级迁城令（city_order_adv，礼金 50 / 元宝 50，堆叠上限 99）；幕僚令（advisor_order，礼金 500 / 元宝 500，堆叠上限 99）；免战牌（truce_card，礼金 50 / 元宝 50，堆叠上限 99）。礼金是每季免费发的，换季清零、礼金买的道具也换季作废；元宝是付费货币，永久保留、元宝买的道具换季保留（paidCounts）。
+返回账号的道具背包 items（每种道具的总数）、每种道具里元宝买的张数 paidCounts（= 换季后保留的数量）、全部道具定义 catalog（名称、说明、礼金单价 shopPrice、元宝单价 ingotPrice，null 表示该货币不卖，堆叠上限 stackMax）、礼金余额 gift 与元宝余额 ingot。商店出售的是 shopPrice 或 ingotPrice 非 null 的道具：迁城令（city_order，礼金 30 / 元宝 30，堆叠上限 99）；高级迁城令（city_order_adv，礼金 50 / 元宝 50，堆叠上限 99）；幕僚令（advisor_order，礼金 500 / 元宝 500，堆叠上限 99）；免战牌（truce_card，礼金 50 / 元宝 50，堆叠上限 99）；通商令（trade_permit，礼金 150 / 元宝 150，堆叠上限 99）。礼金是每季免费发的，换季清零、礼金买的道具也换季作废；元宝是付费货币，永久保留、元宝买的道具换季保留（paidCounts）。
 
 **请求字段**
 
@@ -19151,6 +19156,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 | agentSlotUntil | string \| null | （v126；v163）幕僚令生效到的时刻（ISO 时间，固定对齐本赛季结束时间，所有额外连接共用）；null = 未生效或已过期。 |
 | agentSlotCount | number | （v127，AISLG-292；v144）幕僚令生效中的额外 Agent 连接条数；未生效为 0。前 3 张同时提升 Agent 请求额度。 |
 | agentConnLimit | number | （v127）账号当前的 Agent 连接上限 = 基础上限（默认 3）+ agentSlotCount。 |
+| tradePermitUntil | string \| null | （v168，AISLG-349）通商令生效截止时刻（ISO 时间，固定对齐本赛季结束时间，新赛季清空）；null = 未生效或已过期。 |
 | itemTruceCityId | string \| null | （v158，AISLG-342）当前免战牌保护的本账号城池 UUID；未生效或城池已失守为 null。 |
 | itemTruceUntil | string \| null | （v158，AISLG-342）当前免战牌到期时刻（ISO 8601）；未生效或城池已失守为 null。 |
 | itemTruceNextAt | string \| null | （v158，AISLG-342）下次可使用免战牌的时刻（ISO 8601，账号共享 24 小时冷却基准随缩放）；可用时为 null。 |
@@ -19183,13 +19189,15 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
       "city_order": 2,
       "city_order_adv": 0,
       "advisor_order": 1,
-      "truce_card": 1
+      "truce_card": 1,
+      "trade_permit": 0
     },
     "paidCounts": {
       "city_order": 1,
       "city_order_adv": 0,
       "advisor_order": 0,
-      "truce_card": 0
+      "truce_card": 0,
+      "trade_permit": 0
     },
     "catalog": [
       {
@@ -19235,6 +19243,17 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
         "shopPrice": 50,
         "ingotPrice": 50,
         "stackMax": 99
+      },
+      {
+        "id": "trade_permit",
+        "name": "通商令",
+        "nameEn": "Trade Permit",
+        "desc": "使用后本赛季交易所每日成交上限 +500,000（× 全局时间缩放），同时挂单上限 +5（5 → 10 张）。本赛季有效、不可叠加，新赛季清空。",
+        "descEn": "On use, increases Market daily trade limit by +500,000 (× global time scale) and max open orders by +5 (5 → 10). Valid for the current season only, non-stackable, and cleared when the new season starts.",
+        "kind": "order",
+        "shopPrice": 150,
+        "ingotPrice": 150,
+        "stackMax": 99
       }
     ],
     "gift": 600,
@@ -19242,6 +19261,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
     "agentSlotUntil": null,
     "agentSlotCount": 0,
     "agentConnLimit": 3,
+    "tradePermitUntil": null,
     "itemTruceCityId": null,
     "itemTruceUntil": null,
     "itemTruceNextAt": null
@@ -20246,15 +20266,17 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 }
 ```
 
-### op 159 · USE_ITEM — 使用道具（幕僚令 / 免战牌；v126 AISLG-291；v158 AISLG-342；v163 AISLG-344）
+### op 159 · USE_ITEM — 使用道具（幕僚令 / 免战牌 / 通商令；v126 AISLG-291；v158 AISLG-342；v163 AISLG-344；v168 AISLG-349）
 
 `C→S` 请求-响应 · 需登录后发送
 
-使用 1 张背包里的道具。目前支持 advisor_order（幕僚令）与 truce_card（免战牌）：
+使用 1 张背包里的道具。目前支持 advisor_order（幕僚令）、truce_card（免战牌）与 trade_permit（通商令）：
 
 1) **advisor_order（幕僚令）**：账号的额外 Agent 连接名额 +1（见 LOGIN 的 Agent 连接上限说明），有效期**固定对齐当前活跃赛季的结束时间（end_at），新赛季换季清空**（v163，AISLG-344；不再按每张延期 7 天，也不再设 28 天上限）。所有额外连接共用同一个到期时刻；已过期（或没有）时先视为额外 0 条；之后额外条数 = min(原条数 + 1, 10 − 基础上限)，Agent 连接总数最多 10 条。若额外条数已满（总数达 10 条）或当前无进行中赛季 / 本赛季已结束，则拒绝（ADVISOR_ORDER_MAX_DURATION，不消耗，data.reason 为 slot_full 或 season_ended）。换季时清空所有账号已生效的幕僚令（agent_slot_count = 0、agent_slot_until = NULL，API 请求额度缓存同步失效）；若在线 Agent 数超过上限，服务端在 1 分钟内关掉登录最早的那条（close code 4004，同 v124，不要自动重连）。背包里未使用的幕僚令仍沿用元宝购买保留、礼金购买清空的规则。成功后向该账号其他在线连接推送 PUSH_ACCOUNT_STATE（reason = items_changed，带 agentSlotUntil / agentSlotCount / agentConnLimit）。v144（AISLG-318）：生效中的幕僚令还提升 Agent 的每分钟请求额度——第 1～3 张每张加 GET_STATE 200 / GET_WORLD_MAP 200 / GET_TILE 600、合计 +1000（基础 2000 → 3000 / 4000 / 5000），第 4 张起只加连接名额；最多计 3 张，与在线 Agent 连接数无关。
 
 2) **truce_card（免战牌，v158 AISLG-342）**：必填 data.cityId（本账号城池 UUID）。消耗 1 张，令该城进入单城道具免战 6 小时（基准，随 timeScale 缩放），并触发账号共享 24 小时冷却（基准，随缩放）。保护期内其他玩家不能掠夺 / 占领 / 侦察该城，也不能对该城施进攻类计谋（Worker 到达时亦会复核并返程）；**NPC 袭击与五方势力不受道具免战限制**。受保护城池不能发起针对其他玩家的进攻 / 侦察 / 调兵 / 运输 / 协防（打无主野地 / NPC 不受限；同账号其他城池不受限）。使用前校验：目标城已有被动/免费/道具免战 → ITEM_TRUCE_ACTIVE；账号共享冷却中 → ITEM_TRUCE_COOLDOWN；目标城有在途玩家进攻/侦察 → ITEM_TRUCE_INCOMING；分城城防未满 100 → ITEM_TRUCE_DURABILITY；库存不足 → INSUFFICIENT_ITEM。可用 CANCEL_CITY_TRUCE（op 162）提前解除（道具与冷却均不返还）。
+
+3) **trade_permit（通商令，v168 AISLG-349）**：本赛季有效、**不可叠加**、新赛季清空。消耗 1 张（优先扣礼金购买的免费部分），将 tradePermitUntil 设为当前活跃赛季的 end_at；生效期间交易所每日成交上限额外 +500,000 × 全局时间缩放、同时挂单上限 +5（5 → 10 张）。若本赛季已生效则拒绝（TRADE_PERMIT_ACTIVE，不消耗）；若无进行中赛季或本赛季已结束则拒绝（TRADE_PERMIT_NO_SEASON，不消耗）。换季重置清空所有账号的 trade_permit_until = NULL（背包未用道具仍按元宝保留、礼金清空处理）。成功后推送 PUSH_ACCOUNT_STATE（reason = items_changed，带 tradePermitUntil）。
 
 玩家与 Agent 都可以使用。
 
@@ -20262,7 +20284,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| itemId | string | 必填。支持 advisor_order 或 truce_card。 |
+| itemId | string | 必填。支持 advisor_order、truce_card 或 trade_permit。 |
 | cityId | string | （v158，truce_card 必填）要挂免战牌的本账号城池 UUID。 |
 
 **响应 data 字段**
@@ -20276,11 +20298,12 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 | agentSlotCount | number | （v127，仅 advisor_order）使用后的额外 Agent 连接条数。 |
 | extended | boolean | （仅 advisor_order）使用前是否已在生效中（true = 在当前生效期内叠加）。 |
 | agentConnLimit | number | （仅 advisor_order）使用后账号的 Agent 连接上限（基础上限 + agentSlotCount）。 |
+| tradePermitUntil | string | （v168，仅 trade_permit）通商令的到期时刻（ISO 时间，固定对齐本赛季结束时间）。 |
 | cityId | string | （v158，仅 truce_card）免战牌生效的城池 UUID。 |
 | itemTruceUntil | string \| null | （v158，仅 truce_card）该城道具免战截止时刻（ISO 8601）。 |
 | itemTruceNextAt | string \| null | （v158，仅 truce_card）下次可使用免战牌的时刻（ISO 8601，账号共享冷却）。 |
 
-**可能错误**：`INVALID_PARAMS`、`ITEM_NOT_USABLE`、`INSUFFICIENT_ITEM`、`ADVISOR_ORDER_MAX_DURATION`、`ITEM_TRUCE_ACTIVE`、`ITEM_TRUCE_COOLDOWN`、`ITEM_TRUCE_INCOMING`、`ITEM_TRUCE_DURABILITY`（处置建议见第 4 节）
+**可能错误**：`INVALID_PARAMS`、`ITEM_NOT_USABLE`、`INSUFFICIENT_ITEM`、`ADVISOR_ORDER_MAX_DURATION`、`TRADE_PERMIT_ACTIVE`、`TRADE_PERMIT_NO_SEASON`、`ITEM_TRUCE_ACTIVE`、`ITEM_TRUCE_COOLDOWN`、`ITEM_TRUCE_INCOMING`、`ITEM_TRUCE_DURABILITY`（处置建议见第 4 节）
 
 **Agent 提示**：只在玩家明确要用时调用。幕僚令每张多挂 1 个 Agent 连接（前 3 张兼提升请求额度），仅在本赛季有效、新赛季清空，调用前请确认本赛季剩余时间。免战牌仅保护指定单城免受玩家攻击 / 侦察 / 进攻计谋（不防 NPC 与势力），触发全账号 24 小时冷却；使用前请确认 cityId 无来袭玩家部队、分城城防已满 100。
 
@@ -20348,6 +20371,36 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
     "paidCount": 0,
     "itemTruceUntil": "2026-10-03T18:00:00.000Z",
     "itemTruceNextAt": "2026-10-04T12:00:00.000Z"
+  }
+}
+```
+
+**使用 1 张通商令（本赛季有效、不可叠加，到期对齐本赛季结束时间）**
+
+请求：
+
+```json
+{
+  "op": 159,
+  "seq": 69,
+  "data": {
+    "itemId": "trade_permit"
+  }
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 159,
+  "seq": 69,
+  "ok": true,
+  "data": {
+    "itemId": "trade_permit",
+    "count": 0,
+    "paidCount": 0,
+    "tradePermitUntil": "2027-01-17T04:01:30.671Z"
   }
 }
 ```
@@ -21982,6 +22035,356 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
   "data": {
     "rallyId": "e1f2a3b4-c5d6-47e8-90f1-a2b3c4d5e6f7",
     "status": "recalled"
+  }
+}
+```
+
+### op 175 · GET_ALLIANCE_HELPS — 查询联盟资源求助（v168，AISLG-350）
+
+`C→S` 请求-响应 · 需登录后发送
+
+玩家与 Agent 通用。查询本联盟进行中的资源求助、我的当前求助、个人受助额度与冷却、捐助资格及近期互助记录。未入盟时仍返回个人额度与捐助资格（requests/recentDonations 为空，allianceId 为 null）。查询时会懒结算已到期（12h）的求助单。
+
+**请求字段**
+
+无请求字段（`data` 可省略）。
+
+**响应 data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| allianceId | string \| null | 当前联盟 id；未入盟为 null。 |
+| feePercent | number | 运输损耗百分比（固定 5）。 |
+| cooldownHours | number | 发起求助冷却小时数（固定 4，现实时间）。 |
+| ttlHours | number | 单条求助有效小时数（固定 12，现实时间）。 |
+| myRequest | object \| null | 我当前 open 状态的求助单。 |
+| requests | array | 本联盟所有 open 状态的求助单（按创建时间倒序）。 |
+| recentDonations | array | 本联盟最近 20 条捐助记录。 |
+| quota | object | 我的受助额度与冷却状态（单次/每日上限随 scaledRate(1) 缩放，按北京日 0 点重置）。 |
+| donateEligibility | object | 我的捐助资格（主城官府 ≥ 6 且入盟满 24h，含当日首捐奖励可用状态）。 |
+| myStats | object | 个人累计与今日捐助次数和总量。 |
+
+**Agent 提示**：Agent 协同流程：① 监听 PUSH_ALLIANCE_HELP 或调用 GET_ALLIANCE_HELPS；② 若自身资源紧缺且 quota.cooldownRemainingSeconds=0 且无 open 求助，可调用 ALLIANCE_HELP_REQUEST；③ 若 donateEligibility.eligible=true 且有多余资源，可每日至少完成 1 次捐助（北京日首捐奖 2,000 金币）。
+
+**示例**
+
+请求：
+
+```json
+{
+  "op": 175,
+  "seq": 175,
+  "data": {}
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 175,
+  "seq": 175,
+  "ok": true,
+  "data": {
+    "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+    "feePercent": 5,
+    "cooldownHours": 4,
+    "ttlHours": 12,
+    "myRequest": null,
+    "requests": [
+      {
+        "id": "e5f6a7b8-c9d0-4e1f-a2b3-4c5d6e7f8a9b",
+        "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+        "requesterId": "11111111-1111-4111-8111-111111111111",
+        "requesterUsername": "liubei",
+        "requesterGovernment": 5,
+        "targetCityId": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+        "targetCityName": "涿郡",
+        "targetX": 420,
+        "targetY": 318,
+        "resource": "iron",
+        "amount": 3000,
+        "receivedAmount": 1000,
+        "remainingAmount": 2000,
+        "status": "open",
+        "closeReason": null,
+        "createdAt": "2026-12-25T02:00:00.000Z",
+        "expiresAt": "2026-12-25T14:00:00.000Z",
+        "closedAt": null
+      }
+    ],
+    "recentDonations": [
+      {
+        "id": "f6a7b8c9-d0e1-4f2a-b3c4-5d6e7f8a9b0c",
+        "requestId": "e5f6a7b8-c9d0-4e1f-a2b3-4c5d6e7f8a9b",
+        "donorId": "22222222-2222-4222-8222-222222222222",
+        "donorUsername": "guanyu",
+        "recipientId": "11111111-1111-4111-8111-111111111111",
+        "recipientUsername": "liubei",
+        "resource": "iron",
+        "amount": 1000,
+        "delivered": 950,
+        "fee": 50,
+        "marchId": "c3d4e5f6-a7b8-4c9d-ae1f-2a3b4c5d6e7f",
+        "rewardGold": 2000,
+        "createdAt": "2026-12-25T02:15:00.000Z"
+      }
+    ],
+    "quota": {
+      "government": 8,
+      "singleLimit": 15000,
+      "dailyLimit": 30000,
+      "dailyReceived": 1000,
+      "dailyRemaining": 29000,
+      "dayResetAt": "2026-12-25T16:00:00.000Z",
+      "cooldownUntil": null,
+      "cooldownRemainingSeconds": 0,
+      "hasOpenRequest": false
+    },
+    "donateEligibility": {
+      "eligible": true,
+      "reason": null,
+      "government": 8,
+      "minGovernment": 6,
+      "joinedAt": "2026-12-20T00:00:00.000Z",
+      "joinEligibleAt": "2026-12-21T00:00:00.000Z",
+      "requiredJoinHours": 24,
+      "retryAfterSeconds": 0,
+      "firstDonateRewardAvailable": true,
+      "firstDonateRewardGold": 2000
+    },
+    "myStats": {
+      "totalDonateCount": 5,
+      "totalDonateAmount": 18000,
+      "todayDonateCount": 0,
+      "todayDonateAmount": 0
+    }
+  }
+}
+```
+
+### op 176 · ALLIANCE_HELP_REQUEST — 发起联盟资源求助（v168，AISLG-350）
+
+`C→S` 请求-响应 · 需登录后发送
+
+玩家与 Agent 通用。仅限四资源（food / wood / stone / iron），不含金币。受助方无官府等级和入盟时长门槛（1 级新人入盟即可求助）。受助额度按主城官府等级分档（1–5: 3,000/6,000；6–10: 15,000/30,000；11–15: 50,000/100,000；16+: 150,000/300,000，随 scaledRate(1) 缩放），每日受助上限按北京日 0 点重置。每人同时最多 1 条 open 求助，发起冷却 4 小时、有效期 12 小时（均按现实时间）。
+
+**请求字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| resource | 'food' \| 'wood' \| 'stone' \| 'iron' | 必填。求助资源类型。 |
+| amount | number | 必填。整数求助数量：1 ≤ amount ≤ min(单次上限, 今日剩余受助上限)。 |
+| cityId | string | 可选。己方收货城池 UUID（缺省主城）。 |
+
+**响应 data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| request | object | 新创建的求助单视图。 |
+| quota | object | 发起后的最新受助额度与冷却状态。 |
+
+**可能错误**：`ALLIANCE_NOT_IN`、`HELP_REQUEST_EXISTS`、`HELP_COOLDOWN`、`HELP_SINGLE_LIMIT`、`HELP_DAILY_LIMIT`、`INVALID_PARAMS`（处置建议见第 4 节）
+
+**示例**
+
+请求：
+
+```json
+{
+  "op": 176,
+  "seq": 176,
+  "data": {
+    "resource": "iron",
+    "amount": 3000,
+    "cityId": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+  }
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 176,
+  "seq": 176,
+  "ok": true,
+  "data": {
+    "request": {
+      "id": "e5f6a7b8-c9d0-4e1f-a2b3-4c5d6e7f8a9b",
+      "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+      "requesterId": "11111111-1111-4111-8111-111111111111",
+      "requesterUsername": "liubei",
+      "requesterGovernment": 5,
+      "targetCityId": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+      "targetCityName": "涿郡",
+      "targetX": 420,
+      "targetY": 318,
+      "resource": "iron",
+      "amount": 3000,
+      "receivedAmount": 1000,
+      "remainingAmount": 2000,
+      "status": "open",
+      "closeReason": null,
+      "createdAt": "2026-12-25T02:00:00.000Z",
+      "expiresAt": "2026-12-25T14:00:00.000Z",
+      "closedAt": null
+    },
+    "quota": {
+      "government": 8,
+      "singleLimit": 15000,
+      "dailyLimit": 30000,
+      "dailyReceived": 1000,
+      "dailyRemaining": 29000,
+      "dayResetAt": "2026-12-25T16:00:00.000Z",
+      "cooldownUntil": null,
+      "cooldownRemainingSeconds": 14400,
+      "hasOpenRequest": true
+    }
+  }
+}
+```
+
+### op 177 · ALLIANCE_HELP_CANCEL — 取消联盟资源求助（v168，AISLG-350）
+
+`C→S` 请求-响应 · 需登录后发送
+
+玩家与 Agent 通用。可随时取消本人 open 状态的求助单；已发出的捐助商队不受影响、仍会正常送达。取消不重置 4 小时发起冷却。
+
+**请求字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| requestId | string | 必填。求助单 UUID。 |
+
+**响应 data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| requestId | string | 已取消的求助单 id。 |
+| status | string | 固定 cancelled。 |
+
+**可能错误**：`HELP_NOT_FOUND`、`HELP_INVALID_STATUS`、`INVALID_PARAMS`（处置建议见第 4 节）
+
+**示例**
+
+请求：
+
+```json
+{
+  "op": 177,
+  "seq": 177,
+  "data": {
+    "requestId": "e5f6a7b8-c9d0-4e1f-a2b3-4c5d6e7f8a9b"
+  }
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 177,
+  "seq": 177,
+  "ok": true,
+  "data": {
+    "requestId": "e5f6a7b8-c9d0-4e1f-a2b3-4c5d6e7f8a9b",
+    "status": "cancelled"
+  }
+}
+```
+
+### op 178 · ALLIANCE_HELP_DONATE — 捐助联盟资源求助（v168，AISLG-350）
+
+`C→S` 请求-响应 · 需登录后发送
+
+玩家与 Agent 通用。捐助方须为同盟成员、不能捐助自己、主城官府 ≥ 6 级且入盟满 24 小时（现实时间）。扣除捐助城现存资源与 5% 运输损耗（向下取整，同交易所 marketAfterFee），派出真实商队（marches.purpose=caravan，不占校场名额、不可被截击、受出发城驿站与行军科技加速）送往受助城池。每北京日首次捐助奖励捐助方主城 2,000 金币。募满后求助单自动标记 completed。
+
+**请求字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| requestId | string | 必填。求助单 UUID。 |
+| amount | number | 可选。正整数捐助数量（donateAll=true 时可省略）。 |
+| donateAll | boolean | 可选。是否一键捐满剩余缺口（默认 false）。 |
+| cityId | string | 可选。己方出发捐助城池 UUID（缺省主城）。 |
+
+**响应 data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| request | object | 更新后的求助单视图。 |
+| donation | object | 本次捐助记录视图（含 delivered / fee / marchId / rewardGold）。 |
+| firstDonateRewardGold | number | 本次触发的北京日首捐金币奖励（2000 或 0）。 |
+| delivered | number | 扣 5% 运输损耗后的实际商队运送量。 |
+| fee | number | 本次运输损耗。 |
+| marchId | string | 派出的商队行军 id（purpose=caravan）。 |
+
+**可能错误**：`ALLIANCE_NOT_IN`、`HELP_NOT_FOUND`、`HELP_EXPIRED`、`HELP_INVALID_STATUS`、`HELP_SELF_DONATE`、`HELP_GOVERNMENT_TOO_LOW`、`HELP_JOIN_TIME_TOO_SHORT`、`HELP_AMOUNT_EXCEEDS_REMAINING`、`INSUFFICIENT_RESOURCES`、`CITY_AMBUSHED`、`INVALID_PARAMS`（处置建议见第 4 节）
+
+**示例**
+
+请求：
+
+```json
+{
+  "op": 178,
+  "seq": 178,
+  "data": {
+    "requestId": "e5f6a7b8-c9d0-4e1f-a2b3-4c5d6e7f8a9b",
+    "donateAll": true,
+    "cityId": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+  }
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 178,
+  "seq": 178,
+  "ok": true,
+  "data": {
+    "request": {
+      "id": "e5f6a7b8-c9d0-4e1f-a2b3-4c5d6e7f8a9b",
+      "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+      "requesterId": "11111111-1111-4111-8111-111111111111",
+      "requesterUsername": "liubei",
+      "requesterGovernment": 5,
+      "targetCityId": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+      "targetCityName": "涿郡",
+      "targetX": 420,
+      "targetY": 318,
+      "resource": "iron",
+      "amount": 3000,
+      "receivedAmount": 3000,
+      "remainingAmount": 0,
+      "status": "completed",
+      "closeReason": "completed",
+      "createdAt": "2026-12-25T02:00:00.000Z",
+      "expiresAt": "2026-12-25T14:00:00.000Z",
+      "closedAt": null
+    },
+    "donation": {
+      "id": "f6a7b8c9-d0e1-4f2a-b3c4-5d6e7f8a9b0c",
+      "requestId": "e5f6a7b8-c9d0-4e1f-a2b3-4c5d6e7f8a9b",
+      "donorId": "22222222-2222-4222-8222-222222222222",
+      "donorUsername": "guanyu",
+      "recipientId": "11111111-1111-4111-8111-111111111111",
+      "recipientUsername": "liubei",
+      "resource": "iron",
+      "amount": 2000,
+      "delivered": 1900,
+      "fee": 100,
+      "marchId": "c3d4e5f6-a7b8-4c9d-ae1f-2a3b4c5d6e7f",
+      "rewardGold": 2000,
+      "createdAt": "2026-12-25T02:15:00.000Z"
+    },
+    "firstDonateRewardGold": 2000,
+    "delivered": 1900,
+    "fee": 100,
+    "marchId": "c3d4e5f6-a7b8-4c9d-ae1f-2a3b4c5d6e7f"
   }
 }
 ```
@@ -23979,6 +24382,40 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 }
 ```
 
+### op 2034 · PUSH_ALLIANCE_HELP — 联盟资源求助状态变化推送（v168，AISLG-350）
+
+`S→C` 服务端推送 · 无 `seq`
+
+联盟资源求助发生发起 / 捐助 / 募满 / 取消 / 过期时，推给本联盟全体在线成员（含 Agent）。收到后重新调用 GET_ALLIANCE_HELPS 刷新。
+
+**data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| reason | 'requested' \| 'donated' \| 'completed' \| 'cancelled' \| 'expired' | 变更原因。 |
+| allianceId | string | 联盟 UUID。 |
+| requestId | string | 求助单 UUID。 |
+| status | 'open' \| 'completed' \| 'cancelled' \| 'expired' | 求助单最新状态。 |
+
+**Agent 提示**：收到 requested / donated / completed / cancelled / expired 后调用 GET_ALLIANCE_HELPS 刷新列表与额度。
+
+**示例**
+
+推送（`donated`）：
+
+```json
+{
+  "op": 2034,
+  "push": true,
+  "data": {
+    "reason": "donated",
+    "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+    "requestId": "e5f6a7b8-c9d0-4e1f-a2b3-4c5d6e7f8a9b",
+    "status": "open"
+  }
+}
+```
+
 ## 4. 错误码参考
 
 所有错误响应的 `error.message` 为人读文案（中文），程序逻辑应依据 `error.code` 判断。
@@ -24096,6 +24533,17 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 | `RALLY_NO_ARRIVED_MEMBERS` | （v167，AISLG-348）当前所有参战队伍仍处于第一段行军中（marching_to_rally），尚无已到位（arrived）队伍可发起总攻。 | 等待至少 1 支队伍抵达集合点（监听 PUSH_ALLIANCE_RALLY reason=member_arrived 或查看 summary.arrivedCount）后再发起总攻。 |
 | `RALLY_TARGET_INVALID` | （v167，AISLG-348）目标不可发起联盟集结（仅开放他人分城、NPC 城与势力老巢，拒绝他人主城、自己城池与野地）。 | 改选可集结目标；单人攻打主城或野地请直接用 MARCH。 |
 | `RALLY_FORBIDDEN` | （v167，AISLG-348）权限不足：创建、踢人、解散、发起总攻、整体撤回仅限盟主/副盟主；非发起人参战不能携带武将。 | 确认联盟职位；普通成员加入集结时不要传 heroId。 |
+| `HELP_NOT_FOUND` | （v168，AISLG-350）资源求助单不存在，或不属于本联盟。 | 调用 GET_ALLIANCE_HELPS 刷新当前联盟进行中的求助列表。 |
+| `HELP_REQUEST_EXISTS` | （v168，AISLG-350）每人同时最多存在 1 条 open 状态的资源求助。 | 等待当前求助募满、到期，或先调用 ALLIANCE_HELP_CANCEL 取消后再发起。 |
+| `HELP_COOLDOWN` | （v168，AISLG-350）发起资源求助仍在 4 小时冷却期内（现实时间）。data.until / data.retryAfterSeconds 为可再次发起时刻与剩余秒数。 | 按 retryAfterSeconds 等待冷却结束后再调用 ALLIANCE_HELP_REQUEST。 |
+| `HELP_DAILY_LIMIT` | （v168，AISLG-350）求助数量超过今日剩余受助上限（北京日 0 点重置，随 scaledRate(1) 缩放）。data.limit 为当前剩余受助额度。 | 调低 amount 至 data.limit 以下，或等北京日 0 点重置后再求助。 |
+| `HELP_SINGLE_LIMIT` | （v168，AISLG-350）求助数量超过主城官府等级对应的单次受助上限（随 scaledRate(1) 缩放）。data.limit 为单次上限。 | 调低 amount 至 data.limit 以内，或升级主城官府解锁更高档位。 |
+| `HELP_EXPIRED` | （v168，AISLG-350）该求助单已超过 12 小时有效期并自动关闭（已捐部分正常送达）。 | 刷新求助列表，选择其他 open 状态的求助单捐助。 |
+| `HELP_INVALID_STATUS` | （v168，AISLG-350）求助单当前不是 open 状态（已募满、已取消或已过期），不能继续取消或捐助。 | 调用 GET_ALLIANCE_HELPS 刷新最新状态。 |
+| `HELP_SELF_DONATE` | （v168，AISLG-350）不能捐助自己发起的资源求助。 | 选择其他盟友的求助单进行捐助。 |
+| `HELP_GOVERNMENT_TOO_LOW` | （v168，AISLG-350）捐助方主城官府等级不足（需 ≥ 6 级）。data.required / data.current 为要求与当前等级。 | 将主城官府升级至 6 级及以上后再参与捐助。 |
+| `HELP_JOIN_TIME_TOO_SHORT` | （v168，AISLG-350）捐助方入盟时长未满 24 小时（现实时间）。data.eligibleAt / data.retryAfterSeconds 为达标时刻与剩余秒数。 | 等待入盟满 24 小时后再参与捐助。 |
+| `HELP_AMOUNT_EXCEEDS_REMAINING` | （v168，AISLG-350）捐助数量超过求助单当前剩余缺口。data.remaining 为最新剩余可捐数量。 | 改用 donateAll: true 一键捐满剩余缺口，或将 amount 调低至 data.remaining 以内。 |
 | `TRUCE_WEEKLY_USED` | （v38，AISLG-122）本周的主动免战已用过（每周一次免费，7 天基准随缩放）。data.nextAvailableAt / retryAfterSeconds 为下次可开启时刻与剩余秒数。提前解除（CANCEL_TRUCE）不返还本周次数。 | 按 retryAfterSeconds 睡满后重发 TRUCE；city.shieldNextAt 可查下次可开时刻。 |
 | `TRUCE_NOT_ACTIVE` | （v71，AISLG-190）没有生效中的主动免战可解除（未开启、已到期，或已提前解除）。 | 无需处理；city.shieldUntil 为空即无主动免战。 |
 | `PASSIVE_TRUCE_NOT_CANCELLABLE` | （v71，AISLG-190）城池处于被动免战中（城池被攻破后的城级保护），被动免战不能主动解除；CANCEL_TRUCE 只解除账号级的主动免战。data.until / data.retryAfterSeconds 为被动免战截止时刻与剩余秒数。 | 等被动免战结束（city.truceUntil）后再行动；期间可开启主动免战（TRUCE）不影响被动免战。 |
@@ -24165,8 +24613,8 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 | `DECREE_COOLDOWN` | （v79，AISLG-200）政令每 7 天只能发布一次；响应附 nextAt / retryAfterSeconds。 | 等 nextAt 之后再发。 |
 | `MARKET_LOCKED` | （v78，AISLG-196）交易所需要主城官府 ≥ 5 级且不在新手保护期；响应附 reason / government / required。 | 升级主城官府或等新手保护结束后再来。 |
 | `PRICE_OUT_OF_RANGE` | （v78，AISLG-196）单价超出允许范围：资源之间 0.5–2，收金币 0.125–0.5；响应附 min / max。 | 按 GET_MARKET 的 limits.priceRangeResource / priceRangeGold 调整单价。 |
-| `ORDER_LIMIT` | （v78，AISLG-196）同时挂单已达 5 张。 | 先撤单或等成交后再挂。 |
-| `DAILY_TRADE_LIMIT` | （v78，AISLG-196）今日成交额度不足（主城官府等级 × 3000 × 缩放，买卖合计）；响应附 limit / used / remaining。 | 明天（北京日）额度重置后再交易；额度按卖出资源数量折算、买卖双方都计。 |
+| `ORDER_LIMIT` | （v78，AISLG-196；v168 AISLG-349）同时挂单已达上限（基础 5 张；通商令生效中 10 张）；响应附 limit。 | 先撤单或等成交后再挂；也可使用通商令扩容至 10 张。 |
+| `DAILY_TRADE_LIMIT` | （v78，AISLG-196；v168 AISLG-349）今日成交额度不足（基础 = 主城官府等级 × 3000 × 缩放，通商令生效中额外 +500,000 × 缩放，买卖合计）；响应附 limit / used / remaining。 | 明天（北京日）额度重置后再交易，或使用通商令扩容；额度按卖出资源数量折算、买卖双方都计。 |
 | `ORDER_NOT_FOUND` | （v78，AISLG-196）挂单不存在、已售罄、已过期或不属于你。 | 重新 GET_MARKET 拉最新挂单；过期挂单会自动退款。 |
 | `MARKET_ALLY_ONLY` | （v78，AISLG-196）挂单勾选了「只卖给盟友」，你与卖家不在同一个联盟。 | 换一张公开挂单，或加入卖家所在联盟。 |
 | `ORDER_NOT_CANCELLABLE` | （v78，AISLG-196）挂单已售罄或已过期，无法撤回。 | 刷新挂单列表确认状态。 |
@@ -24191,8 +24639,10 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 | `INSUFFICIENT_ITEM` | （v90，AISLG-222）道具数量不足，消耗被拒；响应附 itemId 与 count（当前数量）。不扣、不写事件，其他数据不变。 | 先用 GET_ITEMS 确认数量；不够时用 BUY_ITEM 用礼金买，或等获得途径（任务 / 活动）发放。 |
 | `ITEM_STACK_FULL` | （v90，AISLG-222）购买后会超过该道具的堆叠上限，购买被拒；响应附 stackMax、have（当前数量）、canBuy（还能买几张，已满为 0）。礼金与道具都不变。 | 把购买数量降到 canBuy 以内；已满时先用掉道具再买。 |
 | `ITEM_PRICE_CHANGED` | （v90，AISLG-222）BUY_ITEM 的 expectedPrice 与当前单价不一致（道具调价过）；响应附 price（当前单价）。不扣礼金、不加道具。 | 用 GET_ITEMS 刷新目录，把新单价告诉玩家，让玩家重新确认后带新单价重发；不要自动用新价重试。 |
-| `ITEM_NOT_USABLE` | （v126，AISLG-291；v158 AISLG-342）USE_ITEM 的 itemId 不是可直接使用的道具（目前支持 advisor_order 与 truce_card；迁城令等由各自玩法协议消耗）。不消耗、不改数据。 | 仅对 advisor_order 或 truce_card 调用 USE_ITEM；迁城令用 MOVE_CITY。 |
+| `ITEM_NOT_USABLE` | （v126，AISLG-291；v158 AISLG-342；v168 AISLG-349）USE_ITEM 的 itemId 不是可直接使用的道具（目前支持 advisor_order、truce_card 与 trade_permit；迁城令等由各自玩法协议消耗）。不消耗、不改数据。 | 仅对 advisor_order、truce_card 或 trade_permit 调用 USE_ITEM；迁城令用 MOVE_CITY。 |
 | `ADVISOR_ORDER_MAX_DURATION` | （v126 AISLG-291；v163 AISLG-344 改义）幕僚令额外条数已满（总数上限 10 条），或当前无进行中赛季 / 本赛季已结束，使用被拒；响应附 reason（slot_full / season_ended）、seasonEndsAt、remainSeconds、agentSlotUntil、agentSlotCount 与 agentConnLimit。不消耗、不改动。 | 额外连接已满时本赛季无需再使用；若已到赛季末请等待新赛季开启。不要反复重试。 |
+| `TRADE_PERMIT_ACTIVE` | （v168，AISLG-349）本赛季通商令已生效，不可叠加，使用被拒；响应附 reason（already_active）、seasonEndsAt、remainSeconds 与 tradePermitUntil。不消耗、不改动。 | 本赛季已享通商令加成，无需重复使用；下赛季换季后方可再次使用。 |
+| `TRADE_PERMIT_NO_SEASON` | （v168，AISLG-349）当前无进行中赛季或本赛季已结束，无法使用通商令；响应附 reason（season_ended）、seasonEndsAt、remainSeconds 与 tradePermitUntil。不消耗、不改动。 | 等待新赛季开启后再使用通商令。 |
 | `CODE_INVALID` | （v109，AISLG-253）兑换码无效：码不存在、输入规范化后不是 16 位（或含字符集外的字符）、所属批次已停用（运营停用后未兑换的码立即失效）。什么都不发，也算一次失败（影响每小时的失败次数限制）。 | 核对玩家给的码（不区分大小写，空格与横线可以带）；确实是这个码就说明它无效或这一批已停用，让运营确认。不要猜码重试。 |
 | `CODE_EXPIRED` | （v109，AISLG-253）兑换码所属批次已过期（过期后兑换返回本码）；什么都不发，也算一次失败。 | 告诉玩家这批福利已过期；不要重复尝试。 |
 | `CODE_USED` | （v109，AISLG-253）一次性码已经被兑换过（每个一次性码只能被一个账号兑换一次，兑换后作废）；什么都不发，也算一次失败。 | 告诉玩家这个码已被使用；让发码的人换一个没用过的码。 |
@@ -25818,7 +26268,7 @@ LOGOUT 吊销本连接登录所用的令牌，服务端随即关闭连接（clos
 - 只加不改：已发布的协议号、字段与错误码只新增、不删除、不改变类型与语义。
 - 新增字段不视为破坏兼容：消费方应容忍请求与响应中出现文档未列出的字段。
 - 必须破坏语义时启用新的协议号承载新行为，旧协议号保留原语义直至正式公告下线。
-- 协议版本随对外协议内容的每次变化递增；当前为 167。
+- 协议版本随对外协议内容的每次变化递增；当前为 169。
 - Agent 可在启动时请求 `GET /agent-api.json`，比对 `version` 字段确认所用文档与所连服务一致；更省事的做法是每次 LOGIN 带 `docVersion`，看响应的 `protocolVersion` / `docNotice`（v32）。
 - 增量变更：`GET /agent-api/changes/{since}`（也接受 `?since=`）返回 `{ version, since, changes: [{ version, summary }] }`，列出 since 之后每个版本的一句话摘要；since 非法返回 HTTP 400。
 

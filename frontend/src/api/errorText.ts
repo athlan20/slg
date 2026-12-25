@@ -338,6 +338,10 @@ export function marchErrorText(
       return EXTRA_STATE.errorText.itemTruceDurability;
     case 'ITEM_TRUCE_NOT_ACTIVE':
       return EXTRA_STATE.errorText.itemTruceNotActive;
+    case 'TRADE_PERMIT_ACTIVE':
+      return EXTRA_STATE.errorText.tradePermitActive;
+    case 'TRADE_PERMIT_NO_SEASON':
+      return EXTRA_STATE.errorText.tradePermitNoSeason;
     case 'TRANSFER_NOT_FIXED_CITY':
     case 'TRANSFER_NOT_SAME_ALLIANCE':
     case 'TRANSFER_ALLY_TOO_SHORT':
@@ -362,6 +366,18 @@ export function marchErrorText(
     case 'RALLY_TARGET_INVALID':
     case 'RALLY_FORBIDDEN':
       return ALLIANCE_COPY.rally.errors[code] ?? ALLIANCE_COPY.rally.errors.fallback;
+    case 'HELP_NOT_FOUND':
+    case 'HELP_REQUEST_EXISTS':
+    case 'HELP_COOLDOWN':
+    case 'HELP_DAILY_LIMIT':
+    case 'HELP_SINGLE_LIMIT':
+    case 'HELP_EXPIRED':
+    case 'HELP_INVALID_STATUS':
+    case 'HELP_SELF_DONATE':
+    case 'HELP_GOVERNMENT_TOO_LOW':
+    case 'HELP_JOIN_TIME_TOO_SHORT':
+    case 'HELP_AMOUNT_EXCEEDS_REMAINING':
+      return ALLIANCE_COPY.help.errors[code] ?? ALLIANCE_COPY.help.errors.fallback;
     case 'TILE_PROTECTED':
       return EXTRA_STATE.errorText.tileProtected;
     case 'ALLY_NOT_ATTACKABLE':

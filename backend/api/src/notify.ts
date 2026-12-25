@@ -164,6 +164,22 @@ export class CompletionNotifier {
           .catch((err) => console.error('alliance rally push failed:', err));
         return;
       }
+      if (payload.reason === 'alliance_help' && payload.allianceId && payload.data) {
+        // 联盟资源求助状态变化（v168 AISLG-350）：Worker 过期清理 / 城池易主后广播给本联盟全部在线成员
+        this.pool
+          .query(`SELECT account_id FROM alliance_members WHERE alliance_id = $1`, [payload.allianceId])
+          .then((res) => {
+            for (const row of res.rows as Array<{ account_id: string }>) {
+              this.registry.broadcast(row.account_id, {
+                op: Op.PUSH_ALLIANCE_HELP,
+                push: true,
+                data: payload.data as Record<string, unknown>,
+              });
+            }
+          })
+          .catch((err) => console.error('alliance help push failed:', err));
+        return;
+      }
       if (payload.reason === 'city_transfer' && Array.isArray(payload.accountIds) && payload.data) {
         // 固定城联盟转让过期（v162 AISLG-343）：Worker 定时过期后推给发起方与接收方
         for (const accountId of payload.accountIds) {

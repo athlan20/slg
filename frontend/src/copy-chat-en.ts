@@ -44,6 +44,7 @@ export const CHAT_COPY_EN = {
     diplomacyHostile: (name: string, other: string) => `${name} declared ${other} hostile`,
     diplomacyNeutral: (name: string, other: string) => `${name} ended diplomacy with ${other}`,
     cityTransferred: (from: string, to: string, cityName: string, x: number, y: number) => `${from} transferred fixed city ${cityName} (${x},${y}) to ${to}`,
+    helpDonated: (donor: string, recipient: string, amount: string, resource: string) => `${donor} supported ${recipient} with ${amount} ${resource}`,
   },
   world: {
     empty: 'Nobody has said anything in World yet — say hi',
