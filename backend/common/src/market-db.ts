@@ -79,11 +79,12 @@ const ORDER_SELECT = `
   LEFT JOIN alliance_members am ON am.account_id = o.account_id
   LEFT JOIN alliances al ON al.id = am.alliance_id`;
 
-/** 每日已用成交额度（按卖出资源数量折算，买卖双方都算） */
+/** 每日已用成交额度（按卖出资源数量折算，买卖双方都算，按北京日 0 点重置） */
 export async function marketDailyUsed(q: Queryable, accountId: string): Promise<number> {
   const res = await q.query(
     `SELECT COALESCE(sum(quantity), 0)::bigint AS used FROM market_trades
-     WHERE buyer_account_id = $1 OR seller_account_id = $1`,
+     WHERE (buyer_account_id = $1 OR seller_account_id = $1)
+       AND created_at >= (date_trunc('day', now() AT TIME ZONE 'Asia/Shanghai') AT TIME ZONE 'Asia/Shanghai')`,
     [accountId],
   );
   return Number((res.rows[0] as { used: string | number }).used);
