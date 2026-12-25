@@ -317,6 +317,14 @@ export const Op = {
   ALLIANCE_RALLY_LAUNCH: 173,
   /** C→S 整体撤回行军中的联盟集结（v167，AISLG-348；仅盟主/副盟主） */
   ALLIANCE_RALLY_RECALL: 174,
+  /** C→S 查询联盟资源求助列表、额度与近期互助记录（v168，AISLG-350；玩家与 Agent 通用） */
+  GET_ALLIANCE_HELPS: 175,
+  /** C→S 发起联盟资源求助（v168，AISLG-350；玩家与 Agent 通用） */
+  ALLIANCE_HELP_REQUEST: 176,
+  /** C→S 取消己方未募满的联盟资源求助（v168，AISLG-350；玩家与 Agent 通用） */
+  ALLIANCE_HELP_CANCEL: 177,
+  /** C→S 捐助盟友资源求助（v168，AISLG-350；玩家与 Agent 通用） */
+  ALLIANCE_HELP_DONATE: 178,
   /** C→S 公告列表（v60，AISLG-162：生效中公告，或 history=true 的往期；玩家与 Agent 通用） */
   GET_ANNOUNCEMENTS: 96,
   /** C→S 公告正文（v60，AISLG-162：可见的公告，含往期；玩家与 Agent 通用） */
@@ -399,6 +407,8 @@ export const Op = {
   PUSH_CITY_TRANSFER: 2032,
   /** S→C 推送：联盟集结状态变化（v167，AISLG-348；推给本联盟全部在线成员含 Agent） */
   PUSH_ALLIANCE_RALLY: 2033,
+  /** S→C 推送：联盟资源求助状态变化（v168，AISLG-350；推给本联盟全部在线成员含 Agent） */
+  PUSH_ALLIANCE_HELP: 2034,
 } as const;
 
 export type Op = (typeof Op)[keyof typeof Op];
@@ -617,6 +627,18 @@ export const ErrorCode = {
   RALLY_NO_ARRIVED_MEMBERS: 'RALLY_NO_ARRIVED_MEMBERS',
   RALLY_TARGET_INVALID: 'RALLY_TARGET_INVALID',
   RALLY_FORBIDDEN: 'RALLY_FORBIDDEN',
+  /** 联盟资源求助与捐助错误码（v168，AISLG-350） */
+  HELP_NOT_FOUND: 'HELP_NOT_FOUND',
+  HELP_REQUEST_EXISTS: 'HELP_REQUEST_EXISTS',
+  HELP_COOLDOWN: 'HELP_COOLDOWN',
+  HELP_DAILY_LIMIT: 'HELP_DAILY_LIMIT',
+  HELP_SINGLE_LIMIT: 'HELP_SINGLE_LIMIT',
+  HELP_EXPIRED: 'HELP_EXPIRED',
+  HELP_INVALID_STATUS: 'HELP_INVALID_STATUS',
+  HELP_SELF_DONATE: 'HELP_SELF_DONATE',
+  HELP_GOVERNMENT_TOO_LOW: 'HELP_GOVERNMENT_TOO_LOW',
+  HELP_JOIN_TIME_TOO_SHORT: 'HELP_JOIN_TIME_TOO_SHORT',
+  HELP_AMOUNT_EXCEEDS_REMAINING: 'HELP_AMOUNT_EXCEEDS_REMAINING',
   /** 本周主动免战已用过（v38，AISLG-122；每周一次），响应附 nextAvailableAt 与 retryAfterSeconds */
   TRUCE_WEEKLY_USED: 'TRUCE_WEEKLY_USED',
   /** 没有生效中的主动免战可解除（v71，AISLG-190） */
@@ -1646,3 +1668,32 @@ export type {
   CityTransferPushReason,
   PushCityTransferData,
 } from './protocol-city-transfer';
+// 联盟资源求助与捐助（v168，AISLG-350）
+export {
+  HELP_RESOURCES,
+  HELP_MIN_AMOUNT,
+  HELP_FEE_PERCENT,
+  HELP_COOLDOWN_MS,
+  HELP_TTL_MS,
+  HELP_DONATE_MIN_GOVERNMENT,
+  HELP_DONATE_MIN_JOIN_MS,
+  HELP_FIRST_DONATE_REWARD_GOLD,
+  HELP_TIER_LIMITS,
+  HELP_STATUSES,
+  HELP_CLOSE_REASONS,
+  HELP_PUSH_REASONS,
+} from './protocol-alliance-help';
+export type {
+  HelpResource,
+  HelpTierBase,
+  HelpStatus,
+  HelpCloseReason,
+  HelpPushReason,
+  AllianceHelpRequestView,
+  AllianceHelpDonationView,
+  AllianceHelpQuotaView,
+  AllianceHelpDonateEligibilityView,
+  AllianceHelpStatsView,
+  GetAllianceHelpsResponseData,
+  PushAllianceHelpData,
+} from './protocol-alliance-help';

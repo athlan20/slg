@@ -281,6 +281,11 @@ export const Op = {
   ALLIANCE_RALLY_DISBAND: 172,
   ALLIANCE_RALLY_LAUNCH: 173,
   ALLIANCE_RALLY_RECALL: 174,
+  /** C→S 联盟资源求助与捐助（v168，AISLG-350） */
+  GET_ALLIANCE_HELPS: 175,
+  ALLIANCE_HELP_REQUEST: 176,
+  ALLIANCE_HELP_CANCEL: 177,
+  ALLIANCE_HELP_DONATE: 178,
   /** 用一次性登录码换会话令牌（v45）：data.code；OAuth 回跳进页面时使用 */
   OAUTH_REDEEM: 63,
   PUSH_BUILD_STATE: 2000,
@@ -344,6 +349,8 @@ export const Op = {
   PUSH_CITY_TRANSFER: 2032,
   /** S→C 推送：联盟集结状态变化（v167，AISLG-348） */
   PUSH_ALLIANCE_RALLY: 2033,
+  /** S→C 推送：联盟资源求助状态变化（v168，AISLG-350） */
+  PUSH_ALLIANCE_HELP: 2034,
   /** 赛季预告 / 换季中 / 新赛季开始（v65，AISLG-134）：全部在线连接收到，含 Agent；started 后服务端断开全部连接 */
   PUSH_SEASON: 2023,
   /** 查询将星塔（v55，AISLG-146） */
@@ -470,6 +477,17 @@ export type ErrorCode =
   | 'RALLY_NO_ARRIVED_MEMBERS'
   | 'RALLY_TARGET_INVALID'
   | 'RALLY_FORBIDDEN'
+  | 'HELP_NOT_FOUND'
+  | 'HELP_REQUEST_EXISTS'
+  | 'HELP_COOLDOWN'
+  | 'HELP_DAILY_LIMIT'
+  | 'HELP_SINGLE_LIMIT'
+  | 'HELP_EXPIRED'
+  | 'HELP_INVALID_STATUS'
+  | 'HELP_SELF_DONATE'
+  | 'HELP_GOVERNMENT_TOO_LOW'
+  | 'HELP_JOIN_TIME_TOO_SHORT'
+  | 'HELP_AMOUNT_EXCEEDS_REMAINING'
   | 'TRUCE_WEEKLY_USED'
   | 'TRUCE_NOT_ACTIVE'
   | 'PASSIVE_TRUCE_NOT_CANCELLABLE'
@@ -806,6 +824,28 @@ export type {
   RallyTargetKind,
   RallyTask,
 } from './protocol-alliance-rally';
+export {
+  HELP_COOLDOWN_MS,
+  HELP_DONATE_MIN_GOVERNMENT,
+  HELP_DONATE_MIN_JOIN_MS,
+  HELP_FEE_PERCENT,
+  HELP_FIRST_DONATE_REWARD_GOLD,
+  HELP_RESOURCES,
+  HELP_TTL_MS,
+} from './protocol-alliance-help';
+export type {
+  AllianceHelpDonateEligibilityView,
+  AllianceHelpDonationView,
+  AllianceHelpQuotaView,
+  AllianceHelpRequestView,
+  AllianceHelpStatsView,
+  GetAllianceHelpsResponseData,
+  HelpCloseReason,
+  HelpPushReason,
+  HelpResource,
+  HelpStatus,
+  PushAllianceHelpData,
+} from './protocol-alliance-help';
 export type {
   AnnouncementCategory,
   AnnouncementDetailView,

@@ -16,6 +16,7 @@ import { destroyFacility } from './facility-db';
 import { cancelSiegesForCity } from './faction-siege-db';
 import { clearCityTroopPools } from './troop-pools-db';
 import { cleanupRalliesForLostRallyCity } from './alliance-rally-db';
+import { cancelOpenHelpsForCity } from './alliance-help-db';
 
 export interface DetachCityNotify {
   reason: 'tile_changed';
@@ -106,6 +107,8 @@ export async function detachCityFromOwner(client: pg.PoolClient, args: DetachCit
   );
   // v167（AISLG-348）：若该城是某待命集结的集合点，自动解散并让全员返程回各自城池
   await cleanupRalliesForLostRallyCity(client, cityId);
+  // v168（AISLG-350）：受助城池易主，取消指向该城的未募满资源求助（已发出商队正常送达）
+  await cancelOpenHelpsForCity(client, cityId, 'city_lost');
   // 该城参加的集结部队一并改归原主人主城（防级联删表吞兵）
   await client.query(
     `UPDATE alliance_rally_members m SET from_city_id = $2

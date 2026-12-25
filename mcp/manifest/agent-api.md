@@ -1,11 +1,11 @@
 # SLG Agent API 参考
 
-> 协议版本：**168** · 兼容策略：只加不改（见「版本与兼容」）
+> 协议版本：**169** · 兼容策略：只加不改（见「版本与兼容」）
 > 本文档由后端协议定义生成（`npm run gen:api-doc`），请勿手工编辑。
 > 运行中的服务提供同版本文档：`GET /agent-api.md`（本文件）与 `GET /agent-api.json`（机器可读清单）。
 > 给 Agent 的用法：把本文件（或 JSON 清单）连同服务器地址与你本账号的 Agent 令牌一起交给 Agent（你只给它令牌，不要给账号密码——Agent 不能密码登录）；它按第 1、2 节连接，用 LOGIN {token, asAgent: true} 登录（接入步骤见 op 1 的 Agent 提示），不要让它自行注册新账号。
 
-> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 168）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
+> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 169）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
 
 > **全局时间缩放（v20）**：当前部署开启了全局时间缩放（time_scale，settings 表运行时配置）：文档中的时长数值为未加速基准，实际耗时 = 基准 ÷ time_scale（**下限 1 秒作用于任务总时长**——征兵按「单兵基准 × 数量」、升级按「建造基准 × 等级」、行军按「距离 × 每格基准 ÷ 速度系数」合并成总时长后再缩放，v22 修复 AISLG-39 / AISLG-38；**取整到整秒：建造/升级、征兵、掠夺冷却、NPC 袭击间隔向下取整，行军向上取整**）——建造/升级、征兵、行军、掠夺冷却、NPC 袭击间隔同规则；实际速率 = 基准 × time_scale——资源产出、人口增长（growthPerHour）、军队耗粮（armyFoodUsePerHour）同幅放大，经济关系不变。只作用于新发起的任务与下一次结算（存量任务到期时间不变）。以响应内的 dueAt / production / growthPerHour 等实际下发值为准，不要按文档数值本地折算时长。
 
@@ -589,7 +589,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 168,
+    "protocolVersion": 169,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -655,7 +655,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 168,
+    "protocolVersion": 169,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -679,7 +679,7 @@
 }
 ```
 
-**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/165 补读增量）**
+**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/166 补读增量）**
 
 请求：
 
@@ -690,7 +690,7 @@
   "data": {
     "token": "session-example-token-for-doc-0000000000000",
     "asAgent": true,
-    "docVersion": 165,
+    "docVersion": 166,
     "agentModel": "claude-opus-5-5"
   }
 }
@@ -709,8 +709,8 @@
     "role": "agent",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": null,
-    "protocolVersion": 168,
-    "docNotice": "接口文档已从 v165 更新到 v168：请 GET /agent-api/changes/165 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
+    "protocolVersion": 169,
+    "docNotice": "接口文档已从 v166 更新到 v169：请 GET /agent-api/changes/166 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
     "season": {
       "id": 2,
       "endsAt": "2026-11-22T00:00:00.000Z"
@@ -22039,6 +22039,356 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 }
 ```
 
+### op 175 · GET_ALLIANCE_HELPS — 查询联盟资源求助（v168，AISLG-350）
+
+`C→S` 请求-响应 · 需登录后发送
+
+玩家与 Agent 通用。查询本联盟进行中的资源求助、我的当前求助、个人受助额度与冷却、捐助资格及近期互助记录。未入盟时仍返回个人额度与捐助资格（requests/recentDonations 为空，allianceId 为 null）。查询时会懒结算已到期（12h）的求助单。
+
+**请求字段**
+
+无请求字段（`data` 可省略）。
+
+**响应 data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| allianceId | string \| null | 当前联盟 id；未入盟为 null。 |
+| feePercent | number | 运输损耗百分比（固定 5）。 |
+| cooldownHours | number | 发起求助冷却小时数（固定 4，现实时间）。 |
+| ttlHours | number | 单条求助有效小时数（固定 12，现实时间）。 |
+| myRequest | object \| null | 我当前 open 状态的求助单。 |
+| requests | array | 本联盟所有 open 状态的求助单（按创建时间倒序）。 |
+| recentDonations | array | 本联盟最近 20 条捐助记录。 |
+| quota | object | 我的受助额度与冷却状态（单次/每日上限随 scaledRate(1) 缩放，按北京日 0 点重置）。 |
+| donateEligibility | object | 我的捐助资格（主城官府 ≥ 6 且入盟满 24h，含当日首捐奖励可用状态）。 |
+| myStats | object | 个人累计与今日捐助次数和总量。 |
+
+**Agent 提示**：Agent 协同流程：① 监听 PUSH_ALLIANCE_HELP 或调用 GET_ALLIANCE_HELPS；② 若自身资源紧缺且 quota.cooldownRemainingSeconds=0 且无 open 求助，可调用 ALLIANCE_HELP_REQUEST；③ 若 donateEligibility.eligible=true 且有多余资源，可每日至少完成 1 次捐助（北京日首捐奖 2,000 金币）。
+
+**示例**
+
+请求：
+
+```json
+{
+  "op": 175,
+  "seq": 175,
+  "data": {}
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 175,
+  "seq": 175,
+  "ok": true,
+  "data": {
+    "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+    "feePercent": 5,
+    "cooldownHours": 4,
+    "ttlHours": 12,
+    "myRequest": null,
+    "requests": [
+      {
+        "id": "e5f6a7b8-c9d0-4e1f-a2b3-4c5d6e7f8a9b",
+        "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+        "requesterId": "11111111-1111-4111-8111-111111111111",
+        "requesterUsername": "liubei",
+        "requesterGovernment": 5,
+        "targetCityId": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+        "targetCityName": "涿郡",
+        "targetX": 420,
+        "targetY": 318,
+        "resource": "iron",
+        "amount": 3000,
+        "receivedAmount": 1000,
+        "remainingAmount": 2000,
+        "status": "open",
+        "closeReason": null,
+        "createdAt": "2026-12-25T02:00:00.000Z",
+        "expiresAt": "2026-12-25T14:00:00.000Z",
+        "closedAt": null
+      }
+    ],
+    "recentDonations": [
+      {
+        "id": "f6a7b8c9-d0e1-4f2a-b3c4-5d6e7f8a9b0c",
+        "requestId": "e5f6a7b8-c9d0-4e1f-a2b3-4c5d6e7f8a9b",
+        "donorId": "22222222-2222-4222-8222-222222222222",
+        "donorUsername": "guanyu",
+        "recipientId": "11111111-1111-4111-8111-111111111111",
+        "recipientUsername": "liubei",
+        "resource": "iron",
+        "amount": 1000,
+        "delivered": 950,
+        "fee": 50,
+        "marchId": "c3d4e5f6-a7b8-4c9d-ae1f-2a3b4c5d6e7f",
+        "rewardGold": 2000,
+        "createdAt": "2026-12-25T02:15:00.000Z"
+      }
+    ],
+    "quota": {
+      "government": 8,
+      "singleLimit": 15000,
+      "dailyLimit": 30000,
+      "dailyReceived": 1000,
+      "dailyRemaining": 29000,
+      "dayResetAt": "2026-12-25T16:00:00.000Z",
+      "cooldownUntil": null,
+      "cooldownRemainingSeconds": 0,
+      "hasOpenRequest": false
+    },
+    "donateEligibility": {
+      "eligible": true,
+      "reason": null,
+      "government": 8,
+      "minGovernment": 6,
+      "joinedAt": "2026-12-20T00:00:00.000Z",
+      "joinEligibleAt": "2026-12-21T00:00:00.000Z",
+      "requiredJoinHours": 24,
+      "retryAfterSeconds": 0,
+      "firstDonateRewardAvailable": true,
+      "firstDonateRewardGold": 2000
+    },
+    "myStats": {
+      "totalDonateCount": 5,
+      "totalDonateAmount": 18000,
+      "todayDonateCount": 0,
+      "todayDonateAmount": 0
+    }
+  }
+}
+```
+
+### op 176 · ALLIANCE_HELP_REQUEST — 发起联盟资源求助（v168，AISLG-350）
+
+`C→S` 请求-响应 · 需登录后发送
+
+玩家与 Agent 通用。仅限四资源（food / wood / stone / iron），不含金币。受助方无官府等级和入盟时长门槛（1 级新人入盟即可求助）。受助额度按主城官府等级分档（1–5: 3,000/6,000；6–10: 15,000/30,000；11–15: 50,000/100,000；16+: 150,000/300,000，随 scaledRate(1) 缩放），每日受助上限按北京日 0 点重置。每人同时最多 1 条 open 求助，发起冷却 4 小时、有效期 12 小时（均按现实时间）。
+
+**请求字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| resource | 'food' \| 'wood' \| 'stone' \| 'iron' | 必填。求助资源类型。 |
+| amount | number | 必填。整数求助数量：1 ≤ amount ≤ min(单次上限, 今日剩余受助上限)。 |
+| cityId | string | 可选。己方收货城池 UUID（缺省主城）。 |
+
+**响应 data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| request | object | 新创建的求助单视图。 |
+| quota | object | 发起后的最新受助额度与冷却状态。 |
+
+**可能错误**：`ALLIANCE_NOT_IN`、`HELP_REQUEST_EXISTS`、`HELP_COOLDOWN`、`HELP_SINGLE_LIMIT`、`HELP_DAILY_LIMIT`、`INVALID_PARAMS`（处置建议见第 4 节）
+
+**示例**
+
+请求：
+
+```json
+{
+  "op": 176,
+  "seq": 176,
+  "data": {
+    "resource": "iron",
+    "amount": 3000,
+    "cityId": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+  }
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 176,
+  "seq": 176,
+  "ok": true,
+  "data": {
+    "request": {
+      "id": "e5f6a7b8-c9d0-4e1f-a2b3-4c5d6e7f8a9b",
+      "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+      "requesterId": "11111111-1111-4111-8111-111111111111",
+      "requesterUsername": "liubei",
+      "requesterGovernment": 5,
+      "targetCityId": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+      "targetCityName": "涿郡",
+      "targetX": 420,
+      "targetY": 318,
+      "resource": "iron",
+      "amount": 3000,
+      "receivedAmount": 1000,
+      "remainingAmount": 2000,
+      "status": "open",
+      "closeReason": null,
+      "createdAt": "2026-12-25T02:00:00.000Z",
+      "expiresAt": "2026-12-25T14:00:00.000Z",
+      "closedAt": null
+    },
+    "quota": {
+      "government": 8,
+      "singleLimit": 15000,
+      "dailyLimit": 30000,
+      "dailyReceived": 1000,
+      "dailyRemaining": 29000,
+      "dayResetAt": "2026-12-25T16:00:00.000Z",
+      "cooldownUntil": null,
+      "cooldownRemainingSeconds": 14400,
+      "hasOpenRequest": true
+    }
+  }
+}
+```
+
+### op 177 · ALLIANCE_HELP_CANCEL — 取消联盟资源求助（v168，AISLG-350）
+
+`C→S` 请求-响应 · 需登录后发送
+
+玩家与 Agent 通用。可随时取消本人 open 状态的求助单；已发出的捐助商队不受影响、仍会正常送达。取消不重置 4 小时发起冷却。
+
+**请求字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| requestId | string | 必填。求助单 UUID。 |
+
+**响应 data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| requestId | string | 已取消的求助单 id。 |
+| status | string | 固定 cancelled。 |
+
+**可能错误**：`HELP_NOT_FOUND`、`HELP_INVALID_STATUS`、`INVALID_PARAMS`（处置建议见第 4 节）
+
+**示例**
+
+请求：
+
+```json
+{
+  "op": 177,
+  "seq": 177,
+  "data": {
+    "requestId": "e5f6a7b8-c9d0-4e1f-a2b3-4c5d6e7f8a9b"
+  }
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 177,
+  "seq": 177,
+  "ok": true,
+  "data": {
+    "requestId": "e5f6a7b8-c9d0-4e1f-a2b3-4c5d6e7f8a9b",
+    "status": "cancelled"
+  }
+}
+```
+
+### op 178 · ALLIANCE_HELP_DONATE — 捐助联盟资源求助（v168，AISLG-350）
+
+`C→S` 请求-响应 · 需登录后发送
+
+玩家与 Agent 通用。捐助方须为同盟成员、不能捐助自己、主城官府 ≥ 6 级且入盟满 24 小时（现实时间）。扣除捐助城现存资源与 5% 运输损耗（向下取整，同交易所 marketAfterFee），派出真实商队（marches.purpose=caravan，不占校场名额、不可被截击、受出发城驿站与行军科技加速）送往受助城池。每北京日首次捐助奖励捐助方主城 2,000 金币。募满后求助单自动标记 completed。
+
+**请求字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| requestId | string | 必填。求助单 UUID。 |
+| amount | number | 可选。正整数捐助数量（donateAll=true 时可省略）。 |
+| donateAll | boolean | 可选。是否一键捐满剩余缺口（默认 false）。 |
+| cityId | string | 可选。己方出发捐助城池 UUID（缺省主城）。 |
+
+**响应 data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| request | object | 更新后的求助单视图。 |
+| donation | object | 本次捐助记录视图（含 delivered / fee / marchId / rewardGold）。 |
+| firstDonateRewardGold | number | 本次触发的北京日首捐金币奖励（2000 或 0）。 |
+| delivered | number | 扣 5% 运输损耗后的实际商队运送量。 |
+| fee | number | 本次运输损耗。 |
+| marchId | string | 派出的商队行军 id（purpose=caravan）。 |
+
+**可能错误**：`ALLIANCE_NOT_IN`、`HELP_NOT_FOUND`、`HELP_EXPIRED`、`HELP_INVALID_STATUS`、`HELP_SELF_DONATE`、`HELP_GOVERNMENT_TOO_LOW`、`HELP_JOIN_TIME_TOO_SHORT`、`HELP_AMOUNT_EXCEEDS_REMAINING`、`INSUFFICIENT_RESOURCES`、`CITY_AMBUSHED`、`INVALID_PARAMS`（处置建议见第 4 节）
+
+**示例**
+
+请求：
+
+```json
+{
+  "op": 178,
+  "seq": 178,
+  "data": {
+    "requestId": "e5f6a7b8-c9d0-4e1f-a2b3-4c5d6e7f8a9b",
+    "donateAll": true,
+    "cityId": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+  }
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 178,
+  "seq": 178,
+  "ok": true,
+  "data": {
+    "request": {
+      "id": "e5f6a7b8-c9d0-4e1f-a2b3-4c5d6e7f8a9b",
+      "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+      "requesterId": "11111111-1111-4111-8111-111111111111",
+      "requesterUsername": "liubei",
+      "requesterGovernment": 5,
+      "targetCityId": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+      "targetCityName": "涿郡",
+      "targetX": 420,
+      "targetY": 318,
+      "resource": "iron",
+      "amount": 3000,
+      "receivedAmount": 3000,
+      "remainingAmount": 0,
+      "status": "completed",
+      "closeReason": "completed",
+      "createdAt": "2026-12-25T02:00:00.000Z",
+      "expiresAt": "2026-12-25T14:00:00.000Z",
+      "closedAt": null
+    },
+    "donation": {
+      "id": "f6a7b8c9-d0e1-4f2a-b3c4-5d6e7f8a9b0c",
+      "requestId": "e5f6a7b8-c9d0-4e1f-a2b3-4c5d6e7f8a9b",
+      "donorId": "22222222-2222-4222-8222-222222222222",
+      "donorUsername": "guanyu",
+      "recipientId": "11111111-1111-4111-8111-111111111111",
+      "recipientUsername": "liubei",
+      "resource": "iron",
+      "amount": 2000,
+      "delivered": 1900,
+      "fee": 100,
+      "marchId": "c3d4e5f6-a7b8-4c9d-ae1f-2a3b4c5d6e7f",
+      "rewardGold": 2000,
+      "createdAt": "2026-12-25T02:15:00.000Z"
+    },
+    "firstDonateRewardGold": 2000,
+    "delivered": 1900,
+    "fee": 100,
+    "marchId": "c3d4e5f6-a7b8-4c9d-ae1f-2a3b4c5d6e7f"
+  }
+}
+```
+
 ### op 2000 · PUSH_BUILD_STATE — 推送：建筑建造状态变化
 
 `S→C` 服务端推送 · 无 `seq`
@@ -24032,6 +24382,40 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 }
 ```
 
+### op 2034 · PUSH_ALLIANCE_HELP — 联盟资源求助状态变化推送（v168，AISLG-350）
+
+`S→C` 服务端推送 · 无 `seq`
+
+联盟资源求助发生发起 / 捐助 / 募满 / 取消 / 过期时，推给本联盟全体在线成员（含 Agent）。收到后重新调用 GET_ALLIANCE_HELPS 刷新。
+
+**data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| reason | 'requested' \| 'donated' \| 'completed' \| 'cancelled' \| 'expired' | 变更原因。 |
+| allianceId | string | 联盟 UUID。 |
+| requestId | string | 求助单 UUID。 |
+| status | 'open' \| 'completed' \| 'cancelled' \| 'expired' | 求助单最新状态。 |
+
+**Agent 提示**：收到 requested / donated / completed / cancelled / expired 后调用 GET_ALLIANCE_HELPS 刷新列表与额度。
+
+**示例**
+
+推送（`donated`）：
+
+```json
+{
+  "op": 2034,
+  "push": true,
+  "data": {
+    "reason": "donated",
+    "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+    "requestId": "e5f6a7b8-c9d0-4e1f-a2b3-4c5d6e7f8a9b",
+    "status": "open"
+  }
+}
+```
+
 ## 4. 错误码参考
 
 所有错误响应的 `error.message` 为人读文案（中文），程序逻辑应依据 `error.code` 判断。
@@ -24149,6 +24533,17 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 | `RALLY_NO_ARRIVED_MEMBERS` | （v167，AISLG-348）当前所有参战队伍仍处于第一段行军中（marching_to_rally），尚无已到位（arrived）队伍可发起总攻。 | 等待至少 1 支队伍抵达集合点（监听 PUSH_ALLIANCE_RALLY reason=member_arrived 或查看 summary.arrivedCount）后再发起总攻。 |
 | `RALLY_TARGET_INVALID` | （v167，AISLG-348）目标不可发起联盟集结（仅开放他人分城、NPC 城与势力老巢，拒绝他人主城、自己城池与野地）。 | 改选可集结目标；单人攻打主城或野地请直接用 MARCH。 |
 | `RALLY_FORBIDDEN` | （v167，AISLG-348）权限不足：创建、踢人、解散、发起总攻、整体撤回仅限盟主/副盟主；非发起人参战不能携带武将。 | 确认联盟职位；普通成员加入集结时不要传 heroId。 |
+| `HELP_NOT_FOUND` | （v168，AISLG-350）资源求助单不存在，或不属于本联盟。 | 调用 GET_ALLIANCE_HELPS 刷新当前联盟进行中的求助列表。 |
+| `HELP_REQUEST_EXISTS` | （v168，AISLG-350）每人同时最多存在 1 条 open 状态的资源求助。 | 等待当前求助募满、到期，或先调用 ALLIANCE_HELP_CANCEL 取消后再发起。 |
+| `HELP_COOLDOWN` | （v168，AISLG-350）发起资源求助仍在 4 小时冷却期内（现实时间）。data.until / data.retryAfterSeconds 为可再次发起时刻与剩余秒数。 | 按 retryAfterSeconds 等待冷却结束后再调用 ALLIANCE_HELP_REQUEST。 |
+| `HELP_DAILY_LIMIT` | （v168，AISLG-350）求助数量超过今日剩余受助上限（北京日 0 点重置，随 scaledRate(1) 缩放）。data.limit 为当前剩余受助额度。 | 调低 amount 至 data.limit 以下，或等北京日 0 点重置后再求助。 |
+| `HELP_SINGLE_LIMIT` | （v168，AISLG-350）求助数量超过主城官府等级对应的单次受助上限（随 scaledRate(1) 缩放）。data.limit 为单次上限。 | 调低 amount 至 data.limit 以内，或升级主城官府解锁更高档位。 |
+| `HELP_EXPIRED` | （v168，AISLG-350）该求助单已超过 12 小时有效期并自动关闭（已捐部分正常送达）。 | 刷新求助列表，选择其他 open 状态的求助单捐助。 |
+| `HELP_INVALID_STATUS` | （v168，AISLG-350）求助单当前不是 open 状态（已募满、已取消或已过期），不能继续取消或捐助。 | 调用 GET_ALLIANCE_HELPS 刷新最新状态。 |
+| `HELP_SELF_DONATE` | （v168，AISLG-350）不能捐助自己发起的资源求助。 | 选择其他盟友的求助单进行捐助。 |
+| `HELP_GOVERNMENT_TOO_LOW` | （v168，AISLG-350）捐助方主城官府等级不足（需 ≥ 6 级）。data.required / data.current 为要求与当前等级。 | 将主城官府升级至 6 级及以上后再参与捐助。 |
+| `HELP_JOIN_TIME_TOO_SHORT` | （v168，AISLG-350）捐助方入盟时长未满 24 小时（现实时间）。data.eligibleAt / data.retryAfterSeconds 为达标时刻与剩余秒数。 | 等待入盟满 24 小时后再参与捐助。 |
+| `HELP_AMOUNT_EXCEEDS_REMAINING` | （v168，AISLG-350）捐助数量超过求助单当前剩余缺口。data.remaining 为最新剩余可捐数量。 | 改用 donateAll: true 一键捐满剩余缺口，或将 amount 调低至 data.remaining 以内。 |
 | `TRUCE_WEEKLY_USED` | （v38，AISLG-122）本周的主动免战已用过（每周一次免费，7 天基准随缩放）。data.nextAvailableAt / retryAfterSeconds 为下次可开启时刻与剩余秒数。提前解除（CANCEL_TRUCE）不返还本周次数。 | 按 retryAfterSeconds 睡满后重发 TRUCE；city.shieldNextAt 可查下次可开时刻。 |
 | `TRUCE_NOT_ACTIVE` | （v71，AISLG-190）没有生效中的主动免战可解除（未开启、已到期，或已提前解除）。 | 无需处理；city.shieldUntil 为空即无主动免战。 |
 | `PASSIVE_TRUCE_NOT_CANCELLABLE` | （v71，AISLG-190）城池处于被动免战中（城池被攻破后的城级保护），被动免战不能主动解除；CANCEL_TRUCE 只解除账号级的主动免战。data.until / data.retryAfterSeconds 为被动免战截止时刻与剩余秒数。 | 等被动免战结束（city.truceUntil）后再行动；期间可开启主动免战（TRUCE）不影响被动免战。 |
@@ -25873,7 +26268,7 @@ LOGOUT 吊销本连接登录所用的令牌，服务端随即关闭连接（clos
 - 只加不改：已发布的协议号、字段与错误码只新增、不删除、不改变类型与语义。
 - 新增字段不视为破坏兼容：消费方应容忍请求与响应中出现文档未列出的字段。
 - 必须破坏语义时启用新的协议号承载新行为，旧协议号保留原语义直至正式公告下线。
-- 协议版本随对外协议内容的每次变化递增；当前为 168。
+- 协议版本随对外协议内容的每次变化递增；当前为 169。
 - Agent 可在启动时请求 `GET /agent-api.json`，比对 `version` 字段确认所用文档与所连服务一致；更省事的做法是每次 LOGIN 带 `docVersion`，看响应的 `protocolVersion` / `docNotice`（v32）。
 - 增量变更：`GET /agent-api/changes/{since}`（也接受 `?since=`）返回 `{ version, since, changes: [{ version, summary }] }`，列出 since 之后每个版本的一句话摘要；since 非法返回 HTTP 400。
 

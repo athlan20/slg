@@ -14,6 +14,7 @@ import { isAllianceManager } from '../../state/allianceSession';
 import type { AllianceMarksSession } from '../../state/allianceMarks';
 import type { CityTransferSession } from '../../state/cityTransferSession';
 import type { AllianceRallySession } from '../../state/allianceRallySession';
+import type { AllianceHelpSession } from '../../state/allianceHelpSession';
 import { useNow } from '../../state/useNow';
 import { useMapJump } from '../chat/useMapJump';
 import { Modal } from '../ui/Modal';
@@ -24,6 +25,7 @@ import { LuoyangPanel } from './LuoyangPanel';
 import { AllianceNoPanel } from './AllianceNoPanel';
 import { AllianceRecruitPanel } from './AllianceRecruitPanel';
 import { AllianceRallyPanel } from './AllianceRallyPanel';
+import { AllianceHelpPanel } from './AllianceHelpPanel';
 import { CityTransferPanel } from './CityTransferPanel';
 import { RoleTag } from './allianceParts';
 
@@ -33,6 +35,7 @@ interface AllianceModalProps {
   marks: AllianceMarksSession;
   transfers: CityTransferSession;
   rallies: AllianceRallySession;
+  helps: AllianceHelpSession;
   /** 我的账号 id（判断成员列表里哪一行是自己） */
   myId: string | null;
   city: CityView | null;
@@ -40,14 +43,14 @@ interface AllianceModalProps {
   onClose: () => void;
 }
 
-type AllianceTab = 'members' | 'rallies' | 'diplomacy' | 'luoyang' | 'marks' | 'transfers' | 'recruit';
+type AllianceTab = 'members' | 'rallies' | 'helps' | 'diplomacy' | 'luoyang' | 'marks' | 'transfers' | 'recruit';
 
 const TAB_CLASS = (on: boolean) =>
   `cursor-pointer rounded border px-2.5 py-0.5 text-[13px] transition-colors ${
     on ? 'border-accent bg-accent-soft text-accent' : 'border-line text-dim hover:text-fg'
   }`;
 
-export function AllianceModal({ alliance, marks, transfers, rallies, myId, city, cityList, onClose }: AllianceModalProps) {
+export function AllianceModal({ alliance, marks, transfers, rallies, helps, myId, city, cityList, onClose }: AllianceModalProps) {
   const { ALLIANCE_COPY: COPY } = useCopy();
   const { state, error, done } = alliance;
   const cooldownUntil = state?.cooldownUntil ?? null;
@@ -125,6 +128,9 @@ export function AllianceModal({ alliance, marks, transfers, rallies, myId, city,
             <button type="button" role="联盟弹窗-页签-集结" aria-pressed={activeTab === 'rallies'} onClick={() => setTab('rallies')} className={TAB_CLASS(activeTab === 'rallies')}>
               {rallies.badge > 0 ? `${COPY.tabs.rallies} (${rallies.badge})` : COPY.tabs.rallies}
             </button>
+            <button type="button" role="联盟弹窗-页签-互助" aria-pressed={activeTab === 'helps'} onClick={() => setTab('helps')} className={TAB_CLASS(activeTab === 'helps')}>
+              {helps.badge > 0 ? `${COPY.tabs.helps} (${helps.badge})` : COPY.tabs.helps}
+            </button>
             <button type="button" role="联盟弹窗-页签-外交" aria-pressed={activeTab === 'diplomacy'} onClick={() => setTab('diplomacy')} className={TAB_CLASS(activeTab === 'diplomacy')}>
               {COPY.diplomacy.title}
             </button>
@@ -151,6 +157,18 @@ export function AllianceModal({ alliance, marks, transfers, rallies, myId, city,
                 myId={myId}
                 myRole={state.myRole}
                 city={city}
+                onLocate={(x, y) => {
+                  alliance.closePanel();
+                  jump(x, y);
+                }}
+              />
+            ) : null}
+            {activeTab === 'helps' ? (
+              <AllianceHelpPanel
+                helps={helps}
+                myId={myId}
+                city={city}
+                cityList={cityList}
                 onLocate={(x, y) => {
                   alliance.closePanel();
                   jump(x, y);

@@ -28,6 +28,7 @@ export const ALLIANCE_COPY = {
     recruit: '招募',
     marks: '标记',
     rallies: '集结',
+    helps: '互助',
     transfers: '转让',
   },
   create: {
@@ -394,6 +395,73 @@ export const ALLIANCE_COPY = {
       RALLY_TARGET_INVALID: '该目标不可集结（仅开放他人分城、NPC 城与势力老巢）',
       RALLY_FORBIDDEN: '仅盟主/副盟主可管理集结，且仅发起人可带将',
       fallback: '集结操作失败，请稍后再试',
+    } as Record<string, string>,
+  },
+  help: {
+    rules: (fee: number, cdHours: number, ttlHours: number) =>
+      `仅限四资源，商队运送扣 ${fee}% 损耗（不可截击，不占校场位） · 冷却 ${cdHours}h · 有效期 ${ttlHours}h`,
+    quotaLine: (gov: number, single: string, dailyRem: string, daily: string) =>
+      `主城官府 ${gov} 级 · 单次上限 ${single} · 今日剩余受助 ${dailyRem} / ${daily}（北京日 0 点重置）`,
+    refresh: '刷新',
+    statsLine: (count: number, amount: string) => `我的累计捐助：${count} 次 / 共 ${amount} 资源`,
+    firstRewardAvailable: (gold: string) => `今日首捐奖励可用：+${gold} 金币`,
+    firstRewardClaimed: '今日首捐金币奖励已领取',
+    mySectionTitle: '我的求助',
+    listTitle: '盟友求助',
+    recentTitle: '近期互助记录',
+    emptyList: '暂无其他盟友的进行中求助',
+    emptyDonations: '暂无互助捐助记录',
+    govBadge: (gov: number) => `官府${gov}级`,
+    expireCountdown: (left: string) => `剩余 ${left}`,
+    requesting: (res: string, amount: string) => `求援 ${amount} ${res}`,
+    progress: (got: string, total: string, rem: string) => `已收 ${got} / ${total}（缺 ${rem}）`,
+    myRequestHint: '每人同时最多 1 条进行中求助，可随时取消',
+    cancel: '取消求助',
+    donate: '捐助',
+    donateAll: (rem: string) => `一键捐满 (${rem})`,
+    fillMax: '填满上限',
+    submitRequest: '发起求助',
+    amountPlaceholder: (max: number) => `数量 (1–${max})`,
+    lossPreview: (raw: string, fee: number, delivered: string) =>
+      `将扣除 ${raw}，经 ${fee}% 运输损耗后商队实送 ${delivered}`,
+    lossFullPreview: (fee: number, delivered: string) =>
+      `一键捐满扣 ${fee}% 运输损耗后商队实送 ${delivered}（受出发城驿站与行军科技加速）`,
+    cooldownHint: (left: string) => `发起求助冷却中，剩余 ${left}（现实时间）`,
+    dailyExhausted: '今日受助额度已用完，北京日 0 点重置',
+    requestNote: '受助无官府等级与入盟时长门槛；取消不重置 4 小时冷却',
+    ineligibleGov: (minGov: number, current: number) =>
+      `需主城官府 ≥ ${minGov} 级才可捐助（当前 ${current} 级）`,
+    ineligibleJoinTime: (hours: number, left: string) =>
+      `需入盟满 ${hours} 小时才可捐助（还需 ${left}）`,
+    ineligibleJoinPending: (hours: number) => `需入盟满 ${hours} 小时才可捐助`,
+    cannotDonate: '暂不满足捐助条件',
+    donationLine: (donor: string, recipient: string, amount: string, res: string, delivered: string) =>
+      `${donor} 支援了 ${recipient} ${amount} ${res}（实到 ${delivered}）`,
+    resourceLabel: {
+      food: '粮食',
+      wood: '木材',
+      stone: '石料',
+      iron: '铁矿',
+    } as Record<string, string>,
+    doneRequested: '已发起资源求助，等待盟友支援',
+    doneCancelled: '已取消求助（已发出的商队照常送达）',
+    doneDonated: (delivered: number, rewardGold: number) =>
+      rewardGold > 0
+        ? `捐助成功，商队实送 ${delivered.toLocaleString()}，首捐奖励 +${rewardGold.toLocaleString()} 金币`
+        : `捐助成功，商队已出发（实送 ${delivered.toLocaleString()}）`,
+    errors: {
+      HELP_NOT_FOUND: '资源求助单不存在，或不属于本联盟',
+      HELP_REQUEST_EXISTS: '每人同时最多存在 1 条进行中的求助',
+      HELP_COOLDOWN: '发起求助仍在 4 小时冷却期内（现实时间）',
+      HELP_DAILY_LIMIT: '求助数量超过今日剩余受助上限（北京日 0 点重置）',
+      HELP_SINGLE_LIMIT: '求助数量超过主城官府对应的单次受助上限',
+      HELP_EXPIRED: '该求助单已超过 12 小时有效期并自动关闭',
+      HELP_INVALID_STATUS: '求助单当前状态不允许该操作',
+      HELP_SELF_DONATE: '不能捐助自己的求助单',
+      HELP_GOVERNMENT_TOO_LOW: '捐助需主城官府 ≥ 6 级',
+      HELP_JOIN_TIME_TOO_SHORT: '捐助需入盟满 24 小时（现实时间）',
+      HELP_AMOUNT_EXCEEDS_REMAINING: '捐助数量超过剩余缺口',
+      fallback: '互助操作失败，请稍后再试',
     } as Record<string, string>,
   },
 };

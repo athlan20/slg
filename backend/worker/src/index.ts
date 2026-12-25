@@ -37,6 +37,7 @@ import { processHeroLoyalty } from './hero-loyalty-tick';
 import { processArenaRewards } from './arena-tick';
 import { processAlliances } from './alliance-tick';
 import { processAllianceRallies } from './rally-tick';
+import { processAllianceHelps } from './alliance-help-tick';
 import { processInactiveTerritories } from './inactive-tick';
 import { processBattlefield } from './battlefield-tick';
 import { processMarketOrders } from './market-tick';
@@ -219,6 +220,15 @@ async function main(): Promise<void> {
       }
     } catch (err) {
       console.error('worker alliance rally tick failed:', err instanceof Error ? err.message : err);
+    }
+    try {
+      // v168（AISLG-350）：联盟资源求助——每 10 秒清理过期未募满的求助单
+      const expiredHelps = await processAllianceHelps(pool);
+      if (expiredHelps > 0) {
+        console.log(`expired ${expiredHelps} alliance help request(s)`);
+      }
+    } catch (err) {
+      console.error('worker alliance help tick failed:', err instanceof Error ? err.message : err);
     }
     try {
       // v98（AISLG-238）：本人和 Agent 都 7 天没上线的账号，名下野地全部收回（内部节流到每小时）

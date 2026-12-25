@@ -79,6 +79,7 @@ import { handleAllianceOp } from './handlers-alliance';
 import { handleAllianceMarkOp } from './handlers-alliance-mark';
 import { handleCityTransferOp } from './handlers-city-transfer';
 import { handleAllianceRallyOp } from './handlers-alliance-rally';
+import { handleAllianceHelpOp } from './handlers-alliance-help';
 import { readMarchParams } from './march-target';
 import { handleGetMovingTargets } from './handlers-moving';
 import { handleGetYellowTurban } from './handlers-yt';
@@ -354,6 +355,12 @@ async function dispatchOp(
     case Op.ALLIANCE_RALLY_LAUNCH:
     case Op.ALLIANCE_RALLY_RECALL:
       await handleAllianceRallyOp(ctx, conn, op, seq, data);
+      break;
+    case Op.GET_ALLIANCE_HELPS:
+    case Op.ALLIANCE_HELP_REQUEST:
+    case Op.ALLIANCE_HELP_CANCEL:
+    case Op.ALLIANCE_HELP_DONATE:
+      await handleAllianceHelpOp(ctx, conn, op, seq, data);
       break;
     case Op.GET_TILE: {
       const x = data?.x;
