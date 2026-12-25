@@ -34,6 +34,8 @@ export interface ItemsUpdate {
   /** 幕僚令额外条数与账号 Agent 连接上限（v127）；缺省不改 */
   agentSlotCount?: number;
   agentConnLimit?: number;
+  /** 通商令生效截止时刻（v168，AISLG-349）；缺省不改 */
+  tradePermitUntil?: string | null;
   /** 道具免战状态（v158，AISLG-342）；缺省不改 */
   itemTruceCityId?: string | null;
   itemTruceUntil?: string | null;
@@ -63,6 +65,8 @@ export interface CityList {
   agentSlotCount: number;
   /** 账号当前的 Agent 连接上限（v127；null = 未拉到） */
   agentConnLimit: number | null;
+  /** 通商令生效截止时刻（v168，AISLG-349；ISO，null = 未生效 / 未拉到） */
+  tradePermitUntil: string | null;
   /** 道具免战状态（v158，AISLG-342） */
   itemTruceCityId: string | null;
   itemTruceUntil: string | null;
@@ -104,6 +108,7 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
   const [agentSlotUntil, setAgentSlotUntil] = useState<string | null>(null);
   const [agentSlotCount, setAgentSlotCount] = useState(0);
   const [agentConnLimit, setAgentConnLimit] = useState<number | null>(null);
+  const [tradePermitUntil, setTradePermitUntil] = useState<string | null>(null);
   const [itemTruce, setItemTruce] = useState<{ cityId: string | null; until: string | null }>({ cityId: null, until: null });
   const [itemTruceNextAt, setItemTruceNextAt] = useState<string | null>(null);
   const [moveCity, setMoveCity] = useState<MoveCityView | null>(null);
@@ -166,6 +171,9 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
     if (typeof data?.agentConnLimit === 'number') {
       setAgentConnLimit(data.agentConnLimit);
     }
+    if (data && 'tradePermitUntil' in data) {
+      setTradePermitUntil(typeof data.tradePermitUntil === 'string' ? data.tradePermitUntil : null);
+    }
     const move = data?.moveCity as MoveCityView | undefined;
     if (move && Array.isArray(move.cities)) {
       setMoveCity(move);
@@ -211,6 +219,9 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
     if (typeof update.agentConnLimit === 'number') {
       setAgentConnLimit(update.agentConnLimit);
     }
+    if (update.tradePermitUntil !== undefined) {
+      setTradePermitUntil(update.tradePermitUntil);
+    }
     if (update.itemTruceCityId !== undefined || update.itemTruceUntil !== undefined) {
       setItemTruce((prev) => ({
         cityId: update.itemTruceCityId !== undefined ? update.itemTruceCityId : prev.cityId,
@@ -238,6 +249,7 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
     setPaidCounts(null);
     setIngot(null);
     setAgentSlotUntil(null);
+    setTradePermitUntil(null);
     setItemTruce({ cityId: null, until: null });
     setItemTruceNextAt(null);
     setMoveCity(null);
@@ -273,6 +285,7 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
     agentSlotUntil,
     agentSlotCount,
     agentConnLimit,
+    tradePermitUntil,
     itemTruceCityId: itemTruce.cityId,
     itemTruceUntil: itemTruce.until,
     itemTruceNextAt,

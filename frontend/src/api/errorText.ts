@@ -338,6 +338,10 @@ export function marchErrorText(
       return EXTRA_STATE.errorText.itemTruceDurability;
     case 'ITEM_TRUCE_NOT_ACTIVE':
       return EXTRA_STATE.errorText.itemTruceNotActive;
+    case 'TRADE_PERMIT_ACTIVE':
+      return EXTRA_STATE.errorText.tradePermitActive;
+    case 'TRADE_PERMIT_NO_SEASON':
+      return EXTRA_STATE.errorText.tradePermitNoSeason;
     case 'TRANSFER_NOT_FIXED_CITY':
     case 'TRANSFER_NOT_SAME_ALLIANCE':
     case 'TRANSFER_ALLY_TOO_SHORT':

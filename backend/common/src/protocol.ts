@@ -289,7 +289,7 @@ export const Op = {
   OAUTH_AUTH_START: 157,
   /** C→S Linux.do 微应用登录（v113，AISLG-261：握手阶段通过平台令牌验签后换取会话令牌。**仅玩家连接**，Agent 返回 AGENT_FORBIDDEN 且不进 agent-api 文档） */
   MAPP_LOGIN: 158,
-  /** C→S 使用道具（v126 AISLG-291；v127 AISLG-292；v158 AISLG-342；v163 AISLG-344：advisor_order 幕僚令本赛季有效、新赛季清空；truce_card 免战牌；玩家与 Agent 通用） */
+  /** C→S 使用道具（v126 AISLG-291；v127 AISLG-292；v158 AISLG-342；v163 AISLG-344：advisor_order 幕僚令本赛季有效、新赛季清空；truce_card 免战牌；v168 AISLG-349：trade_permit 通商令；玩家与 Agent 通用） */
   USE_ITEM: 159,
   /** C→S 提前解除指定城池的道具免战 */
   CANCEL_CITY_TRUCE: 162,
@@ -883,6 +883,10 @@ export const ErrorCode = {
   ITEM_NOT_USABLE: 'ITEM_NOT_USABLE',
   /** 幕僚令额外连接数已满（总数上限 10 条）或无进行中赛季 / 赛季已结束（v126 AISLG-291；v163 AISLG-344 改义）：不消耗、不改动（附 reason / seasonEndsAt / remainSeconds / agentSlotUntil / agentSlotCount / agentConnLimit） */
   ADVISOR_ORDER_MAX_DURATION: 'ADVISOR_ORDER_MAX_DURATION',
+  /** 本赛季通商令已生效，不可叠加（v168，AISLG-349）：不消耗、不改动 */
+  TRADE_PERMIT_ACTIVE: 'TRADE_PERMIT_ACTIVE',
+  /** 当前无进行中赛季或本赛季已结束，无法使用通商令（v168，AISLG-349）：不消耗、不改动 */
+  TRADE_PERMIT_NO_SEASON: 'TRADE_PERMIT_NO_SEASON',
   /** 迁城：固定城不能迁（v143，AISLG-316）：固定城保留历史名称与编号，坐标不可移动 */
   MOVE_CITY_FIXED: 'MOVE_CITY_FIXED',
   /** 迁城：名城不能迁（v91，AISLG-220） */

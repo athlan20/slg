@@ -40,6 +40,8 @@ export interface GetItemsResponseData {
   agentSlotCount: number;
   /** 账号当前的 Agent 连接上限（基础上限 + 额外条数；v127） */
   agentConnLimit: number;
+  /** 通商令生效截止时刻（ISO；v168 AISLG-349，对齐本赛季结束时间）；null = 未生效或已过期 */
+  tradePermitUntil: string | null;
 }
 
 /** BUY_ITEM（op 149）请求 */
@@ -92,13 +94,15 @@ export interface ItemsStatePushData {
   agentSlotCount: number;
   /** 账号当前的 Agent 连接上限（v127） */
   agentConnLimit: number;
+  /** 通商令生效截止时刻（ISO；v168 AISLG-349，对齐本赛季结束时间）；null = 未生效或已过期 */
+  tradePermitUntil: string | null;
 }
 
-/** USE_ITEM（op 159，v126 AISLG-291；v158 AISLG-342 支持 truce_card）请求 */
+/** USE_ITEM（op 159，v126 AISLG-291；v158 AISLG-342 支持 truce_card；v168 AISLG-349 支持 trade_permit）请求 */
 export interface UseItemRequestData {
   /** 使用 truce_card 时必填：要保护的本账号城池 UUID */
   cityId?: string;
-  /** 支持 advisor_order / truce_card */
+  /** 支持 advisor_order / truce_card / trade_permit */
   itemId: ItemId;
 }
 
@@ -113,10 +117,12 @@ export interface UseItemResponseData {
   agentSlotUntil?: string;
   /** 使用后的额外 Agent 连接条数（v127，AISLG-292；仅 advisor_order） */
   agentSlotCount?: number;
-  /** 使用前是否已在生效中（true = 在当前生效期叠加；仅 advisor_order） */
+  /** 使用前是否已在生效中（true = 在当前生效期内叠加；仅 advisor_order） */
   extended?: boolean;
   /** 使用后的 Agent 连接上限（基础上限 + agentSlotCount；仅 advisor_order） */
   agentConnLimit?: number;
+  /** 通商令的到期时刻（ISO；v168 AISLG-349，对齐本赛季结束时间；仅 trade_permit） */
+  tradePermitUntil?: string;
   /** 道具免战生效的城池 UUID（v158，AISLG-342；仅 truce_card） */
   cityId?: string;
   /** 道具免战截止时刻（ISO；仅 truce_card） */

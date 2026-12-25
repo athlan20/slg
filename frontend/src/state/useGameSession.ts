@@ -621,8 +621,13 @@ export function useGameSession(): GameSession {
   const nobility = useNobilitySession({ clientRef, connected: connection === 'online' });
   const { clear: nobilityClear } = nobility;
 
-  // 玩家交易所切片（v78，AISLG-196）：挂单列表 / 我的挂单与成交，写操作后刷新城池
-  const market = useMarketSession({ clientRef, connected: connection === 'online', scheduleSync });
+  // 玩家交易所切片（v78，AISLG-196）：挂单列表 / 我的挂单与成交，写操作后刷新城池；通商令生效变化时联动刷新额度（AISLG-349）
+  const market = useMarketSession({
+    clientRef,
+    connected: connection === 'online',
+    tradePermitUntil: cityList.tradePermitUntil,
+    scheduleSync,
+  });
   const { clear: marketClear } = market;
 
   // 洛阳争夺切片（v79，AISLG-200）
@@ -826,6 +831,7 @@ export function useGameSession(): GameSession {
             agentSlotUntil: push.agentSlotUntil,
             agentSlotCount: push.agentSlotCount,
             agentConnLimit: push.agentConnLimit,
+            ...(push.tradePermitUntil !== undefined ? { tradePermitUntil: push.tradePermitUntil } : {}),
             ...(push.itemTruceCityId !== undefined ? { itemTruceCityId: push.itemTruceCityId } : {}),
             ...(push.itemTruceUntil !== undefined ? { itemTruceUntil: push.itemTruceUntil } : {}),
             ...(push.itemTruceNextAt !== undefined ? { itemTruceNextAt: push.itemTruceNextAt } : {}),

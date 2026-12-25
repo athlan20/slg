@@ -1,7 +1,7 @@
-// 使用道具（AISLG-291 v126；AISLG-292 v127；AISLG-344 v163）：USE_ITEM（op 159）。支持幕僚令 advisor_order 与免战牌 truce_card。
+// 使用道具（AISLG-291 v126；AISLG-292 v127；AISLG-344 v163；AISLG-349 v168）：USE_ITEM（op 159）。支持幕僚令 advisor_order、免战牌 truce_card 与通商令 trade_permit。
 // 幕僚令规则：每张额外 Agent 连接名额 +1（总数封顶 10，前 3 张提升请求额度），有效期固定对齐当前活跃赛季的 end_at，新赛季换季清空；
 // 额外名额已满或无进行中赛季 / 赛季已结束时拒绝（ADVISOR_ORDER_MAX_DURATION，不消耗）。规则见 items.ts 的 advisorOrderNext。
-// 校验顺序：itemId 非字符串 / 缺失 → INVALID_PARAMS；不是 advisor_order / truce_card → ITEM_NOT_USABLE；
+// 校验顺序：itemId 非字符串 / 缺失 → INVALID_PARAMS；不是 advisor_order / truce_card / trade_permit → ITEM_NOT_USABLE；
 // 事务内：消耗 1 张（不足 INSUFFICIENT_ITEM）→ 锁 accounts 行读状态与数据库时间 → 读当前活跃赛季 → 校验并计算新状态（失败回滚，不消耗）→ 写入。
 // 锁序与 BUY_ITEM 一致：先 user_items 再 accounts。消耗优先用免费的那部分（consumeItem 的规则）。
 
@@ -17,6 +17,7 @@ import { baseAgentConnLimit } from './agent-conn-limit';
 import { rememberAgentSlot } from './agent-quota';
 import { pushItemsState } from './handlers-items';
 import { handleItemTruce } from './handlers-item-truce';
+import { handleItemTradePermit } from './handlers-item-trade-permit';
 
 const ADVISOR_ORDER = 'advisor_order' as const;
 
@@ -35,6 +36,10 @@ export async function handleUseItem(
   }
   if (rawItemId === 'truce_card') {
     await handleItemTruce(ctx, conn, op, seq, data);
+    return;
+  }
+  if (rawItemId === 'trade_permit') {
+    await handleItemTradePermit(ctx, conn, op, seq);
     return;
   }
   if (rawItemId !== ADVISOR_ORDER) {

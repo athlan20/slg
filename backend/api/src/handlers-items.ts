@@ -22,6 +22,7 @@ import { grantItem, grantPaidItem, loadItems, loadPaidCounts, lockItemStack } fr
 import { loadGift, spendGift } from '../../common/src/gift-db';
 import { loadIngot, spendIngot } from '../../common/src/ingot-db';
 import { loadAgentSlot } from '../../common/src/advisor-order-db';
+import { loadTradePermitUntil } from '../../common/src/trade-permit-db';
 import { loadItemTruce } from '../../common/src/item-truce';
 import { baseAgentConnLimit } from './agent-conn-limit';
 import { insertEvent } from '../../common/src/events';
@@ -56,6 +57,15 @@ export async function agentSlotView(
   return { agentSlotUntil: extra > 0 ? (slot.until as Date).toISOString() : null, agentSlotCount: extra, agentConnLimit: base + extra };
 }
 
+/** 通商令状态（v168，AISLG-349）：生效截止时刻（ISO），未生效为 null */
+export async function tradePermitView(
+  ctx: HandlerContext,
+  accountId: string,
+): Promise<{ tradePermitUntil: string | null }> {
+  const until = await loadTradePermitUntil(ctx.pool, accountId);
+  return { tradePermitUntil: until ? until.toISOString() : null };
+}
+
 /** 向账号的其他在线连接推送背包与两种货币余额（快照在调用前已提交；发起连接用 except 排除，它的直接响应里已带） */
 export async function pushItemsState(ctx: HandlerContext, accountId: string, except?: ConnInfo): Promise<void> {
   const data: ItemsStatePushData = {
@@ -65,6 +75,7 @@ export async function pushItemsState(ctx: HandlerContext, accountId: string, exc
     gift: await loadGift(ctx.pool, accountId),
     ingot: await loadIngot(ctx.pool, accountId),
     ...(await agentSlotView(ctx, accountId)),
+    ...(await tradePermitView(ctx, accountId)),
     ...(await loadItemTruce(ctx.pool, accountId)),
   };
   ctx.registry.broadcast(accountId, { op: Op.PUSH_ACCOUNT_STATE, push: true, data: data as unknown as Record<string, unknown> }, except);
@@ -80,6 +91,7 @@ export async function handleGetItems(ctx: HandlerContext, conn: ConnInfo, op: nu
     gift: await loadGift(ctx.pool, accountId),
     ingot: await loadIngot(ctx.pool, accountId),
     ...(await agentSlotView(ctx, accountId)),
+    ...(await tradePermitView(ctx, accountId)),
     ...(await loadItemTruce(ctx.pool, accountId)),
   };
   respondOk(ctx.registry, conn, op, seq, data as unknown as Record<string, unknown>);

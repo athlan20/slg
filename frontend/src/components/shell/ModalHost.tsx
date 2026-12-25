@@ -131,6 +131,7 @@ export function ModalHost(props: ModalHostProps) {
           agentSlotUntil={session.cityList.agentSlotUntil}
           agentSlotCount={session.cityList.agentSlotCount}
           agentConnLimit={session.cityList.agentConnLimit}
+          tradePermitUntil={session.cityList.tradePermitUntil}
           cities={session.cityList.cities}
           activeCityId={session.cityList.activeCityId}
           itemTruceCityId={session.cityList.itemTruceCityId}

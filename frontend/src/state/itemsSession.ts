@@ -74,6 +74,7 @@ export function useItemsSession(
           agentSlotUntil: data.agentSlotUntil,
           agentSlotCount: data.agentSlotCount,
           agentConnLimit: data.agentConnLimit,
+          ...(data.tradePermitUntil !== undefined ? { tradePermitUntil: data.tradePermitUntil } : {}),
           ...(data.itemTruceCityId !== undefined ? { itemTruceCityId: data.itemTruceCityId } : {}),
           ...(data.itemTruceUntil !== undefined ? { itemTruceUntil: data.itemTruceUntil } : {}),
           ...(data.itemTruceNextAt !== undefined ? { itemTruceNextAt: data.itemTruceNextAt } : {}),
@@ -173,6 +174,15 @@ export function useItemsSession(
             });
             setNotice(ITEM_COPY.truceUsed(cityName ?? data.cityId ?? cityId ?? '', data.itemTruceUntil ? formatAdvisorUntil(data.itemTruceUntil) : ''));
             onTruceChanged?.();
+            return;
+          }
+          if (itemId === 'trade_permit') {
+            applyItems({
+              items: { [itemId]: data.count },
+              paidCounts: { [itemId]: data.paidCount },
+              tradePermitUntil: data.tradePermitUntil ?? null,
+            });
+            setNotice(ITEM_COPY.tradePermitUsed(data.tradePermitUntil ? formatAdvisorUntil(data.tradePermitUntil) : ''));
             return;
           }
           applyItems({
