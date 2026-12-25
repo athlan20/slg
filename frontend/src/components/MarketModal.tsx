@@ -1,7 +1,7 @@
 /** 玩家交易所弹窗（v78，AISLG-196）：挂单列表 / 我的挂单与成交 / 挂单卖出。
  *  挂单、吃单、撤单都以服务端为准；列表用 PagedList 一屏内分页，不出现竖向滚动。 */
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   MARKET_BUY_KINDS,
   MARKET_RESOURCES,
@@ -43,6 +43,13 @@ export function MarketModal({ onClose }: { onClose: () => void }) {
   const [allyOnly, setAllyOnly] = useState(false);
 
   const limits = state?.limits ?? null;
+
+  // 打开交易所弹窗时拉取最新额度与挂单（避免使用通商令 / 跨日后仍展示旧缓存）
+  useEffect(() => {
+    void market.fetchState(market.page, market.filters);
+    // 仅在弹窗打开时触发一次刷新
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const selected = state?.orders.find((order) => order.id === selectedId) ?? null;
   const selectedQty = Math.max(0, Math.min(selected?.remaining ?? 0, Math.floor(Number(quantity) || 0)));
   const cost = selected ? Math.max(1, Math.floor(selectedQty * selected.unitPrice)) : 0;
