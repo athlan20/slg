@@ -85,7 +85,7 @@ export function AllianceHelpPanel({ helps, myId, city, cityList, onLocate }: All
   }
 
   return (
-    <div role="联盟互助面板" className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pr-1 text-[12px]">
+    <div role="联盟互助面板" className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pb-3 pr-1 text-[12px]">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-line-soft bg-panel-2 px-2.5 py-1.5">
         <div className="flex flex-col gap-0.5">
           <span className="text-[11.5px] text-dim">
@@ -268,7 +268,7 @@ export function AllianceHelpPanel({ helps, myId, city, cityList, onLocate }: All
         )}
       </section>
 
-      <section role="联盟互助-近期记录" className="flex flex-col gap-1">
+      <section role="联盟互助-近期记录" className="flex shrink-0 flex-col gap-1 pb-1">
         <h4 className="text-[12px] font-semibold text-fg">{H.recentTitle}</h4>
         {recentDonations.length === 0 ? (
           <p className="py-2 text-center text-[11.5px] text-faint">{H.emptyDonations}</p>
