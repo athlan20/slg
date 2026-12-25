@@ -2,7 +2,7 @@
 // 推送复用 PUSH_ACCOUNT_STATE（reason = items_changed）。与后端 backend/common/src/protocol-items.ts 同构；
 // 道具文案取 copy-items.ts，这里只放数据形状。
 
-export type ItemId = 'city_order' | 'city_order_adv' | 'advisor_order' | 'truce_card';
+export type ItemId = 'city_order' | 'city_order_adv' | 'advisor_order' | 'truce_card' | 'trade_permit';
 
 /** 付款货币（v108，AISLG-251）：礼金（缺省，换季清零）或元宝（永久，买的道具换季保留） */
 export type ItemCurrency = 'gift' | 'ingot';
@@ -40,6 +40,8 @@ export interface GetItemsResponseData {
   agentSlotCount: number;
   /** 账号当前的 Agent 连接上限（v127） */
   agentConnLimit: number;
+  /** 通商令生效截止时刻（ISO，v168 AISLG-349）；null = 未生效 */
+  tradePermitUntil: string | null;
 }
 
 export interface BuyItemRequestData {
@@ -81,15 +83,17 @@ export interface ItemsStatePushData {
   agentSlotCount: number;
   /** 账号当前的 Agent 连接上限（v127） */
   agentConnLimit: number;
+  /** 通商令生效截止时刻（ISO，v168 AISLG-349）；null = 未生效 */
+  tradePermitUntil: string | null;
 }
 
-/** USE_ITEM（op 159，v126 AISLG-291；v158 AISLG-342 支持 truce_card）请求 */
+/** USE_ITEM（op 159，v126 AISLG-291；v158 AISLG-342 支持 truce_card；v168 AISLG-349 支持 trade_permit）请求 */
 export interface UseItemRequestData {
   itemId: ItemId;
   cityId?: string;
 }
 
-/** USE_ITEM（op 159，v126 AISLG-291；v158 AISLG-342）响应 */
+/** USE_ITEM（op 159，v126 AISLG-291；v158 AISLG-342；v168 AISLG-349）响应 */
 export interface UseItemResponseData {
   itemId: ItemId;
   count: number;
@@ -101,6 +105,8 @@ export interface UseItemResponseData {
   extended?: boolean;
   /** 使用后的 Agent 连接上限 */
   agentConnLimit?: number;
+  /** 通商令生效截止时刻（ISO，v168 AISLG-349） */
+  tradePermitUntil?: string;
   /** 道具免战生效的城池 UUID（v158，AISLG-342） */
   cityId?: string;
   /** 道具免战截止时刻（ISO） */

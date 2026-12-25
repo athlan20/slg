@@ -8,11 +8,11 @@ import { effectiveLevelSql } from './production';
 import { nobilityName } from './nobility';
 import {
   MARKET_FEE_PERCENT,
-  MARKET_MAX_OPEN_ORDERS,
   MARKET_MIN_AMOUNT,
   MARKET_MIN_GOVERNMENT,
   MARKET_ORDER_TTL_MS,
   marketDailyLimit,
+  marketMaxOpenOrders,
   marketPriceRange,
   type MarketBuyKind,
   type MarketResource,
@@ -93,33 +93,46 @@ export async function marketDailyUsed(q: Queryable, accountId: string): Promise<
 export async function loadMarketLimits(q: Queryable, accountId: string): Promise<MarketLimitsView> {
   const city = await q.query(
     `SELECT COALESCE(${effectiveLevelSql('g.level', "'government'", 'c.famous_name')}, 0)::int AS government,
-            a.newbie_until
+            a.newbie_until,
+            a.trade_permit_until,
+            now() AS db_now
      FROM cities c JOIN accounts a ON a.id = c.account_id
      LEFT JOIN city_buildings g ON g.city_id = c.id AND g.kind = 'government'
      WHERE c.account_id = $1 ORDER BY c.created_at LIMIT 1`,
     [accountId],
   );
-  const row = (city.rows[0] as { government: number; newbie_until: Date | null } | undefined) ?? {
+  const row = (city.rows[0] as {
+    government: number;
+    newbie_until: Date | null;
+    trade_permit_until: Date | null;
+    db_now?: Date;
+  } | undefined) ?? {
     government: 0,
     newbie_until: null,
+    trade_permit_until: null,
+    db_now: undefined,
   };
+  const now = row.db_now ?? new Date();
+  const tradePermitActive = row.trade_permit_until !== null && row.trade_permit_until.getTime() > now.getTime();
   const active = await q.query(
     `SELECT count(*)::int AS n FROM market_orders WHERE account_id = $1 AND status = 'open' AND remaining > 0`,
     [accountId],
   );
-  const dailyLimit = marketDailyLimit(Number(row.government));
+  const dailyLimit = marketDailyLimit(Number(row.government), tradePermitActive);
+  const maxOpenOrders = marketMaxOpenOrders(tradePermitActive);
   const dailyUsed = await marketDailyUsed(q, accountId);
-  const newbie = row.newbie_until !== null && row.newbie_until.getTime() > Date.now();
+  const newbie = row.newbie_until !== null && row.newbie_until.getTime() > now.getTime();
   const lockedReason = Number(row.government) < MARKET_MIN_GOVERNMENT ? 'government' : newbie ? 'newbie' : null;
   return {
     minAmount: MARKET_MIN_AMOUNT,
-    maxOpenOrders: MARKET_MAX_OPEN_ORDERS,
+    maxOpenOrders,
     activeOrders: Number((active.rows[0] as { n: number }).n),
     feePercent: MARKET_FEE_PERCENT,
     government: Number(row.government),
     dailyLimit,
     dailyUsed,
     dailyRemaining: Math.max(0, dailyLimit - dailyUsed),
+    tradePermitUntil: tradePermitActive ? row.trade_permit_until!.toISOString() : null,
     locked: lockedReason !== null,
     lockedReason,
     priceRangeResource: marketPriceRange('food'),

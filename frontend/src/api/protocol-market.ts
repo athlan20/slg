@@ -59,6 +59,8 @@ export interface MarketLimitsView {
   dailyLimit: number;
   dailyUsed: number;
   dailyRemaining: number;
+  /** 通商令生效截止时刻（ISO，v168 AISLG-349）；未生效为 null */
+  tradePermitUntil: string | null;
   locked: boolean;
   lockedReason: 'government' | 'newbie' | null;
   priceRangeResource: { min: number; max: number };

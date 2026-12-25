@@ -10,6 +10,7 @@ import {
   type MarketResource,
 } from '../api/protocol';
 import { formatClock } from '../api/format';
+import { formatAdvisorUntil } from '../api/itemText';
 import { useCopy } from '../i18n/bundle';
 import { useGame } from '../state/GameContext';
 import { tName } from '../i18n/names';
@@ -289,6 +290,11 @@ export function MarketModal({ onClose }: { onClose: () => void }) {
                   : M.limits.lockedGovernment
                 : M.limits.line(limits.activeOrders, limits.maxOpenOrders, limits.dailyUsed, limits.dailyLimit)}
             </span>
+            {limits.tradePermitUntil && new Date(limits.tradePermitUntil).getTime() > Date.now() ? (
+              <span role="交易所-通商令生效" className="text-[11.5px] text-st-online">
+                {M.limits.tradePermitActive(formatAdvisorUntil(limits.tradePermitUntil))}
+              </span>
+            ) : null}
             <span className="text-faint">{M.limits.fee(limits.feePercent)}</span>
           </>
         ) : null}

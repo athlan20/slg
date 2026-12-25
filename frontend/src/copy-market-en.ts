@@ -64,6 +64,7 @@ export const MARKET_COPY_EN = {
   limits: {
     title: 'Trading limits',
     line: (active: number, max: number, used: number, limit: number) => `Open ${active}/${max} · traded today ${used}/${limit}`,
+    tradePermitActive: (until: string) => `Trade Permit active (until ${until})`,
     lockedGovernment: 'Requires Main City Government level 5',
     lockedNewbie: 'Unavailable during newbie protection',
     fee: (percent: number) => `Both sides pay a ${percent}% fee`,
@@ -72,7 +73,7 @@ export const MARKET_COPY_EN = {
     fallback: 'Trading failed, please retry',
     MARKET_LOCKED: 'Requires Main City Government level 5 and no newbie protection',
     PRICE_OUT_OF_RANGE: (min: number, max: number) => `Price out of range (${min}–${max})`,
-    ORDER_LIMIT: 'You already have 5 open orders',
+    ORDER_LIMIT: (limit?: number) => (limit ? `You already have ${limit} open orders` : 'Open order limit reached'),
     DAILY_TRADE_LIMIT: (remaining: number) => `Daily trade limit reached; ${remaining} left`,
     ORDER_NOT_FOUND: 'Order not found, sold out, or expired',
     MARKET_ALLY_ONLY: 'This order is limited to alliance members',

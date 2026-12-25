@@ -817,6 +817,7 @@ export function useGameSession(): GameSession {
             agentSlotUntil: push.agentSlotUntil,
             agentSlotCount: push.agentSlotCount,
             agentConnLimit: push.agentConnLimit,
+            ...(push.tradePermitUntil !== undefined ? { tradePermitUntil: push.tradePermitUntil } : {}),
             ...(push.itemTruceCityId !== undefined ? { itemTruceCityId: push.itemTruceCityId } : {}),
             ...(push.itemTruceUntil !== undefined ? { itemTruceUntil: push.itemTruceUntil } : {}),
             ...(push.itemTruceNextAt !== undefined ? { itemTruceNextAt: push.itemTruceNextAt } : {}),

@@ -178,6 +178,8 @@ export const EXTRA_STATE_EN = {
     itemTruceIncoming: 'Cannot use a City Truce Card while another player has an attack or scout marching on that city.',
     itemTruceDurability: 'A branch city must be at full 100 durability to use a City Truce Card.',
     itemTruceNotActive: 'That city has no active City Truce Card to end.',
+    tradePermitActive: 'Trade Permit is already active this season and cannot be stacked.',
+    tradePermitNoSeason: 'No active season or the current season has ended; cannot use Trade Permit.',
     tileProtected:
       'That wilderness just changed hands and is under protection (about 1 hour baseline, scaled by game speed); it cannot be seized yet',
     allyNotAttackable: 'Allies cannot be attacked: members of the same alliance cannot raid, seize wilderness, occupy cities or scout each other',

@@ -15,8 +15,8 @@ const RULES =
   `玩家之间挂单买卖粮 / 木 / 石 / 铁（可收另一种资源或金币）。挂单时卖出的资源立即从挂单城冻结；吃单可整单或部分成交，` +
   `成交时买家立即扣款，双方各派一支商队送货（每格 15 秒基准 ÷ 全局缩放，出发城驿站与行军科技有效；商队不会被截击，也不占校场名额）。` +
   `成交双方各扣 ${MARKET_FEE_PERCENT}% 手续费。未成交部分随时可撤，${MARKET_ORDER_TTL_MS / 3_600_000} 小时后自动撤单退还。` +
-  `价格：资源之间 0.5–2（每 1 个卖出资源换多少个收取资源），收金币 0.125–0.5；单张最少 ${MARKET_MIN_AMOUNT}，每账号最多 ${MARKET_MAX_OPEN_ORDERS} 张。` +
-  `每日成交额度 = 主城官府等级 × 3000 × 全局缩放（按卖出资源数量折算、买卖合计，北京日重置）。` +
+  `价格：资源之间 0.5–2（每 1 个卖出资源换多少个收取资源），收金币 0.125–0.5；单张最少 ${MARKET_MIN_AMOUNT}，基础每账号最多 ${MARKET_MAX_OPEN_ORDERS} 张（通商令生效中 +5 → 10 张）。` +
+  `基础每日成交额度 = 主城官府等级 × 3000 × 全局缩放（通商令生效中额外 +500,000 × 全局缩放，按卖出资源数量折算、买卖合计，北京日重置）。` +
   `门槛：主城官府 ≥ 5 且不在新手保护期。可勾选「只卖给盟友」（同联盟成员才可见 / 可买）。`;
 
 const SELLER = {
@@ -52,6 +52,7 @@ const LIMITS = {
   dailyLimit: 30_000,
   dailyUsed: 0,
   dailyRemaining: 30_000,
+  tradePermitUntil: null,
   locked: false,
   lockedReason: null,
   priceRangeResource: marketPriceRange('food'),
@@ -74,7 +75,7 @@ export const REQUEST_GET_MARKET: RequestOpDoc = {
     { name: 'page / pageSize / total', type: 'number', desc: '分页信息，每页 10 条。' },
     { name: 'mine.orders', type: 'array', desc: '我的挂单（进行中 + 最近结束，最多 20 条），结构同 orders。' },
     { name: 'mine.trades', type: 'array', desc: '我的成交记录（最近 20 条）：{ id, role: buy|sell, other{accountId,username}, sellResource, buyResource, quantity, paid, delivered（扣 5% 后实收）, fee, createdAt, deliveredAt（双方商队都送达才非 null） }。' },
-    { name: 'limits', type: 'object', desc: `我的额度与门槛：{ minAmount, maxOpenOrders, activeOrders, feePercent, government, dailyLimit, dailyUsed, dailyRemaining, locked, lockedReason: government|newbie|null, priceRangeResource{min,max}, priceRangeGold{min,max} }。` },
+    { name: 'limits', type: 'object', desc: `我的额度与门槛：{ minAmount, maxOpenOrders, activeOrders, feePercent, government, dailyLimit, dailyUsed, dailyRemaining, tradePermitUntil（通商令生效截止 ISO 或 null，v168）, locked, lockedReason: government|newbie|null, priceRangeResource{min,max}, priceRangeGold{min,max} }。` },
   ],
   errors: [],
   examples: [

@@ -59,6 +59,10 @@ export function itemErrorText(code: ErrorCode | undefined, message: string | und
       return errors.ITEM_NOT_USABLE;
     case 'ADVISOR_ORDER_MAX_DURATION':
       return errors.ADVISOR_ORDER_MAX_DURATION;
+    case 'TRADE_PERMIT_ACTIVE':
+      return errors.TRADE_PERMIT_ACTIVE;
+    case 'TRADE_PERMIT_NO_SEASON':
+      return errors.TRADE_PERMIT_NO_SEASON;
     case 'ITEM_TRUCE_ACTIVE':
       return errors.ITEM_TRUCE_ACTIVE;
     case 'ITEM_TRUCE_COOLDOWN':

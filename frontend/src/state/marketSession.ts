@@ -40,7 +40,7 @@ export function marketErrorText(code: string | undefined, message: string | unde
     case 'PRICE_OUT_OF_RANGE':
       return errors.PRICE_OUT_OF_RANGE(Number(data?.min ?? 0), Number(data?.max ?? 0));
     case 'ORDER_LIMIT':
-      return errors.ORDER_LIMIT;
+      return errors.ORDER_LIMIT(typeof data?.limit === 'number' ? data.limit : undefined);
     case 'DAILY_TRADE_LIMIT':
       return errors.DAILY_TRADE_LIMIT(Number(data?.remaining ?? 0));
     case 'ORDER_NOT_FOUND':

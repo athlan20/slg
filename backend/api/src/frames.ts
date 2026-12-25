@@ -252,6 +252,8 @@ export const ERROR_MESSAGES: Record<ErrorCodeType, string> = {
   ITEM_PRICE_CHANGED: '道具单价已变化，请刷新后重新确认',
   ITEM_NOT_USABLE: '这个道具不能直接使用',
   ADVISOR_ORDER_MAX_DURATION: '幕僚令已达上限（Agent 连接总数最多 10 条）或当前不在可生效的赛季内，无法使用（不消耗道具）',
+  TRADE_PERMIT_ACTIVE: '本赛季通商令已生效，不可叠加',
+  TRADE_PERMIT_NO_SEASON: '当前无进行中赛季或本赛季已结束，无法使用通商令（不消耗道具）',
   MOVE_CITY_FAMOUS: '名城不能迁移',
   MOVE_CITY_FIXED: '固定城不能迁移（名称、编号与坐标本季固定不变）',
   MOVE_CITY_ARMY_OUTSIDE: '本城有部队在外，不能迁移',

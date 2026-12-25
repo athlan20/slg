@@ -199,6 +199,8 @@ export const EXTRA_STATE = {
     itemTruceIncoming: '该城正有其他玩家的进攻或侦察部队在途，暂时不能使用免战牌',
     itemTruceDurability: '分城城防值未满 100，暂时不能使用免战牌',
     itemTruceNotActive: '该城池没有生效中的道具免战可解除',
+    tradePermitActive: '本赛季通商令已生效，不可叠加',
+    tradePermitNoSeason: '当前无进行中赛季或本赛季已结束，无法使用通商令',
     tileProtected: '该野地刚换主人，处于保护期（约 1 小时基准随倍速缩短），期间不能再抢',
     allyNotAttackable: '盟友不可攻击：同一联盟的成员之间不能掠夺、抢野地、占领分城或侦察',
     movingTargetGone: '该移动目标已消失（被击败或过时），请重新选择目标',
