@@ -143,6 +143,7 @@ import { ANNOUNCEMENT_OP_DOCS } from './protocol-doc-ops-announcement';
 import { ALLIANCE_OP_DOCS } from './protocol-doc-ops-alliance';
 import { ALLIANCE_MARK_OP_DOCS } from './protocol-doc-ops-alliance-mark';
 import { ALLIANCE_RALLY_OP_DOCS } from './protocol-doc-ops-alliance-rally';
+import { ALLIANCE_HELP_OP_DOCS } from './protocol-doc-ops-alliance-help';
 import { SEASON_OP_DOCS } from './protocol-doc-ops-season';
 import { HERO_GROWTH_OP_DOCS } from './protocol-doc-ops-hero-growth';
 import { REQUEST_GET_DAILY, REQUEST_CLAIM_DAILY, REQUEST_GET_SIGNIN, REQUEST_SIGNIN } from './protocol-doc-ops-quest';
@@ -651,4 +652,6 @@ export const OP_DOC: Record<Op, OpDoc> = {
   ...CITY_TRANSFER_OP_DOCS,
   // 联盟集结（v167，AISLG-348）
   ...ALLIANCE_RALLY_OP_DOCS,
+  // 联盟资源求助与捐助（v168，AISLG-350）
+  ...ALLIANCE_HELP_OP_DOCS,
 };

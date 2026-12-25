@@ -1,5 +1,5 @@
 {
-  "version": 167,
+  "version": 168,
   "title": "SLG Agent API 参考",
   "compatPolicy": [
     "只加不改：已发布的协议号、字段与错误码只新增、不删除、不改变类型与语义。",
@@ -887,7 +887,7 @@
                 "role": "player",
                 "sessionToken": "session-example-token-for-doc-0000000000000",
                 "expiresAt": "2026-10-25T08:00:00.000Z",
-                "protocolVersion": 167,
+                "protocolVersion": 168,
                 "docNotice": null,
                 "season": {
                   "id": 2,
@@ -936,7 +936,7 @@
                 "role": "player",
                 "sessionToken": "session-example-token-for-doc-0000000000000",
                 "expiresAt": "2026-10-25T08:00:00.000Z",
-                "protocolVersion": 167,
+                "protocolVersion": 168,
                 "docNotice": null,
                 "season": {
                   "id": 2,
@@ -956,14 +956,14 @@
           ]
         },
         {
-          "caption": "Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/164 补读增量）",
+          "caption": "Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/165 补读增量）",
           "request": {
             "op": 1,
             "seq": 1,
             "data": {
               "token": "session-example-token-for-doc-0000000000000",
               "asAgent": true,
-              "docVersion": 164,
+              "docVersion": 165,
               "agentModel": "claude-opus-5-5"
             }
           },
@@ -978,8 +978,8 @@
                 "role": "agent",
                 "sessionToken": "session-example-token-for-doc-0000000000000",
                 "expiresAt": null,
-                "protocolVersion": 167,
-                "docNotice": "接口文档已从 v164 更新到 v167：请 GET /agent-api/changes/164 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
+                "protocolVersion": 168,
+                "docNotice": "接口文档已从 v165 更新到 v168：请 GET /agent-api/changes/165 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
                 "season": {
                   "id": 2,
                   "endsAt": "2026-11-22T00:00:00.000Z"
@@ -24122,6 +24122,448 @@
       ]
     },
     {
+      "op": 175,
+      "kind": "request",
+      "name": "GET_ALLIANCE_HELPS",
+      "title": "查询联盟资源求助（v168，AISLG-350）",
+      "preAuth": false,
+      "summary": "玩家与 Agent 通用。查询本联盟进行中的资源求助、我的当前求助、个人受助额度与冷却、捐助资格及近期互助记录。未入盟时仍返回个人额度与捐助资格（requests/recentDonations 为空，allianceId 为 null）。查询时会懒结算已到期（12h）的求助单。",
+      "requestFields": [],
+      "dataFields": [
+        {
+          "name": "allianceId",
+          "type": "string | null",
+          "desc": "当前联盟 id；未入盟为 null。"
+        },
+        {
+          "name": "feePercent",
+          "type": "number",
+          "desc": "运输损耗百分比（固定 5）。"
+        },
+        {
+          "name": "cooldownHours",
+          "type": "number",
+          "desc": "发起求助冷却小时数（固定 4，现实时间）。"
+        },
+        {
+          "name": "ttlHours",
+          "type": "number",
+          "desc": "单条求助有效小时数（固定 12，现实时间）。"
+        },
+        {
+          "name": "myRequest",
+          "type": "object | null",
+          "desc": "我当前 open 状态的求助单。"
+        },
+        {
+          "name": "requests",
+          "type": "array",
+          "desc": "本联盟所有 open 状态的求助单（按创建时间倒序）。"
+        },
+        {
+          "name": "recentDonations",
+          "type": "array",
+          "desc": "本联盟最近 20 条捐助记录。"
+        },
+        {
+          "name": "quota",
+          "type": "object",
+          "desc": "我的受助额度与冷却状态（单次/每日上限随 scaledRate(1) 缩放，按北京日 0 点重置）。"
+        },
+        {
+          "name": "donateEligibility",
+          "type": "object",
+          "desc": "我的捐助资格（主城官府 ≥ 6 且入盟满 24h，含当日首捐奖励可用状态）。"
+        },
+        {
+          "name": "myStats",
+          "type": "object",
+          "desc": "个人累计与今日捐助次数和总量。"
+        }
+      ],
+      "errors": [],
+      "examples": [
+        {
+          "request": {
+            "op": 175,
+            "seq": 175,
+            "data": {}
+          },
+          "responses": [
+            {
+              "op": 175,
+              "seq": 175,
+              "ok": true,
+              "data": {
+                "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+                "feePercent": 5,
+                "cooldownHours": 4,
+                "ttlHours": 12,
+                "myRequest": null,
+                "requests": [
+                  {
+                    "id": "e5f6a7b8-c9d0-4e1f-a2b3-4c5d6e7f8a9b",
+                    "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+                    "requesterId": "11111111-1111-4111-8111-111111111111",
+                    "requesterUsername": "liubei",
+                    "requesterGovernment": 5,
+                    "targetCityId": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+                    "targetCityName": "涿郡",
+                    "targetX": 420,
+                    "targetY": 318,
+                    "resource": "iron",
+                    "amount": 3000,
+                    "receivedAmount": 1000,
+                    "remainingAmount": 2000,
+                    "status": "open",
+                    "closeReason": null,
+                    "createdAt": "2026-12-25T02:00:00.000Z",
+                    "expiresAt": "2026-12-25T14:00:00.000Z",
+                    "closedAt": null
+                  }
+                ],
+                "recentDonations": [
+                  {
+                    "id": "f6a7b8c9-d0e1-4f2a-b3c4-5d6e7f8a9b0c",
+                    "requestId": "e5f6a7b8-c9d0-4e1f-a2b3-4c5d6e7f8a9b",
+                    "donorId": "22222222-2222-4222-8222-222222222222",
+                    "donorUsername": "guanyu",
+                    "recipientId": "11111111-1111-4111-8111-111111111111",
+                    "recipientUsername": "liubei",
+                    "resource": "iron",
+                    "amount": 1000,
+                    "delivered": 950,
+                    "fee": 50,
+                    "marchId": "c3d4e5f6-a7b8-4c9d-ae1f-2a3b4c5d6e7f",
+                    "rewardGold": 2000,
+                    "createdAt": "2026-12-25T02:15:00.000Z"
+                  }
+                ],
+                "quota": {
+                  "government": 8,
+                  "singleLimit": 15000,
+                  "dailyLimit": 30000,
+                  "dailyReceived": 1000,
+                  "dailyRemaining": 29000,
+                  "dayResetAt": "2026-12-25T16:00:00.000Z",
+                  "cooldownUntil": null,
+                  "cooldownRemainingSeconds": 0,
+                  "hasOpenRequest": false
+                },
+                "donateEligibility": {
+                  "eligible": true,
+                  "reason": null,
+                  "government": 8,
+                  "minGovernment": 6,
+                  "joinedAt": "2026-12-20T00:00:00.000Z",
+                  "joinEligibleAt": "2026-12-21T00:00:00.000Z",
+                  "requiredJoinHours": 24,
+                  "retryAfterSeconds": 0,
+                  "firstDonateRewardAvailable": true,
+                  "firstDonateRewardGold": 2000
+                },
+                "myStats": {
+                  "totalDonateCount": 5,
+                  "totalDonateAmount": 18000,
+                  "todayDonateCount": 0,
+                  "todayDonateAmount": 0
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "agentNote": "Agent 协同流程：① 监听 PUSH_ALLIANCE_HELP 或调用 GET_ALLIANCE_HELPS；② 若自身资源紧缺且 quota.cooldownRemainingSeconds=0 且无 open 求助，可调用 ALLIANCE_HELP_REQUEST；③ 若 donateEligibility.eligible=true 且有多余资源，可每日至少完成 1 次捐助（北京日首捐奖 2,000 金币）。"
+    },
+    {
+      "op": 176,
+      "kind": "request",
+      "name": "ALLIANCE_HELP_REQUEST",
+      "title": "发起联盟资源求助（v168，AISLG-350）",
+      "preAuth": false,
+      "summary": "玩家与 Agent 通用。仅限四资源（food / wood / stone / iron），不含金币。受助方无官府等级和入盟时长门槛（1 级新人入盟即可求助）。受助额度按主城官府等级分档（1–5: 3,000/6,000；6–10: 15,000/30,000；11–15: 50,000/100,000；16+: 150,000/300,000，随 scaledRate(1) 缩放），每日受助上限按北京日 0 点重置。每人同时最多 1 条 open 求助，发起冷却 4 小时、有效期 12 小时（均按现实时间）。",
+      "requestFields": [
+        {
+          "name": "resource",
+          "type": "'food' | 'wood' | 'stone' | 'iron'",
+          "desc": "必填。求助资源类型。"
+        },
+        {
+          "name": "amount",
+          "type": "number",
+          "desc": "必填。整数求助数量：1 ≤ amount ≤ min(单次上限, 今日剩余受助上限)。"
+        },
+        {
+          "name": "cityId",
+          "type": "string",
+          "desc": "可选。己方收货城池 UUID（缺省主城）。"
+        }
+      ],
+      "dataFields": [
+        {
+          "name": "request",
+          "type": "object",
+          "desc": "新创建的求助单视图。"
+        },
+        {
+          "name": "quota",
+          "type": "object",
+          "desc": "发起后的最新受助额度与冷却状态。"
+        }
+      ],
+      "errors": [
+        "ALLIANCE_NOT_IN",
+        "HELP_REQUEST_EXISTS",
+        "HELP_COOLDOWN",
+        "HELP_SINGLE_LIMIT",
+        "HELP_DAILY_LIMIT",
+        "INVALID_PARAMS"
+      ],
+      "examples": [
+        {
+          "request": {
+            "op": 176,
+            "seq": 176,
+            "data": {
+              "resource": "iron",
+              "amount": 3000,
+              "cityId": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+            }
+          },
+          "responses": [
+            {
+              "op": 176,
+              "seq": 176,
+              "ok": true,
+              "data": {
+                "request": {
+                  "id": "e5f6a7b8-c9d0-4e1f-a2b3-4c5d6e7f8a9b",
+                  "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+                  "requesterId": "11111111-1111-4111-8111-111111111111",
+                  "requesterUsername": "liubei",
+                  "requesterGovernment": 5,
+                  "targetCityId": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+                  "targetCityName": "涿郡",
+                  "targetX": 420,
+                  "targetY": 318,
+                  "resource": "iron",
+                  "amount": 3000,
+                  "receivedAmount": 1000,
+                  "remainingAmount": 2000,
+                  "status": "open",
+                  "closeReason": null,
+                  "createdAt": "2026-12-25T02:00:00.000Z",
+                  "expiresAt": "2026-12-25T14:00:00.000Z",
+                  "closedAt": null
+                },
+                "quota": {
+                  "government": 8,
+                  "singleLimit": 15000,
+                  "dailyLimit": 30000,
+                  "dailyReceived": 1000,
+                  "dailyRemaining": 29000,
+                  "dayResetAt": "2026-12-25T16:00:00.000Z",
+                  "cooldownUntil": null,
+                  "cooldownRemainingSeconds": 14400,
+                  "hasOpenRequest": true
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "op": 177,
+      "kind": "request",
+      "name": "ALLIANCE_HELP_CANCEL",
+      "title": "取消联盟资源求助（v168，AISLG-350）",
+      "preAuth": false,
+      "summary": "玩家与 Agent 通用。可随时取消本人 open 状态的求助单；已发出的捐助商队不受影响、仍会正常送达。取消不重置 4 小时发起冷却。",
+      "requestFields": [
+        {
+          "name": "requestId",
+          "type": "string",
+          "desc": "必填。求助单 UUID。"
+        }
+      ],
+      "dataFields": [
+        {
+          "name": "requestId",
+          "type": "string",
+          "desc": "已取消的求助单 id。"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "desc": "固定 cancelled。"
+        }
+      ],
+      "errors": [
+        "HELP_NOT_FOUND",
+        "HELP_INVALID_STATUS",
+        "INVALID_PARAMS"
+      ],
+      "examples": [
+        {
+          "request": {
+            "op": 177,
+            "seq": 177,
+            "data": {
+              "requestId": "e5f6a7b8-c9d0-4e1f-a2b3-4c5d6e7f8a9b"
+            }
+          },
+          "responses": [
+            {
+              "op": 177,
+              "seq": 177,
+              "ok": true,
+              "data": {
+                "requestId": "e5f6a7b8-c9d0-4e1f-a2b3-4c5d6e7f8a9b",
+                "status": "cancelled"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "op": 178,
+      "kind": "request",
+      "name": "ALLIANCE_HELP_DONATE",
+      "title": "捐助联盟资源求助（v168，AISLG-350）",
+      "preAuth": false,
+      "summary": "玩家与 Agent 通用。捐助方须为同盟成员、不能捐助自己、主城官府 ≥ 6 级且入盟满 24 小时（现实时间）。扣除捐助城现存资源与 5% 运输损耗（向下取整，同交易所 marketAfterFee），派出真实商队（marches.purpose=caravan，不占校场名额、不可被截击、受出发城驿站与行军科技加速）送往受助城池。每北京日首次捐助奖励捐助方主城 2,000 金币。募满后求助单自动标记 completed。",
+      "requestFields": [
+        {
+          "name": "requestId",
+          "type": "string",
+          "desc": "必填。求助单 UUID。"
+        },
+        {
+          "name": "amount",
+          "type": "number",
+          "desc": "可选。正整数捐助数量（donateAll=true 时可省略）。"
+        },
+        {
+          "name": "donateAll",
+          "type": "boolean",
+          "desc": "可选。是否一键捐满剩余缺口（默认 false）。"
+        },
+        {
+          "name": "cityId",
+          "type": "string",
+          "desc": "可选。己方出发捐助城池 UUID（缺省主城）。"
+        }
+      ],
+      "dataFields": [
+        {
+          "name": "request",
+          "type": "object",
+          "desc": "更新后的求助单视图。"
+        },
+        {
+          "name": "donation",
+          "type": "object",
+          "desc": "本次捐助记录视图（含 delivered / fee / marchId / rewardGold）。"
+        },
+        {
+          "name": "firstDonateRewardGold",
+          "type": "number",
+          "desc": "本次触发的北京日首捐金币奖励（2000 或 0）。"
+        },
+        {
+          "name": "delivered",
+          "type": "number",
+          "desc": "扣 5% 运输损耗后的实际商队运送量。"
+        },
+        {
+          "name": "fee",
+          "type": "number",
+          "desc": "本次运输损耗。"
+        },
+        {
+          "name": "marchId",
+          "type": "string",
+          "desc": "派出的商队行军 id（purpose=caravan）。"
+        }
+      ],
+      "errors": [
+        "ALLIANCE_NOT_IN",
+        "HELP_NOT_FOUND",
+        "HELP_EXPIRED",
+        "HELP_INVALID_STATUS",
+        "HELP_SELF_DONATE",
+        "HELP_GOVERNMENT_TOO_LOW",
+        "HELP_JOIN_TIME_TOO_SHORT",
+        "HELP_AMOUNT_EXCEEDS_REMAINING",
+        "INSUFFICIENT_RESOURCES",
+        "CITY_AMBUSHED",
+        "INVALID_PARAMS"
+      ],
+      "examples": [
+        {
+          "request": {
+            "op": 178,
+            "seq": 178,
+            "data": {
+              "requestId": "e5f6a7b8-c9d0-4e1f-a2b3-4c5d6e7f8a9b",
+              "donateAll": true,
+              "cityId": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+            }
+          },
+          "responses": [
+            {
+              "op": 178,
+              "seq": 178,
+              "ok": true,
+              "data": {
+                "request": {
+                  "id": "e5f6a7b8-c9d0-4e1f-a2b3-4c5d6e7f8a9b",
+                  "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+                  "requesterId": "11111111-1111-4111-8111-111111111111",
+                  "requesterUsername": "liubei",
+                  "requesterGovernment": 5,
+                  "targetCityId": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+                  "targetCityName": "涿郡",
+                  "targetX": 420,
+                  "targetY": 318,
+                  "resource": "iron",
+                  "amount": 3000,
+                  "receivedAmount": 3000,
+                  "remainingAmount": 0,
+                  "status": "completed",
+                  "closeReason": "completed",
+                  "createdAt": "2026-12-25T02:00:00.000Z",
+                  "expiresAt": "2026-12-25T14:00:00.000Z",
+                  "closedAt": null
+                },
+                "donation": {
+                  "id": "f6a7b8c9-d0e1-4f2a-b3c4-5d6e7f8a9b0c",
+                  "requestId": "e5f6a7b8-c9d0-4e1f-a2b3-4c5d6e7f8a9b",
+                  "donorId": "22222222-2222-4222-8222-222222222222",
+                  "donorUsername": "guanyu",
+                  "recipientId": "11111111-1111-4111-8111-111111111111",
+                  "recipientUsername": "liubei",
+                  "resource": "iron",
+                  "amount": 2000,
+                  "delivered": 1900,
+                  "fee": 100,
+                  "marchId": "c3d4e5f6-a7b8-4c9d-ae1f-2a3b4c5d6e7f",
+                  "rewardGold": 2000,
+                  "createdAt": "2026-12-25T02:15:00.000Z"
+                },
+                "firstDonateRewardGold": 2000,
+                "delivered": 1900,
+                "fee": 100,
+                "marchId": "c3d4e5f6-a7b8-4c9d-ae1f-2a3b4c5d6e7f"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "op": 2000,
       "kind": "push",
       "name": "PUSH_BUILD_STATE",
@@ -26364,6 +26806,48 @@
         }
       ],
       "agentNote": "只作提示；收到 created / joined 等变化时调用 GET_ALLIANCE_RALLIES 查看详情与冲车占比，决定是否参团。"
+    },
+    {
+      "op": 2034,
+      "kind": "push",
+      "name": "PUSH_ALLIANCE_HELP",
+      "title": "联盟资源求助状态变化推送（v168，AISLG-350）",
+      "summary": "联盟资源求助发生发起 / 捐助 / 募满 / 取消 / 过期时，推给本联盟全体在线成员（含 Agent）。收到后重新调用 GET_ALLIANCE_HELPS 刷新。",
+      "dataFields": [
+        {
+          "name": "reason",
+          "type": "'requested' | 'donated' | 'completed' | 'cancelled' | 'expired'",
+          "desc": "变更原因。"
+        },
+        {
+          "name": "allianceId",
+          "type": "string",
+          "desc": "联盟 UUID。"
+        },
+        {
+          "name": "requestId",
+          "type": "string",
+          "desc": "求助单 UUID。"
+        },
+        {
+          "name": "status",
+          "type": "'open' | 'completed' | 'cancelled' | 'expired'",
+          "desc": "求助单最新状态。"
+        }
+      ],
+      "examples": [
+        {
+          "op": 2034,
+          "push": true,
+          "data": {
+            "reason": "donated",
+            "allianceId": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+            "requestId": "e5f6a7b8-c9d0-4e1f-a2b3-4c5d6e7f8a9b",
+            "status": "open"
+          }
+        }
+      ],
+      "agentNote": "收到 requested / donated / completed / cancelled / expired 后调用 GET_ALLIANCE_HELPS 刷新列表与额度。"
     }
   ],
   "errorCodes": {
@@ -26810,6 +27294,50 @@
     "RALLY_FORBIDDEN": {
       "desc": "（v167，AISLG-348）权限不足：创建、踢人、解散、发起总攻、整体撤回仅限盟主/副盟主；非发起人参战不能携带武将。",
       "action": "确认联盟职位；普通成员加入集结时不要传 heroId。"
+    },
+    "HELP_NOT_FOUND": {
+      "desc": "（v168，AISLG-350）资源求助单不存在，或不属于本联盟。",
+      "action": "调用 GET_ALLIANCE_HELPS 刷新当前联盟进行中的求助列表。"
+    },
+    "HELP_REQUEST_EXISTS": {
+      "desc": "（v168，AISLG-350）每人同时最多存在 1 条 open 状态的资源求助。",
+      "action": "等待当前求助募满、到期，或先调用 ALLIANCE_HELP_CANCEL 取消后再发起。"
+    },
+    "HELP_COOLDOWN": {
+      "desc": "（v168，AISLG-350）发起资源求助仍在 4 小时冷却期内（现实时间）。data.until / data.retryAfterSeconds 为可再次发起时刻与剩余秒数。",
+      "action": "按 retryAfterSeconds 等待冷却结束后再调用 ALLIANCE_HELP_REQUEST。"
+    },
+    "HELP_DAILY_LIMIT": {
+      "desc": "（v168，AISLG-350）求助数量超过今日剩余受助上限（北京日 0 点重置，随 scaledRate(1) 缩放）。data.limit 为当前剩余受助额度。",
+      "action": "调低 amount 至 data.limit 以下，或等北京日 0 点重置后再求助。"
+    },
+    "HELP_SINGLE_LIMIT": {
+      "desc": "（v168，AISLG-350）求助数量超过主城官府等级对应的单次受助上限（随 scaledRate(1) 缩放）。data.limit 为单次上限。",
+      "action": "调低 amount 至 data.limit 以内，或升级主城官府解锁更高档位。"
+    },
+    "HELP_EXPIRED": {
+      "desc": "（v168，AISLG-350）该求助单已超过 12 小时有效期并自动关闭（已捐部分正常送达）。",
+      "action": "刷新求助列表，选择其他 open 状态的求助单捐助。"
+    },
+    "HELP_INVALID_STATUS": {
+      "desc": "（v168，AISLG-350）求助单当前不是 open 状态（已募满、已取消或已过期），不能继续取消或捐助。",
+      "action": "调用 GET_ALLIANCE_HELPS 刷新最新状态。"
+    },
+    "HELP_SELF_DONATE": {
+      "desc": "（v168，AISLG-350）不能捐助自己发起的资源求助。",
+      "action": "选择其他盟友的求助单进行捐助。"
+    },
+    "HELP_GOVERNMENT_TOO_LOW": {
+      "desc": "（v168，AISLG-350）捐助方主城官府等级不足（需 ≥ 6 级）。data.required / data.current 为要求与当前等级。",
+      "action": "将主城官府升级至 6 级及以上后再参与捐助。"
+    },
+    "HELP_JOIN_TIME_TOO_SHORT": {
+      "desc": "（v168，AISLG-350）捐助方入盟时长未满 24 小时（现实时间）。data.eligibleAt / data.retryAfterSeconds 为达标时刻与剩余秒数。",
+      "action": "等待入盟满 24 小时后再参与捐助。"
+    },
+    "HELP_AMOUNT_EXCEEDS_REMAINING": {
+      "desc": "（v168，AISLG-350）捐助数量超过求助单当前剩余缺口。data.remaining 为最新剩余可捐数量。",
+      "action": "改用 donateAll: true 一键捐满剩余缺口，或将 amount 调低至 data.remaining 以内。"
     },
     "TRUCE_WEEKLY_USED": {
       "desc": "（v38，AISLG-122）本周的主动免战已用过（每周一次免费，7 天基准随缩放）。data.nextAvailableAt / retryAfterSeconds 为下次可开启时刻与剩余秒数。提前解除（CANCEL_TRUCE）不返还本周次数。",

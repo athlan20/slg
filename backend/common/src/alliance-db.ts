@@ -483,7 +483,8 @@ export type AllianceEventKind =
   | 'diplomacy_hostile'
   | 'diplomacy_neutral'
   | 'decree_published'
-  | 'city_transferred';
+  | 'city_transferred'
+  | 'help_donated';
 /**
  * 本联盟的外交全貌（友盟 / 敌对 / 邀请；v77，AISLG-195）。
  * 友盟 / 敌对上限之外不返回，调用方以 limits 展示。
@@ -610,6 +611,15 @@ export async function recordAllianceEvent(
       cityName: String(detail.cityName ?? ''),
       x: Number(detail.x ?? 0),
       y: Number(detail.y ?? 0),
+    };
+  } else if (kind === 'help_donated') {
+    system = {
+      kind: 'alliance_help_donated',
+      donor: player(detail.from),
+      recipient: player(detail.to),
+      resource: detail.resource as 'food' | 'wood' | 'stone' | 'iron',
+      amount: Number(detail.amount ?? 0),
+      delivered: Number(detail.delivered ?? 0),
     };
   } else if (kind === 'mark_created') {
     system = {

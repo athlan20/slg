@@ -115,6 +115,9 @@ export const RESET_TABLES: readonly string[] = [
   // 联盟集结（v167，AISLG-348）：换季清空
   'alliance_rallies',
   'alliance_rally_members',
+  // 联盟资源求助与捐助（v168，AISLG-350）：换季清空
+  'alliance_help_requests',
+  'alliance_help_donations',
   // 联盟榜快照（v70，AISLG-185）：与 leaderboard_snapshots 同理，换季清空（换季前已存档前三）
   'alliance_leaderboard_snapshots',
   // 剧本战场（v75，AISLG-198）：战场、报名 / 队伍 / 据点 / 军功与商店额度都随赛季清空

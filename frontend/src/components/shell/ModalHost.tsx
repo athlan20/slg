@@ -146,6 +146,7 @@ export function ModalHost(props: ModalHostProps) {
           marks={session.allianceMarks}
           transfers={session.cityTransfers}
           rallies={session.allianceRallies}
+          helps={session.allianceHelps}
           myId={session.account?.accountId ?? null}
           city={session.city}
           cityList={session.cityList}

@@ -50,7 +50,8 @@ export type ChatSystemView =
   | { kind: 'alliance_diplomacy_friendly'; player: ChatPlayerView; otherAllianceName: string }
   | { kind: 'alliance_diplomacy_hostile'; player: ChatPlayerView; otherAllianceName: string }
   | { kind: 'alliance_diplomacy_neutral'; player: ChatPlayerView; otherAllianceName: string }
-  | { kind: 'alliance_city_transferred'; from: ChatPlayerView; to: ChatPlayerView; cityName: string; x: number; y: number };
+  | { kind: 'alliance_city_transferred'; from: ChatPlayerView; to: ChatPlayerView; cityName: string; x: number; y: number }
+  | { kind: 'alliance_help_donated'; donor: ChatPlayerView; recipient: ChatPlayerView; resource: 'food' | 'wood' | 'stone' | 'iron'; amount: number; delivered: number };
 
 export interface ChatMessageView {
   id: number;

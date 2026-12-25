@@ -44,6 +44,10 @@ import {
   cleanupRalliesForAllianceDisband,
   removeMemberFromGatheringRallies,
 } from '../../common/src/alliance-rally-db';
+import {
+  cancelOpenHelpsForAccount,
+  cancelOpenHelpsForAlliance,
+} from '../../common/src/alliance-help-db';
 
 export type Outcome =
   | { ok: true; data?: Record<string, unknown>; after?: () => void }
@@ -449,6 +453,7 @@ export async function handleAllianceLeave(ctx: HandlerContext, conn: ConnInfo, o
       }
       // 只剩盟主一人：退出等于解散
       await cleanupRalliesForAllianceDisband(client, mine.allianceId);
+      const cancelledHelps = await cancelOpenHelpsForAlliance(client, mine.allianceId);
       await disbandAlliance(client, mine.allianceId);
       await refreshLuoyangHolder(client);
       await setCooldown(client, me);
@@ -461,6 +466,9 @@ export async function handleAllianceLeave(ctx: HandlerContext, conn: ConnInfo, o
         after: () => {
           pushState(ctx, [me], 'disbanded', { id: mine.allianceId, name });
           pushAssistChanges(ctx, returned);
+          for (const h of cancelledHelps) {
+            ctx.registry.broadcast(me, { op: Op.PUSH_ALLIANCE_HELP, push: true, data: { reason: 'cancelled', allianceId: h.allianceId, requestId: h.id, status: 'cancelled' } });
+          }
         },
       };
     }
@@ -468,6 +476,7 @@ export async function handleAllianceLeave(ctx: HandlerContext, conn: ConnInfo, o
     await refreshLuoyangHolder(client);
     await recordAllianceEvent(client, mine.allianceId, 'left', { accountId: me });
     const rallyRemoved = await removeMemberFromGatheringRallies(client, mine.allianceId, me);
+    const cancelledHelps = await cancelOpenHelpsForAccount(client, me, 'member_left');
     // v74：退盟时我派出 / 我城里接收的协防部队自动遣返
     const returned = await returnAssistsForAccount(client, me, 'ally_left');
     return {
@@ -479,6 +488,11 @@ export async function handleAllianceLeave(ctx: HandlerContext, conn: ConnInfo, o
         for (const r of rallyRemoved) {
           for (const id of members) {
             ctx.registry.broadcast(id, { op: Op.PUSH_ALLIANCE_RALLY, push: true, data: { reason: 'left', allianceId: mine.allianceId, rallyId: r.rallyId, status: r.status } });
+          }
+        }
+        for (const h of cancelledHelps) {
+          for (const id of members) {
+            ctx.registry.broadcast(id, { op: Op.PUSH_ALLIANCE_HELP, push: true, data: { reason: 'cancelled', allianceId: h.allianceId, requestId: h.id, status: 'cancelled' } });
           }
         }
       },
@@ -506,6 +520,7 @@ export async function handleAllianceDisband(ctx: HandlerContext, conn: ConnInfo,
     await recordAllianceEvent(client, mine.allianceId, 'disbanded', { accountId: me });
     // 成员是被动散伙，不吃冷却；解散者本人吃冷却（防建了又散来回试）
     await cleanupRalliesForAllianceDisband(client, mine.allianceId);
+    const cancelledHelps = await cancelOpenHelpsForAlliance(client, mine.allianceId);
     const members = await disbandAlliance(client, mine.allianceId);
     await refreshLuoyangHolder(client);
     await setCooldown(client, me);
@@ -520,6 +535,11 @@ export async function handleAllianceDisband(ctx: HandlerContext, conn: ConnInfo,
       after: () => {
         pushState(ctx, members, 'disbanded', { id: mine.allianceId, name });
         pushAssistChanges(ctx, returned);
+        for (const h of cancelledHelps) {
+          for (const id of members) {
+            ctx.registry.broadcast(id, { op: Op.PUSH_ALLIANCE_HELP, push: true, data: { reason: 'cancelled', allianceId: h.allianceId, requestId: h.id, status: 'cancelled' } });
+          }
+        }
       },
     };
   });
@@ -566,6 +586,7 @@ export async function handleAllianceKick(
     await refreshLuoyangHolder(client);
     await recordAllianceEvent(client, mine.allianceId, 'kicked', { accountId: targetId, by: me });
     const rallyRemoved = await removeMemberFromGatheringRallies(client, mine.allianceId, targetId);
+    const cancelledHelps = await cancelOpenHelpsForAccount(client, targetId, 'member_kicked');
     // v74：被踢者的协防部队自动遣返
     const returned = await returnAssistsForAccount(client, targetId, 'ally_left');
     return {
@@ -577,6 +598,11 @@ export async function handleAllianceKick(
         for (const r of rallyRemoved) {
           for (const id of members) {
             ctx.registry.broadcast(id, { op: Op.PUSH_ALLIANCE_RALLY, push: true, data: { reason: 'kicked', allianceId: mine.allianceId, rallyId: r.rallyId, status: r.status } });
+          }
+        }
+        for (const h of cancelledHelps) {
+          for (const id of members) {
+            ctx.registry.broadcast(id, { op: Op.PUSH_ALLIANCE_HELP, push: true, data: { reason: 'cancelled', allianceId: h.allianceId, requestId: h.id, status: 'cancelled' } });
           }
         }
       },

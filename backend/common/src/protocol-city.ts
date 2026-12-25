@@ -319,6 +319,8 @@ export const EventType = {
   CITY_CONQUERED: 'city_conquered',
   /** v162：固定城联盟转让完成（AISLG-343；原主人 outcome=sent / 接收方 outcome=received） */
   CITY_TRANSFERRED: 'city_transferred',
+  /** v168：联盟资源捐助（AISLG-350；捐助方与受助方各一条，detail 含 requestId / donor / recipient / resource / amount / delivered / fee / rewardGold / role） */
+  ALLIANCE_HELP_DONATED: 'alliance_help_donated',
   /** v61（AISLG-165）：名下野地储量采空（detail = { x, y, terrain, level, at }；驻军仍在时改为按恢复速度采集） */
   WILDERNESS_DEPLETED: 'wilderness_depleted',
   /** v100（AISLG-240）：势力围攻分城预警（detail = { siegeId, faction, cityId, cityName, x, y, power, durability, 敌情（烽火台分档）, arriveAt }） */

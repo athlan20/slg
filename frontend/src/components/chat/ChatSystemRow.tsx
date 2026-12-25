@@ -7,7 +7,12 @@ import { formatReportTime } from '../../api/format';
 
 export function ChatSystemRow({ message }: { message: ChatMessageView }) {
   const { CHAT_COPY, ALLIANCE_COPY } = useCopy();
-  const text = systemText(message.system, CHAT_COPY.systemLine, ALLIANCE_COPY.marks.kindLabel);
+  const text = systemText(
+    message.system,
+    CHAT_COPY.systemLine,
+    ALLIANCE_COPY.marks.kindLabel,
+    ALLIANCE_COPY.help.resourceLabel,
+  );
   if (text === null) {
     return null;
   }
@@ -22,7 +27,12 @@ type SystemLines = ReturnType<typeof useCopy>['CHAT_COPY']['systemLine'];
 type MarkKindLabels = Record<string, string>;
 
 /** 系统消息的展示句；未知种类返回 null（不渲染，避免出现空行） */
-export function systemText(system: ChatSystemView | null, lines: SystemLines, kindLabel: MarkKindLabels): string | null {
+export function systemText(
+  system: ChatSystemView | null,
+  lines: SystemLines,
+  kindLabel: MarkKindLabels,
+  resourceLabel: Record<string, string> = {},
+): string | null {
   if (!system) {
     return null;
   }
@@ -47,6 +57,13 @@ export function systemText(system: ChatSystemView | null, lines: SystemLines, ki
       return lines.diplomacyNeutral(system.player.username, system.otherAllianceName);
     case 'alliance_city_transferred':
       return lines.cityTransferred(system.from.username, system.to.username, system.cityName, system.x, system.y);
+    case 'alliance_help_donated':
+      return lines.helpDonated(
+        system.donor.username,
+        system.recipient.username,
+        system.amount.toLocaleString(),
+        resourceLabel[system.resource] ?? system.resource,
+      );
     default:
       return null;
   }
