@@ -17,6 +17,7 @@ import type { GiftView } from '../../state/useCityList';
 import { Modal } from '../ui/Modal';
 import { PagedList } from '../ui/PagedList';
 import { AdvisorOrderConfirmModal } from './AdvisorOrderConfirmModal';
+import { TradePermitConfirmModal } from './TradePermitConfirmModal';
 import { ItemShopRow } from './ItemShopRow';
 import { ItemBalanceStrip } from './ItemBalanceStrip';
 import { TopupPanel } from './TopupPanel';
@@ -35,6 +36,8 @@ interface ItemsModalProps {
   /** 幕僚令额外条数与账号 Agent 连接上限（v127） */
   agentSlotCount: number;
   agentConnLimit: number | null;
+  /** 通商令生效截止时刻（ISO；null = 未生效；v168 AISLG-349） */
+  tradePermitUntil: string | null;
   /** 账号城池列表与当前城（v158，AISLG-342 免战牌选城用） */
   cities: CityRefView[];
   activeCityId: string | null;
@@ -55,6 +58,7 @@ export function ItemsModal({
   agentSlotUntil,
   agentSlotCount,
   agentConnLimit,
+  tradePermitUntil,
   cities,
   activeCityId,
   itemTruceCityId,
@@ -68,6 +72,8 @@ export function ItemsModal({
   const paidOf = (id: ItemId) => paidCounts?.[id] ?? 0;
   const balances = { gift: gift?.balance ?? null, ingot };
   const [advisorConfirmOpen, setAdvisorConfirmOpen] = useState(false);
+  const [tradePermitConfirmOpen, setTradePermitConfirmOpen] = useState(false);
+  const tradePermitActive = Boolean(tradePermitUntil && new Date(tradePermitUntil).getTime() > Date.now());
   const [truceCityId, setTruceCityId] = useState<string>(activeCityId ?? cities[0]?.id ?? '');
   const selectedCityId = cities.some((city) => city.id === truceCityId) ? truceCityId : (activeCityId ?? cities[0]?.id ?? '');
   const selectedCityName = tName(cities.find((city) => city.id === selectedCityId)?.name ?? '');
@@ -96,7 +102,15 @@ export function ItemsModal({
       <Modal
         role="背包商店"
         title={ITEM_COPY.title}
-        onClose={() => (advisorConfirmOpen ? setAdvisorConfirmOpen(false) : session.closePanel())}
+        onClose={() => {
+          if (advisorConfirmOpen) {
+            setAdvisorConfirmOpen(false);
+          } else if (tradePermitConfirmOpen) {
+            setTradePermitConfirmOpen(false);
+          } else {
+            session.closePanel();
+          }
+        }}
         fill
       >
       <ItemBalanceStrip gift={balances.gift} ingot={ingot} topup={topup} />
@@ -138,6 +152,11 @@ export function ItemsModal({
                       {ITEM_COPY.advisorActive(agentSlotCount, agentConnLimit, formatAdvisorUntil(agentSlotUntil))}
                     </span>
                   ) : null}
+                  {def.id === 'trade_permit' && tradePermitActive && tradePermitUntil ? (
+                    <span role="背包商店-背包行-通商令生效" className="shrink-0 text-[11.5px] text-st-online">
+                      {ITEM_COPY.tradePermitActive(formatAdvisorUntil(tradePermitUntil))}
+                    </span>
+                  ) : null}
                   {paidOf(def.id) > 0 ? (
                     <span role="item-paid-count" className="shrink-0 text-[11.5px] text-accent">
                       {ITEM_COPY.paidKept(paidOf(def.id))}
@@ -152,6 +171,17 @@ export function ItemsModal({
                       role="背包商店-背包行-使用"
                       disabled={session.busy || ownedOf(def.id) <= 0}
                       onClick={() => setAdvisorConfirmOpen(true)}
+                      className="shrink-0 cursor-pointer rounded border border-accent-dim bg-accent-soft px-2.5 py-1 text-[12px] text-accent disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      {ITEM_COPY.use}
+                    </button>
+                  ) : null}
+                  {def.id === 'trade_permit' ? (
+                    <button
+                      type="button"
+                      role="背包商店-通商令使用"
+                      disabled={session.busy || ownedOf(def.id) <= 0 || tradePermitActive}
+                      onClick={() => setTradePermitConfirmOpen(true)}
                       className="shrink-0 cursor-pointer rounded border border-accent-dim bg-accent-soft px-2.5 py-1 text-[12px] text-accent disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       {ITEM_COPY.use}
@@ -250,6 +280,19 @@ export function ItemsModal({
           onConfirm={() => {
             setAdvisorConfirmOpen(false);
             void session.use('advisor_order');
+          }}
+        />
+      ) : null}
+      {tradePermitConfirmOpen ? (
+        <TradePermitConfirmModal
+          season={season}
+          tradePermitUntil={tradePermitUntil}
+          owned={ownedOf('trade_permit')}
+          busy={session.busy}
+          onCancel={() => setTradePermitConfirmOpen(false)}
+          onConfirm={() => {
+            setTradePermitConfirmOpen(false);
+            void session.use('trade_permit');
           }}
         />
       ) : null}

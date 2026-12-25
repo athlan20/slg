@@ -31,14 +31,18 @@ export function isMarketOrderPair(sell: MarketBuyKind, buy: MarketBuyKind): bool
 
 /** 单张挂单最小卖出量 */
 export const MARKET_MIN_AMOUNT = 1000;
-/** 每个账号同时最多挂 5 张 */
+/** 每个账号同时最多挂 5 张（基础上限） */
 export const MARKET_MAX_OPEN_ORDERS = 5;
+/** 通商令额外同时挂单上限（AISLG-349，v168：5 → 10 张） */
+export const TRADE_PERMIT_ORDER_BONUS = 5;
 /** 成交手续费比例（双方各扣 5%，系统回收） */
 export const MARKET_FEE_PERCENT = 5;
 /** 挂单有效期（现实时间 48 小时） */
 export const MARKET_ORDER_TTL_MS = 48 * 3600 * 1000;
 /** 每日成交上限 = 主城官府等级 × 本系数 × 全局时间缩放（按参考价折成资源，买卖合计） */
 export const MARKET_DAILY_PER_GOVERNMENT = 3000;
+/** 通商令每日成交上限加成基数（AISLG-349，v168：+500,000 × 全局时间缩放） */
+export const TRADE_PERMIT_DAILY_BONUS = 500_000;
 /** 交易门槛：主城官府 ≥ 5，且不在新手保护期 */
 export const MARKET_MIN_GOVERNMENT = 5;
 
@@ -81,9 +85,16 @@ export function marketAfterFee(amount: number): { delivered: number; fee: number
   return { delivered, fee: total - delivered };
 }
 
-/** 某官府等级的每日成交上限（基数，已 × 时间缩放） */
-export function marketDailyLimit(governmentLevel: number): number {
-  return Math.max(0, Math.floor(governmentLevel)) * MARKET_DAILY_PER_GOVERNMENT * scaledRate(1);
+/** 账号的同时挂单上限（基础 5 张；通商令生效中 +5 张 → 10 张） */
+export function marketMaxOpenOrders(tradePermitActive = false): number {
+  return MARKET_MAX_OPEN_ORDERS + (tradePermitActive ? TRADE_PERMIT_ORDER_BONUS : 0);
+}
+
+/** 某官府等级的每日成交上限（基数，已 × 时间缩放；通商令生效中额外 +500,000 × 时间缩放） */
+export function marketDailyLimit(governmentLevel: number, tradePermitActive = false): number {
+  const scale = scaledRate(1);
+  const base = Math.max(0, Math.floor(governmentLevel)) * MARKET_DAILY_PER_GOVERNMENT * scale;
+  return base + (tradePermitActive ? TRADE_PERMIT_DAILY_BONUS * scale : 0);
 }
 
 /** 判断某城的产出资源是否足够挂单 / 支付（Resources 视图，含金币） */

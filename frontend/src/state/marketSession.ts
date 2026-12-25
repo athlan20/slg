@@ -40,7 +40,7 @@ export function marketErrorText(code: string | undefined, message: string | unde
     case 'PRICE_OUT_OF_RANGE':
       return errors.PRICE_OUT_OF_RANGE(Number(data?.min ?? 0), Number(data?.max ?? 0));
     case 'ORDER_LIMIT':
-      return errors.ORDER_LIMIT;
+      return errors.ORDER_LIMIT(typeof data?.limit === 'number' ? data.limit : undefined);
     case 'DAILY_TRADE_LIMIT':
       return errors.DAILY_TRADE_LIMIT(Number(data?.remaining ?? 0));
     case 'ORDER_NOT_FOUND':
@@ -61,9 +61,10 @@ export function marketErrorText(code: string | undefined, message: string | unde
 export function useMarketSession(deps: {
   clientRef: { current: ApiClient | null };
   connected: boolean;
+  tradePermitUntil?: string | null;
   scheduleSync: () => void;
 }): MarketSession {
-  const { clientRef, connected, scheduleSync } = deps;
+  const { clientRef, connected, tradePermitUntil, scheduleSync } = deps;
   const [state, setState] = useState<GetMarketResponseData | null>(null);
   const [filters, setFiltersState] = useState<MarketFilters>({});
   const [page, setPage] = useState(1);
@@ -97,9 +98,9 @@ export function useMarketSession(deps: {
     if (connected) {
       void fetchState(page, filters);
     }
-    // 只在连接状态变化时重拉；筛选 / 翻页由界面显式触发
+    // 连接建立或通商令生效状态变更时重拉；筛选 / 翻页由界面显式触发
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [connected]);
+  }, [connected, tradePermitUntil]);
 
   const setFilters = useCallback(
     (next: MarketFilters) => {

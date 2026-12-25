@@ -170,7 +170,7 @@ describe('GET_STATE cityOnly（需 TEST_DATABASE_URL）', { skip: dbUrl ? false 
     const data = full.data as Record<string, unknown>;
     for (const key of [
       'city', 'cities', 'branch', 'fixedCities', 'capitalSwap', 'plunderDaily', 'gift', 'giftSeasonGrant',
-      'items', 'paidCounts', 'ingot', 'agentSlotUntil', 'agentSlotCount', 'agentConnLimit', 'moveCity',
+      'items', 'paidCounts', 'ingot', 'agentSlotUntil', 'agentSlotCount', 'agentConnLimit', 'tradePermitUntil', 'moveCity',
     ]) {
       assert.ok(key in data, `完整响应应含 ${key}`);
     }

@@ -3,7 +3,7 @@
 // 首批两种：迁城令（random 模式）与高级迁城令（pointing 模式），由 AISLG-220 的 MOVE_CITY 消耗。
 
 /** 道具 id（新增道具：在 ITEM_IDS 与 ITEM_DEFS 各加一行） */
-export const ITEM_IDS = ['city_order', 'city_order_adv', 'advisor_order', 'truce_card'] as const;
+export const ITEM_IDS = ['city_order', 'city_order_adv', 'advisor_order', 'truce_card', 'trade_permit'] as const;
 export type ItemId = (typeof ITEM_IDS)[number];
 
 /** 道具种类（目前只有令类） */
@@ -76,6 +76,17 @@ export const ITEM_DEFS: ItemDef[] = [
     ingotPrice: 50,
     stackMax: 99,
   },
+  {
+    id: 'trade_permit',
+    name: '通商令',
+    nameEn: 'Trade Permit',
+    desc: '使用后本赛季交易所每日成交上限 +500,000（× 全局时间缩放），同时挂单上限 +5（5 → 10 张）。本赛季有效、不可叠加，新赛季清空。',
+    descEn: 'On use, increases Market daily trade limit by +500,000 (× global time scale) and max open orders by +5 (5 → 10). Valid for the current season only, non-stackable, and cleared when the new season starts.',
+    kind: 'order',
+    shopPrice: 150,
+    ingotPrice: 150,
+    stackMax: 99,
+  },
 ];
 
 /** 幕僚令（AISLG-344）：本赛季有效，新赛季清空；每账号 Agent 连接总数（基础上限 + 额外名额）的封顶 */
@@ -130,6 +141,31 @@ export function advisorOrderNext(
     return null;
   }
   return { count: Math.min(curCount + 1, maxExtra), until: new Date(seasonEndAt.getTime()) };
+}
+
+/** 通商令是否生效中（AISLG-349，v168）：到期时刻晚于 now 才算 */
+export function isTradePermitActive(until: Date | null, now: Date): boolean {
+  return until !== null && until.getTime() > now.getTime();
+}
+
+/**
+ * 使用一张通商令后的判定（AISLG-349，v168）：本赛季有效、不可叠加、新赛季清空。
+ * - 若已在生效中（until > now），拒绝（reason: 'already_active'）；
+ * - 若无进行中赛季或本赛季已结束（seasonEndAt 为空或 ≤ now），拒绝（reason: 'season_ended'）；
+ * - 否则生效至 seasonEndAt。
+ */
+export function tradePermitNext(
+  until: Date | null,
+  now: Date,
+  seasonEndAt: Date | null,
+): { ok: true; until: Date } | { ok: false; reason: 'already_active' | 'season_ended' } {
+  if (isTradePermitActive(until, now)) {
+    return { ok: false, reason: 'already_active' };
+  }
+  if (!seasonEndAt || seasonEndAt.getTime() <= now.getTime()) {
+    return { ok: false, reason: 'season_ended' };
+  }
+  return { ok: true, until: new Date(seasonEndAt.getTime()) };
 }
 
 /**

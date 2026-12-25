@@ -956,12 +956,12 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     action: '按 GET_MARKET 的 limits.priceRangeResource / priceRangeGold 调整单价。',
   },
   ORDER_LIMIT: {
-    desc: '（v78，AISLG-196）同时挂单已达 5 张。',
-    action: '先撤单或等成交后再挂。',
+    desc: '（v78，AISLG-196；v168 AISLG-349）同时挂单已达上限（基础 5 张；通商令生效中 10 张）；响应附 limit。',
+    action: '先撤单或等成交后再挂；也可使用通商令扩容至 10 张。',
   },
   DAILY_TRADE_LIMIT: {
-    desc: '（v78，AISLG-196）今日成交额度不足（主城官府等级 × 3000 × 缩放，买卖合计）；响应附 limit / used / remaining。',
-    action: '明天（北京日）额度重置后再交易；额度按卖出资源数量折算、买卖双方都计。',
+    desc: '（v78，AISLG-196；v168 AISLG-349）今日成交额度不足（基础 = 主城官府等级 × 3000 × 缩放，通商令生效中额外 +500,000 × 缩放，买卖合计）；响应附 limit / used / remaining。',
+    action: '明天（北京日）额度重置后再交易，或使用通商令扩容；额度按卖出资源数量折算、买卖双方都计。',
   },
   ORDER_NOT_FOUND: {
     desc: '（v78，AISLG-196）挂单不存在、已售罄、已过期或不属于你。',
@@ -1076,12 +1076,20 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     action: '用 GET_ITEMS 刷新目录，把新单价告诉玩家，让玩家重新确认后带新单价重发；不要自动用新价重试。',
   },
   ITEM_NOT_USABLE: {
-    desc: '（v126，AISLG-291；v158 AISLG-342）USE_ITEM 的 itemId 不是可直接使用的道具（目前支持 advisor_order 与 truce_card；迁城令等由各自玩法协议消耗）。不消耗、不改数据。',
-    action: '仅对 advisor_order 或 truce_card 调用 USE_ITEM；迁城令用 MOVE_CITY。',
+    desc: '（v126，AISLG-291；v158 AISLG-342；v168 AISLG-349）USE_ITEM 的 itemId 不是可直接使用的道具（目前支持 advisor_order、truce_card 与 trade_permit；迁城令等由各自玩法协议消耗）。不消耗、不改数据。',
+    action: '仅对 advisor_order、truce_card 或 trade_permit 调用 USE_ITEM；迁城令用 MOVE_CITY。',
   },
   ADVISOR_ORDER_MAX_DURATION: {
     desc: '（v126 AISLG-291；v163 AISLG-344 改义）幕僚令额外条数已满（总数上限 10 条），或当前无进行中赛季 / 本赛季已结束，使用被拒；响应附 reason（slot_full / season_ended）、seasonEndsAt、remainSeconds、agentSlotUntil、agentSlotCount 与 agentConnLimit。不消耗、不改动。',
     action: '额外连接已满时本赛季无需再使用；若已到赛季末请等待新赛季开启。不要反复重试。',
+  },
+  TRADE_PERMIT_ACTIVE: {
+    desc: '（v168，AISLG-349）本赛季通商令已生效，不可叠加，使用被拒；响应附 reason（already_active）、seasonEndsAt、remainSeconds 与 tradePermitUntil。不消耗、不改动。',
+    action: '本赛季已享通商令加成，无需重复使用；下赛季换季后方可再次使用。',
+  },
+  TRADE_PERMIT_NO_SEASON: {
+    desc: '（v168，AISLG-349）当前无进行中赛季或本赛季已结束，无法使用通商令；响应附 reason（season_ended）、seasonEndsAt、remainSeconds 与 tradePermitUntil。不消耗、不改动。',
+    action: '等待新赛季开启后再使用通商令。',
   },
   CODE_INVALID: {
     desc: '（v109，AISLG-253）兑换码无效：码不存在、输入规范化后不是 16 位（或含字符集外的字符）、所属批次已停用（运营停用后未兑换的码立即失效）。什么都不发，也算一次失败（影响每小时的失败次数限制）。',

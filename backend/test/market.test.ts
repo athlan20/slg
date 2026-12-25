@@ -8,10 +8,13 @@ import {
   MARKET_MIN_AMOUNT,
   MARKET_ORDER_TTL_MS,
   MARKET_RESOURCES,
+  TRADE_PERMIT_DAILY_BONUS,
+  TRADE_PERMIT_ORDER_BONUS,
   isMarketOrderPair,
   isPriceAllowed,
   marketAfterFee,
   marketDailyLimit,
+  marketMaxOpenOrders,
   marketPayment,
   marketPriceRange,
   marketReferenceValue,
@@ -48,13 +51,17 @@ test('手续费 5%：双方实收向下取整，差额为手续费', () => {
   assert.equal(MARKET_FEE_PERCENT, 5);
 });
 
-test('参考价与额度：1 资源 = 1，金币 × 4；日额度 = 官府 × 3000 × 缩放', () => {
+test('参考价与额度：1 资源 = 1，金币 × 4；日额度 = 官府 × 3000 × 缩放；通商令 +500,000 × 缩放、挂单 +5', () => {
   assert.equal(marketReferenceValue('food', 1000), 1000);
   assert.equal(marketReferenceValue('gold', 100), 400);
   setTimeScaleCache(1);
   assert.equal(marketDailyLimit(10), 30_000);
+  assert.equal(marketDailyLimit(10, true), 30_000 + TRADE_PERMIT_DAILY_BONUS);
+  assert.equal(marketMaxOpenOrders(false), 5);
+  assert.equal(marketMaxOpenOrders(true), 5 + TRADE_PERMIT_ORDER_BONUS);
   setTimeScaleCache(50);
   assert.equal(marketDailyLimit(10), 1_500_000);
+  assert.equal(marketDailyLimit(10, true), 1_500_000 + TRADE_PERMIT_DAILY_BONUS * 50);
   setTimeScaleCache(1);
 });
 
