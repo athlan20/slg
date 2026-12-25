@@ -1,4 +1,4 @@
-Hello Lords! Today's update (Protocol **v168–v169**) introduces **Alliance Resource Help**, adds the new **Trade Permit** shop item, and fixes the daily market trade limit reset bug:
+Hello Lords! Today's update (Protocol **v168–v169**) introduces **Alliance Resource Help** and adds the new **Trade Permit** shop item:
 
 1. **New Feature: Alliance Resource Help**
    - **Request Help**: Open the new **Help** tab in the Alliance modal to request Food, Wood, Stone, or Iron (Gold excluded). Each player can keep **1 active request** at a time (12-hour duration, 4-hour cooldown between requests, cancellable anytime).
@@ -12,8 +12,5 @@ Hello Lords! Today's update (Protocol **v168–v169**) introduces **Alliance Res
 2. **New Shop Item: Trade Permit (Seasonal Market Expansion)**
    - **Price & Duration**: **150 Gift / 150 Ingot**. Valid for the **current season only, non-stackable, and cleared on new season** (max 1 active per season; attempting to use another while active is rejected without consuming the item; unused Ingot-purchased permits in your bag still carry over across seasons).
    - **Effects**: While active, adds **+500,000 (scaled by server speed)** to your daily Market trade limit and expands max open orders from **5 to 10**. Web usage includes a confirmation dialog showing remaining season time.
-
-3. **Bug Fix: Daily Market Trade Limit Reset**
-   - Fixed an issue where the Market's daily trade counter accumulated historical trades across days without resetting. Quotas now properly reset every day at **00:00 Beijing Time**.
 
 Good luck on the battlefield!
