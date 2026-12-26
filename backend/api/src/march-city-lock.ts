@@ -1,12 +1,13 @@
-// 出征 / 侦察专用轻量锁城快照（AISLG-319）：
+// 出征 / 侦察专用轻量锁城快照（AISLG-319，AISLG-352 去重查询）：
 // 与 lockCitySnapshot 保持相同锁序（cities FOR UPDATE）与资源懒结算口径，
 // 仅加载出征 / 侦察校验必需的字段（建筑等级、科技、领地、驻军、在外部队数），
-// 跳过 builds / recruits / defense / troopPools / inBattle / assistsIn / stratagems / guardHero 等无关查询。
+// 跳过 builds / recruits / defense / troopPools / inBattle / assistsIn / stratagems / guardHero 等无关查询，
+// 并透传已加载的科技与驻军/行军快照，避免同一事务内重复查表。
 
 import pg from 'pg';
 import type { Resources, TroopKind } from '../../common/src/protocol';
 import {
-  loadArmyFoodUsePerHour,
+  loadArmyFoodSnapshot,
   loadBuildingLevels,
   settleCityProduction,
   type BuildingLevels,
@@ -18,7 +19,6 @@ import { loadTerritory } from '../../common/src/world-db';
 import { effectiveFamousEffectName } from '../../common/src/fixed-cities';
 import { loadFixedCityByCityId } from '../../common/src/fixed-city-db';
 import { currentCityId } from './city-scope';
-import { loadCityArmy } from './views';
 
 export interface MarchCitySnapshot {
   cityId: string;
@@ -63,17 +63,10 @@ export async function lockCityForMarch(
   const effectName = effectiveFamousEffectName(row.famous_name, fixedCity ? fixedCity.id : null);
   const techs = await loadTechLevels(client, accountId);
   const territory = await loadTerritory(client, row.id);
-  const armyFoodUsePerHour = await loadArmyFoodUsePerHour(client, row.id);
-  const settled = await settleCityProduction(client, row, levels, row.db_now, territory, armyFoodUsePerHour);
-  const army = await loadCityArmy(client, row.id);
-  const deployRes = await client.query(
-    `SELECT
-       (SELECT count(*)::int FROM marches WHERE from_city_id = $1 AND status = 'marching' AND purpose <> 'caravan') AS marches,
-       (SELECT count(*)::int FROM city_assist WHERE from_city_id = $1) AS assists,
-       (SELECT count(*)::int FROM alliance_rally_members m JOIN alliance_rallies r ON r.id = m.rally_id WHERE m.from_city_id = $1 AND r.status IN ('gathering', 'marching')) AS rallies`,
-    [row.id],
+  const foodSnap = await loadArmyFoodSnapshot(client, row.id, techs, { hasTerritory: territory.length > 0 });
+  const settled = await settleCityProduction(
+    client, row, levels, row.db_now, territory, foodSnap.foodUsePerHour, { techs },
   );
-  const counts = deployRes.rows[0] as { marches: number; assists: number; rallies: number };
   return {
     cityId: row.id,
     x: row.x,
@@ -83,8 +76,8 @@ export async function lockCityForMarch(
     levels,
     techs,
     resources: settled.resources,
-    army,
-    deployCount: counts.marches + territory.length + counts.assists + counts.rallies,
+    army: foodSnap.cityArmy,
+    deployCount: foodSnap.deployMarches + territory.length + foodSnap.deployAssists + foodSnap.deployRallies,
     dbNow: row.db_now,
   };
 }
