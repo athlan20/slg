@@ -31,6 +31,8 @@ import type { ConnInfo } from './connections';
 import { loadCityState, marchView, type MarchRow } from './views';
 import { lockCityForMarch } from './march-city-lock';
 import { readPoolOf } from './pool-config';
+import { currentCityId } from './city-scope';
+import { cityMarchQueueKey, runInCityMarchQueue } from './city-action-queue';
 import { canDeployMore } from '../../common/src/building-effects';
 import { checkHeroMarchable } from './handlers-hero';
 import { cannotAttack } from '../../common/src/alliance-db';
@@ -85,6 +87,7 @@ export async function handleScout(
 ): Promise<void> {
   const accountId = conn.accountId as string;
   const role = conn.role as InitiatorRole;
+  await runInCityMarchQueue(cityMarchQueueKey(accountId, currentCityId()), async () => {
   const client = await ctx.pool.connect();
   try {
     await client.query('BEGIN');
@@ -136,7 +139,6 @@ export async function handleScout(
     const tileRes = await client.query(`SELECT * FROM world_tiles WHERE x = $1 AND y = $2 FOR UPDATE`, [x, y]);
     const tile = (tileRes.rows[0] ?? null) as TileRow | null;
     const moveLock = await loadMoveAttackLock(client, snap.cityId, scoutNow);
-    const visibility = await cellVisibility(client, accountId, x, y, scoutNow);
     const lockDenied = moveLock && tile && !(await isMoveLockOwnTile(client, accountId, tile)) &&
       !(await isMoveLockPveTarget(client, tile));
     let verdict: Awaited<ReturnType<typeof scoutTargetVerdict>> = lockDenied
@@ -166,7 +168,8 @@ export async function handleScout(
         }
       }
     }
-    // 迁城锁只根据实时可见性对外拒绝，历史快照不能验证当前目标。
+    // 迁城锁只根据实时可见性对外拒绝，历史快照不能验证当前目标（AISLG-352：仅拒绝时才查迷雾可见性）。
+    const visibility = verdict.code ? await cellVisibility(client, accountId, x, y, scoutNow) : 'visible';
     const hideTargetDenial = visibility === 'unknown' || (moveLock !== null && visibility === 'explored');
     if (verdict.code && !hideTargetDenial) {
       await client.query('ROLLBACK');
@@ -218,6 +221,7 @@ export async function handleScout(
   } finally {
     client.release();
   }
+  });
 }
 
 /**

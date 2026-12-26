@@ -13,25 +13,40 @@ import type pg from 'pg';
 import { armyFoodUsePerHour } from './troops';
 import { supplyReductionPercent, type TechLevels } from './tech';
 import { scaledRate } from './time-scale';
-import type { TroopKind } from './protocol';
+import { TROOP_KINDS, type TroopKind } from './protocol';
 
 /** 野外部队（行军中 / 野地驻军）的耗粮倍数（占位决策，参照旧源码 refreshFoodArmyUse 的 2 倍） */
 export const FIELD_TROOP_FOOD_MULTIPLIER = 2;
 
-export async function loadArmyFoodUsePerHour(
+/** 全军耗粮与同批读取的城内驻军 / 在外部队计数（供 lockCityForMarch 复用，避免重复查表，AISLG-352） */
+export interface ArmyFoodSnapshot {
+  foodUsePerHour: number;
+  cityArmy: Record<TroopKind, number>;
+  /** 进行中非商队行军数 */
+  deployMarches: number;
+  /** 派出协防数 */
+  deployAssists: number;
+  /** 进行中/待命联盟集结数 */
+  deployRallies: number;
+}
+
+export async function loadArmyFoodSnapshot(
   client: pg.PoolClient,
   cityId: string,
   techs?: Partial<TechLevels>,
-): Promise<number> {
+  opts: { hasTerritory?: boolean } = {},
+): Promise<ArmyFoodSnapshot> {
   const city = await client.query(`SELECT troop, count FROM city_army WHERE city_id = $1`, [cityId]);
-  const garrison = await client.query(
-    `SELECT ta.troop AS troop, ta.count AS count
-     FROM tile_army ta JOIN world_tiles wt ON wt.x = ta.x AND wt.y = ta.y
-     WHERE wt.owner_city_id = $1`,
-    [cityId],
-  );
+  const garrison = opts.hasTerritory === false
+    ? { rows: [] }
+    : await client.query(
+        `SELECT ta.troop AS troop, ta.count AS count
+         FROM tile_army ta JOIN world_tiles wt ON wt.x = ta.x AND wt.y = ta.y
+         WHERE wt.owner_city_id = $1`,
+        [cityId],
+      );
   const marching = await client.query(
-    `SELECT troops FROM marches WHERE from_city_id = $1 AND status = 'marching'`,
+    `SELECT purpose, troops FROM marches WHERE from_city_id = $1 AND status = 'marching'`,
     [cityId],
   );
   // v74（AISLG-194）：协防部队的粮食由派出方出发城承担，按野外部队 2 倍计
@@ -43,9 +58,11 @@ export async function loadArmyFoodUsePerHour(
      WHERE m.from_city_id = $1 AND r.status IN ('gathering', 'marching')`,
     [cityId],
   );
-  const cityCounts: Partial<Record<TroopKind, number>> = {};
+  const cityArmy = Object.fromEntries(TROOP_KINDS.map((kind) => [kind, 0])) as Record<TroopKind, number>;
   for (const row of city.rows as Array<{ troop: TroopKind; count: number }>) {
-    cityCounts[row.troop] = row.count;
+    if (row.troop in cityArmy) {
+      cityArmy[row.troop] = Number(row.count);
+    }
   }
   const fieldCounts: Partial<Record<TroopKind, number>> = {};
   const addField = (troop: string, count: number): void => {
@@ -57,7 +74,11 @@ export async function loadArmyFoodUsePerHour(
   for (const row of garrison.rows as Array<{ troop: TroopKind; count: number }>) {
     addField(row.troop, row.count);
   }
-  for (const row of marching.rows as Array<{ troops: Partial<Record<TroopKind, number>> | null }>) {
+  let deployMarches = 0;
+  for (const row of marching.rows as Array<{ purpose?: string; troops: Partial<Record<TroopKind, number>> | null }>) {
+    if (row.purpose !== 'caravan') {
+      deployMarches += 1;
+    }
     for (const [troop, count] of Object.entries(row.troops ?? {})) {
       addField(troop, count ?? 0);
     }
@@ -81,6 +102,20 @@ export async function loadArmyFoodUsePerHour(
     );
     supply = supplyReductionPercent({ supply: techRes.rowCount ? Number(techRes.rows[0].level) : 0 });
   }
-  const gross = armyFoodUsePerHour(cityCounts) + FIELD_TROOP_FOOD_MULTIPLIER * armyFoodUsePerHour(fieldCounts);
-  return scaledRate(gross * (1 - supply / 100));
+  const gross = armyFoodUsePerHour(cityArmy) + FIELD_TROOP_FOOD_MULTIPLIER * armyFoodUsePerHour(fieldCounts);
+  return {
+    foodUsePerHour: scaledRate(gross * (1 - supply / 100)),
+    cityArmy,
+    deployMarches,
+    deployAssists: assisting.rows.length,
+    deployRallies: rallying.rows.length,
+  };
+}
+
+export async function loadArmyFoodUsePerHour(
+  client: pg.PoolClient,
+  cityId: string,
+  techs?: Partial<TechLevels>,
+): Promise<number> {
+  return (await loadArmyFoodSnapshot(client, cityId, techs)).foodUsePerHour;
 }
