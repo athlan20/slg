@@ -69,8 +69,19 @@ test('lockCityForMarch: 仅查询出征必需表，跳过 builds / recruits / ci
       if (sql.includes('FROM city_army')) {
         return { rowCount: 1, rows: [{ troop: 'swordsman', count: 500 }] };
       }
-      if (sql.includes('AS marches') && sql.includes('AS assists')) {
-        return { rowCount: 1, rows: [{ marches: 3, assists: 1, rallies: 0 }] };
+      if (sql.includes('FROM marches')) {
+        return {
+          rowCount: 4,
+          rows: [
+            { purpose: 'plunder', troops: { swordsman: 10 } },
+            { purpose: 'occupy', troops: { swordsman: 10 } },
+            { purpose: 'scout', troops: { scout: 5 } },
+            { purpose: 'caravan', troops: { swordsman: 1 } },
+          ],
+        };
+      }
+      if (sql.includes('FROM city_assist')) {
+        return { rowCount: 1, rows: [{ troops: { swordsman: 20 } }] };
       }
       return { rowCount: 0, rows: [] };
     },
@@ -82,8 +93,15 @@ test('lockCityForMarch: 仅查询出征必需表，跳过 builds / recruits / ci
   assert.equal(snap.x, 100);
   assert.equal(snap.y, 200);
   assert.equal(snap.army.swordsman, 500);
-  assert.equal(snap.deployCount, 4);
+  assert.equal(snap.deployCount, 4); // 3 条非商队行军 + 1 条协防（caravan 不计入）
   assert.equal(snap.dbNow, now);
+
+  const countSql = (needle: string): number => executedSql.filter((sql) => sql.includes(needle)).length;
+  assert.equal(countSql('account_techs'), 1, 'account_techs 应仅查询 1 次并透传复用');
+  assert.equal(countSql('FROM city_army'), 1, 'city_army 应仅查询 1 次并复用');
+  assert.equal(countSql('FROM marches'), 1, 'marches 应仅查询 1 次并复用');
+  assert.equal(countSql('FROM city_assist'), 1, 'city_assist 应仅查询 1 次并复用');
+  assert.equal(countSql('FROM tile_army'), 1, '无占领野地时应跳过耗粮侧的 tile_army 查询（仅 loadTerritory 一次）');
 
   const joined = executedSql.join('\n');
   for (const forbidden of [

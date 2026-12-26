@@ -139,7 +139,6 @@ export async function handleScout(
     const tileRes = await client.query(`SELECT * FROM world_tiles WHERE x = $1 AND y = $2 FOR UPDATE`, [x, y]);
     const tile = (tileRes.rows[0] ?? null) as TileRow | null;
     const moveLock = await loadMoveAttackLock(client, snap.cityId, scoutNow);
-    const visibility = await cellVisibility(client, accountId, x, y, scoutNow);
     const lockDenied = moveLock && tile && !(await isMoveLockOwnTile(client, accountId, tile)) &&
       !(await isMoveLockPveTarget(client, tile));
     let verdict: Awaited<ReturnType<typeof scoutTargetVerdict>> = lockDenied
@@ -169,7 +168,8 @@ export async function handleScout(
         }
       }
     }
-    // 迁城锁只根据实时可见性对外拒绝，历史快照不能验证当前目标。
+    // 迁城锁只根据实时可见性对外拒绝，历史快照不能验证当前目标（AISLG-352：仅拒绝时才查迷雾可见性）。
+    const visibility = verdict.code ? await cellVisibility(client, accountId, x, y, scoutNow) : 'visible';
     const hideTargetDenial = visibility === 'unknown' || (moveLock !== null && visibility === 'explored');
     if (verdict.code && !hideTargetDenial) {
       await client.query('ROLLBACK');

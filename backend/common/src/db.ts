@@ -523,6 +523,8 @@ ALTER TABLE marches ADD COLUMN IF NOT EXISTS ambush_at timestamptz;
 CREATE INDEX IF NOT EXISTS idx_marches_due ON marches (arrive_at) WHERE status = 'marching';
 CREATE INDEX IF NOT EXISTS idx_marches_resolved ON marches (resolved_at) WHERE resolved_at IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_marches_city ON marches (from_city_id, status);
+-- AISLG-352：按账号查在途行军（迷雾实时视野 marchVisionSources 等），避免扫描全服 idx_marches_due
+CREATE INDEX IF NOT EXISTS idx_marches_account_marching ON marches (account_id) WHERE status = 'marching';
 
 -- v12：城池在世界中的坐标（主城注册 / 存量回填时分配；NPC 城池占领后的分城在原地）
 ALTER TABLE cities ADD COLUMN IF NOT EXISTS x integer;
