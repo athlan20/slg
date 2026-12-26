@@ -47,12 +47,12 @@ test('DIAG_LOG=0：不计数、不起定时器、不输出', async () => {
   });
 });
 
-test('readApiPoolMax：默认 16，合法值生效，非法值回落', async () => {
+test('readApiPoolMax：默认 24，合法值生效，非法值回落', async () => {
   const { readApiPoolMax } = await import('../api/src/pool-config');
-  assert.equal(readApiPoolMax({}), 16);
-  assert.equal(readApiPoolMax({ DB_POOL_MAX: '24' }), 24);
+  assert.equal(readApiPoolMax({}), 24);
+  assert.equal(readApiPoolMax({ DB_POOL_MAX: '32' }), 32);
   for (const bad of ['0', '-3', 'abc', '1.5', '', '9999']) {
-    assert.equal(readApiPoolMax({ DB_POOL_MAX: bad }), 16, bad);
+    assert.equal(readApiPoolMax({ DB_POOL_MAX: bad }), 24, bad);
   }
 });
 

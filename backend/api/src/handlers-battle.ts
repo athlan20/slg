@@ -31,6 +31,8 @@ import type { ConnInfo } from './connections';
 import { loadCityState, marchView, type MarchRow } from './views';
 import { lockCityForMarch } from './march-city-lock';
 import { readPoolOf } from './pool-config';
+import { currentCityId } from './city-scope';
+import { cityMarchQueueKey, runInCityMarchQueue } from './city-action-queue';
 import { canDeployMore } from '../../common/src/building-effects';
 import { checkHeroMarchable } from './handlers-hero';
 import { cannotAttack } from '../../common/src/alliance-db';
@@ -85,6 +87,7 @@ export async function handleScout(
 ): Promise<void> {
   const accountId = conn.accountId as string;
   const role = conn.role as InitiatorRole;
+  await runInCityMarchQueue(cityMarchQueueKey(accountId, currentCityId()), async () => {
   const client = await ctx.pool.connect();
   try {
     await client.query('BEGIN');
@@ -218,6 +221,7 @@ export async function handleScout(
   } finally {
     client.release();
   }
+  });
 }
 
 /**
