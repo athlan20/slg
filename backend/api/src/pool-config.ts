@@ -1,9 +1,9 @@
-// API 运行期连接池上限（AISLG-282，AISLG-319 拆出独立只读池）：
-// 写池环境变量 DB_POOL_MAX、只读池环境变量 DB_READ_POOL_MAX，默认均为 16，非正整数回落默认。
+// API 运行期连接池上限（AISLG-282，AISLG-319 拆出独立只读池，AISLG-353 调大默认写池）：
+// 写池环境变量 DB_POOL_MAX 默认 24、只读池环境变量 DB_READ_POOL_MAX 默认 16，非正整数回落默认。
 
 import type pg from 'pg';
 
-export const DEFAULT_API_POOL_MAX = 16;
+export const DEFAULT_API_POOL_MAX = 24;
 export const DEFAULT_API_READ_POOL_MAX = 16;
 
 function parsePoolMax(raw: string | undefined, fallback: number): number {

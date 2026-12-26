@@ -40,6 +40,8 @@ import { loadVisibleMarches } from './fog-enemy-marches';
 import { loadCityState, marchView, type MarchRow } from './views';
 import { lockCityForMarch } from './march-city-lock';
 import { readPoolOf } from './pool-config';
+import { currentCityId } from './city-scope';
+import { cityMarchQueueKey, runInCityMarchQueue } from './city-action-queue';
 import { canDeployMore, stationPercent } from '../../common/src/building-effects';
 import { famousMarchPercent } from '../../common/src/famous-effects';
 import { checkHeroMarchable } from './handlers-hero';
@@ -196,6 +198,7 @@ export async function handleMarch(
 ): Promise<void> {
   const accountId = conn.accountId as string;
   const role = conn.role as InitiatorRole;
+  await runInCityMarchQueue(cityMarchQueueKey(accountId, currentCityId()), async () => {
   const client = await ctx.pool.connect();
   try {
     await client.query('BEGIN');
@@ -479,4 +482,5 @@ export async function handleMarch(
   } finally {
     client.release();
   }
+  });
 }
