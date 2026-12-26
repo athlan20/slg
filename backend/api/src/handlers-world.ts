@@ -51,7 +51,6 @@ import { carryingPercent, marchingPercent } from '../../common/src/tech';
 import { resolveIntercept, resolveMarchTarget } from './march-target';
 import { breakNewbieProtection, insertAttackWarning, pushAttackWarning } from './pvp';
 import { blindEligibleTask, cellVisibility } from './fog-march';
-import { ensureFogState } from '../../common/src/fog-db';
 import { getFogEnabled } from '../../common/src/fog-config';
 import { moveAttackAllowed } from './move-city-march';
 import { cityDispatchBlockedSeconds } from './stratagem-target';
@@ -238,9 +237,6 @@ export async function handleMarch(
     const tile = (tileRes?.rows[0] ?? null) as TileRow | null;
     const moveLock = await loadMoveAttackLock(client, snap.cityId, dbNow);
     const fogEligible = !targetId && blindEligibleTask(task) && inWorld(x, y);
-    if (getFogEnabled()) {
-      await ensureFogState(client, accountId, dbNow);
-    }
     const lockDenied = moveLock && !targetId && !(await moveAttackAllowed(client, accountId, tile, task));
     let target = lockDenied
       ? { purpose: null }
@@ -346,15 +342,16 @@ export async function handleMarch(
         [snap.cityId, cargo.gold, cargo.wood, cargo.food, cargo.stone, cargo.iron],
       );
     }
-    for (const [kind, count] of Object.entries(troops)) {
-      if ((count ?? 0) > 0) {
-        await client.query(
-          `UPDATE city_army SET count = count - $3, updated_at = now()
-           WHERE city_id = $1 AND troop = $2`,
-          [snap.cityId, kind, count],
-        );
-        await client.query(`DELETE FROM city_army WHERE city_id = $1 AND troop = $2 AND count <= 0`, [snap.cityId, kind]);
-      }
+    const deductEntries = Object.entries(troops).filter(([, count]) => (count ?? 0) > 0) as Array<[string, number]>;
+    if (deductEntries.length > 0) {
+      await client.query(
+        `UPDATE city_army ca
+         SET count = ca.count - v.cnt, updated_at = now()
+         FROM unnest($2::text[], $3::int[]) AS v(troop, cnt)
+         WHERE ca.city_id = $1 AND ca.troop = v.troop`,
+        [snap.cityId, deductEntries.map(([kind]) => kind), deductEntries.map(([, count]) => count)],
+      );
+      await client.query(`DELETE FROM city_army WHERE city_id = $1 AND count <= 0`, [snap.cityId]);
     }
     // 行军时长按编队最慢兵种折算（v13：斥候 ×2、轻骑兵 ×1.5，其余基准）
     // v30（AISLG-83）：驿站只加速自己城池之间的调兵 / 运输（出发城驿站等级，每级 +10%）

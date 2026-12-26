@@ -63,7 +63,7 @@ export const GOLD_CAP = 1_000_000;
 
 // v14 全军耗粮（城内 1 倍 + 行军 / 野地驻军 ×2、补给科技）搬到 army-food.ts，控制本文件行数；
 // 这里的再导出保持既有 import 路径不变（API / Worker / 校准脚本都从 production 取）。
-export { FIELD_TROOP_FOOD_MULTIPLIER, loadArmyFoodUsePerHour } from './army-food';
+export { FIELD_TROOP_FOOD_MULTIPLIER, loadArmyFoodSnapshot, loadArmyFoodUsePerHour, type ArmyFoodSnapshot } from './army-food';
 
 /** 科技 / 野地 / 道具的产量加成乘数；相关系统上线前恒为 1（占位） */
 export const PRODUCTION_BONUS_MULTIPLIER = 1;
@@ -383,10 +383,11 @@ export async function settleCityProduction(
    *  采空时刻在区间内切分（与建筑完工切分同构），并把推进后的储量与采空事件一并落库 */
   territory: TerritoryRow[] = [],
   foodUsePerHour = 0,
+  preloaded?: { techs?: TechLevels },
 ): Promise<SettledCity> {
   // v27：账号科技（农耕 / 储存）影响速率与上限；Worker 完成研究时先用旧等级结算再翻转等级
   // v36（AISLG-115）：城守产量加成（四资源非金）——结算与视图同口径（loadCityGuard 单点）
-  const techs = await loadTechLevelsByCity(client, city.id);
+  const techs = preloaded?.techs ?? (await loadTechLevelsByCity(client, city.id));
   const guard = await loadCityGuard(client, city.id);
   const bonusPercent = await loadProductionBonusPercent(client, city.id);
   const guardPercent = guard ? guardProductionPercent(guard.wit) : 0;
