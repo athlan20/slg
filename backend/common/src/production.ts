@@ -1,3 +1,4 @@
+import { phase, addMetric } from './perf';
 // 资源生产与人口增长（v8，docs/phase-1-launch-scope.md「城池、建筑与经济」2026-09-27 确认规则）。
 // 五种产出：农田/伐木场/采石场/铁矿各产一种资源，官府自动产金；四种生产资源另有各 100/h
 // 的基础产量（无建筑也产出，参照旧源码 UtilsExtend.php 产量公式）；生产不占用人口
@@ -399,7 +400,8 @@ export async function settleCityProduction(
   const caps = storageCaps(levels, techs);
   // 储量推进与采集产出：推进时采集速率已含时间缩放（wilderness-reserve.ts），这里只叠加百分数加成
   const reserves = settleTerritoryReserves(territory, city.settled_at, now);
-  await persistTileReserves(client, reserves.updates);
+  addMetric('reserve_rows', reserves.updates.length);
+  await phase('reserve_ms', () => persistTileReserves(client, reserves.updates));
   await emitReserveDepletions(client, city.id, reserves);
   const gather: Partial<Record<ProducedResource, number>> = {};
   for (const key of PRODUCED_KEYS) {

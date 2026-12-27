@@ -276,7 +276,7 @@ async function ownCityId(ctx: HandlerContext, accountId: string, cityId: string)
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cityId)) {
     return null;
   }
-  const res = await ctx.pool.query(`SELECT id FROM cities WHERE id = $1 AND account_id = $2`, [cityId, accountId]);
+  const res = await readPoolOf(ctx).query(`SELECT id FROM cities WHERE id = $1 AND account_id = $2`, [cityId, accountId]);
   return res.rowCount ? cityId : null;
 }
 

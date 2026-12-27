@@ -1,3 +1,4 @@
+import { phase, currentTrace } from '../../common/src/perf';
 // Worker 世界结算的共用工具（v13 起；v16 下沉 markMarchArrived / abortMarchToReturn，
 // 供 world-tick / battle-tick / plunder-tick 三方共用）：
 // 行军行形态、通知载荷、城池锁定结算、战利品入账、部队入城与事件记录。
@@ -189,6 +190,7 @@ export async function settleOwnerCity(
   cityId: string,
   target?: Date | null,
 ): Promise<{ row: CityProductionRow & { x: number | null; y: number | null } | null; account?: string; armyFoodUsePerHour?: number }> {
+  currentTrace()?.cities.add(cityId);
   const res = await client.query(
     `SELECT c.id, c.account_id, c.x, c.y, c.gold, c.wood, c.food, c.stone, c.iron,
             c.settled_at, c.gold_rem, c.food_rem, c.wood_rem, c.stone_rem, c.iron_rem,
@@ -210,7 +212,7 @@ export async function settleOwnerCity(
     settleTo = nowRes.rows[0].now as Date;
   }
   const anchor = settleTo > row.settled_at ? settleTo : row.settled_at;
-  await settleCityProduction(client, row, levels, anchor, territory, armyFoodUsePerHour);
+  await phase('production_ms', () => settleCityProduction(client, row, levels, anchor, territory, armyFoodUsePerHour));
   return { row, account: row.account_id, armyFoodUsePerHour };
 }
 

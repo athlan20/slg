@@ -1,3 +1,4 @@
+import { startBatchSampling } from './batch-locks';
 // Worker 进程入口：领取到期建造、征兵、行军任务，推进状态并保存，供 API 通知；两类队列的
 // 队首激活也在完成事务内一并完成（征兵完成时把兵力累加进城内驻军 city_army）；
 // 世界到期任务（行军结算与 NPC 袭击，v12）在 worker/src/world-tick.ts；队列完成在 queue-tick.ts；
@@ -11,6 +12,7 @@
 // - 完成时按完成前的建筑水平把城池生产结算到到期时刻（产量切分），再翻转状态；
 // - FOR UPDATE SKIP LOCKED，为将来多 Worker 实例预留。
 
+import { startPerfReporter } from '../../common/src/perf-db';
 import { createPool, ensureSchema, readDbConfig } from '../../common/src/db';
 import { ensureWorld } from '../../common/src/world-db';
 import { getTimeScale, refreshTimeScale, timeScaleStale } from '../../common/src/time-scale';
@@ -71,6 +73,8 @@ async function main(): Promise<void> {
   await refreshFactionEnabled(pool).catch(() => undefined);
   // v12：世界生成幂等（与 API 并发由咨询锁串行化），Worker 只依赖已存在的表
   await ensureWorld(maintenancePool);
+  const batchSampler = startBatchSampling();
+  const stopPerf = startPerfReporter(maintenancePool);
   // v79（AISLG-200）：启动时刷新一次洛阳之主缓存（易主路径之外，兼容部署前已有的洛阳）
   await refreshLuoyangHolder(maintenancePool).catch(() => undefined);
   // v20：全局时间缩放从 settings 预热（AISLG-38），此后定期刷新（切换无需重启）
@@ -393,6 +397,8 @@ async function main(): Promise<void> {
     stopFactionSiegeTimer();
     stopFactionLairTimer();
     stopRetentionTimer();
+    batchSampler.stop();
+    await stopPerf();
     await pool.end();
     process.exit(0);
   };

@@ -1,3 +1,4 @@
+import { sqlMetric } from './perf';
 // 连接池诊断（AISLG-173）：挂在 createPool 返回的池上做观测，只读不改行为（查询、归还，以及 AISLG-171
 // 的「结束带着在途查询回池的连接」都不动）。输出的前缀：
 //  [db-pool]  池状态：每 30 秒一行；有请求排队时每 5 秒一行直到恢复；拿连接失败时附一次快照
@@ -121,8 +122,9 @@ export function attachPoolDiagnostics(
   const observeQueries = (client: pg.PoolClient, state: ConnState): void => {
     const target = client as unknown as { query: (...args: unknown[]) => unknown };
     const rawQuery = target.query;
-    const report = (err: unknown, startedAt: number): void => {
+    const report = (err: unknown, startedAt: number, text: unknown): void => {
       const ms = clock() - startedAt;
+      if (typeof text === 'string') sqlMetric(text, ms, err);
       const sql = quoteText(state.lastSql);
       if (err && errorCodeOf(err) === STATEMENT_TIMEOUT_CODE) {
         diagLogThrottled(
@@ -162,7 +164,7 @@ export function attachPoolDiagnostics(
       if (callback) {
         // 回调形式：在调用方的回调之前记录，回调本身的参数与行为不变
         args[last] = function observedCallback(this: unknown, err: unknown, ...rest: unknown[]): unknown {
-          report(err, startedAt);
+          report(err, startedAt, text);
           return callback.call(this, err, ...rest);
         };
       }
@@ -170,8 +172,8 @@ export function attachPoolDiagnostics(
       if (!callback && isPromise(result)) {
         // Promise 形式：只旁路观察结果，原 Promise 原样返回给调用方（错误仍由调用方处理）
         result.then(
-          () => report(undefined, startedAt),
-          (err: unknown) => report(err, startedAt),
+          () => report(undefined, startedAt, text),
+          (err: unknown) => report(err, startedAt, text),
         );
       }
       return result;

@@ -553,3 +553,49 @@ awk -v s='<开始>' -v e='<结束>' '$1 >= s && $1 < e' <日志文件> | grep -F
 - 每账号连接数未设上限；服务端每 30 秒 Ping 巡检（WS_HEARTBEAT_MS 可覆盖），两轮内无 Pong 且无任何入站消息的连接被 terminate。重连可凭会话令牌免密登录，但令牌无设备绑定
   或来源校验，任何持有者都能使用；令牌与自报 role 同属信任边界，不可用于差异化访问控制。
 - 生产环境需启用 TLS（wss）后再对外。
+
+## AISLG-354 线上出征性能排查
+
+API 和 Worker 在开启 DIAG_LOG 时通过维护池异步初始化 public.api_performance_stats。
+已有 slgreader 角色会获得该表 SELECT 权限。每个进程每分钟独立写出已结束的自然分钟，
+按操作、角色、结果分组。进程退出时尽量刷出当前分钟，多实例或重启可产生同分钟多行。
+默认保留 7 天。写入失败记录 [perf-store]，允许丢失窗口，内存最多保留 128 个桶。
+关闭 DIAG_LOG 时停采、停写，也暂停过期清理。无玩家身份、坐标、SQL 参数。
+
+使用生产只读服务连接后，按玩家报告的时间范围筛选，先看排队、等池和锁，再看具体阶段。
+下列查询默认取最近一小时。
+
+```sql
+SELECT minute,op,role,outcome,n,
+       metrics #>> '{total_ms,avg}' AS avg_ms,
+       metrics #>> '{total_ms,p95}' AS p95_ms,
+       metrics #>> '{queue_ms,p95}' AS queue_p95,
+       metrics #>> '{pool_ms,p95}' AS pool_p95,
+       metrics #>> '{sampled_lock_ms,p95}' AS lock_p95,
+       metrics #>> '{city_lock_ms,p95}' AS city_sql_p95,
+       metrics #>> '{production_ms,p95}' AS production_p95,
+       metrics #>> '{seen_ms,p95}' AS seen_p95,
+       metrics #>> '{deadlocks,sum}' AS deadlocks
+FROM api_performance_stats
+WHERE minute >= now() - interval '1 hour'
+ORDER BY minute DESC, op, outcome;
+
+SELECT minute, op, role, outcome, sample
+FROM api_performance_stats CROSS JOIN LATERAL jsonb_array_elements(slow) AS s(sample)
+WHERE minute >= now() - interval '1 hour'
+ORDER BY (sample->>'deadlocks')::int DESC NULLS LAST, (sample->>'total_ms')::numeric DESC
+LIMIT 30;
+```
+
+- march / scout 记录同城 queue_ms、连接 pool_ms 和 checkouts、城池和地块锁定 SQL 的 city_lock_ms / tile_lock_ms、
+  production_ms（含 reserve_ms 和 reserve_rows）、target_ms、visibility_ms、hero_ms、army_ms、event_ms、commit_ms。
+  error_state_ms 记录失败补查城池。outcome 取 ok / error / limited，常见错误有 error_deploy_limit 等计数。
+- tiles_summary / tiles_detail 记录 points、tiles_ms、vision_ms、seen_ms 和 seen_inserted / seen_updated / seen_deleted。
+  变更量按语句返回计数，冲突跳过不计。新增与更新通过 PostgreSQL RETURNING 的 xmax 区分，仅供诊断。
+- march_batch 每个非空批次或异常一条观测。marches 为领取数，cities 为出发、指定目的和结算城池去重数。
+  overdue_ms 为处理开始相对预计到达的最大延迟，slowest_ms 为最慢单条耗时，transaction_ms 含提交或回滚，
+  total_ms 还包括连接与提交后通知。deadlocks 为本端收到 40P01 次数，rollbacks 为回滚语句数，业务拒绝也可回滚。
+- sampled_lock_ms 为约 200ms 间隔估计，短等待可漏采，锁定 SQL 耗时还含执行与往返。
+  未观测的阶段缺键，同桶中未执行该阶段的样本按零计。阶段有嵌套，不可相加。
+  sum / avg / max 用整桶，p50 / p95 / p99 每桶至多抽 1024 条。跨桶均值按 n 加权，不能平均分位数。
+  slow 每桶最多保存 5 条，优先保留死锁，其次按耗时降序保留达到 SLOW_REQ_MS（默认 3000）的样本。

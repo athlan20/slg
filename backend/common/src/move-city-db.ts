@@ -190,7 +190,7 @@ export async function countMoveItem(q: Queryable, accountId: string, itemId: Ite
   return loadItemCount(q, accountId, itemId);
 }
 
-/** 当前出发城生效中的迁城锁，供出征、侦察和战场入场共用。 */
+/** 未持有出发城行时（战场入场）单独读取迁城锁。 */
 export async function loadMoveAttackLock(
   q: Queryable,
   cityId: string,
@@ -198,6 +198,11 @@ export async function loadMoveAttackLock(
 ): Promise<{ retryAfterSeconds: number; moveLockUntil: string } | null> {
   const res = await q.query(`SELECT move_lock_until FROM cities WHERE id = $1`, [cityId]);
   const until = (res.rows[0] as { move_lock_until: Date | null } | undefined)?.move_lock_until ?? null;
+  return moveAttackLockAt(until, dbNow);
+}
+
+/** 与出征、侦察复用同一到期判定。 */
+export function moveAttackLockAt(until: Date | null, dbNow: Date) {
   if (!until || until.getTime() <= dbNow.getTime()) {
     return null;
   }
