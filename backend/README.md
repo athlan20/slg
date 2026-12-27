@@ -563,7 +563,7 @@ API 和 Worker 在开启 DIAG_LOG 时通过维护池异步初始化 public.api_p
 关闭 DIAG_LOG 时停采、停写，也暂停过期清理。无玩家身份、坐标、SQL 参数。
 
 使用生产只读服务连接后，按玩家报告的时间范围筛选，先看排队、等池和锁，再看具体阶段。
-下列查询默认取最近一小时。
+下列查询默认取最近一小时。区分读池与写池拥堵见[分池诊断查询](../docs/api-pool-diagnostics.md)。
 
 ```sql
 SELECT minute,op,role,outcome,n,
