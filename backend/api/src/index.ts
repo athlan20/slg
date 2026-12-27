@@ -5,6 +5,7 @@
 import fastify from 'fastify';
 import websocketPlugin from '@fastify/websocket';
 import type { WebSocket } from 'ws';
+import { startPerfReporter } from '../../common/src/perf-db';
 import { createPool, ensureSchema, readDbConfig } from '../../common/src/db';
 import { diagEnabled } from '../../common/src/diag-log';
 import { ensureWorld } from '../../common/src/world-db';
@@ -96,6 +97,7 @@ async function main(): Promise<void> {
   await refreshFactionEnabled(pool).catch(() => undefined);
   // v12：首次启动生成世界并回填存量城池坐标（幂等；与 Worker 并发由咨询锁串行化）
   await ensureWorld(maintenancePool);
+  const stopPerf = startPerfReporter(maintenancePool);
   console.log('slg-api world ready');
   // v51（AISLG-138）：聊天屏蔽词表在启动时读入（配置了 CHAT_BANNED_WORDS_FILE 却读不到则启动失败）
   initBannedWordFilter();
@@ -354,6 +356,7 @@ async function main(): Promise<void> {
     await notifier.stop();
     registry.closeAll(1001, 'server shutdown');
     await app.close();
+    await stopPerf();
     await pool.end();
     await readPool.end();
     process.exit(0);

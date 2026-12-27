@@ -1,3 +1,4 @@
+import { currentTrace, addMetric } from '../../common/src/perf';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
 import { Op } from '../../common/src/protocol';
@@ -12,6 +13,9 @@ import { readPoolOf } from './pool-config';
 export async function handleGetTiles(
   ctx: HandlerContext, conn: ConnInfo, seq: number | undefined, points: Coord[] | null, detail: boolean,
 ): Promise<void> {
+  const trace = currentTrace();
+  if (trace && detail) trace.op = 'tiles_detail';
+  addMetric('points', points?.length ?? 0);
   if (!points) {
     respondError(ctx.registry, conn, Op.GET_TILES, seq, 'INVALID_PARAMS');
     return;
