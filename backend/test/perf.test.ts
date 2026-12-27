@@ -50,6 +50,7 @@ test('临时库真实出征、侦察、地图、结算、统计与过期清理',
   const pool = new pg.Pool({ connectionString: tmp.url });
   attachPoolDiagnostics(pool, 'test', {startTimer: false});
   instrumentPool(pool);
+  const readPool = instrumentPool(new pg.Pool({ connectionString: tmp.url }));
   try {
     await ensureSchema(pool);
     await pool.query(PERF_SCHEMA);
@@ -63,22 +64,39 @@ test('临时库真实出征、侦察、地图、结算、统计与过期清理',
       VALUES(300,300,'plain','city',3,$1),(301,300,'plain','wilderness',1,NULL)`, [city]);
     setFogEnabledCache(true);
     const frames: {ok:boolean}[] = [];
-    const ctx = {pool, registry: {send: (_: unknown, f: {ok:boolean}) => frames.push(f), broadcast: () => 0}} as unknown as HandlerContext;
+    const ctx = {pool, readPool, registry: {send: (_: unknown, f: {ok:boolean}) => frames.push(f), broadcast: () => 0}} as unknown as HandlerContext;
+    // 维护态缓存未命中时还会借用写池，用 pg 的实际借用事件核对整条请求。
+    let reads = 0;
+    let writes = 0;
+    readPool.on('acquire', () => { reads++; });
+    pool.on('acquire', () => { writes++; });
+    const observed = new Map<string, [number, number]>();
     const send = async (op: number, data: object, ok = true) => {
+      reads = writes = 0;
       await handleMessage(ctx, {accountId, role:'player'} as ConnInfo, JSON.stringify({op, seq:1, data}));
       assert.equal(frames.at(-1)?.ok, ok, JSON.stringify(frames.at(-1)));
+      const name = op === Op.MARCH ? 'march' : op === Op.SCOUT ? 'scout'
+        : 'detail' in data ? 'tiles_detail' : 'tiles_summary';
+      observed.set(name + (ok ? 'ok' : 'error'), [reads, writes]);
     };
     await send(Op.GET_TILES, {positions:[{x:300,y:300}],detail:true});
     await send(Op.GET_TILES, {positions:[{x:300,y:300}]});
-    await send(Op.MARCH, {x:301,y:300,troops:{militia:1}});
-    await send(Op.SCOUT, {x:301,y:300,count:1});
-    await send(Op.SCOUT, {x:301,y:300,count:100}, false);
+    await send(Op.MARCH, {cityId:city,x:301,y:300,troops:{militia:1}});
+    await send(Op.SCOUT, {cityId:city,x:301,y:300,count:1});
+    await send(Op.SCOUT, {cityId:city,x:301,y:300,count:100}, false);
     await pool.query("UPDATE marches SET started_at=now()-interval '2 seconds',arrive_at=now()-interval '1 second'");
     assert.equal(await processDueMarches(pool),2);
     await startPerfReporter(pool)();
     const result = await pool.query('SELECT * FROM api_performance_stats');
     const byOp = Object.fromEntries(result.rows.map(r => [r.op + r.outcome, r.metrics]));
     assert.ok(!byOp.expiredok);
+    for (const op of ['marchok', 'scoutok', 'scouterror', 'tiles_detailok', 'tiles_summaryok']) {
+      const m = byOp[op];
+      assert.ok(m.read_checkouts.sum > 0, op);
+      assert.deepEqual([m.read_checkouts.sum, m.write_checkouts.sum], observed.get(op), op);
+      assert.equal(m.read_checkouts.sum + m.write_checkouts.sum, m.checkouts.sum, op);
+      assert.equal(m.read_checkout_failures.sum + m.write_checkout_failures.sum, 0, op);
+    }
     for (const k of ['queue_ms','pool_ms','city_lock_ms','production_ms','tile_lock_ms','target_ms','army_ms','event_ms','commit_ms']) {
       assert.ok(byOp.marchok[k], k);
     }
@@ -95,6 +113,7 @@ test('临时库真实出征、侦察、地图、结算、统计与过期清理',
     }
   } finally {
     setFogEnabledCache(null);
+    await readPool.end();
     await pool.end();
     await tmp.drop();
   }

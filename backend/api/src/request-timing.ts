@@ -23,12 +23,21 @@ export { DEFAULT_SLOW_REQ_MS, readSlowReqMs } from '../../common/src/perf';
 export type LockWaitSource = 'sampled' | 'no_sample' | 'unknown' | 'na';
 export type TimeAttribution = 'pool' | 'lock' | 'other' | 'unattributed';
 
+type PoolView = Pick<pg.Pool, 'totalCount' | 'idleCount' | 'waitingCount'>;
+
+interface PoolStats {
+  waitMs: number;
+  checkouts: number;
+  failures: number;
+}
+
 interface Scope {
   op: number;
   role: MetricRole;
   accountId: string | null;
-  poolWaitMs: number;
-  checkouts: number;
+  writePool: PoolView;
+  read: PoolStats;
+  write: PoolStats;
   lockWaitMs: number;
   /** 成功采样的 tick 数（当时该请求仍持有连接） */
   lockTicks: number;
@@ -144,13 +153,17 @@ export function instrumentPool<T extends pg.Pool>(pool: T): T {
       return cb ? original(cb) : original();
     }
     const start = performance.now();
-    const settle = (): void => {
-      scope.poolWaitMs += performance.now() - start;
-      scope.checkouts += 1;
+    // 只包装 API 的这两个池。按实际池归属计数，readPoolOf 回退时也只记一次写池。
+    // pg 的回调可能由上一个请求释放连接时触发，必须沿用发起借用时的上下文。
+    const stats = pool === scope.writePool ? scope.write : scope.read;
+    const settle = (failed: boolean): void => {
+      stats.waitMs += performance.now() - start;
+      stats.checkouts += 1;
+      if (failed) stats.failures += 1;
     };
     if (typeof cb === 'function') {
       return original((err: Error | undefined, client?: pg.PoolClient, done?: unknown) => {
-        settle();
+        settle(!!err || !client);
         if (err || !client) {
           cb(err, client, done);
           return;
@@ -160,12 +173,12 @@ export function instrumentPool<T extends pg.Pool>(pool: T): T {
     }
     return (original() as Promise<pg.PoolClient>).then(
       (client) => {
-        settle();
+        settle(false);
         wrapClient(client, scope);
         return client;
       },
       (err: unknown) => {
-        settle();
+        settle(true);
         throw err;
       },
     );
@@ -250,14 +263,15 @@ function classifyAttribution(
   return 'other';
 }
 
-type PoolView = Pick<pg.Pool, 'totalCount' | 'idleCount' | 'waitingCount'>;
-
-function finishScope(scope: Scope, totalMs: number, failed: boolean, pool: PoolView): void {
-  const poolWaitMs = Math.min(scope.poolWaitMs, Math.max(0, totalMs));
+function finishScope(scope: Scope, totalMs: number, failed: boolean): void {
+  const { writePool: pool, read, write } = scope;
+  const checkouts = read.checkouts + write.checkouts;
+  // 旧总等待仍按请求耗时封顶。各池保留原始累计值，以便判断并发借用的开销。
+  const poolWaitMs = Math.min(read.waitMs + write.waitMs, Math.max(0, totalMs));
   const lockWaitMs = Math.min(scope.lockWaitMs, Math.max(0, totalMs - poolWaitMs));
   const otherMs = Math.max(0, totalMs - poolWaitMs - lockWaitMs);
   const lockSource: LockWaitSource =
-    scope.checkouts === 0
+    checkouts === 0
       ? 'na'
       : scope.lockUnknownTicks > 0
         ? 'unknown'
@@ -273,7 +287,13 @@ function finishScope(scope: Scope, totalMs: number, failed: boolean, pool: PoolV
   if (trace) {
     trace.outcome = outcome;
     addMetric('pool_ms', poolWaitMs);
-    addMetric('checkouts', scope.checkouts);
+    addMetric('checkouts', checkouts);
+    for (const side of ['read', 'write'] as const) {
+      const stats = scope[side];
+      addMetric(`${side}_pool_ms`, stats.waitMs);
+      addMetric(`${side}_checkouts`, stats.checkouts);
+      addMetric(`${side}_checkout_failures`, stats.failures);
+    }
     if (lockSource === 'sampled') addMetric('sampled_lock_ms', lockWaitMs);
     else addMetric('unsampled', 1);
   }
@@ -293,15 +313,17 @@ function finishScope(scope: Scope, totalMs: number, failed: boolean, pool: PoolV
     diagLog(
       'slow-req',
       `op=${scope.op} account=${scope.accountId ?? 'anon'} role=${scope.role} total_ms=${Math.round(totalMs)} ` +
-        `pool_wait_ms=${Math.round(poolWaitMs)} checkouts=${scope.checkouts} pool_total=${pool.totalCount} ` +
+        `pool_wait_ms=${Math.round(poolWaitMs)} checkouts=${checkouts} pool_total=${pool.totalCount} ` +
         `pool_idle=${pool.idleCount} pool_waiting=${pool.waitingCount} lock_wait_ms=${Math.round(lockWaitMs)} ` +
+        `read_pool_ms=${Math.round(read.waitMs)} read_checkouts=${read.checkouts} read_checkout_failures=${read.failures} ` +
+        `write_pool_ms=${Math.round(write.waitMs)} write_checkouts=${write.checkouts} write_checkout_failures=${write.failures} ` +
         `lock_wait_src=${lockSource} other_ms=${Math.round(otherMs)} attribution=${attribution}`,
       'warn',
     );
   }
 }
 
-async function runScope<T>(scope: Scope, pool: PoolView, fn: () => Promise<T>): Promise<T> {
+async function runScope<T>(scope: Scope, fn: () => Promise<T>): Promise<T> {
   const start = performance.now();
   let failed = false;
   try {
@@ -311,7 +333,7 @@ async function runScope<T>(scope: Scope, pool: PoolView, fn: () => Promise<T>): 
     throw err;
   } finally {
     scope.finished = true;
-    finishScope(scope, performance.now() - start, failed, pool);
+    finishScope(scope, performance.now() - start, failed);
     for (const [pid, binding] of activeBindings) {
       if (binding.scope === scope) {
         activeBindings.delete(pid);
@@ -320,13 +342,14 @@ async function runScope<T>(scope: Scope, pool: PoolView, fn: () => Promise<T>): 
   }
 }
 
-function newScope(op: number, role: MetricRole, accountId: string | null): Scope {
+function newScope(op: number, role: MetricRole, accountId: string | null, writePool: PoolView): Scope {
   return {
     op: metricOp(op),
     role: metricRole(role),
     accountId,
-    poolWaitMs: 0,
-    checkouts: 0,
+    writePool,
+    read: { waitMs: 0, checkouts: 0, failures: 0 },
+    write: { waitMs: 0, checkouts: 0, failures: 0 },
     lockWaitMs: 0,
     lockTicks: 0,
     lockUnknownTicks: 0,
@@ -352,7 +375,7 @@ export function traceRequest<T>(
   if (!diagEnabled()) {
     return fn();
   }
-  const run = () => runScope(newScope(op, role, accountId), pool, fn);
+  const run = () => runScope(newScope(op, role, accountId, pool), fn);
   if (op === Op.MARCH) return tracePerf('march', role, run);
   if (op === Op.SCOUT) return tracePerf('scout', role, run);
   if (op === Op.GET_TILES) return tracePerf('tiles_summary', role, run);
