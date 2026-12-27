@@ -1,3 +1,4 @@
+import { marchStage, marchInternal } from './march-diagnostics';
 import { phase } from '../../common/src/perf';
 // 世界地图协议的处理逻辑：GET_WORLD_MAP / GET_TILE / MARCH（v12 起）。RECALL_GARRISON 见 handlers-recall.ts。
 // 协议分发见 handlers.ts。共同约定：
@@ -199,22 +200,29 @@ export async function handleMarch(
   const accountId = conn.accountId as string;
   const role = conn.role as InitiatorRole;
   await runInCityMarchQueue(cityMarchQueueKey(accountId, currentCityId()), async () => {
+  marchStage('connect');
   const client = await ctx.pool.connect();
   try {
+    marchStage('begin');
     await client.query('BEGIN');
     // 锁序：cities → world_tiles（与 Worker 一致，避免死锁环）
+    marchStage('city');
     const snap = await lockCityForMarch(client, accountId);
+    marchStage('city');
     if (!snap) {
       await client.query('ROLLBACK');
+      marchInternal('city_missing');
       respondError(ctx.registry, conn, op, seq, 'INTERNAL');
       return;
     }
     if (snap.x === null || snap.y === null) {
       // 主城没有地块坐标属世界分配异常（世界占满的占位边界），无法计算行军
       await client.query('ROLLBACK');
+      marchInternal('coordinates_missing');
       respondError(ctx.registry, conn, op, seq, 'INTERNAL');
       return;
     }
+    marchStage('check');
     const dbNow = snap.dbNow;
     const card = await client.query(
       `SELECT item_truce_until FROM accounts WHERE id = $1 AND item_truce_city_id = $2 AND item_truce_until > clock_timestamp()`,
@@ -237,6 +245,7 @@ export async function handleMarch(
       return;
     }
     // 截击的坐标只用于校验移动路线，不读取该格的归属。
+    marchStage('target');
     const tileRes = targetId ? null : await client.query(`SELECT * FROM world_tiles WHERE x = $1 AND y = $2 FOR UPDATE`, [x, y]);
     const tile = (tileRes?.rows[0] ?? null) as TileRow | null;
     const moveLock = snap.moveLock;
@@ -308,6 +317,7 @@ export async function handleMarch(
     // v36（AISLG-114）：随队武将校验（属于本账号、未重伤 / 欠饷 / 随行、未任城守）
     let marchHero: AccountHeroRow | null = null;
     if (heroId) {
+      marchStage('hero');
       const verdict = await phase('hero_ms', () => checkHeroMarchable(client, accountId, heroId));
       if (!verdict.ok) {
         await client.query('ROLLBACK');
@@ -317,6 +327,7 @@ export async function handleMarch(
       }
       marchHero = verdict.hero;
     }
+    marchStage('army');
     // 城内驻军逐兵种校验并扣减
     for (const kind of TROOP_KINDS) {
       const want = troops[kind] ?? 0;
@@ -375,6 +386,7 @@ export async function handleMarch(
       engageMs = Math.max(arriveMs, target.interceptWindow.from);
       ambushMs = arriveMs < target.interceptWindow.from ? arriveMs : null;
     }
+    marchStage('insert');
     const ins = await client.query(
       `INSERT INTO marches (account_id, from_city_id, x, y, troops, purpose, status, initiator, arrive_at, cargo, target_id, ambush_at, hero_id, fog_denied, move_locked_pve)
        VALUES ($1, $2, $3, $4, $5::jsonb, $6, 'marching', $7, $8, $9::jsonb, $10, $11, $12, $13, $14)
@@ -387,6 +399,7 @@ export async function handleMarch(
       ],
     );
     const march = ins.rows[0] as MarchRow;
+    marchStage('event');
     await insertEvent(client, {
       accountId,
       cityId: snap.cityId,
@@ -462,8 +475,10 @@ export async function handleMarch(
         role,
       );
     }
+    marchStage('commit');
     await client.query('COMMIT');
 
+    marchStage('response');
     const view = marchView(march);
     respondOk(ctx.registry, conn, op, seq, { march: view });
     ctx.registry.broadcast(
