@@ -10,7 +10,7 @@ import { phase } from '../../common/src/perf';
 // - GET_BATTLE_REPORTS 按账号倒序分页（beforeId 游标）。
 
 import type pg from 'pg';
-import { isMoveLockOwnTile, isMoveLockPveTarget, loadMoveAttackLock } from '../../common/src/move-city-db';
+import { isMoveLockOwnTile, isMoveLockPveTarget } from '../../common/src/move-city-db';
 import { marchingPercent } from '../../common/src/tech';
 import { Op, EventType, type InitiatorRole } from '../../common/src/protocol';
 import { insertEvent } from '../../common/src/events';
@@ -29,7 +29,8 @@ import { breakNewbieProtection } from './pvp';
 import { readIntInRange, respondError, respondOk } from './frames';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
-import { loadCityState, marchView, type MarchRow } from './views';
+import { loadMarchErrorCity } from './march-error-city';
+import { marchView, type MarchRow } from './views';
 import { lockCityForMarch } from './march-city-lock';
 import { readPoolOf } from './pool-config';
 import { currentCityId } from './city-scope';
@@ -107,7 +108,7 @@ export async function handleScout(
     if (!canDeployMore(snap.deployCount, snap.levels.parade_ground, snap.levels.government)) {
       // v30（AISLG-80）：侦察同样占一支在外部队
       await client.query('ROLLBACK');
-      const cityState = await phase('error_state_ms', () => loadCityState(ctx.pool, accountId));
+      const cityState = await loadMarchErrorCity(client, accountId);
       respondError(ctx.registry, conn, op, seq, 'DEPLOY_LIMIT', cityState ? { city: cityState } : undefined);
       return;
     }
@@ -121,7 +122,7 @@ export async function handleScout(
     }
     if (snap.army.scout < count) {
       await client.query('ROLLBACK');
-      const cityState = await phase('error_state_ms', () => loadCityState(ctx.pool, accountId));
+      const cityState = await loadMarchErrorCity(client, accountId);
       respondError(ctx.registry, conn, op, seq, 'INSUFFICIENT_TROOPS', cityState ? { city: cityState } : undefined);
       return;
     }
@@ -131,7 +132,7 @@ export async function handleScout(
       const verdict = await phase('hero_ms', () => checkHeroMarchable(client, accountId, heroId));
       if (!verdict.ok) {
         await client.query('ROLLBACK');
-        const cityState = await phase('error_state_ms', () => loadCityState(ctx.pool, accountId));
+        const cityState = await loadMarchErrorCity(client, accountId);
         respondError(ctx.registry, conn, op, seq, verdict.code, cityState ? { city: cityState } : undefined);
         return;
       }
@@ -139,7 +140,7 @@ export async function handleScout(
     }
     const tileRes = await client.query(`SELECT * FROM world_tiles WHERE x = $1 AND y = $2 FOR UPDATE`, [x, y]);
     const tile = (tileRes.rows[0] ?? null) as TileRow | null;
-    const moveLock = await loadMoveAttackLock(client, snap.cityId, scoutNow);
+    const moveLock = snap.moveLock;
     const lockDenied = moveLock && tile && !(await isMoveLockOwnTile(client, accountId, tile)) &&
       !(await isMoveLockPveTarget(client, tile));
     let verdict: Awaited<ReturnType<typeof scoutTargetVerdict>> = lockDenied

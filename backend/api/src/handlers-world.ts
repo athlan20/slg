@@ -38,7 +38,8 @@ import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
 import { loadFogTileDetail, loadFogWindow, withFogRequest } from './fog-view';
 import { loadVisibleMarches } from './fog-enemy-marches';
-import { loadCityState, marchView, type MarchRow } from './views';
+import { loadMarchErrorCity } from './march-error-city';
+import { marchView, type MarchRow } from './views';
 import { lockCityForMarch } from './march-city-lock';
 import { readPoolOf } from './pool-config';
 import { currentCityId } from './city-scope';
@@ -57,7 +58,6 @@ import { blindEligibleTask, cellVisibility } from './fog-march';
 import { getFogEnabled } from '../../common/src/fog-config';
 import { moveAttackAllowed } from './move-city-march';
 import { cityDispatchBlockedSeconds } from './stratagem-target';
-import { loadMoveAttackLock } from '../../common/src/move-city-db';
 
 /** 出征目标校验拒绝时，仅本城状态相关限制才需要附带城池快照（AISLG-323）：
  *  目标冷却 / 保护 / 不可攻类拒绝跳过二次 loadCityState，避免高频空打放大写池拥堵。 */
@@ -232,14 +232,14 @@ export async function handleMarch(
     // v117（AISLG-269）：上限 = max(1, min(校场等级, 官府等级))，v130（AISLG-297）：扩大 5 倍（保底 5 支）
     if (!canDeployMore(snap.deployCount, snap.levels.parade_ground, snap.levels.government)) {
       await client.query('ROLLBACK');
-      const cityState = await phase('error_state_ms', () => loadCityState(ctx.pool, accountId));
+      const cityState = await loadMarchErrorCity(client, accountId);
       respondError(ctx.registry, conn, op, seq, 'DEPLOY_LIMIT', cityState ? { city: cityState } : undefined);
       return;
     }
     // 截击的坐标只用于校验移动路线，不读取该格的归属。
     const tileRes = targetId ? null : await client.query(`SELECT * FROM world_tiles WHERE x = $1 AND y = $2 FOR UPDATE`, [x, y]);
     const tile = (tileRes?.rows[0] ?? null) as TileRow | null;
-    const moveLock = await loadMoveAttackLock(client, snap.cityId, dbNow);
+    const moveLock = snap.moveLock;
     const fogEligible = !targetId && blindEligibleTask(task) && inWorld(x, y);
     const lockDenied = moveLock && !targetId && !(await moveAttackAllowed(client, accountId, tile, task));
     let target = lockDenied
@@ -271,7 +271,7 @@ export async function handleMarch(
     if (!target.purpose) {
       await client.query('ROLLBACK');
       const cityState = marchTargetRejectNeedsCityState(target.reason)
-        ? await phase('error_state_ms', () => loadCityState(ctx.pool, accountId))
+        ? await loadMarchErrorCity(client, accountId)
         : null;
       // v22（AISLG-43）：掠夺冷却附 retryAfterSeconds（冷却截止 − 当前时刻，客户端睡满即重发）
       const cooldownLeft =
@@ -311,7 +311,7 @@ export async function handleMarch(
       const verdict = await phase('hero_ms', () => checkHeroMarchable(client, accountId, heroId));
       if (!verdict.ok) {
         await client.query('ROLLBACK');
-        const cityState = await phase('error_state_ms', () => loadCityState(ctx.pool, accountId));
+        const cityState = await loadMarchErrorCity(client, accountId);
         respondError(ctx.registry, conn, op, seq, verdict.code, cityState ? { city: cityState } : undefined);
         return;
       }
@@ -322,7 +322,7 @@ export async function handleMarch(
       const want = troops[kind] ?? 0;
       if (want > (snap.army[kind] ?? 0)) {
         await client.query('ROLLBACK');
-        const cityState = await phase('error_state_ms', () => loadCityState(ctx.pool, accountId));
+        const cityState = await loadMarchErrorCity(client, accountId);
         respondError(ctx.registry, conn, op, seq, 'INSUFFICIENT_TROOPS', cityState ? { city: cityState } : undefined);
         return;
       }
@@ -336,7 +336,7 @@ export async function handleMarch(
           : null;
       if (verdict) {
         await client.query('ROLLBACK');
-        const cityState = await phase('error_state_ms', () => loadCityState(ctx.pool, accountId));
+        const cityState = await loadMarchErrorCity(client, accountId);
         respondError(ctx.registry, conn, op, seq, verdict, cityState ? { city: cityState } : undefined);
         return;
       }

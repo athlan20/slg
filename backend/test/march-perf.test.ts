@@ -53,6 +53,8 @@ test('lockCityForMarch: 仅查询出征必需表，跳过 builds / recruits / ci
             population: 5000,
             population_rem: 0,
             famous_name: null,
+            fixed_id: 12,
+            move_lock_until: new Date(now.getTime() + 1200),
             db_now: now,
           }],
         };
@@ -95,6 +97,10 @@ test('lockCityForMarch: 仅查询出征必需表，跳过 builds / recruits / ci
   assert.equal(snap.army.swordsman, 500);
   assert.equal(snap.deployCount, 4); // 3 条非商队行军 + 1 条协防（caravan 不计入）
   assert.equal(snap.dbNow, now);
+  assert.equal(snap.effectName, '许昌');
+  assert.equal(snap.moveLock?.retryAfterSeconds, 2);
+  assert.ok(executedSql[0].includes('move_lock_until') && executedSql[0].includes('FROM fixed_cities'));
+  assert.ok(!executedSql.slice(1).some(sql => sql.includes('SELECT f.id, f.name, f.tier')));
 
   const countSql = (needle: string): number => executedSql.filter((sql) => sql.includes(needle)).length;
   assert.equal(countSql('account_techs'), 1, 'account_techs 应仅查询 1 次并透传复用');
