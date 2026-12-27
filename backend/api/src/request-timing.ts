@@ -8,7 +8,7 @@ import { readSlowReqMs, tracePerf, currentTrace, addMetric } from '../../common/
 // - op 与角色经 diag-ops 归一，内存键数与日志行数有界；不记账号名、令牌、SQL 参数。
 // - DIAG_LOG=0 时不建上下文、不包装池、不计时、不输出。
 
-import { Op } from '../../common/src/protocol';
+import { ErrorCode, Op } from '../../common/src/protocol';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type pg from 'pg';
 import { diagEnabled, diagLog } from '../../common/src/diag-log';
@@ -47,6 +47,7 @@ interface Scope {
   responses: number;
   hadOk: boolean;
   hadError: boolean;
+  dispatchError?: string;
   hadLimited: boolean;
   limitedBy: LimitReason | undefined;
   retryAfterMs: number | undefined;
@@ -187,6 +188,8 @@ export function instrumentPool<T extends pg.Pool>(pool: T): T {
   return pool;
 }
 
+// AISLG-361：只允许固定协议枚举产生指标名。未知码、异常文本和回包内容不进入诊断。
+const dispatchErrors = new Map<string, string>(Object.values(ErrorCode).map(code => [code, 'error_' + code.toLowerCase()]));
 
 function noteResponseFrame(frame: {
   ok: boolean;
@@ -204,7 +207,12 @@ function noteResponseFrame(frame: {
     return;
   }
   const code = frame.error?.code ?? '';
-  if (code === 'DEPLOY_LIMIT' || code === 'INSUFFICIENT_TROOPS' || code === 'PLUNDER_COOLDOWN' || code === 'INTERNAL') {
+  if (scope.op === Op.MARCH || scope.op === Op.SCOUT) {
+    // 只在终态计一次。重复回包保留首次原因，但优先记录 INTERNAL。
+    if (!scope.dispatchError || code === 'INTERNAL') {
+      scope.dispatchError = dispatchErrors.get(code) ?? 'error_other';
+    }
+  } else if (code === 'DEPLOY_LIMIT' || code === 'INSUFFICIENT_TROOPS' || code === 'PLUNDER_COOLDOWN' || code === 'INTERNAL') {
     addMetric('error_' + code.toLowerCase(), 1);
   }
   if (code === 'RATE_LIMITED' || code === 'CHAT_RATE_LIMITED' || code === 'CODE_RATE_LIMITED') {
@@ -286,6 +294,10 @@ function finishScope(scope: Scope, totalMs: number, failed: boolean): void {
   const trace = currentTrace();
   if (trace) {
     trace.outcome = outcome;
+    if (outcome === 'error' && (scope.op === Op.MARCH || scope.op === Op.SCOUT)) {
+      addMetric('classified_errors', 1);
+      addMetric(failed ? 'error_internal' : scope.dispatchError ?? 'error_other', 1);
+    }
     addMetric('pool_ms', poolWaitMs);
     addMetric('checkouts', checkouts);
     for (const side of ['read', 'write'] as const) {
