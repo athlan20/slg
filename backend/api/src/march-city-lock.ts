@@ -1,3 +1,4 @@
+import { marchStage } from './march-diagnostics';
 import { phase } from '../../common/src/perf';
 // 出征 / 侦察专用轻量锁城快照（AISLG-319，AISLG-352 去重查询）：
 // 与 lockCitySnapshot 保持相同锁序（cities FOR UPDATE）与资源懒结算口径，
@@ -68,6 +69,7 @@ export async function lockCityForMarch(
   const techs = await loadTechLevels(client, accountId);
   const territory = await loadTerritory(client, row.id);
   const foodSnap = await loadArmyFoodSnapshot(client, row.id, techs, { hasTerritory: territory.length > 0 });
+  marchStage('production');
   const settled = await phase('production_ms', () => settleCityProduction(
     client, row, levels, row.db_now, territory, foodSnap.foodUsePerHour, { techs },
   ));
