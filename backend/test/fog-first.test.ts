@@ -6,6 +6,7 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import pg from 'pg';
 import { ensureSchema } from '../common/src/db';
 import { ensureWorld } from '../common/src/world-db';
+import { ensureFamousCities } from '../common/src/famous-city-db';
 import { setTimeScaleCache } from '../common/src/time-scale';
 import { setFogEnabledCache } from '../common/src/fog-config';
 import { chunkIndexOf, isCellExplored, newFogBits, setChunkExplored } from '../common/src/fog';
@@ -145,6 +146,18 @@ describe('名城与名将处所首探（需 TEST_DATABASE_URL）', { skip: dbUrl
     pool = new pg.Pool({ connectionString: tmp.url, max: 8 });
     await ensureSchema(pool);
     await ensureWorld(pool);
+    // 新世界只生成固定城，显式准备旧名城，验证存量赛季的探索快照与首探奖励。
+    const setup = await pool.connect();
+    try {
+      await setup.query('BEGIN');
+      await ensureFamousCities(setup);
+      await setup.query('COMMIT');
+    } catch (err) {
+      await setup.query('ROLLBACK');
+      throw err;
+    } finally {
+      setup.release();
+    }
     const mk = async (name: string) => (await pool.query(`INSERT INTO accounts (username, password_hash) VALUES ($1, 'x') RETURNING id`, [`${tag}-${name}`])).rows[0].id as string;
     A = await mk('a');
     B = await mk('b');
