@@ -1,3 +1,4 @@
+import { marchStage, marchInternal } from './march-diagnostics';
 import { phase } from '../../common/src/perf';
 // 战斗类协议的处理逻辑（v13）：SCOUT 斥候侦察 / RECALL_MARCH 行军途中撤回 /
 // GET_BATTLE_REPORTS 战报查询。协议分发见 handlers.ts。
@@ -90,21 +91,28 @@ export async function handleScout(
   const accountId = conn.accountId as string;
   const role = conn.role as InitiatorRole;
   await runInCityMarchQueue(cityMarchQueueKey(accountId, currentCityId()), async () => {
+  marchStage('connect');
   const client = await ctx.pool.connect();
   try {
+    marchStage('begin');
     await client.query('BEGIN');
     // 锁序与出征一致（cities → world_tiles）
+    marchStage('city');
     const snap = await lockCityForMarch(client, accountId);
+    marchStage('city');
     if (!snap) {
       await client.query('ROLLBACK');
+      marchInternal('city_missing');
       respondError(ctx.registry, conn, op, seq, 'INTERNAL');
       return;
     }
     if (snap.x === null || snap.y === null) {
       await client.query('ROLLBACK');
+      marchInternal('coordinates_missing');
       respondError(ctx.registry, conn, op, seq, 'INTERNAL');
       return;
     }
+    marchStage('check');
     if (!canDeployMore(snap.deployCount, snap.levels.parade_ground, snap.levels.government)) {
       // v30（AISLG-80）：侦察同样占一支在外部队
       await client.query('ROLLBACK');
@@ -129,6 +137,7 @@ export async function handleScout(
     // v36（AISLG-114）：随队武将校验（同一套口径：未重伤 / 欠饷 / 随行、未任城守）
     let scoutHero: { id: string; name: string } | null = null;
     if (heroId) {
+      marchStage('hero');
       const verdict = await phase('hero_ms', () => checkHeroMarchable(client, accountId, heroId));
       if (!verdict.ok) {
         await client.query('ROLLBACK');
@@ -138,6 +147,7 @@ export async function handleScout(
       }
       scoutHero = { id: verdict.hero.id, name: verdict.hero.name };
     }
+    marchStage('target');
     const tileRes = await client.query(`SELECT * FROM world_tiles WHERE x = $1 AND y = $2 FOR UPDATE`, [x, y]);
     const tile = (tileRes.rows[0] ?? null) as TileRow | null;
     const moveLock = snap.moveLock;
@@ -180,6 +190,7 @@ export async function handleScout(
     }
     const fogDenied = verdict.code !== null;
     const pvpTarget = verdict.pvpTarget;
+    marchStage('army');
     // 扣减城内斥候（与出征同一规则：发起时立即扣减）
     await client.query(
       `UPDATE city_army SET count = count - $2, updated_at = now() WHERE city_id = $1 AND troop = 'scout'`,
@@ -189,6 +200,7 @@ export async function handleScout(
     const troops = { scout: count };
     const decree = await loadActiveDecree(client, accountId);
     const travel = marchTravelSeconds(snap.x, snap.y, x, y, troops, marchingPercent(snap.techs) + decreeMarchSpeedPercent(decree?.kind ?? null, decree?.until ?? null, new Date()));
+    marchStage('insert');
     const ins = await client.query(
       `INSERT INTO marches (account_id, from_city_id, x, y, troops, purpose, status, initiator, arrive_at, hero_id, fog_denied, move_locked_pve)
        VALUES ($1, $2, $3, $4, $5::jsonb, 'scout', 'marching', $6, now() + make_interval(secs => $7), $8, $9, $10)
@@ -196,6 +208,7 @@ export async function handleScout(
       [accountId, snap.cityId, x, y, JSON.stringify(troops), role, travel, scoutHero ? scoutHero.id : null, fogDenied, moveLock !== null],
     );
     const march = ins.rows[0] as MarchRow;
+    marchStage('event');
     await insertEvent(client, {
       accountId,
       cityId: snap.cityId,
@@ -208,8 +221,10 @@ export async function handleScout(
     if (pvpTarget) {
       await breakNewbieProtection(client, accountId, 'scout', { username: pvpTarget.username, x, y }, role);
     }
+    marchStage('commit');
     await client.query('COMMIT');
 
+    marchStage('response');
     const view = marchView(march);
     respondOk(ctx.registry, conn, op, seq, { march: view });
     ctx.registry.broadcast(
