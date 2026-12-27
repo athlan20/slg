@@ -1,3 +1,4 @@
+import type { MarchSchedule } from './march-schedule';
 import { runMarchBatch } from './march-batch';
 // Worker 的行军推进与到达分发（v12 起，v13 扩展侦察 / 调兵 / 战斗委托，v16 扩展
 // 掠夺 / 占领 / 增援）。战斗结算与 NPC 袭击在 battle-tick.ts；掠夺与占领在
@@ -75,8 +76,8 @@ export function npcRaidIntervalMs(): number {
   return scaledMs(DEFAULT_NPC_RAID_INTERVAL_MS);
 }
 
-export function processDueMarches(pool: pg.Pool): Promise<number> {
-  return runMarchBatch(pool, resolveArrival);
+export function processDueMarches(pool: pg.Pool, schedule?: MarchSchedule): Promise<number> {
+  return runMarchBatch(pool, resolveArrival, schedule);
 }
 
 /**

@@ -11,7 +11,7 @@ import { NOTIFY_CHANNEL } from '../../common/src/db';
 import { settleCaravanArrival } from './market-tick';
 import { settleAttackExpansionTargets, settleConquestTargets, settlePvpTarget, settleTransportTarget } from './world-tick-targets';
 import { settleReturn } from './return-settle';
-const MARCH_BATCH_LIMIT = 50;
+import { MARCH_BATCH_LIMIT, type MarchSchedule } from './march-schedule';
 
 /** 处理一批到期行军；返回结算数量。单条失败抛出，整批回滚，下个周期重试。 */
 type Arrival = (
@@ -20,11 +20,16 @@ type Arrival = (
   notifies: TileNotify[], moving: MovingNotify[], yt: YtNotifies,
 ) => Promise<void>;
 
-export function runMarchBatch(pool: pg.Pool, resolveArrival: Arrival) {
-  return tracePerf('march_batch', 'worker', () => processBatch(pool, resolveArrival));
+export function runMarchBatch(pool: pg.Pool, resolveArrival: Arrival, schedule?: MarchSchedule) {
+  return tracePerf('march_batch', 'worker', () => {
+    schedule?.beginBatch();
+    const batch = processBatch(pool, resolveArrival);
+    return schedule ? batch.finally(() => schedule.endBatch()) : batch;
+  });
 }
 
 async function processBatch(pool: pg.Pool, resolveArrival: Arrival): Promise<number> {
+  const batchStart = Date.now();
   const client = await phase('pool_ms', () => pool.connect());
   const untrack = trackBatch(client);
   const start = performance.now();
@@ -44,6 +49,11 @@ async function processBatch(pool: pg.Pool, resolveArrival: Arrival): Promise<num
     );
     addMetric('marches', due.rows.length);
     const trace = currentTrace();
+    if (trace && due.rows.length) {
+      // 领取按到达时刻排序，取最早一队在借连接前的逾期，排除本批事务和逐队处理时间。
+      addMetric('start_overdue_ms', Math.max(0, batchStart - due.rows[0].arrive_at.getTime()));
+      addMetric('full_batch', Number(due.rows.length === MARCH_BATCH_LIMIT));
+    }
     for (const row of due.rows as MarchRow[]) {
       trace?.cities.add(row.from_city_id);
       if (row.to_city_id) trace?.cities.add(row.to_city_id);
