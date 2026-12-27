@@ -96,6 +96,19 @@ export async function loadHero(q: Queryable, heroId: string, forUpdate = false):
   return res.rowCount ? (res.rows[0] as AccountHeroRow) : null;
 }
 
+/** 必须在锁住武将行后独立执行，让等待锁的请求看到上一笔事务刚提交的行军。 */
+export async function loadMarchHeroUsage(q: Queryable, accountId: string, heroId: string) {
+  const res = await q.query<{ now: Date; busy: boolean; guarding: boolean }>(
+    `SELECT now() AS now,
+       (EXISTS (SELECT 1 FROM marches WHERE account_id = $1 AND hero_id = $2 AND status = 'marching')
+        OR EXISTS (SELECT 1 FROM alliance_rally_members m JOIN alliance_rallies r ON r.id = m.rally_id
+                   WHERE m.account_id = $1 AND m.hero_id = $2 AND r.status IN ('gathering', 'marching'))) AS busy,
+       EXISTS (SELECT 1 FROM cities WHERE account_id = $1 AND guard_hero_id = $2) AS guarding`,
+    [accountId, heroId],
+  );
+  return res.rows[0];
+}
+
 /** 随行占用：hero_id → 行军 id（status='marching'，含返程；v167 起亦含待命/行军中的集结） */
 export async function heroBusyMarchMap(q: Queryable, accountId: string): Promise<Map<string, string>> {
   const res = await q.query(
