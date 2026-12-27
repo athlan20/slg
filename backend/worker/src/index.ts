@@ -12,6 +12,8 @@ import { startBatchSampling } from './batch-locks';
 // - 完成时按完成前的建筑水平把城池生产结算到到期时刻（产量切分），再翻转状态；
 // - FOR UPDATE SKIP LOCKED，为将来多 Worker 实例预留。
 
+import { MarchSchedule } from './march-schedule';
+import { diagEnabled } from '../../common/src/diag-log';
 import { startPerfReporter } from '../../common/src/perf-db';
 import { createPool, ensureSchema, readDbConfig } from '../../common/src/db';
 import { ensureWorld } from '../../common/src/world-db';
@@ -108,7 +110,7 @@ async function main(): Promise<void> {
     // AISLG-208：一条合并探针代替逐队列空转。探针失败时取 ALL_DUE 兜底，退回改前的逐步骤自检。
     let due: DueProbe;
     try {
-      due = await probeDueWork(pool);
+      due = await probeDueWork(pool, schedule);
     } catch (err) {
       console.error('worker due probe failed, falling back to per-step checks:', err instanceof Error ? err.message : err);
       due = ALL_DUE;
@@ -298,7 +300,7 @@ async function main(): Promise<void> {
     }
     if (due.marches) {
       try {
-        const marchesDone = await processDueMarches(pool);
+        const marchesDone = await processDueMarches(pool, schedule);
         if (marchesDone > 0) {
           console.log(`resolved ${marchesDone} march(es)`);
         }
@@ -348,14 +350,18 @@ async function main(): Promise<void> {
   };
 
   // 不重叠：上一轮未结束（如换季进行中）时跳过本轮，各步骤与换季永远串行
+  const schedule = diagEnabled() ? new MarchSchedule(TICK_MS) : undefined;
   let ticking = false;
   const runTick = (): Promise<void> => {
     ticking = true;
+    schedule?.beginTick();
     return tick().finally(() => {
+      schedule?.endTick();
       ticking = false;
     });
   };
   const timer = setInterval(() => {
+    schedule?.onTimer(ticking);
     if (!ticking) {
       void runTick();
     }
