@@ -1,3 +1,4 @@
+import { syncLiveChanges } from './fog-seen-diff';
 import { phase } from '../../common/src/perf';
 // 战争迷雾的地图裁剪（AISLG-224）：GET_WORLD_MAP / GET_TILE / PUSH_TILE_STATE 共用。
 // 三种状态（需求第一节）：
@@ -30,7 +31,6 @@ import {
   ensureFogState,
   loadSeenWindow,
   marchVisionSources,
-  syncSeenTiles,
   type Coord,
   type SeenRow,
 } from '../../common/src/fog-db';
@@ -334,7 +334,7 @@ export async function loadFogWindow(
   }
   return withFogRequest(pool, accountId, async (req) => {
     const tiles = await phase('tiles_ms', () => loadWorldArea(req.client, accountId, ...area));
-    const seen = await loadSeenWindow(req.client, accountId, ...area);
+    const seen = await phase('seen_ms', () => loadSeenWindow(req.client, accountId, ...area));
     const intel = await loadIntel(req.client, accountId, ...area);
     const relations = await relationsOf(
       req.client,
@@ -342,12 +342,12 @@ export async function loadFogWindow(
       [...seen.values()].map((row) => row.ownerAccountId).filter((id): id is string => id !== null),
     );
     const famousAt = await registeredFamous(req.client);
-    const live: Coord[] = [];
+    const live: TileView[] = [];
     const out: TileView[] = [];
     for (const tile of tiles) {
       const key = `${tile.x},${tile.y}`;
       if (isLiveTile(req, tile)) {
-        live.push({ x: tile.x, y: tile.y });
+        live.push(tile);
         out.push(tile);
         continue;
       }
@@ -359,7 +359,7 @@ export async function loadFogWindow(
       }
       out.push(exploredTileView(factsOf(tile), seen.get(key), relations, famousAt, intel.get(key)));
     }
-    await syncSeenTiles(req.client, accountId, live, req.now);
+    await syncLiveChanges(req, live, seen);
     await applySiteViews(req, out, ...area);
     return out;
   });
@@ -439,11 +439,11 @@ function campDetail(tile: TileDetailView): TileDetailView {
 async function visibleDetails(req: FogRequest, details: TileDetailView[]): Promise<ShownTileDetail[]> {
   const { client, accountId } = req;
   const out: ShownTileDetail[] = [];
-  const live: Coord[] = [];
+  const live: TileView[] = [];
   const explored: TileDetailView[] = [];
   for (const tile of details) {
     if (isLiveTile(req, tile)) {
-      live.push({ x: tile.x, y: tile.y });
+      live.push(tile);
       out.push(liveDetail(tile));
     } else if (isCellExplored(req.bits, tile.x, tile.y)) {
       explored.push(tile);
@@ -451,10 +451,12 @@ async function visibleDetails(req: FogRequest, details: TileDetailView[]): Promi
       out.push({ tile: campDetail(tile), status: 'hidden', garrisonSource: 'unknown' });
     }
   }
+  const seen = live.length || explored.length
+    ? await phase('seen_ms', () => loadSeenWindow(client, accountId, [...live, ...explored]))
+    : new Map<string, SeenRow>();
   if (explored.length) {
-    const seen = await loadSeenWindow(client, accountId, explored);
     const intel = await loadIntel(client, accountId, explored);
-    const owners = [...seen.values()].map(row => row.ownerAccountId).filter((id): id is string => id !== null);
+    const owners = explored.map(t => seen.get(`${t.x},${t.y}`)?.ownerAccountId).filter((id): id is string => !!id);
     const relations = await relationsOf(client, accountId, owners);
     const famousAt = await registeredFamous(client);
     for (const tile of explored) {
@@ -467,7 +469,7 @@ async function visibleDetails(req: FogRequest, details: TileDetailView[]): Promi
       out.push({ tile: detail, status: 'explored', garrisonSource });
     }
   }
-  if (live.length) await syncSeenTiles(client, accountId, live, req.now);
+  await syncLiveChanges(req, live, seen);
   const tiles = out.map(({ tile }) => tile);
   await applySiteViews(req, tiles, tiles);
   return out;

@@ -61,7 +61,7 @@ export interface Coord {
 }
 
 /** 只有城池、NPC 城、有主地块、在野名将落位的地块才写入上次看到的快照（需求第二节） */
-export function isInterestingFact(fact: TileFact): boolean {
+export function isInterestingFact(fact: Pick<TileFact, 'kind' | 'wildFamous' | 'ownerCityId'>): boolean {
   return fact.kind === 'city' || fact.kind === 'npc_city' || fact.ownerCityId !== null || fact.wildFamous;
 }
 
@@ -122,8 +122,8 @@ async function writeSeen(client: pg.PoolClient, accountId: string, coords: reado
   if (dropped.length > 0) {
     const deleted = await client.query(
       `DELETE FROM fog_seen fs USING unnest($2::int[], $3::int[]) AS t(x, y)
-       WHERE fs.account_id = $1 AND fs.x = t.x AND fs.y = t.y`,
-      [accountId, dropped.map((coord) => coord.x), dropped.map((coord) => coord.y)],
+       WHERE fs.account_id = $1 AND fs.x = t.x AND fs.y = t.y AND fs.seen_at <= $4`,
+      [accountId, dropped.map((coord) => coord.x), dropped.map((coord) => coord.y), now],
     );
     addMetric('seen_deleted', deleted.rowCount ?? 0);
   }
@@ -145,16 +145,17 @@ async function writeSeen(client: pg.PoolClient, accountId: string, coords: reado
        SELECT $1, r.x, r.y, r.kind, r.level, r.owner_account_id, r.owner_username, r.owner_city_id, r.owner_city_name, r.wild_famous, r.facility_level, $3
        FROM jsonb_to_recordset($2::jsonb) AS r(x int, y int, kind text, level int, owner_account_id uuid, owner_username text,
                                                owner_city_id uuid, owner_city_name text, wild_famous boolean, facility_level int)
+       ORDER BY r.x, r.y
        ON CONFLICT (account_id, x, y) DO UPDATE SET
          kind = EXCLUDED.kind, level = EXCLUDED.level, owner_account_id = EXCLUDED.owner_account_id,
          owner_username = EXCLUDED.owner_username, owner_city_id = EXCLUDED.owner_city_id,
          owner_city_name = EXCLUDED.owner_city_name, wild_famous = EXCLUDED.wild_famous,
          facility_level = EXCLUDED.facility_level, seen_at = EXCLUDED.seen_at
-       WHERE (fog_seen.kind, fog_seen.level, fog_seen.owner_account_id, fog_seen.owner_username, fog_seen.owner_city_id,
+       WHERE fog_seen.seen_at <= EXCLUDED.seen_at AND ((fog_seen.kind, fog_seen.level, fog_seen.owner_account_id, fog_seen.owner_username, fog_seen.owner_city_id,
               fog_seen.owner_city_name, fog_seen.wild_famous, fog_seen.facility_level) IS DISTINCT FROM
              (EXCLUDED.kind, EXCLUDED.level, EXCLUDED.owner_account_id, EXCLUDED.owner_username, EXCLUDED.owner_city_id,
               EXCLUDED.owner_city_name, EXCLUDED.wild_famous, EXCLUDED.facility_level)
-          OR fog_seen.seen_at < EXCLUDED.seen_at - interval '60 seconds'
+          OR fog_seen.seen_at < EXCLUDED.seen_at - interval '60 seconds')
        ${currentTrace() ? 'RETURNING (xmax = 0) AS inserted' : ''}`,
       [accountId, JSON.stringify(payload), now],
     );
