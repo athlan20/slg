@@ -40,8 +40,8 @@ export const MOVING_TICK_MS = 5_000;
 
 let lastRunMs = 0;
 
-export async function notifyMoving(pool: pg.Pool, reason: 'spawned' | 'defeated' | 'expired', row: MovingTargetRow): Promise<void> {
-  await pool.query('SELECT pg_notify($1, $2)', [NOTIFY_CHANNEL, JSON.stringify(movingNotifyPayload({ reason, row }))]);
+export async function notifyMoving(q: pg.Pool | pg.PoolClient, reason: 'spawned' | 'defeated' | 'expired', row: MovingTargetRow): Promise<void> {
+  await q.query('SELECT pg_notify($1, $2)', [NOTIFY_CHANNEL, JSON.stringify(movingNotifyPayload({ reason, row }))]);
 }
 
 /** 过期清理：存在期已结束的 active 目标 → expired */
