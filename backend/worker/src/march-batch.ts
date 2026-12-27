@@ -1,3 +1,4 @@
+import { lockMarchBatchCities } from './march-city-locks';
 import { trackBatch } from './batch-locks';
 import type pg from 'pg';
 import { currentTrace, tracePerf, addMetric, maxMetric, phase } from '../../common/src/perf';
@@ -47,6 +48,7 @@ async function processBatch(pool: pg.Pool, resolveArrival: Arrival): Promise<num
       trace?.cities.add(row.from_city_id);
       if (row.to_city_id) trace?.cities.add(row.to_city_id);
     }
+    await lockMarchBatchCities(client, due.rows);
     let resolved = 0;
     for (const march of due.rows as MarchRow[]) {
       const item = performance.now();
