@@ -55,9 +55,9 @@ export function newYtNotifies(): YtNotifies {
   return { push: [], broadcasts: [], warnings: [], moving: [], heroStates: [] };
 }
 
-export async function publishYtNotifies(pool: pg.Pool, n: YtNotifies): Promise<void> {
+export async function publishYtNotifies(q: pg.Pool | pg.PoolClient, n: YtNotifies): Promise<void> {
   const send = (payload: Record<string, unknown>) =>
-    pool.query('SELECT pg_notify($1, $2)', [NOTIFY_CHANNEL, JSON.stringify(payload)]);
+    q.query('SELECT pg_notify($1, $2)', [NOTIFY_CHANNEL, JSON.stringify(payload)]);
   for (const data of n.push) {
     await send({ reason: 'yt_state', data });
   }
@@ -68,7 +68,7 @@ export async function publishYtNotifies(pool: pg.Pool, n: YtNotifies): Promise<v
     await send({ reason: 'npc_warning', accountId: warning.accountId, data: warning.data });
   }
   for (const row of n.moving) {
-    await notifyMoving(pool, 'spawned', row);
+    await notifyMoving(q, 'spawned', row);
   }
   for (const heroState of n.heroStates) {
     await send({ reason: 'hero_state', accountId: heroState.accountId, data: heroState.data });
