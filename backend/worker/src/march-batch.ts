@@ -102,17 +102,21 @@ async function processBatch(pool: pg.Pool, resolveArrival: Arrival): Promise<num
     untrack();
     committed = true;
     addMetric('transaction_ms', performance.now() - start);
-    for (const payload of notifies) {
-      await pool.query('SELECT pg_notify($1, $2)', [NOTIFY_CHANNEL, JSON.stringify(payload)]);
-    }
-    // 黄巾之乱（v29 AISLG-76）：清剿进度 / 老巢 / 收场 / 播报 / 散成的流寇
-    await publishYtNotifies(pool, yt);
-    // 移动目标被截获（v28 AISLG-78）：全服广播
-    for (const moving of movingNotifies) {
-      await pool.query('SELECT pg_notify($1, $2)', [NOTIFY_CHANNEL, JSON.stringify(movingNotifyPayload(moving))]);
-    }
+    // AISLG-357：COMMIT 后仍持有 client，直接复用。再从池借连接会和其他任务相互等待。
+    await phase('notify_ms', async () => {
+      for (const payload of notifies) {
+        await client.query('SELECT pg_notify($1, $2)', [NOTIFY_CHANNEL, JSON.stringify(payload)]);
+      }
+      // 黄巾之乱（v29 AISLG-76）：清剿进度 / 老巢 / 收场 / 播报 / 散成的流寇
+      await publishYtNotifies(client, yt);
+      // 移动目标被截获（v28 AISLG-78）：全服广播
+      for (const moving of movingNotifies) {
+        await client.query('SELECT pg_notify($1, $2)', [NOTIFY_CHANNEL, JSON.stringify(movingNotifyPayload(moving))]);
+      }
+    });
     return resolved;
   } catch (err) {
+    addMetric(committed ? 'notify_errors' : 'transaction_errors', 1);
     if (!committed) {
       await client.query('ROLLBACK').catch(() => undefined);
       addMetric('transaction_ms', performance.now() - start);
