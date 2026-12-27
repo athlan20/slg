@@ -1,3 +1,4 @@
+import { phase, addMetric, currentTrace } from './perf';
 // 战争迷雾的数据库读写（AISLG-224）：探索位图的惰性维护、上次看到的地块快照、实时视野来源。
 // 纯几何见 fog.ts；行军探索的写入与简报见 fog-record.ts。
 // 锁序：先城（cities，调用方已锁） → fog_explored（本文件 FOR UPDATE） → world_tiles（只读）。
@@ -110,16 +111,21 @@ export async function syncSeenTiles(client: pg.PoolClient, accountId: string, co
   if (coords.length === 0) {
     return [];
   }
+  return phase('seen_ms', () => writeSeen(client, accountId, coords, now));
+}
+
+async function writeSeen(client: pg.PoolClient, accountId: string, coords: readonly Coord[], now: Date) {
   const facts = await loadTileFacts(client, coords, accountId);
   const interesting = facts.filter(isInterestingFact);
   const interestingKeys = new Set(interesting.map((fact) => `${fact.x},${fact.y}`));
   const dropped = coords.filter((coord) => !interestingKeys.has(`${coord.x},${coord.y}`));
   if (dropped.length > 0) {
-    await client.query(
+    const deleted = await client.query(
       `DELETE FROM fog_seen fs USING unnest($2::int[], $3::int[]) AS t(x, y)
        WHERE fs.account_id = $1 AND fs.x = t.x AND fs.y = t.y`,
       [accountId, dropped.map((coord) => coord.x), dropped.map((coord) => coord.y)],
     );
+    addMetric('seen_deleted', deleted.rowCount ?? 0);
   }
   if (interesting.length > 0) {
     const payload = interesting.map((fact) => ({
@@ -134,7 +140,7 @@ export async function syncSeenTiles(client: pg.PoolClient, accountId: string, co
       wild_famous: fact.wildFamous,
       facility_level: fact.facilityLevel,
     }));
-    await client.query(
+    const changed = await client.query(
       `INSERT INTO fog_seen (account_id, x, y, kind, level, owner_account_id, owner_username, owner_city_id, owner_city_name, wild_famous, facility_level, seen_at)
        SELECT $1, r.x, r.y, r.kind, r.level, r.owner_account_id, r.owner_username, r.owner_city_id, r.owner_city_name, r.wild_famous, r.facility_level, $3
        FROM jsonb_to_recordset($2::jsonb) AS r(x int, y int, kind text, level int, owner_account_id uuid, owner_username text,
@@ -148,9 +154,15 @@ export async function syncSeenTiles(client: pg.PoolClient, accountId: string, co
               fog_seen.owner_city_name, fog_seen.wild_famous, fog_seen.facility_level) IS DISTINCT FROM
              (EXCLUDED.kind, EXCLUDED.level, EXCLUDED.owner_account_id, EXCLUDED.owner_username, EXCLUDED.owner_city_id,
               EXCLUDED.owner_city_name, EXCLUDED.wild_famous, EXCLUDED.facility_level)
-          OR fog_seen.seen_at < EXCLUDED.seen_at - interval '60 seconds'`,
+          OR fog_seen.seen_at < EXCLUDED.seen_at - interval '60 seconds'
+       ${currentTrace() ? 'RETURNING (xmax = 0) AS inserted' : ''}`,
       [accountId, JSON.stringify(payload), now],
     );
+    if (currentTrace()) {
+      const inserted = changed.rows.filter(r => r.inserted).length;
+      addMetric('seen_inserted', inserted);
+      addMetric('seen_updated', changed.rows.length - inserted);
+    }
   }
   return facts;
 }

@@ -1,3 +1,4 @@
+import { phase } from '../../common/src/perf';
 // 战争迷雾的地图裁剪（AISLG-224）：GET_WORLD_MAP / GET_TILE / PUSH_TILE_STATE 共用。
 // 三种状态（需求第一节）：
 // - 实时视野（visible）：与未开迷雾时完全一致的地块视图；
@@ -64,14 +65,14 @@ export async function withFogRequest<T>(
   try {
     await client.query('BEGIN');
     const now = new Date();
-    const state = await ensureFogState(client, accountId, now);
+    const state = await phase('vision_ms', () => ensureFogState(client, accountId, now));
     await client.query('COMMIT');
     await client.query('BEGIN');
     const enabled = getFogEnabled();
     let sources: VisionSource[] = [];
     if (enabled) {
       const scouting = (await loadTechLevels(client, accountId)).scouting ?? 0;
-      sources = [...state.sources, ...(await marchVisionSources(client, accountId, now, scouting))];
+      sources = [...state.sources, ...(await phase('vision_ms', () => marchVisionSources(client, accountId, now, scouting)))];
     }
     const out = await fn({ client, accountId, bits: state.bits, sources, enabled, now });
     await client.query('COMMIT');
@@ -329,10 +330,10 @@ export async function loadFogWindow(
 ): Promise<TileView[]> {
   if (!getFogEnabled()) {
     // 关闭：原样返回，不开事务、不写快照（零影响）
-    return loadWorldArea(pool, accountId, ...area);
+    return phase('tiles_ms', () => loadWorldArea(pool, accountId, ...area));
   }
   return withFogRequest(pool, accountId, async (req) => {
-    const tiles = await loadWorldArea(req.client, accountId, ...area);
+    const tiles = await phase('tiles_ms', () => loadWorldArea(req.client, accountId, ...area));
     const seen = await loadSeenWindow(req.client, accountId, ...area);
     const intel = await loadIntel(req.client, accountId, ...area);
     const relations = await relationsOf(
@@ -473,9 +474,9 @@ async function visibleDetails(req: FogRequest, details: TileDetailView[]): Promi
 }
 
 export async function loadFogTileDetails(pool: pg.Pool, accountId: string, points: Coord[]): Promise<ShownTileDetail[]> {
-  if (!getFogEnabled()) return (await loadTileDetails(pool, points, accountId)).map(liveDetail);
+  if (!getFogEnabled()) return (await phase('tiles_ms', () => loadTileDetails(pool, points, accountId))).map(liveDetail);
   return withFogRequest(pool, accountId, async req =>
-    visibleDetails(req, await loadTileDetails(req.client, points, accountId)));
+    visibleDetails(req, await phase('tiles_ms', () => loadTileDetails(req.client, points, accountId))));
 }
 
 /** GET_TILE：关闭时原样；实时视野原样；已探索用白名单；未探索（无黄巾营地）返回 unexplored */

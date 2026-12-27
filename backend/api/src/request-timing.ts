@@ -1,3 +1,4 @@
+import { readSlowReqMs, tracePerf, currentTrace, addMetric } from '../../common/src/perf';
 // 请求耗时诊断（AISLG-293，AISLG-327 扩展）：
 // 按 op × 角色记录请求量、成功 / 失败 / 限流、总耗时 p50/p95/p99、等池连接耗时、真实数据库锁等待，
 // 输出窗口聚合与慢请求日志。
@@ -7,6 +8,7 @@
 // - op 与角色经 diag-ops 归一，内存键数与日志行数有界；不记账号名、令牌、SQL 参数。
 // - DIAG_LOG=0 时不建上下文、不包装池、不计时、不输出。
 
+import { Op } from '../../common/src/protocol';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type pg from 'pg';
 import { diagEnabled, diagLog } from '../../common/src/diag-log';
@@ -16,18 +18,7 @@ import { requestTiming, type LimitReason, type MetricOutcome } from './request-m
 export { RequestTiming, requestTiming, TIMING_SAMPLE_CAP, TIMING_TOP } from './request-metrics';
 export type { RequestMetricRecord, MetricOutcome, LimitReason } from './request-metrics';
 
-export const DEFAULT_SLOW_REQ_MS = 3000;
-
-/** SLOW_REQ_MS：非负整数毫秒，非法值回落默认（0 = 每个请求都算慢，仅调试用） */
-export function readSlowReqMs(env: NodeJS.ProcessEnv = process.env): number {
-  const raw = env.SLOW_REQ_MS?.trim();
-  if (raw === undefined || !/^\d+$/.test(raw)) {
-    return DEFAULT_SLOW_REQ_MS;
-  }
-  const value = Number(raw);
-  return Number.isSafeInteger(value) ? value : DEFAULT_SLOW_REQ_MS;
-}
-
+export { DEFAULT_SLOW_REQ_MS, readSlowReqMs } from '../../common/src/perf';
 
 export type LockWaitSource = 'sampled' | 'no_sample' | 'unknown' | 'na';
 export type TimeAttribution = 'pool' | 'lock' | 'other' | 'unattributed';
@@ -200,6 +191,9 @@ function noteResponseFrame(frame: {
     return;
   }
   const code = frame.error?.code ?? '';
+  if (code === 'DEPLOY_LIMIT' || code === 'INSUFFICIENT_TROOPS' || code === 'PLUNDER_COOLDOWN' || code === 'INTERNAL') {
+    addMetric('error_' + code.toLowerCase(), 1);
+  }
   if (code === 'RATE_LIMITED' || code === 'CHAT_RATE_LIMITED' || code === 'CODE_RATE_LIMITED') {
     scope.hadLimited = true;
     if (!scope.limitedBy) {
@@ -275,6 +269,14 @@ function finishScope(scope: Scope, totalMs: number, failed: boolean, pool: PoolV
   const outcome: MetricOutcome = scope.hadLimited ? 'limited' : scope.hadError || failed ? 'error' : 'ok';
   const retryAfterMs = scope.retryAfterUnknown && scope.retryAfterMs === undefined ? null : scope.retryAfterMs;
 
+  const trace = currentTrace();
+  if (trace) {
+    trace.outcome = outcome;
+    addMetric('pool_ms', poolWaitMs);
+    addMetric('checkouts', scope.checkouts);
+    if (lockSource === 'sampled') addMetric('sampled_lock_ms', lockWaitMs);
+    else addMetric('unsampled', 1);
+  }
   requestTiming.recordMetric({
     op: scope.op,
     role: scope.role,
@@ -350,7 +352,11 @@ export function traceRequest<T>(
   if (!diagEnabled()) {
     return fn();
   }
-  return runScope(newScope(op, role, accountId), pool, fn);
+  const run = () => runScope(newScope(op, role, accountId), pool, fn);
+  if (op === Op.MARCH) return tracePerf('march', role, run);
+  if (op === Op.SCOUT) return tracePerf('scout', role, run);
+  if (op === Op.GET_TILES) return tracePerf('tiles_summary', role, run);
+  return run();
 }
 
 /** 兼容旧入口：在请求上下文里执行 fn 并计时；诊断关闭时直接执行 */
@@ -361,8 +367,5 @@ export function runTimed<T>(
   fn: () => Promise<T>,
   role: MetricRole = 'anon',
 ): Promise<T> {
-  if (!diagEnabled()) {
-    return fn();
-  }
-  return runScope(newScope(op, role, accountId), pool, fn);
+  return traceRequest(op, role, accountId, pool, fn);
 }

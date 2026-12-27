@@ -1,3 +1,4 @@
+import { phase } from '../../common/src/perf';
 // 战斗类协议的处理逻辑（v13）：SCOUT 斥候侦察 / RECALL_MARCH 行军途中撤回 /
 // GET_BATTLE_REPORTS 战报查询。协议分发见 handlers.ts。
 // 共同约定：
@@ -106,7 +107,7 @@ export async function handleScout(
     if (!canDeployMore(snap.deployCount, snap.levels.parade_ground, snap.levels.government)) {
       // v30（AISLG-80）：侦察同样占一支在外部队
       await client.query('ROLLBACK');
-      const cityState = await loadCityState(ctx.pool, accountId);
+      const cityState = await phase('error_state_ms', () => loadCityState(ctx.pool, accountId));
       respondError(ctx.registry, conn, op, seq, 'DEPLOY_LIMIT', cityState ? { city: cityState } : undefined);
       return;
     }
@@ -120,17 +121,17 @@ export async function handleScout(
     }
     if (snap.army.scout < count) {
       await client.query('ROLLBACK');
-      const cityState = await loadCityState(ctx.pool, accountId);
+      const cityState = await phase('error_state_ms', () => loadCityState(ctx.pool, accountId));
       respondError(ctx.registry, conn, op, seq, 'INSUFFICIENT_TROOPS', cityState ? { city: cityState } : undefined);
       return;
     }
     // v36（AISLG-114）：随队武将校验（同一套口径：未重伤 / 欠饷 / 随行、未任城守）
     let scoutHero: { id: string; name: string } | null = null;
     if (heroId) {
-      const verdict = await checkHeroMarchable(client, accountId, heroId);
+      const verdict = await phase('hero_ms', () => checkHeroMarchable(client, accountId, heroId));
       if (!verdict.ok) {
         await client.query('ROLLBACK');
-        const cityState = await loadCityState(ctx.pool, accountId);
+        const cityState = await phase('error_state_ms', () => loadCityState(ctx.pool, accountId));
         respondError(ctx.registry, conn, op, seq, verdict.code, cityState ? { city: cityState } : undefined);
         return;
       }
@@ -143,7 +144,7 @@ export async function handleScout(
       !(await isMoveLockPveTarget(client, tile));
     let verdict: Awaited<ReturnType<typeof scoutTargetVerdict>> = lockDenied
       ? { code: 'MOVE_CITY_ATTACK_LOCK', data: moveLock, pvpTarget: null }
-      : await scoutTargetVerdict(client, accountId, tile, scoutNow);
+      : await phase('target_ms', () => scoutTargetVerdict(client, accountId, tile, scoutNow));
     if (!verdict.code && tile?.owner_city_id) {
       const cardTarget = (await client.query(
         `SELECT c.account_id, CASE WHEN a.item_truce_city_id = c.id THEN a.item_truce_until END AS until
@@ -169,7 +170,7 @@ export async function handleScout(
       }
     }
     // 迁城锁只根据实时可见性对外拒绝，历史快照不能验证当前目标（AISLG-352：仅拒绝时才查迷雾可见性）。
-    const visibility = verdict.code ? await cellVisibility(client, accountId, x, y, scoutNow) : 'visible';
+    const visibility = verdict.code ? await phase('visibility_ms', () => cellVisibility(client, accountId, x, y, scoutNow)) : 'visible';
     const hideTargetDenial = visibility === 'unknown' || (moveLock !== null && visibility === 'explored');
     if (verdict.code && !hideTargetDenial) {
       await client.query('ROLLBACK');

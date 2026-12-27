@@ -1,0 +1,142 @@
+// AISLG-354 只收固定操作与代码定义的阶段，不收请求参数。阶段可嵌套。
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { diagEnabled } from './diag-log';
+
+export const DEFAULT_SLOW_REQ_MS = 3000;
+
+/** SLOW_REQ_MS：非负整数毫秒，非法值回落默认（0 = 每个请求都算慢，仅调试用） */
+export function readSlowReqMs(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = env.SLOW_REQ_MS?.trim();
+  if (raw === undefined || !/^\d+$/.test(raw)) {
+    return DEFAULT_SLOW_REQ_MS;
+  }
+  const value = Number(raw);
+  return Number.isSafeInteger(value) ? value : DEFAULT_SLOW_REQ_MS;
+}
+
+
+type Values = Record<string, number>;
+export type Operation = 'march' | 'scout' | 'tiles_detail' | 'tiles_summary' | 'march_batch';
+export interface Trace {
+  op: Operation;
+  role: string;
+  outcome: 'ok' | 'error' | 'limited';
+  values: Values;
+  cities: Set<string>;
+  finished?: boolean;
+}
+const store = new AsyncLocalStorage<Trace>();
+export function currentTrace() {
+  const trace = store.getStore();
+  return trace?.finished ? undefined : trace;
+}
+
+export function addMetric(key: string, value: number): void {
+  const v = currentTrace()?.values;
+  if (v && Number.isFinite(value)) v[key] = (v[key] ?? 0) + value;
+}
+
+export function maxMetric(key: string, value: number): void {
+  const v = currentTrace()?.values;
+  if (v && Number.isFinite(value)) v[key] = Math.max(v[key] ?? 0, value);
+}
+
+export async function phase<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  if (!currentTrace()) return fn();
+  const start = performance.now();
+  try { return await fn(); }
+  finally { addMetric(key, performance.now() - start); }
+}
+
+// 复用已有 pg 查询观测器，计量整条锁定语句，不能等同于纯锁等待。
+export function sqlMetric(sql: string, ms: number, error?: unknown): void {
+  if (!currentTrace()) return;
+  if ((error as {code?: string} | null)?.code === '40P01') addMetric('deadlocks', 1);
+  if (/^\s*COMMIT\b/i.test(sql)) addMetric('commit_ms', ms);
+  else if (/^\s*ROLLBACK\b/i.test(sql)) addMetric('rollbacks', 1);
+  else if (/^\s*INSERT INTO events\b/i.test(sql)) addMetric('event_ms', ms);
+  else if (/^\s*(UPDATE|DELETE FROM) city_army\b/i.test(sql)) addMetric('army_ms', ms);
+  else if (/FOR UPDATE/i.test(sql)) {
+    if (/FROM cities\b/i.test(sql)) addMetric('city_lock_ms', ms);
+    else if (/FROM world_tiles\b/i.test(sql)) addMetric('tile_lock_ms', ms);
+  }
+}
+
+interface Bucket {
+  op: Operation;
+  role: string;
+  outcome: string;
+  minute: string;
+  n: number;
+  sums: Values;
+  maxima: Values;
+  samples: Values[];
+  slow: Values[];
+}
+const rounded = (v: number) => Math.round(v * 100) / 100;
+export class PerfBuffer {
+  private buckets = new Map<string, Bucket>();
+
+  record(t: Trace, now: number, slowMs: number): void {
+    const minute = new Date(Math.floor(now / 60000) * 60000).toISOString();
+    const { op, role, outcome, values } = t;
+    const key = [minute, op, role, outcome].join('/');
+    let b = this.buckets.get(key);
+    if (!b) {
+      if (this.buckets.size >= 128) return;
+      b = { minute, op, role, outcome, n: 0, sums: {}, maxima: {}, samples: [], slow: [] };
+      this.buckets.set(key, b);
+    }
+    b.n++;
+    for (const [k, v] of Object.entries(values)) {
+      b.sums[k] = (b.sums[k] ?? 0) + v;
+      b.maxima[k] = Math.max(b.maxima[k] ?? 0, v);
+    }
+    const index = b.n <= 1024 ? b.n - 1 : Math.floor(Math.random() * b.n);
+    if (index < 1024) b.samples[index] = values;
+    if (values.total_ms >= slowMs || values.deadlocks) {
+      b.slow.push(values);
+      b.slow.sort((x, y) => (y.deadlocks ?? 0) - (x.deadlocks ?? 0) || y.total_ms - x.total_ms);
+      b.slow.length = Math.min(5, b.slow.length);
+    }
+  }
+
+  drain(before = Infinity) {
+    const rows = [];
+    for (const [key, b] of this.buckets) {
+      if (Date.parse(b.minute) >= before) continue;
+      this.buckets.delete(key);
+      const { samples, slow } = b;
+      const metrics: Record<string, Values> = {};
+      for (const [k, sum] of Object.entries(b.sums)) {
+        const sorted = samples.map(s => s[k] ?? 0).sort((a, b) => a - b);
+        const p = (q: number) => rounded(sorted[Math.ceil(q * sorted.length) - 1]);
+        metrics[k] = { sum: rounded(sum), avg: rounded(sum / b.n), max: rounded(b.maxima[k]),
+          p50: p(.50), p95: p(.95), p99: p(.99) };
+      }
+      rows.push({ minute: b.minute, op: b.op, role: b.role, outcome: b.outcome,
+        n: b.n, metrics, slow });
+    }
+    return rows;
+  }
+}
+
+export const buffer = new PerfBuffer();
+
+export function tracePerf<T>(op: Operation, role: string, fn: () => Promise<T>): Promise<T> {
+  if (!diagEnabled()) return fn();
+  const t: Trace = { op, role, outcome: 'ok', values: {}, cities: new Set() };
+  return store.run(t, async () => {
+    const start = performance.now();
+    try { return await fn(); }
+    catch (err) { t.outcome = 'error'; throw err; }
+    finally {
+      t.finished = true;
+      t.values.total_ms = rounded(performance.now() - start);
+      if (op === 'march_batch') t.values.cities = t.cities.size;
+      if (op !== 'march_batch' || t.values.marches || t.outcome === 'error') {
+        buffer.record(t, Date.now(), readSlowReqMs());
+      }
+    }
+  });
+}

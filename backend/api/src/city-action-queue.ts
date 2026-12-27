@@ -1,3 +1,4 @@
+import { addMetric } from '../../common/src/perf';
 // 出征与侦察的同城进程内串行排队（AISLG-353）：
 // 在借数据库连接之前按城池 key 排队，避免同城并发请求同时占满连接池并在库锁上空等；
 // 不同城池之间完全并发、互不阻塞。
@@ -36,5 +37,9 @@ export class KeyedSerialQueue {
 const defaultCityMarchQueue = new KeyedSerialQueue();
 
 export function runInCityMarchQueue<T>(key: string, fn: () => Promise<T>): Promise<T> {
-  return defaultCityMarchQueue.run(key, fn);
+  const start = performance.now();
+  return defaultCityMarchQueue.run(key, () => {
+    addMetric('queue_ms', performance.now() - start);
+    return fn();
+  });
 }
