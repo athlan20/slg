@@ -15,6 +15,7 @@ import { loadFriendships, unlockedHeroNames } from '../../common/src/hero-friend
 import {
   assignCityGuard,
   heroBusyMarchMap,
+  loadMarchHeroUsage,
   heroCounts,
   heroGuardMaps,
   heroView,
@@ -55,20 +56,18 @@ export async function checkHeroMarchable(
   if (hero.train_until) {
     return { ok: false, code: 'HERO_TRAINING' };
   }
-  const nowRes = await client.query(`SELECT now() AS now`);
-  const now = (nowRes.rows[0].now as Date).getTime();
+  const usage = await loadMarchHeroUsage(client, accountId, hero.id);
+  const now = usage.now.getTime();
   if (hero.wounded_until && hero.wounded_until.getTime() > now) {
     return { ok: false, code: 'HERO_WOUNDED' };
   }
   if (hero.arrears) {
     return { ok: false, code: 'HERO_ARREARS' };
   }
-  const busy = await heroBusyMarchMap(client, accountId);
-  if (busy.has(hero.id)) {
+  if (usage.busy) {
     return { ok: false, code: 'HERO_BUSY' };
   }
-  const guards = await heroGuardMaps(client, accountId);
-  if (guards.heroToCity.has(hero.id)) {
+  if (usage.guarding) {
     return { ok: false, code: 'GUARD_ASSIGN_DENIED' };
   }
   return { ok: true, hero };
