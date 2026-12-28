@@ -83,7 +83,7 @@ export interface HeroCandidateView {
   refreshedAt: string;
 }
 
-/** 当季待领取名将资格（v170 AISLG-365）：满 3 名时保留，不占已持有数量；换季清空 */
+/** 当季待领取名将资格（v172 AISLG-365）：满 3 名时保留，不占已持有数量；换季清空 */
 export interface FamousPendingClaimView {
   id: string;
   heroName: string;
@@ -133,7 +133,7 @@ export interface HeroStateView {
   famousCap: number;
   /** 名将当前数量 */
   famousCount: number;
-  /** 当季待领取名将数量（v170，AISLG-365；不占 famousCount） */
+  /** 当季待领取名将数量（v172，AISLG-365；不占 famousCount） */
   pendingCount: number;
   /** 当季待领取名将资格（按获奖时间升序，玩家自选领取顺序） */
   pendingClaims: FamousPendingClaimView[];
@@ -224,7 +224,7 @@ export interface HeroStatePushData {
     | 'wounded'          // 带队战败重伤
     | 'exp_gained'       // 战斗获得经验 / 升级
     | 'granted'          // 获得名将（全服另有播报）
-    | 'grant_pending'    // 名将满员，奖励转为当季待领取资格（v170，无全服播报）
+    | 'grant_pending'    // 名将满员，奖励转为当季待领取资格（v172，无全服播报）
     | 'training_started' // 开始历练（v54）
     | 'training_done'    // 历练结束，经验已到账（v54）
     | 'training_cancelled' // 历练被取消，武将回城、不给经验（v71，AISLG-190）
@@ -236,10 +236,10 @@ export interface HeroStatePushData {
     | 'ransomed'          // 名将被赎回（v94）
     | 'left';             // 名将下野（v94）
   heroId?: string;
-  /** v170：grant_pending 时的名将名与待领取资格 id */
+  /** v172：grant_pending 时的名将名与待领取资格 id */
   heroName?: string;
   pendingId?: string;
-  /** v170：领取待领资格成功时标记来源 */
+  /** v172：领取待领资格成功时标记来源 */
   fromPending?: boolean;
   /** exp_gained 时的经验与升级信息 */
   exp?: { gained: number; level: number; leveledTo: number | null };
@@ -287,7 +287,7 @@ export interface HeroExpDetail {
 }
 
 
-/** CLAIM_PENDING_HERO（op 179，v170 AISLG-365）请求 / 响应 */
+/** CLAIM_PENDING_HERO（op 179，v172 AISLG-365）请求 / 响应 */
 export interface ClaimPendingHeroRequestData {
   heroName: string;
 }

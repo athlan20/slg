@@ -237,7 +237,7 @@ export async function deleteHero(client: Writer, heroId: string): Promise<void> 
   await client.query(`DELETE FROM account_heroes WHERE id = $1`, [heroId]);
 }
 
-/** 名将授予尝试结果（待领取逻辑据此区分满员与其他原因；v170，AISLG-365） */
+/** 名将授予尝试结果（待领取逻辑据此区分满员与其他原因；v172，AISLG-365） */
 export type FamousGrantAttempt =
   | { status: 'granted'; hero: AccountHeroRow }
   | { status: 'cap_full' }

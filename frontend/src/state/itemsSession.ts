@@ -10,9 +10,12 @@ import {
   type GetItemsResponseData,
   type ItemCurrency,
   type ItemDefView,
+  type HarvestOrderStateView,
   type ItemId,
   type UseItemResponseData,
+  type GetCitiesStateResponseData,
 } from '../api/protocol';
+import { collectArtisanOrderTargets, type ArtisanOrderTarget } from './artisanOrderConfirm';
 import { formatAdvisorUntil, itemErrorText } from '../api/itemText';
 import { getCopy } from '../i18n/bundle';
 import type { CityList } from './useCityList';
@@ -35,8 +38,15 @@ export interface ItemsSession {
   closePanel: () => void;
   refresh: () => Promise<void>;
   buy: (itemId: ItemId, count: number, expectedPrice: number, currency: ItemCurrency) => Promise<void>;
-  /** 使用一张道具（v126，AISLG-291 幕僚令；v158 AISLG-342 免战牌需传 cityId） */
-  use: (itemId: ItemId, cityId?: string, cityName?: string) => Promise<void>;
+  /** 使用一张道具（v126，AISLG-291 幕僚令；v158 AISLG-342 免战牌需传 cityId；v170 artisan_order 需传 buildId） */
+  use: (itemId: ItemId, cityId?: string, cityName?: string, buildId?: string) => Promise<void>;
+  /** 读取本账号全部城池的在建队列（供能工巧匠令选择目标；AISLG-363） */
+  loadArtisanTargets: () => Promise<ArtisanOrderTarget[]>;
+  /** 使用一张丰收令（v171，AISLG-364）：单城传 cityId，野地传 x+y */
+  useHarvestOrder: (
+    target: { cityId?: string; x?: number; y?: number },
+    targetLabel: string,
+  ) => Promise<void>;
   /** 提前解除指定城池的道具免战（v158，AISLG-342） */
   cancelCityTruce: (cityId: string) => Promise<void>;
   clear: () => void;
@@ -44,9 +54,9 @@ export interface ItemsSession {
 
 export function useItemsSession(
   clientRef: { current: ApiClient | null },
-  options: { applyItems: CityList['applyItems']; onTruceChanged?: () => void },
+  options: { applyItems: CityList['applyItems']; onTruceChanged?: () => void; onHarvestChanged?: () => void; onCityChanged?: () => void },
 ): ItemsSession {
-  const { applyItems, onTruceChanged } = options;
+  const { applyItems, onTruceChanged, onHarvestChanged, onCityChanged } = options;
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<ItemsTab>('bag');
   const [catalog, setCatalog] = useState<ItemDefView[] | null>(null);
@@ -78,6 +88,8 @@ export function useItemsSession(
           ...(data.itemTruceCityId !== undefined ? { itemTruceCityId: data.itemTruceCityId } : {}),
           ...(data.itemTruceUntil !== undefined ? { itemTruceUntil: data.itemTruceUntil } : {}),
           ...(data.itemTruceNextAt !== undefined ? { itemTruceNextAt: data.itemTruceNextAt } : {}),
+          ...(data.artisanOrderDaily !== undefined ? { artisanOrderDaily: data.artisanOrderDaily } : {}),
+          ...(data.harvestOrder !== undefined ? { harvestOrder: data.harvestOrder } : {}),
         });
         setError(null);
       } else {
@@ -149,8 +161,28 @@ export function useItemsSession(
     [clientRef, applyItems, refresh],
   );
 
+  const loadArtisanTargets = useCallback(async (): Promise<ArtisanOrderTarget[]> => {
+    const { ITEM_COPY } = getCopy();
+    const client = clientRef.current;
+    if (!client?.connected) {
+      return [];
+    }
+    try {
+      const res = await client.request(Op.GET_CITIES_STATE, {});
+      if (!res.ok) {
+        setError(itemErrorText(res.error?.code, res.error?.message));
+        return [];
+      }
+      const data = res.data as unknown as GetCitiesStateResponseData;
+      return collectArtisanOrderTargets(data.cities ?? []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : ITEM_COPY.errors.fallback);
+      return [];
+    }
+  }, [clientRef]);
+
   const use = useCallback(
-    async (itemId: ItemId, cityId?: string, cityName?: string) => {
+    async (itemId: ItemId, cityId?: string, cityName?: string, buildId?: string) => {
       const { ITEM_COPY } = getCopy();
       const client = clientRef.current;
       if (!client?.connected) {
@@ -161,9 +193,26 @@ export function useItemsSession(
       setError(null);
       setNotice(null);
       try {
-        const res = await client.request(Op.USE_ITEM, cityId ? { itemId, cityId } : { itemId });
+        const payload = buildId
+          ? { itemId, buildId, ...(cityId ? { cityId } : {}) }
+          : cityId
+            ? { itemId, cityId }
+            : { itemId };
+        const res = await client.request(Op.USE_ITEM, payload);
         if (res.ok) {
           const data = res.data as unknown as UseItemResponseData;
+          if (itemId === 'artisan_order') {
+            const daily = data.artisanOrderDaily;
+            applyItems({
+              items: { [itemId]: data.count },
+              paidCounts: { [itemId]: data.paidCount },
+              ...(daily ? { artisanOrderDaily: daily } : {}),
+            });
+            const buildName = data.build ? getCopy().BUILDING_LABEL[data.build.kind].name : getCopy().ITEM_COPY.names[itemId];
+            setNotice(getCopy().ITEM_COPY.artisanUsed(cityName ?? '', buildName, daily?.remaining ?? 0));
+            onCityChanged?.();
+            return;
+          }
           if (itemId === 'truce_card') {
             applyItems({
               items: { [itemId]: data.count },
@@ -203,7 +252,52 @@ export function useItemsSession(
         setBusy(false);
       }
     },
-    [clientRef, applyItems, onTruceChanged, refresh],
+    [clientRef, applyItems, onTruceChanged, onCityChanged, refresh],
+  );
+
+  const useHarvestOrder = useCallback(
+    async (target: { cityId?: string; x?: number; y?: number }, targetLabel: string) => {
+      const { ITEM_COPY } = getCopy();
+      const client = clientRef.current;
+      if (!client?.connected) {
+        setError(ITEM_COPY.errors.fallback);
+        return;
+      }
+      setBusy(true);
+      setError(null);
+      setNotice(null);
+      try {
+        const res = await client.request(Op.USE_ITEM, { itemId: 'harvest_order', ...target });
+        if (res.ok && res.data) {
+          const data = res.data as unknown as UseItemResponseData;
+          const nextHarvest: HarvestOrderStateView | undefined = data.harvestOrder;
+          applyItems({
+            items: { harvest_order: data.count },
+            paidCounts: { harvest_order: data.paidCount },
+            ...(nextHarvest ? { harvestOrder: nextHarvest } : {}),
+          });
+          setNotice(
+            ITEM_COPY.harvestUsed(
+              targetLabel,
+              data.harvestOrderUntil ? formatAdvisorUntil(data.harvestOrderUntil) : '',
+              Boolean(data.harvestOrderExtended),
+            ),
+          );
+          onHarvestChanged?.();
+          if (!nextHarvest) {
+            await refresh();
+          }
+          return;
+        }
+        setError(itemErrorText(res.error?.code, res.error?.message));
+        await refresh();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : ITEM_COPY.errors.fallback);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [clientRef, applyItems, onHarvestChanged, refresh],
   );
 
   const cancelCityTruce = useCallback(
@@ -250,7 +344,7 @@ export function useItemsSession(
   }, []);
 
   return useMemo(
-    () => ({ open, tab, setTab, catalog, loading, error, notice, busy, openPanel, closePanel, refresh, buy, use, cancelCityTruce, clear }),
-    [open, tab, catalog, loading, error, notice, busy, openPanel, closePanel, refresh, buy, use, cancelCityTruce, clear],
+    () => ({ open, tab, setTab, catalog, loading, error, notice, busy, openPanel, closePanel, refresh, buy, use, loadArtisanTargets, useHarvestOrder, cancelCityTruce, clear }),
+    [open, tab, catalog, loading, error, notice, busy, openPanel, closePanel, refresh, buy, use, loadArtisanTargets, useHarvestOrder, cancelCityTruce, clear],
   );
 }

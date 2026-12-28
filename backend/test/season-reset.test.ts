@@ -156,7 +156,7 @@ describe('换季重置端到端（需 TEST_DATABASE_URL）', { skip: dbUrl ? fal
     oldSeasonName = season.name;
     oldSeed = season.seed;
     oldFingerprint = await npcFingerprint(pool);
-    // v170（AISLG-365）：当季名将待领取资格换季必须清空
+    // v172（AISLG-365）：当季名将待领取资格换季必须清空
     await pool.query(
       `INSERT INTO hero_pending_grants (account_id, hero_name, source, season_id, awarded_at)
        VALUES ($1, '张角', 'yt_boss', $2, now())`,

@@ -11,6 +11,7 @@ import pg from 'pg';
 import type { Resources } from './protocol';
 import { claimAtomically, DAILY_TASKS, QuestError, shanghaiDayRange, todayInfo } from './quest';
 import { effectiveLevelSql } from './production';
+import type { ItemId } from './items';
 
 export { QuestError };
 
@@ -104,6 +105,36 @@ export const SIDE_QUESTS: readonly QuestDef[] = [
   { id: 's_army', title: '千军万马', desc: '累计征兵 10 次', reward: res(2500, 0, 2500), source: { kind: 'event', type: 'recruit_completed' }, threshold: 10 },
   { id: 's_scout', title: '探路先锋', desc: '累计出征 5 次', reward: res(2000, 0, 0, 0, 2000), source: { kind: 'event', type: 'march_started' }, threshold: 5 },
 ];
+
+export interface WeeklyQuestDef {
+  id: string;
+  title: string;
+  desc: string;
+  reward: Resources;
+  items: readonly { itemId: ItemId; count: number }[];
+}
+
+/** 每周任务（AISLG-364）：按北京时间的自然周（周一 00:00 刷新）可领一次；免费奖励丰收令 × 1。 */
+export const WEEKLY_QUESTS: readonly WeeklyQuestDef[] = [
+  {
+    id: 'w_harvest',
+    title: '每周登录',
+    desc: '本周登录游戏，领取丰收令 ×1（每周可领 1 次）',
+    reward: res(),
+    items: [{ itemId: 'harvest_order', count: 1 }],
+  },
+];
+
+export interface WeeklyQuestView {
+  id: string;
+  title: string;
+  desc: string;
+  reward: Resources;
+  items: { itemId: ItemId; count: number }[];
+  done: boolean;
+  claimed: boolean;
+  weekStart: string;
+}
 
 export interface AchievementTierDef {
   threshold: number;
@@ -223,6 +254,8 @@ export interface QuestsView {
   main: MainQuestView;
   side: SideQuestView[];
   achievements: AchievementView[];
+  /** 每周任务（v171，AISLG-364）：按北京时间自然周刷新，可领一次 */
+  weekly: WeeklyQuestView[];
 }
 
 export interface ActivityTierView {
@@ -328,9 +361,18 @@ async function loadClaimedToday(pool: pg.Pool, accountId: string, today: string)
 
 // ────────────────────────── 组装状态 ──────────────────────────
 
+/** 当前北京时间自然周的周一（YYYY-MM-DD）；用于每周任务去重 key */
+async function currentWeekStart(pool: pg.Pool): Promise<string> {
+  const res = await pool.query(
+    `SELECT to_char(date_trunc('week', now() AT TIME ZONE 'Asia/Shanghai'), 'YYYY-MM-DD') AS week_start`,
+  );
+  return (res.rows[0] as { week_start: string }).week_start;
+}
+
 export async function loadQuestsView(pool: pg.Pool, accountId: string): Promise<QuestsView> {
   const { ctx } = await loadCtx(pool, accountId);
   const claimed = await loadClaimedOnce(pool, accountId);
+  const weekStart = await currentWeekStart(pool);
 
   const steps: MainStepView[] = MAIN_QUESTS.map((q, i) => {
     const prevClaimed = i === 0 ? true : claimed.has(MAIN_QUESTS[i - 1].id);
@@ -375,7 +417,17 @@ export async function loadQuestsView(pool: pg.Pool, accountId: string): Promise<
     };
   });
 
-  return { main: { steps, currentIndex, total: steps.length }, side, achievements };
+  const weekly: WeeklyQuestView[] = WEEKLY_QUESTS.map((q) => ({
+    id: q.id,
+    title: q.title,
+    desc: q.desc,
+    reward: q.reward,
+    items: q.items.map((item) => ({ ...item })),
+    done: true,
+    claimed: claimed.has(`${q.id}:${weekStart}`),
+    weekStart,
+  }));
+  return { main: { steps, currentIndex, total: steps.length }, side, achievements, weekly };
 }
 
 export async function loadActivitiesView(pool: pg.Pool, accountId: string): Promise<ActivityView[]> {
@@ -408,11 +460,17 @@ export async function loadActivitiesView(pool: pg.Pool, accountId: string): Prom
 // ────────────────────────── 领取 ──────────────────────────
 
 /** 领取主线 / 支线 / 成就一档。kind: main | side | achv；id 见各视图。 */
-export async function claimQuest(pool: pg.Pool, accountId: string, kind: string, id: string): Promise<{ reward: Resources }> {
+export async function claimQuest(
+  pool: pg.Pool,
+  accountId: string,
+  kind: string,
+  id: string,
+): Promise<{ reward: Resources; items?: Array<{ itemId: ItemId; count: number }> }> {
   const { ctx } = await loadCtx(pool, accountId);
   const claimed = await loadClaimedOnce(pool, accountId);
   let reward: Resources | null = null;
   let questId = id;
+  let rewardItems: readonly { itemId: ItemId; count: number }[] = [];
 
   if (kind === 'main') {
     const idx = MAIN_QUESTS.findIndex((q) => q.id === id);
@@ -425,6 +483,13 @@ export async function claimQuest(pool: pg.Pool, accountId: string, kind: string,
     if (!q) throw new QuestError('UNKNOWN_TASK');
     if (metricValue(ctx, q.source, q.windowed) < q.threshold) throw new QuestError('NOT_DONE');
     reward = q.reward;
+  } else if (kind === 'weekly') {
+    const q = WEEKLY_QUESTS.find((x) => x.id === id);
+    if (!q) throw new QuestError('UNKNOWN_TASK');
+    const weekStart = await currentWeekStart(pool);
+    reward = q.reward;
+    rewardItems = q.items;
+    questId = `${id}:${weekStart}`;
   } else if (kind === 'achv') {
     const ci = id.lastIndexOf(':');
     if (ci < 0) throw new QuestError('UNKNOWN_TASK');
@@ -440,14 +505,15 @@ export async function claimQuest(pool: pg.Pool, accountId: string, kind: string,
   }
 
   if (claimed.has(questId)) throw new QuestError('ALREADY');
-  await claimAtomically(
+  const grantedItems = await claimAtomically(
     pool,
     accountId,
     reward,
     `INSERT INTO quest_claims_once (account_id, quest_id, kind) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
     [accountId, questId, kind],
+    rewardItems,
   );
-  return { reward };
+  return rewardItems.length > 0 ? { reward, items: grantedItems.map(({ itemId, granted }) => ({ itemId, count: granted })) } : { reward };
 }
 
 /** 领取活动阶梯。id = tier id（如 act_launch:1 / act_daily:3）。 */

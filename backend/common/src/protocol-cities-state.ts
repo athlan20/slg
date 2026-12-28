@@ -60,6 +60,8 @@ export interface CityOperatingStateView {
   deploy: CityView['deploy'];
   truceUntil: string | null;
   itemTruceUntil?: string | null;
+  /** 单城丰收令生效截止时刻（v171，AISLG-364；ISO 8601，null = 未生效） */
+  harvestOrderUntil?: string | null;
   durability: number | null;
   /** 预计断粮时间（ISO 8601；已断粮 = 当前时刻；不会断粮为 null） */
   starveAt: string | null;

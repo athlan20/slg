@@ -88,6 +88,8 @@ import { loadTechLevels } from '../../common/src/tech-db';
 import { cityStratagemView, loadActiveCityEffects } from '../../common/src/stratagem-db';
 import type { CityStratagemView } from '../../common/src/protocol-stratagem';
 import { currentCityId } from './city-scope';
+import { loadActiveHarvestRowsForCity } from '../../common/src/harvest-order-db';
+import { activeCityHarvestUntil, activeHarvestTileKeys, activeTileHarvestUntil } from '../../common/src/harvest-order';
 
 export interface BuildRow {
   id: string;
@@ -296,6 +298,9 @@ export interface CitySnapshot {
   stratagems: CityStratagemView;
   /** AISLG-317：固定分城的扩张折扣（非粮产出 / 人口乘数；主城与存量普通分城恒为 1） */
   expansion: CityExpansion;
+  /** v171（AISLG-364）：当前生效的丰收令（单城到期时刻 / 野地 key→到期时刻） */
+  harvestCityUntil: Date | null;
+  harvestTileUntil: Map<string, Date>;
 }
 
 /** 在已开启的事务内锁定城池行并结算生产；调用方负责 BEGIN / COMMIT */
@@ -347,6 +352,10 @@ export async function lockCitySnapshot(
   );
   // 储量已推进到结算时刻：快照里的地块同步为落库值，视图与结算一致
   applyReserveUpdates(territory, settled.reserves);
+  // v171（AISLG-364）：当前生效的丰收令（展示生效对象、到期时间与实际产量）
+  const harvestRows = await loadActiveHarvestRowsForCity(client, row.id, accountId, row.db_now);
+  const harvestCityUntil = activeCityHarvestUntil(harvestRows, row.id, row.db_now);
+  const harvestTileUntil = activeTileHarvestUntil(harvestRows, row.id, row.db_now);
   const queueRes = await client.query(
     `SELECT * FROM builds
      WHERE city_id = $1 AND status IN ('building', 'queued')
@@ -443,6 +452,8 @@ export async function lockCitySnapshot(
     territory,
     facilities,
     expansion,
+    harvestCityUntil,
+    harvestTileUntil,
   };
 }
 
@@ -458,9 +469,18 @@ export function toCityView(snap: CitySnapshot): CityView {
   // v87（AISLG-217）：主城 = 账号最早创建的城；分城的建筑清单 / 等级 / 成本不含酒馆与书院
   const isMainCity = snap.cityId === snap.mainCityId;
   const records = cityBuildingRecords(snap.levels, isMainCity);
+  const viewNow = new Date();
+  const harvestCityActive = Boolean(snap.harvestCityUntil && snap.harvestCityUntil.getTime() > viewNow.getTime());
+  const harvestTileKeys = new Set<string>();
+  for (const [key, until] of snap.harvestTileUntil ?? []) {
+    if (until.getTime() > viewNow.getTime()) {
+      harvestTileKeys.add(key);
+    }
+  }
   const production = productionPerHour(
-    snap.levels, territoryDisplayRates(snap.territory), snap.productionBonusPercent + snap.luoyangBonusPercent, snap.techs, snap.guardProductionPercent,
+    snap.levels, territoryDisplayRates(snap.territory, harvestTileKeys), snap.productionBonusPercent + snap.luoyangBonusPercent, snap.techs, snap.guardProductionPercent,
     snap.expansion.multiplier,
+    harvestCityActive,
   );
   const roundedProduction = {} as Record<ProducedResource, number>;
   for (const key of Object.keys(production) as Array<keyof typeof production>) {
@@ -509,6 +529,7 @@ export function toCityView(snap: CitySnapshot): CityView {
     truceUntil: snap.truceUntil ? snap.truceUntil.toISOString() : null,
     itemTruceUntil: snap.itemTruceUntil && snap.itemTruceUntil > new Date() ? snap.itemTruceUntil.toISOString() : null,
     itemTruceNextAt: snap.itemTruceNextAt && snap.itemTruceNextAt > new Date() ? snap.itemTruceNextAt.toISOString() : null,
+    harvestOrderUntil: snap.harvestCityUntil && snap.harvestCityUntil.getTime() > viewNow.getTime() ? snap.harvestCityUntil.toISOString() : null,
     newbieUntil: snap.newbieUntil ? snap.newbieUntil.toISOString() : null,
     shieldUntil: snap.shieldUntil ? snap.shieldUntil.toISOString() : null,
     shieldNextAt: (() => {
@@ -561,7 +582,9 @@ export function toCityView(snap: CitySnapshot): CityView {
     marches: snap.marches.map(marchView),
     territory: snap.territory.map((tile) => {
       const sizes = territoryClusterSizes(snap.territory);
-      const step = advanceTile(tile, new Date(), new Date(), true);
+      const step = advanceTile(tile, viewNow, viewNow, true);
+      const tileKey = `${tile.x},${tile.y}`;
+      const tileHarvestUntil = snap.harvestTileUntil?.get(tileKey) ?? null;
       return {
         x: tile.x,
         y: tile.y,
@@ -574,6 +597,7 @@ export function toCityView(snap: CitySnapshot): CityView {
         clusterSize: sizes.get(`${tile.x},${tile.y}`) ?? 1,
         clusterBonusPercent: Math.round((clusterBonusMultiplier(sizes.get(`${tile.x},${tile.y}`) ?? 1) - 1) * 100),
         reserve: reserveViewFrom(step, true),
+        harvestOrderUntil: tileHarvestUntil && tileHarvestUntil.getTime() > viewNow.getTime() ? tileHarvestUntil.toISOString() : null,
         // 视野半径按地块地形给有效的（丘陵上的野地 +2）：与 fog-db 的实际视野同一口径（AISLG-233）
         facility: territoryFacilityView(snap.facilities.get(`${tile.x},${tile.y}`) ?? null, tile.terrain),
       };

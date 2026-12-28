@@ -3,6 +3,51 @@
 // 规则与配置见 common/src/items.ts，存取见 items-db.ts，购买事务见 api/src/handlers-items.ts。
 
 import type { ItemCurrency, ItemId, ItemKind } from './items';
+import type { ArtisanOrderDailyView } from './artisan-order';
+export type { ArtisanOrderDailyView } from './artisan-order';
+
+/** 丰收令生效对象（AISLG-364）：单城或单块野地 */
+export interface HarvestOrderActiveView {
+  targetType: 'city' | 'tile';
+  cityId: string;
+  cityName: string;
+  x?: number;
+  y?: number;
+  until: string;
+}
+
+/** 丰收令可选城池目标 */
+export interface HarvestOrderCityTargetView {
+  cityId: string;
+  cityName: string;
+  isMain: boolean;
+  until: string | null;
+}
+
+/** 丰收令可选野地目标 */
+export interface HarvestOrderTileTargetView {
+  x: number;
+  y: number;
+  terrain: string;
+  level: number;
+  cityId: string;
+  cityName: string;
+  until: string | null;
+}
+
+/** 丰收令账号级状态：每日额度 + 生效对象 + 可选目标（GET_ITEMS / GET_STATE / 推送共用） */
+export interface HarvestOrderStateView {
+  dailyUsed: number;
+  dailyLimit: number;
+  dailyRemaining: number;
+  /** 下次每日额度重置时刻（ISO 8601，按游戏日） */
+  resetAt: string;
+  active: HarvestOrderActiveView[];
+  targets: {
+    cities: HarvestOrderCityTargetView[];
+    tiles: HarvestOrderTileTargetView[];
+  };
+}
 
 /** 道具定义（GET_ITEMS 的 catalog 项；shopPrice 为 null 表示不卖） */
 export interface ItemDefView {
@@ -42,6 +87,10 @@ export interface GetItemsResponseData {
   agentConnLimit: number;
   /** 通商令生效截止时刻（ISO；v168 AISLG-349，对齐本赛季结束时间）；null = 未生效或已过期 */
   tradePermitUntil: string | null;
+  /** 能工巧匠令每日使用额度（AISLG-363：每账号每游戏日最多 10 张，与其它道具独立） */
+  artisanOrderDaily: ArtisanOrderDailyView;
+  /** 丰收令状态（v171，AISLG-364）：每日额度、生效对象与可选目标 */
+  harvestOrder: HarvestOrderStateView;
 }
 
 /** BUY_ITEM（op 149）请求 */
@@ -96,13 +145,22 @@ export interface ItemsStatePushData {
   agentConnLimit: number;
   /** 通商令生效截止时刻（ISO；v168 AISLG-349，对齐本赛季结束时间）；null = 未生效或已过期 */
   tradePermitUntil: string | null;
+  /** 能工巧匠令每日使用额度（AISLG-363） */
+  artisanOrderDaily: ArtisanOrderDailyView;
+  /** 丰收令状态（v171，AISLG-364） */
+  harvestOrder: HarvestOrderStateView;
 }
 
-/** USE_ITEM（op 159，v126 AISLG-291；v158 AISLG-342 支持 truce_card；v168 AISLG-349 支持 trade_permit）请求 */
+/** USE_ITEM（op 159，v126 AISLG-291；v158 AISLG-342 支持 truce_card；v168 AISLG-349 支持 trade_permit；v170 AISLG-363 支持 artisan_order）请求 */
 export interface UseItemRequestData {
-  /** 使用 truce_card 时必填：要保护的本账号城池 UUID */
+  /** 使用 truce_card 或单城 harvest_order 时必填：要保护的本账号城池 UUID；artisan_order 时可选校验须等于 buildId 所属城池 */
   cityId?: string;
-  /** 支持 advisor_order / truce_card / trade_permit */
+  /** 使用 artisan_order 时必填：要加速的在建条目 UUID（来自 GET_STATE / GET_CITIES_STATE 的 city.queue） */
+  buildId?: string;
+  /** 使用 harvest_order（野地模式）时必填：本账号已占领野地的坐标 */
+  x?: number;
+  y?: number;
+  /** 支持 advisor_order / truce_card / trade_permit / artisan_order / harvest_order */
   itemId: ItemId;
 }
 
@@ -129,4 +187,25 @@ export interface UseItemResponseData {
   itemTruceUntil?: string | null;
   /** 下次可使用免战牌的时刻（ISO；账号共享冷却；仅 truce_card） */
   itemTruceNextAt?: string | null;
+  /** 本次加速的建造条目 UUID（仅 artisan_order） */
+  buildId?: string;
+  /** 加速后的建造视图（仅 artisan_order；立即完成时 status=completed，连升顺延时为下一级 building） */
+  build?: import('./protocol-city').BuildView;
+  /** 本次加速立即完成的等级列表（仅 artisan_order；未立即完成为空数组） */
+  completedLevels?: number[];
+  /** 加速立即完成让出在建位后，本城排队被激活的建造列表（仅 artisan_order） */
+  activatedBuilds?: import('./protocol-city').BuildView[];
+  /** 使用后的能工巧匠令每日额度（仅 artisan_order） */
+  artisanOrderDaily?: ArtisanOrderDailyView;
+  /** 丰收令目标类型（v171，AISLG-364；仅 harvest_order） */
+  targetType?: 'city' | 'tile';
+  /** 丰收令野地模式的目标坐标（仅 harvest_order 且 targetType=tile） */
+  x?: number;
+  y?: number;
+  /** 丰收令本次生效的截止时刻（ISO；同目标已有生效时在原截止上 +12 小时） */
+  harvestOrderUntil?: string;
+  /** 本次是否在原生效期上延长（true = 同目标叠加） */
+  harvestOrderExtended?: boolean;
+  /** 使用后的丰收令账号状态 */
+  harvestOrder?: HarvestOrderStateView;
 }

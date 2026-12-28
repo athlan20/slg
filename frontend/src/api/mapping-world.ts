@@ -546,7 +546,7 @@ function baseEventText(view: EventView): string {
       return EXTRA_MAP.faction.lairBattle.reward(name, rank, gold, each);
     }
     case 'faction_lair_destroyed': {
-      // v101：这家势力本季被攻破（最后一击的玩家收到）；v170 区分名将已到手 / 待领取 / 未获得
+      // v101：这家势力本季被攻破（最后一击的玩家收到）；v172 区分名将已到手 / 待领取 / 未获得
       const name = factionBannerName(view.detail.faction);
       const status = typeof view.detail.heroStatus === 'string' ? view.detail.heroStatus : undefined;
       return EXTRA_MAP.faction.lairBattle.destroyedByYou(name, String(view.detail.heroName ?? ''), status);

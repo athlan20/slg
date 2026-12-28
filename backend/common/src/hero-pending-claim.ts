@@ -1,4 +1,4 @@
-// 领取当季待领取名将（v170，AISLG-365）：服务端在同一事务内复核本赛季、账号、资格、名额与全服唯一归属，
+// 领取当季待领取名将（v172，AISLG-365）：服务端在同一事务内复核本赛季、账号、资格、名额与全服唯一归属，
 // 原子完成「发将 + 核销待领资格」；任一失败回滚并保留原资格。锁序：账号咨询锁 → 名将咨询锁 → 待领行。
 import type pg from 'pg';
 import { FAMOUS_HERO_CAP, uniqueFamousHeroDefByName } from './hero';

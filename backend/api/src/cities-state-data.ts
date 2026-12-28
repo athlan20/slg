@@ -11,6 +11,8 @@ import type { TechLevels } from '../../common/src/tech';
 import { effectiveFamousEffectName } from '../../common/src/fixed-cities';
 import { expansionTotalWeight, loadAccountFixedCities } from '../../common/src/city-economy';
 import type { TerritoryRow } from '../../common/src/world';
+import { loadHarvestRowsForCities } from '../../common/src/harvest-order-db';
+import type { HarvestEffectRow } from '../../common/src/harvest-order';
 import type { CitiesStateSelection } from '../../common/src/batch-cities';
 import type { RecruitRow, BuildRow, MarchRow } from './views';
 
@@ -78,6 +80,7 @@ export interface RawCitiesData {
   rows: BatchCityRow[];
   levelsByCity: Map<string, BuildingLevels>;
   territoryByCity: Map<string, TerritoryRow[]>;
+  harvestByCity: Map<string, HarvestEffectRow[]>;
   guardByCity: Map<string, BatchGuardRow>;
   armyByCity: Map<string, ArmyCounts>;
   tileArmyByCity: Map<string, Partial<Record<TroopKind, number>>>;
@@ -325,6 +328,10 @@ export async function fetchRawCitiesData(
     ...(battleMarchRes.rows as Array<{ city_id: string }>).map((row) => row.city_id),
     ...(battleNpcRes.rows as Array<{ city_id: string }>).map((row) => row.city_id),
   ]);
+  // v171（AISLG-364）：批量读取丰收令记录（覆盖任一城自最早 settled_at 到 now 的区间）
+  const nowDate = rows[0].db_now;
+  const minSettledAt = new Date(Math.min(...rows.map((row) => new Date(row.settled_at).getTime())));
+  const harvestByCity = await loadHarvestRowsForCities(client, ids, minSettledAt, nowDate);
 
   return {
     kind: 'ok',
@@ -339,6 +346,7 @@ export async function fetchRawCitiesData(
       rows: orderedRows,
       levelsByCity,
       territoryByCity,
+      harvestByCity,
       guardByCity,
       armyByCity,
       tileArmyByCity,

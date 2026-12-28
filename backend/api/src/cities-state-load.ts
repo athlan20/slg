@@ -25,6 +25,13 @@ import { guardProductionPercent } from '../../common/src/hero';
 import { expansionDecayMultiplier, fixedCityTierWeight } from '../../common/src/city-economy';
 import { FAMOUS_PRODUCTION_BONUS_PERCENT } from '../../common/src/famous-city';
 import { territoryBonusRates, type TerritoryRow } from '../../common/src/world';
+import { settleHarvestEconomy, type HarvestSettlementHooks } from '../../common/src/harvest-order-settle';
+import {
+  activeCityHarvestUntil,
+  activeHarvestTileKeys,
+  activeTileHarvestUntil,
+  type HarvestEffectRow,
+} from '../../common/src/harvest-order';
 import {
   applyReserveUpdates,
   settleTerritoryReserves,
@@ -57,6 +64,8 @@ export interface BatchCitySnapshot {
   armyFoodUsePerHour: number;
   displayRates: Record<ProducedResource, number>;
   populationGrowthPerHour: number;
+  harvestOrderUntil: string | null;
+  harvestTileUntil: Map<string, Date>;
 }
 
 export interface LoadedCitiesState {
@@ -79,6 +88,18 @@ function addTroops(target: Partial<Record<TroopKind, number>>, troops: Partial<R
     }
   }
 }
+
+const harvestHooks: HarvestSettlementHooks = {
+  productionPerHour,
+  accrueProduction,
+  storageCaps,
+  boostPercentOf,
+  expansionRateFactor,
+  territoryBonusRates,
+  populationGrowthPerHour,
+  popCap,
+  accruePopulation,
+};
 
 export async function loadCitiesState(
   pool: pg.Pool,
@@ -132,69 +153,127 @@ export async function loadCitiesState(
       const grossFood = armyFoodOf(army) + FIELD_TROOP_FOOD_MULTIPLIER * armyFoodOf(fieldTroops);
       const armyFoodUse = scaledRate(grossFood * (1 - supplyPercent / 100));
 
-      const settlementRates = productionPerHour(
-        levels,
-        territoryBonusRates(territory),
-        bonusPercent,
-        techs,
-        guardPercent,
-        expansionMultiplier,
+      const harvestRows = (data.harvestByCity.get(row.id) ?? []).filter(
+        (effect) => effect.starts_at.getTime() < nowDate.getTime() && effect.ends_at.getTime() > row.settled_at.getTime(),
       );
-      const caps = storageCaps(levels, techs);
-      const reserves = settleTerritoryReserves(territory, row.settled_at, nowDate);
-      const gather: Partial<Record<ProducedResource, number>> = {};
-      for (const key of PRODUCED_KEYS) {
-        const amount = reserves.gather[key] ?? 0;
-        if (amount > 0) {
-          const percent = boostPercentOf(key, bonusPercent, techs, guardPercent);
-          gather[key] = ((amount * (100 + percent)) / 100) * expansionRateFactor(key, expansionMultiplier);
-        }
-      }
-      const rems = {
-        gold: row.gold_rem,
-        food: row.food_rem,
-        wood: row.wood_rem,
-        stone: row.stone_rem,
-        iron: row.iron_rem,
-      };
-      const current = { gold: row.gold, wood: row.wood, food: row.food, stone: row.stone, iron: row.iron };
       const elapsed = nowDate.getTime() - row.settled_at.getTime();
-      const { gains, rems: nextRems } = accrueProduction(
-        settlementRates,
-        rems,
-        elapsed,
-        caps,
-        current,
-        armyFoodUse,
-        gather,
-      );
-      const resources = {
-        gold: row.gold + gains.gold,
-        wood: row.wood + gains.wood,
-        food: row.food + gains.food,
-        stone: row.stone + gains.stone,
-        iron: row.iron + gains.iron,
-      };
       const growthPerHour = populationGrowthPerHour(levels.house) * expansionMultiplier;
-      const population = accruePopulation(
-        row.population,
-        row.population_rem,
-        growthPerHour,
-        popCap(levels.house),
-        elapsed,
-      );
-      applyReserveUpdates(territory, reserves.updates);
-      reserveUpdates.push(...reserves.updates);
-      if (reserves.depletions.length > 0) {
-        depletions.push({ cityId: row.id, settle: reserves });
+      let resources: Record<ProducedResource, number>;
+      let nextRems: Record<ProducedResource, number>;
+      let population: { current: number; rem: number };
+      let reserveSettle: {
+        gather: Partial<Record<ProducedResource, number>>;
+        updates: Array<{ x: number; y: number; reserve: number; reserveAt: Date; emptyAt: Date | null }>;
+        depletions: Array<{ x: number; y: number; terrain: TerritoryRow['terrain']; level: number; at: Date }>;
+      };
+      if (harvestRows.length > 0 && elapsed > 0) {
+        const settled = settleHarvestEconomy(
+          {
+            city: {
+              id: row.id,
+              gold: row.gold,
+              wood: row.wood,
+              food: row.food,
+              stone: row.stone,
+              iron: row.iron,
+              settled_at: row.settled_at,
+              gold_rem: row.gold_rem,
+              food_rem: row.food_rem,
+              wood_rem: row.wood_rem,
+              stone_rem: row.stone_rem,
+              iron_rem: row.iron_rem,
+              population: row.population,
+              population_rem: row.population_rem,
+            },
+            levels,
+            from: row.settled_at,
+            to: nowDate,
+            territory,
+            bonusPercent,
+            techs,
+            guardPercent,
+            expansionMultiplier,
+            foodUsePerHour: armyFoodUse,
+            harvestRows,
+          },
+          harvestHooks,
+        );
+        resources = settled.resources;
+        nextRems = settled.rems;
+        population = { current: settled.population, rem: settled.populationRem };
+        reserveSettle = settled.reserves;
+      } else {
+        const settlementRates = productionPerHour(
+          levels,
+          territoryBonusRates(territory),
+          bonusPercent,
+          techs,
+          guardPercent,
+          expansionMultiplier,
+        );
+        const caps = storageCaps(levels, techs);
+        const reserves = settleTerritoryReserves(territory, row.settled_at, nowDate);
+        const gather: Partial<Record<ProducedResource, number>> = {};
+        for (const key of PRODUCED_KEYS) {
+          const amount = reserves.gather[key] ?? 0;
+          if (amount > 0) {
+            const percent = boostPercentOf(key, bonusPercent, techs, guardPercent);
+            gather[key] = ((amount * (100 + percent)) / 100) * expansionRateFactor(key, expansionMultiplier);
+          }
+        }
+        const rems = {
+          gold: row.gold_rem,
+          food: row.food_rem,
+          wood: row.wood_rem,
+          stone: row.stone_rem,
+          iron: row.iron_rem,
+        };
+        const current = { gold: row.gold, wood: row.wood, food: row.food, stone: row.stone, iron: row.iron };
+        const { gains, rems: boundedRems } = accrueProduction(
+          settlementRates,
+          rems,
+          elapsed,
+          caps,
+          current,
+          armyFoodUse,
+          gather,
+        );
+        resources = {
+          gold: row.gold + gains.gold,
+          wood: row.wood + gains.wood,
+          food: row.food + gains.food,
+          stone: row.stone + gains.stone,
+          iron: row.iron + gains.iron,
+        };
+        nextRems = boundedRems as Record<ProducedResource, number>;
+        population = accruePopulation(
+          row.population,
+          row.population_rem,
+          growthPerHour,
+          popCap(levels.house),
+          elapsed,
+        );
+        reserveSettle = reserves;
       }
+      applyReserveUpdates(territory, reserveSettle.updates);
+      reserveUpdates.push(...reserveSettle.updates);
+      if (reserveSettle.depletions.length > 0) {
+        depletions.push({ cityId: row.id, settle: reserveSettle });
+      }
+      const activeRows = harvestRows.filter(
+        (effect) => effect.starts_at.getTime() <= nowDate.getTime() && effect.ends_at.getTime() > nowDate.getTime(),
+      );
+      const cityHarvestUntil = activeCityHarvestUntil(activeRows, row.id, nowDate);
+      const tileHarvestUntil = activeTileHarvestUntil(activeRows, row.id, nowDate);
+      const boostedKeys = activeHarvestTileKeys(activeRows, nowDate);
       const displayRates = productionPerHour(
         levels,
-        territoryDisplayRates(territory),
+        territoryDisplayRates(territory, boostedKeys),
         bonusPercent,
         techs,
         guardPercent,
         expansionMultiplier,
+        cityHarvestUntil !== null,
       );
       cityUpdates.push({
         id: row.id,
@@ -225,6 +304,8 @@ export async function loadCitiesState(
         armyFoodUsePerHour: armyFoodUse,
         displayRates,
         populationGrowthPerHour: growthPerHour,
+        harvestOrderUntil: cityHarvestUntil ? cityHarvestUntil.toISOString() : null,
+        harvestTileUntil: tileHarvestUntil,
       });
     }
 

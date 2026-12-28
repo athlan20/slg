@@ -101,7 +101,7 @@ END
 $famous_pk$;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_famous_heroes_sole_owner ON famous_heroes (name) WHERE source <> 'wild';
 
--- v170（AISLG-365 满员保留名将领取资格）：全服唯一名将（黄巾 3 / 势力首领 5）的当季待领取资格。
+-- v172（AISLG-365 满员保留名将领取资格）：全服唯一名将（黄巾 3 / 势力首领 5）的当季待领取资格。
 -- 待领取期间为获奖人独占保留全服唯一资格，不占已持有数量；换季清空（RESET_TABLES）。
 -- hero_name 全服唯一（一名将只能有一个待领取资格），(account_id, hero_name) 防同账号重复预留。
 CREATE TABLE IF NOT EXISTS hero_pending_grants (

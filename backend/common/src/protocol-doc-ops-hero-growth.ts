@@ -190,7 +190,7 @@ export const REQUEST_RECRUIT_FAMOUS_HERO: RequestOpDoc = {
 export const REQUEST_CLAIM_PENDING_HERO: RequestOpDoc = {
   kind: 'request',
   name: 'CLAIM_PENDING_HERO',
-  title: '领取当季待领取名将（v170，AISLG-365）',
+  title: '领取当季待领取名将（v172，AISLG-365）',
   preAuth: false,
   summary: `领取本账号当季待领取的全服唯一名将资格（GET_HEROES 的 pendingClaims[].heroName；满 ${FAMOUS_HERO_CAP} 名发不下时由赛季活动奖励保留，不占已持有数量、独占保留全服唯一资格、后续活动不可重复预留）。服务端在同一事务内复核本季（不能跨季领取）、账号、资格、名将名额（当前 < ${FAMOUS_HERO_CAP}）与全服唯一归属，原子完成发将与核销；失败回滚且原资格保留（满员返回 FAMOUS_HERO_CAP_REACHED，需先解雇一名名将腾出名额再手动领取）。真正发放时才写 hero_granted 事件、发全服 hero_granted 播报并推送 PUSH_HERO_STATE reason=granted；并发领取 / 直接授予 / 在野招揽都不会突破 3 人或重复发放，重复点击返回 HERO_CLAIM_NOT_FOUND。可同时待领多名不同名将，由玩家自选领取顺序。`,
   requestFields: [{ name: 'heroName', type: 'string', desc: '必填。待领取名将名（GET_HEROES 的 pendingClaims[].heroName）。' }],
@@ -224,7 +224,7 @@ export const REQUEST_CLAIM_PENDING_HERO: RequestOpDoc = {
   agentNote: `收到 hero_grant_pending 事件或 PUSH_HERO_STATE reason=grant_pending 后重拉 GET_HEROES：pendingClaims 列出待领名将、来源、获奖时间、有效期（expiresAt 为本季结束）与 canClaim。满 3 名时先 DISMISS_HERO 解雇一名名将，再逐个 CLAIM_PENDING_HERO；有效期前领完，换季清空不能跨季领取。`,
 };
 
-/** 供 protocol-doc-ops.ts 注册：武将培养与待领取（v71 起另加取消历练 CANCEL_TRAINING；v170 CLAIM_PENDING_HERO） */
+/** 供 protocol-doc-ops.ts 注册：武将培养与待领取（v71 起另加取消历练 CANCEL_TRAINING；v172 CLAIM_PENDING_HERO） */
 export const HERO_GROWTH_OP_DOCS = {
   [Op.ALLOCATE_HERO_POINTS]: REQUEST_ALLOCATE_HERO_POINTS,
   [Op.RESET_HERO_POINTS]: REQUEST_RESET_HERO_POINTS,

@@ -1,4 +1,4 @@
-// 领取当季待领取名将（v170，AISLG-365）：玩家与 Agent 通用。服务端领取时复核本季 / 账号 / 资格 /
+// 领取当季待领取名将（v172，AISLG-365）：玩家与 Agent 通用。服务端领取时复核本季 / 账号 / 资格 /
 // 名额 / 全服唯一归属，原子发将并核销资格；失败回滚且保留资格。真正发将时才写 hero_granted 事件与全服播报。
 import pg from 'pg';
 import { Op, EventType, type InitiatorRole } from '../../common/src/protocol';

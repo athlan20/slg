@@ -5,7 +5,7 @@ import type { CityGuardView } from './protocol-hero';
 import type { CityStratagemView } from './protocol-stratagem';
 import { RESOURCE_KEYS } from './protocol-wire';
 
-export const PROTOCOL_VERSION = 170;
+export const PROTOCOL_VERSION = 172;
 
 /** v125（AISLG-289）：同账号有新的网页登录，本连接被服务端顶替关闭的 close code；收到后不要自动重连 */
 export const PLAYER_REPLACED_CLOSE_CODE = 4005;
@@ -286,7 +286,7 @@ export const Op = {
   ALLIANCE_HELP_REQUEST: 176,
   ALLIANCE_HELP_CANCEL: 177,
   ALLIANCE_HELP_DONATE: 178,
-  /** 领取当季待领取名将（v170 AISLG-365）：data.heroName；满员返回 FAMOUS_HERO_CAP_REACHED 并保留资格 */
+  /** 领取当季待领取名将（v172 AISLG-365）：data.heroName；满员返回 FAMOUS_HERO_CAP_REACHED 并保留资格 */
   CLAIM_PENDING_HERO: 179,
   /** 用一次性登录码换会话令牌（v45）：data.code；OAuth 回跳进页面时使用 */
   OAUTH_REDEEM: 63,
@@ -457,6 +457,8 @@ export type ErrorCode =
   | 'ITEM_TRUCE_INCOMING'
   | 'ITEM_TRUCE_DURABILITY'
   | 'ITEM_TRUCE_NOT_ACTIVE'
+  | 'HARVEST_ORDER_DAILY_LIMIT'
+  | 'HARVEST_ORDER_TARGET_INVALID'
   | 'TRANSFER_NOT_FIXED_CITY'
   | 'TRANSFER_NOT_SAME_ALLIANCE'
   | 'TRANSFER_ALLY_TOO_SHORT'
@@ -594,6 +596,9 @@ export type ErrorCode =
   | 'TRADE_PERMIT_ACTIVE'
   /** 当前无进行中赛季或本赛季已结束，无法使用通商令（v168，AISLG-349） */
   | 'TRADE_PERMIT_NO_SEASON'
+  | 'ARTISAN_ORDER_TARGET_INVALID'
+  | 'ARTISAN_ORDER_TARGET_NOT_ACTIVE'
+  | 'ARTISAN_ORDER_DAILY_LIMIT'
   /** 元宝不足（v108，AISLG-251；响应附 balance / cost） */
   | 'INSUFFICIENT_INGOT'
   /** 充值：本月已达上限（v108） */
@@ -1197,6 +1202,8 @@ export interface CityView {
   truceUntil: string | null;
   itemTruceUntil?: string | null;
   itemTruceNextAt?: string | null;
+  /** 单城丰收令生效截止时刻（v171，AISLG-364） */
+  harvestOrderUntil?: string | null;
   /** 新手保护截止（v38 AISLG-122，账号级）：期内别人不能侦察 / 攻击；null = 已出保 */
   newbieUntil: string | null;
   /** 主动免战截止（v38 AISLG-122，账号级）：TRUCE 开启后 12 小时基准；null = 未开启 */
@@ -1270,7 +1277,7 @@ export interface BuildStatePushData {
 export interface CityStatePushData {
   /** city_renamed=城池改名；account_reset=账号数据被重置（v9）；city_discarded=分城被放弃（v57）；capital_changed=设为主城（v82，cityId 为新主城）；troops_disbanded=城内驻军被遣散（v84）；troop_pools_changed=伤兵 / 俘虏 / 逃兵池子变化（v85，附 cityId 与 pool）；
    *  famous_expiring=名城任期快到（v111，附 stage 1 剩 24 小时 / 2 剩 1 小时与 expiresAt）；famous_expired=名城任期届满已重归无主（v111） */
-  reason: 'city_renamed' | 'account_reset' | 'city_discarded' | 'capital_changed' | 'troops_disbanded' | 'troop_pools_changed' | 'stratagem' | 'famous_expiring' | 'famous_expired';
+  reason: 'city_renamed' | 'account_reset' | 'city_discarded' | 'capital_changed' | 'troops_disbanded' | 'troop_pools_changed' | 'stratagem' | 'famous_expiring' | 'famous_expired' | 'harvest_changed';
   cityId: string;
   /** reason=city_renamed 时的新名称 */
   name?: string;

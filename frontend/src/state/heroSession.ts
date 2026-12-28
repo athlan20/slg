@@ -55,7 +55,7 @@ export interface HeroSession {
   befriend: (heroName: string) => Promise<boolean>;
   /** 招揽在野名将（v54，好感满 100） */
   recruitFamous: (heroName: string) => Promise<boolean>;
-  /** 领取当季待领取名将（v170 AISLG-365） */
+  /** 领取当季待领取名将（v172 AISLG-365） */
   claimPending: (heroName: string) => Promise<boolean>;
   onHeroPush: (data: HeroStatePushData) => void;
   clear: () => void;

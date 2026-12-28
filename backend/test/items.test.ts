@@ -23,7 +23,7 @@ import { createTempDatabase, type TempDatabase } from './season-test-db';
 
 // ---- 纯规则（不需要数据库）----
 
-test('道具配置：五种，价格与堆叠上限按需求单（礼金 / 元宝 30·30 / 50·50 / 500·500 / 50·50 / 150·150，上限 99）', () => {
+test('道具配置：七种，价格与堆叠上限按需求单（礼金 / 元宝 30·30 / 50·50 / 500·500 / 50·50 / 150·150 / 10·10 / 50·50，上限 99）', () => {
   assert.deepEqual(
     ITEM_DEFS.map((def) => [def.id, def.name, def.shopPrice, def.ingotPrice, def.stackMax]),
     [
@@ -32,9 +32,11 @@ test('道具配置：五种，价格与堆叠上限按需求单（礼金 / 元�
       ['advisor_order', '幕僚令', 500, 500, 99],
       ['truce_card', '免战牌', 50, 50, 99],
       ['trade_permit', '通商令', 150, 150, 99],
+      ['artisan_order', '能工巧匠令', 10, 10, 99],
+      ['harvest_order', '丰收令', 50, 50, 99],
     ],
   );
-  assert.equal(shopItemDefs().length, 5);
+  assert.equal(shopItemDefs().length, 7);
 });
 
 test('未知 itemId 不是道具：isItemId / itemDef 都拒绝', () => {
@@ -46,7 +48,7 @@ test('未知 itemId 不是道具：isItemId / itemDef 都拒绝', () => {
 });
 
 test('emptyItems 每种已定义道具都有键，缺省 0', () => {
-  assert.deepEqual(emptyItems(), { city_order: 0, city_order_adv: 0, advisor_order: 0, truce_card: 0, trade_permit: 0 });
+  assert.deepEqual(emptyItems(), { city_order: 0, city_order_adv: 0, advisor_order: 0, truce_card: 0, trade_permit: 0, artisan_order: 0, harvest_order: 0 });
 });
 
 const dbUrl = process.env.TEST_DATABASE_URL;
@@ -382,16 +384,16 @@ describe('道具（需 TEST_DATABASE_URL）', { skip: dbUrl ? false : '未设置
     const push = sentB.find((f) => f.op === Op.PUSH_ACCOUNT_STATE) as unknown as { push: boolean; data: Record<string, unknown> };
     assert.ok(push, '其他连接收到推送');
     assert.equal(push.push, true);
-    assert.deepEqual(push.data, {
-      reason: 'items_changed',
-      items: { city_order: 1, city_order_adv: 0, advisor_order: 0 },
-      paidCounts: { city_order: 0, city_order_adv: 0, advisor_order: 0 },
-      gift: SEASON_GIFT - 30,
-      ingot: 0,
-      agentSlotUntil: null,
-      agentSlotCount: 0,
-      agentConnLimit: 3,
-    });
+    assert.equal(push.data.reason, 'items_changed');
+    assert.deepEqual(push.data.items, { city_order: 1, city_order_adv: 0, advisor_order: 0, truce_card: 0, trade_permit: 0, artisan_order: 0, harvest_order: 0 });
+    assert.deepEqual(push.data.paidCounts, { city_order: 0, city_order_adv: 0, advisor_order: 0, truce_card: 0, trade_permit: 0, artisan_order: 0, harvest_order: 0 });
+    assert.equal(push.data.gift, SEASON_GIFT - 30);
+    assert.equal(push.data.ingot, 0);
+    assert.equal(push.data.agentSlotUntil, null);
+    assert.equal(push.data.agentSlotCount, 0);
+    assert.equal(push.data.agentConnLimit, 3);
+    assert.equal((push.data.artisanOrderDaily as { limit: number; used: number; remaining: number }).limit, 10);
+    assert.equal((push.data.artisanOrderDaily as { remaining: number }).remaining, 10);
   });
 
   test('GET_ITEMS 与 GET_STATE.items 一致；catalog 含全部定义，shopPrice 与配置一致', async () => {
@@ -405,11 +407,15 @@ describe('道具（需 TEST_DATABASE_URL）', { skip: dbUrl ? false : '未设置
       gift: number;
       ingot: number;
     };
-    assert.deepEqual(data.items, { city_order: 0, city_order_adv: 1, advisor_order: 0 });
+    assert.deepEqual(data.items, { city_order: 0, city_order_adv: 1, advisor_order: 0, truce_card: 0, trade_permit: 0, artisan_order: 0, harvest_order: 0 });
     assert.deepEqual(data.catalog.map((c) => [c.id, c.shopPrice, c.ingotPrice]), [
       ['city_order', 30, 30],
       ['city_order_adv', 50, 50],
       ['advisor_order', 500, 500],
+      ['truce_card', 50, 50],
+      ['trade_permit', 150, 150],
+      ['artisan_order', 10, 10],
+      ['harvest_order', 50, 50],
     ]);
     assert.equal(data.gift, SEASON_GIFT - 50);
     const state = await callAs(id, Op.GET_STATE, undefined);

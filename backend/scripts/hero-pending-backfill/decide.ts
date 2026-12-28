@@ -295,4 +295,3 @@ export function formatBackfillReport(result: BackfillResult): string {
   }
   return lines.join('\n');
 }
-
