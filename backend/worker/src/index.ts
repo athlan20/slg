@@ -34,6 +34,7 @@ import { processYellowTurban } from './yt-tick';
 import { processStarvation } from './starvation-tick';
 import { processTroopPools } from './troop-pool-tick';
 import { processDueReserves } from './reserve-tick';
+import { processDueHarvestOrders } from './harvest-tick';
 import { processDueFacilities } from './facility-tick';
 import { processHeroSalaries } from './hero-salary-tick';
 import { processHeroTraining } from './hero-training-tick';
@@ -176,6 +177,15 @@ async function main(): Promise<void> {
       } catch (err) {
         console.error('worker reserve tick failed:', err instanceof Error ? err.message : err);
       }
+    }
+    try {
+      // v171（AISLG-364）：丰收令到点结算（按生效区间分段，到期后不多发；仅处理尚未 finalized 的记录）
+      const harvestDone = await processDueHarvestOrders(pool);
+      if (harvestDone > 0) {
+        console.log(`settled ${harvestDone} harvest order(s)`);
+      }
+    } catch (err) {
+      console.error('worker harvest tick failed:', err instanceof Error ? err.message : err);
     }
     if (due.facilities) {
       try {

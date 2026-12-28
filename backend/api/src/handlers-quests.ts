@@ -6,6 +6,8 @@ import { readString, respondError, respondOk } from './frames';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
 import { loadCityState } from './views';
+import { loadItems } from '../../common/src/items-db';
+import { pushItemsState } from './handlers-items';
 
 /** GET_QUESTS：主线 / 支线任务 + 成就 */
 export async function handleGetQuests(
@@ -35,9 +37,15 @@ export async function handleClaimQuest(
     return;
   }
   try {
-    const { reward } = await claimQuest(ctx.pool, accountId, kind, id);
+    const { reward, items: grantedItems } = await claimQuest(ctx.pool, accountId, kind, id);
     const quests = await loadQuestsView(ctx.pool, accountId);
     const city = await loadCityState(ctx.pool, accountId);
+    if (grantedItems && grantedItems.length > 0) {
+      const items = await loadItems(ctx.pool, accountId);
+      respondOk(ctx.registry, conn, op, seq, { quests, granted: reward, grantedItems, items, city });
+      await pushItemsState(ctx, accountId, conn);
+      return;
+    }
     respondOk(ctx.registry, conn, op, seq, { quests, granted: reward, city });
   } catch (err) {
     if (err instanceof QuestError) {

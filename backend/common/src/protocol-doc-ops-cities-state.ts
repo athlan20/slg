@@ -64,7 +64,7 @@ export const REQUEST_GET_CITIES_STATE: RequestOpDoc = {
     { name: 'account.newbieUntil', type: 'string | null', desc: '新手保护截止（ISO 8601；已出保为 null），与 GET_STATE 的 city.newbieUntil 同口径。' },
     { name: 'account.shieldUntil', type: 'string | null', desc: '主动免战截止（ISO 8601；未开启为 null），与 GET_STATE 的 city.shieldUntil 同口径。' },
     { name: 'account.shieldNextAt', type: 'string | null', desc: '下一次可开启主动免战的时刻（ISO 8601；当前可开启为 null），与 GET_STATE 的 city.shieldNextAt 同口径。' },
-    { name: 'account.itemTruceNextAt', type: 'string | null', desc: '免战牌账号共享冷却截止（v158，AISLG-342；ISO 8601；当前可用为 null），与 GET_STATE 的 city.itemTruceNextAt 同口径。' },
+    { name: 'account.itemTruceNextAt / harvestOrderUntil（v171 丰收令单城到期时刻，null = 未生效）', type: 'string | null', desc: '免战牌账号共享冷却截止（v158，AISLG-342；ISO 8601；当前可用为 null），与 GET_STATE 的 city.itemTruceNextAt 同口径。' },
     { name: 'cities', type: 'array', desc: '所选城池的经营状态。每项字段与 GET_STATE 的 city 同名同口径；省略的字段见 summary。' },
     { name: 'cities[].id / cities[].name / cities[].isMain / cities[].level / cities[].title / cities[].x / cities[].y', type: 'string / number / boolean', desc: '城池标识、名称、是否主城（创建最早的城）、等级（= 官府等级）、称号与坐标，口径同 GET_STATE 的 cities[] / city。' },
     { name: 'cities[].famousName / cities[].famousExpiresAt / cities[].productionBonusPercent / cities[].famousEffect', type: 'string | null / number / object | null', desc: '名城标记、任期到期时刻、独占产量加成百分数与名城独有效果，口径同 GET_STATE 的 city 同名字段。' },

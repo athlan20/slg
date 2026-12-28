@@ -584,7 +584,7 @@ export function useGameSession(): GameSession {
   // 计谋切片（v86 AISLG-211）：定义 / 计谋令 / 逐武将预览 / 施计动作 / 被施计警报
   const stratagem = useStratagemSession(clientRef, { scheduleSync });
   const { clear: stratagemClear, onPush: onStratagemPush } = stratagem;
-  const items = useItemsSession(clientRef, { applyItems: applyCityItems, onTruceChanged: scheduleSync, onCityChanged: scheduleSync });
+  const items = useItemsSession(clientRef, { applyItems: applyCityItems, onTruceChanged: scheduleSync, onHarvestChanged: scheduleSync, onCityChanged: scheduleSync });
   const { clear: itemsClear } = items;
   const topup = useTopupSession(clientRef, {
     ingot: cityList.ingot,
@@ -836,6 +836,7 @@ export function useGameSession(): GameSession {
             ...(push.itemTruceUntil !== undefined ? { itemTruceUntil: push.itemTruceUntil } : {}),
             ...(push.itemTruceNextAt !== undefined ? { itemTruceNextAt: push.itemTruceNextAt } : {}),
             ...(push.artisanOrderDaily !== undefined ? { artisanOrderDaily: push.artisanOrderDaily } : {}),
+            ...(push.harvestOrder !== undefined ? { harvestOrder: push.harvestOrder } : {}),
           });
         } else if (data.reason === 'ingot_changed' && typeof data.ingot === 'number') {
           // v108（AISLG-251）：充值到账（付款成功后服务端入账推送）：更新元宝余额，比旧的多时提示到账

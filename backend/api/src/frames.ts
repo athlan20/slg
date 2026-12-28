@@ -120,6 +120,8 @@ export const ERROR_MESSAGES: Record<ErrorCodeType, string> = {
   ITEM_TRUCE_INCOMING: '该城正有其他玩家的进攻或侦察部队在途，暂时不能使用免战牌',
   ITEM_TRUCE_DURABILITY: '分城城防值未满 100，暂时不能使用免战牌；data.durability 为当前城防值',
   ITEM_TRUCE_NOT_ACTIVE: '该城池没有生效中的道具免战可解除',
+  HARVEST_ORDER_DAILY_LIMIT: '今日丰收令使用次数已达上限（每账号每日 10 张）',
+  HARVEST_ORDER_TARGET_INVALID: '丰收令目标无效：请选择自己的一座城或自己已占领的一块野地',
   TRANSFER_NOT_FIXED_CITY: '仅限本季登记清单中的固定城可发起联盟转让（主城、普通分城、旧名城不可转让）',
   TRANSFER_NOT_SAME_ALLIANCE: '转让双方不在同一联盟',
   TRANSFER_ALLY_TOO_SHORT: '双方处于同一联盟未满 24 小时，暂不可转让',

@@ -37,6 +37,18 @@ const QUESTS_EXAMPLE = {
       ],
     },
   ],
+  weekly: [
+    {
+      id: 'w_harvest',
+      title: '每周登录',
+      desc: '本周登录游戏，领取丰收令 ×1（每周可领 1 次）',
+      reward: { gold: 0, wood: 0, food: 0, stone: 0, iron: 0 },
+      items: [{ itemId: 'harvest_order', count: 1 }],
+      done: true,
+      claimed: false,
+      weekStart: '2026-10-12',
+    },
+  ],
 };
 
 /** 活动视图示例（GET_ACTIVITIES 的 data.activities） */
@@ -68,7 +80,7 @@ const ACTIVITIES_EXAMPLE = [
 ];
 
 const QUESTS_SUMMARY =
-  '主线任务链（10 环，顺序解锁与领取）、支线任务（并行）与成就（多条 × 3 档，逐档领取）。进度从 events / 建筑等级 / 科技 / 武将 / 签到等既有数据派生，奖励发往主城。';
+  '主线任务链（10 环，顺序解锁与领取）、支线任务（并行）、成就（多条 × 3 档，逐档领取）与每周任务（v171，AISLG-364：按北京时间自然周刷新，每周可领一次，免费奖励丰收令 × 1）。进度从 events / 建筑等级 / 科技 / 武将 / 签到等既有数据派生，资源奖励发往主城，道具奖励进入背包。';
 
 /** GET_QUESTS（op 90，v56）：查询主线/支线任务与成就 */
 export const REQUEST_GET_QUESTS: RequestOpDoc = {
@@ -82,6 +94,7 @@ export const REQUEST_GET_QUESTS: RequestOpDoc = {
     { name: 'main', type: 'object', desc: '主线：{ currentIndex（已领取环数）, total, steps[] }。steps[]：{ id, title, desc, reward, done, claimed, unlocked（前置环是否已领，未解锁不可领） }。' },
     { name: 'side', type: 'array', desc: '支线：{ id, title, desc, reward, done, claimed }。' },
     { name: 'achievements', type: 'array', desc: '成就：{ id, title, desc, value（当前值）, tiers[] }；tiers[]：{ tier, threshold, reward, done, claimed }。' },
+    { name: 'weekly', type: 'array', desc: '（v171，AISLG-364）每周任务：{ id（如 w_harvest）, title, desc, reward（资源）, items（[{ itemId, count }] 道具奖励）, done, claimed, weekStart（本周周一，YYYY-MM-DD，北京时间） }。按自然周刷新，每周可领一次；当前任务 w_harvest 免费奖励丰收令 harvest_order × 1。' },
   ],
   errors: [],
   examples: [
@@ -100,14 +113,16 @@ export const REQUEST_CLAIM_QUEST: RequestOpDoc = {
   name: 'CLAIM_QUEST',
   title: '领取任务/成就奖励',
   preAuth: false,
-  summary: '领取已完成、未领取的主线 / 支线 / 成就奖励，资源发往主城。条件未达成 / 前置未完成 / 重复领取均返回 INVALID_PARAMS。',
+  summary: '领取已完成、未领取的主线 / 支线 / 成就 / 每周任务奖励，资源发往主城；每周任务的道具奖励（丰收令 × 1）进入背包。条件未达成 / 前置未完成 / 重复领取均返回 INVALID_PARAMS。每周任务每周（北京时间自然周）刷新后可再领一次。',
   requestFields: [
-    { name: 'kind', type: 'string', desc: '必填。main（主线）/ side（支线）/ achv（成就）。' },
-    { name: 'id', type: 'string', desc: '必填。main/side 用其 id（如 m2 / s_build）；achv 用「成就 id:档位序号」（如 a_build:0，序号从 0 起）。' },
+    { name: 'kind', type: 'string', desc: '必填。main（主线）/ side（支线）/ achv（成就）/ weekly（每周任务，v170）。' },
+    { name: 'id', type: 'string', desc: '必填。main/side/weekly 用其 id（如 m2 / s_build / w_harvest）；achv 用「成就 id:档位序号」（如 a_build:0，序号从 0 起）。' },
   ],
   dataFields: [
     { name: 'quests', type: 'object', desc: '领取后的任务与成就状态（结构同 GET_QUESTS）。' },
     { name: 'granted', type: 'object', desc: '本次发放的资源（{ gold, wood, food, stone, iron }）。' },
+    { name: 'grantedItems', type: 'array', desc: '（v170，仅含道具奖励的任务，如 weekly）本次实际入包的道具 [{ itemId, count }]（超出堆叠上限的部分作废）。' },
+    { name: 'items', type: 'object', desc: '（v170，仅含道具奖励的任务）领取后的背包全量 { [itemId]: count }，与 GET_ITEMS.items 同口径。' },
     { name: 'city', type: 'object', desc: '发奖后的主城状态（字段同 GET_STATE）。' },
   ],
   errors: ['INVALID_PARAMS'],

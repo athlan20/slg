@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { useCopy } from '../../i18n/bundle';
 import { tName } from '../../i18n/names';
 import { formatAdvisorUntil } from '../../api/itemText';
-import type { ArtisanOrderDailyView, CityRefView, ItemCounts, ItemDefView, ItemId } from '../../api/protocol';
+import type { ArtisanOrderDailyView, CityRefView, HarvestOrderStateView, ItemCounts, ItemDefView, ItemId } from '../../api/protocol';
 import type { ItemsSession, ItemsTab } from '../../state/itemsSession';
 import type { RedeemSession } from '../../state/redeemSession';
 import type { SeasonInfo } from '../../state/seasonSession';
@@ -20,6 +20,7 @@ import { AdvisorOrderConfirmModal } from './AdvisorOrderConfirmModal';
 import { TradePermitConfirmModal } from './TradePermitConfirmModal';
 import { ArtisanOrderConfirmModal } from './ArtisanOrderConfirmModal';
 import { ItemShopRow } from './ItemShopRow';
+import { HarvestOrderRow } from './HarvestOrderRow';
 import { ItemBalanceStrip } from './ItemBalanceStrip';
 import { TopupPanel } from './TopupPanel';
 
@@ -47,6 +48,8 @@ interface ItemsModalProps {
   itemTruceNextAt: string | null;
   /** 能工巧匠令每日额度（AISLG-363） */
   artisanOrderDaily: ArtisanOrderDailyView | null;
+  /** 丰收令状态（v171，AISLG-364） */
+  harvestOrder: HarvestOrderStateView | null;
 }
 
 export function ItemsModal({
@@ -68,6 +71,7 @@ export function ItemsModal({
   itemTruceUntil,
   itemTruceNextAt,
   artisanOrderDaily,
+  harvestOrder,
 }: ItemsModalProps) {
   const { ITEM_COPY } = useCopy();
   const catalog = session.catalog ?? [];
@@ -139,7 +143,19 @@ export function ItemsModal({
               gapClass="gap-1.5"
               keyOf={(def) => def.id}
               empty={<p className="text-[12px] text-faint">{session.loading ? ITEM_COPY.loading : ''}</p>}
-              renderRow={(def) => (
+              renderRow={(def) => {
+                if (def.id === 'harvest_order') {
+                  return (
+                    <HarvestOrderRow
+                      session={session}
+                      owned={ownedOf(def.id)}
+                      paidKept={paidOf(def.id)}
+                      harvestOrder={harvestOrder}
+                      activeCityId={activeCityId}
+                    />
+                  );
+                }
+                return (
                 <div role="背包商店-背包行" className="flex flex-wrap items-center gap-2 rounded border border-line-soft px-2.5 py-1.5">
                   <div className="min-w-0 flex-1">
                     <b className="block truncate text-[13px]">{ITEM_COPY.names[def.id]}</b>
@@ -258,7 +274,8 @@ export function ItemsModal({
                     </div>
                   ) : null}
                 </div>
-              )}
+                );
+              }}
             />
           ) : (
             <PagedList<ItemDefView>
@@ -270,15 +287,26 @@ export function ItemsModal({
               keyOf={(def) => def.id}
               empty={<p className="text-[12px] text-faint">{session.loading ? ITEM_COPY.loading : ITEM_COPY.shopEmpty}</p>}
               renderRow={(def) => (
-                <ItemShopRow
-                  def={def}
-                  owned={ownedOf(def.id)}
-                  paidKept={paidOf(def.id)}
-                  balances={balances}
-                  busy={session.busy}
-                  artisanDaily={artisanOrderDaily}
-                  onBuy={(itemId, count, price, currency) => void session.buy(itemId, count, price, currency)}
-                />
+                <div key={def.id} className="flex flex-col gap-0.5">
+                  <ItemShopRow
+                    def={def}
+                    owned={ownedOf(def.id)}
+                    paidKept={paidOf(def.id)}
+                    balances={balances}
+                    busy={session.busy}
+                    artisanDaily={artisanOrderDaily}
+                    onBuy={(itemId, count, price, currency) => void session.buy(itemId, count, price, currency)}
+                  />
+                  {def.id === 'harvest_order' ? (
+                    <p role="背包商店-商店丰收令规则" className="px-2.5 text-[11px] leading-relaxed text-dim">
+                      {ITEM_COPY.harvestRule(
+                        harvestOrder?.dailyRemaining ?? 0,
+                        harvestOrder?.dailyLimit ?? 10,
+                        harvestOrder?.resetAt ? formatAdvisorUntil(harvestOrder.resetAt) : '',
+                      )}
+                    </p>
+                  ) : null}
+                </div>
               )}
             />
           )}

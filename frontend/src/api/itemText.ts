@@ -79,6 +79,10 @@ export function itemErrorText(code: ErrorCode | undefined, message: string | und
       return errors.ARTISAN_ORDER_TARGET_NOT_ACTIVE;
     case 'ARTISAN_ORDER_DAILY_LIMIT':
       return errors.ARTISAN_ORDER_DAILY_LIMIT;
+    case 'HARVEST_ORDER_DAILY_LIMIT':
+      return errors.HARVEST_ORDER_DAILY_LIMIT;
+    case 'HARVEST_ORDER_TARGET_INVALID':
+      return errors.HARVEST_ORDER_TARGET_INVALID;
     default:
       return message || errors.fallback;
   }

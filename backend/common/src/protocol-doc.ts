@@ -1120,8 +1120,16 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     action: '用 GET_ITEMS 刷新目录，把新单价告诉玩家，让玩家重新确认后带新单价重发；不要自动用新价重试。',
   },
   ITEM_NOT_USABLE: {
-    desc: '（v126，AISLG-291；v158 AISLG-342；v168 AISLG-349；v170 AISLG-363）USE_ITEM 的 itemId 不是可直接使用的道具（目前支持 advisor_order、truce_card、trade_permit 与 artisan_order；迁城令等由各自玩法协议消耗）。不消耗、不改数据。',
-    action: '仅对 advisor_order、truce_card、trade_permit 或 artisan_order 调用 USE_ITEM；迁城令用 MOVE_CITY。',
+    desc: '（v126，AISLG-291；v158 AISLG-342；v168 AISLG-349；v171 AISLG-364）USE_ITEM 的 itemId 不是可直接使用的道具（目前支持 advisor_order、truce_card、trade_permit、artisan_order 与 harvest_order；迁城令等由各自玩法协议消耗）。不消耗、不改数据。',
+    action: '仅对 advisor_order、truce_card、trade_permit、artisan_order 或 harvest_order 调用 USE_ITEM；迁城令用 MOVE_CITY。',
+  },
+  HARVEST_ORDER_DAILY_LIMIT: {
+    desc: '（v171，AISLG-364）丰收令每日使用额度已满：每账号每个游戏日最多成功使用 10 张（按账号 + 游戏日 + 道具 id 计数，与其它道具独立；所有城池 / 野地目标、玩家与 Agent 共用）。响应附 limit（10）、used、remaining（0）与 resetAt（下次重置时刻 ISO 8601）。不消耗道具、不改动任何数据。',
+    action: '等 resetAt 之后再使用；不要重复重试。可改用其它道具或等待次日额度恢复。',
+  },
+  HARVEST_ORDER_TARGET_INVALID: {
+    desc: '（v171，AISLG-364）丰收令目标不合法：城池模式不是本账号的城池（主城或分城），或野地模式不是本账号已占领的野地（无主 / 他人 / 城池 / NPC 城）。不消耗道具、不改动任何数据。',
+    action: '用 GET_ITEMS 的 harvestOrder.targets.cities / tiles 选择合法目标；目标易主后需重新选择。',
   },
   ADVISOR_ORDER_MAX_DURATION: {
     desc: '（v126 AISLG-291；v163 AISLG-344 改义）幕僚令额外条数已满（总数上限 10 条），或当前无进行中赛季 / 本赛季已结束，使用被拒；响应附 reason（slot_full / season_ended）、seasonEndsAt、remainSeconds、agentSlotUntil、agentSlotCount 与 agentConnLimit。不消耗、不改动。',

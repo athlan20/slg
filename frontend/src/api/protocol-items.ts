@@ -2,7 +2,46 @@
 // 推送复用 PUSH_ACCOUNT_STATE（reason = items_changed）。与后端 backend/common/src/protocol-items.ts 同构；
 // 道具文案取 copy-items.ts，这里只放数据形状。
 
-export type ItemId = 'city_order' | 'city_order_adv' | 'advisor_order' | 'truce_card' | 'trade_permit' | 'artisan_order';
+export type ItemId = 'city_order' | 'city_order_adv' | 'advisor_order' | 'truce_card' | 'trade_permit' | 'artisan_order' | 'harvest_order';
+
+/** 丰收令生效对象（v171，AISLG-364） */
+export interface HarvestOrderActiveView {
+  targetType: 'city' | 'tile';
+  cityId: string;
+  cityName: string;
+  x?: number;
+  y?: number;
+  until: string;
+}
+
+export interface HarvestOrderCityTargetView {
+  cityId: string;
+  cityName: string;
+  isMain: boolean;
+  until: string | null;
+}
+
+export interface HarvestOrderTileTargetView {
+  x: number;
+  y: number;
+  terrain: string;
+  level: number;
+  cityId: string;
+  cityName: string;
+  until: string | null;
+}
+
+export interface HarvestOrderStateView {
+  dailyUsed: number;
+  dailyLimit: number;
+  dailyRemaining: number;
+  resetAt: string;
+  active: HarvestOrderActiveView[];
+  targets: {
+    cities: HarvestOrderCityTargetView[];
+    tiles: HarvestOrderTileTargetView[];
+  };
+}
 
 /** 付款货币（v108，AISLG-251）：礼金（缺省，换季清零）或元宝（永久，买的道具换季保留） */
 export type ItemCurrency = 'gift' | 'ingot';
@@ -52,6 +91,8 @@ export interface GetItemsResponseData {
   tradePermitUntil: string | null;
   /** 能工巧匠令每日使用额度（AISLG-363） */
   artisanOrderDaily: ArtisanOrderDailyView;
+  /** 丰收令状态（v171，AISLG-364） */
+  harvestOrder: HarvestOrderStateView;
 }
 
 export interface BuyItemRequestData {
@@ -97,6 +138,8 @@ export interface ItemsStatePushData {
   tradePermitUntil: string | null;
   /** 能工巧匠令每日使用额度（AISLG-363） */
   artisanOrderDaily: ArtisanOrderDailyView;
+  /** 丰收令状态（v171，AISLG-364） */
+  harvestOrder: HarvestOrderStateView;
 }
 
 /** USE_ITEM（op 159，v126 AISLG-291；v158 AISLG-342；v168 AISLG-349；v170 AISLG-363 支持 artisan_order）请求 */
@@ -105,6 +148,9 @@ export interface UseItemRequestData {
   cityId?: string;
   /** artisan_order 必填：在建建造条目 UUID */
   buildId?: string;
+  /** 丰收令野地模式（v171） */
+  x?: number;
+  y?: number;
 }
 
 /** USE_ITEM（op 159，v126 AISLG-291；v158 AISLG-342；v168 AISLG-349）响应 */
@@ -135,4 +181,11 @@ export interface UseItemResponseData {
   activatedBuilds?: import('./protocol').BuildView[];
   /** 能工巧匠令：使用后的每日额度 */
   artisanOrderDaily?: ArtisanOrderDailyView;
+  /** 丰收令目标类型与坐标（v171） */
+  targetType?: 'city' | 'tile';
+  x?: number;
+  y?: number;
+  harvestOrderUntil?: string;
+  harvestOrderExtended?: boolean;
+  harvestOrder?: HarvestOrderStateView;
 }

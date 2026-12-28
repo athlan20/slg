@@ -138,6 +138,7 @@ export function ModalHost(props: ModalHostProps) {
           itemTruceUntil={session.cityList.itemTruceUntil}
           itemTruceNextAt={session.cityList.itemTruceNextAt}
           artisanOrderDaily={session.cityList.artisanOrderDaily}
+          harvestOrder={session.cityList.harvestOrder}
         />
       ) : null}
       {session.season.warning ? <SeasonWarningModal warning={session.season.warning} onConfirm={session.season.dismissWarning} /> : null}

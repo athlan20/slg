@@ -520,14 +520,20 @@ export function territoryClusterSizes(tiles: TerritoryRow[]): Map<string, number
 /** 本城野地的占领加成合计（按资源归集，基准单位；连片加成后逐块取整）。驻军采集不在此处：
  *  采集受储量约束，见 wilderness-reserve.ts 的 territoryDisplayRates / 结算。
  *  v23（AISLG-59）连片加成：同地形 4 向相邻成片时该地形资源产量乘 (1 + 加成)；失去任一块按新的连通块重算。 */
-export function territoryBonusRates(tiles: TerritoryRow[]): Partial<Record<ProducedResource, number>> {
+export function territoryBonusRates(
+  tiles: TerritoryRow[],
+  /** 丰收令（AISLG-364）：命中这些 "x,y" 的野地，其占领收益（含连片 / 名城倍率后）翻倍 */
+  boostedKeys?: ReadonlySet<string>,
+): Partial<Record<ProducedResource, number>> {
   const sizes = territoryClusterSizes(tiles);
   const rates: Partial<Record<ProducedResource, number>> = {};
   for (const tile of tiles) {
+    const key = `${tile.x},${tile.y}`;
     const resource = TERRAIN_INFO[tile.terrain].resource;
-    const multiplier = clusterBonusMultiplier(sizes.get(`${tile.x},${tile.y}`) ?? 1);
+    const multiplier = clusterBonusMultiplier(sizes.get(key) ?? 1);
     const famous = famousTerritoryMultiplier(tile.famous_name, resource);
-    rates[resource] = (rates[resource] ?? 0) + Math.round(wildernessBonusRate(tile.terrain, tile.level) * multiplier * famous);
+    const base = Math.round(wildernessBonusRate(tile.terrain, tile.level) * multiplier * famous);
+    rates[resource] = (rates[resource] ?? 0) + (boostedKeys?.has(key) ? base * 2 : base);
   }
   return rates;
 }

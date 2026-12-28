@@ -156,6 +156,9 @@ function serverComposedNameEn(text: string): string | null {
  * 按整串中文查表；同一句话在多处复用（如「出征 1 次」）时只登记一次。
  */
 const QUEST_NAME_EN: Record<string, string> = {
+  // 每周任务（v171，AISLG-364）
+  每周登录: 'Weekly Login',
+  '本周登录游戏，领取丰收令 ×1（每周可领 1 次）': 'Log in this week to claim Harvest Order ×1 (once per week)',
   // 日常任务
   每日登录: 'Daily Login',
   今日登录游戏: 'Log in to the game today',

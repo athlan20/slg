@@ -455,6 +455,8 @@ export type ErrorCode =
   | 'ITEM_TRUCE_INCOMING'
   | 'ITEM_TRUCE_DURABILITY'
   | 'ITEM_TRUCE_NOT_ACTIVE'
+  | 'HARVEST_ORDER_DAILY_LIMIT'
+  | 'HARVEST_ORDER_TARGET_INVALID'
   | 'TRANSFER_NOT_FIXED_CITY'
   | 'TRANSFER_NOT_SAME_ALLIANCE'
   | 'TRANSFER_ALLY_TOO_SHORT'
@@ -1198,6 +1200,8 @@ export interface CityView {
   truceUntil: string | null;
   itemTruceUntil?: string | null;
   itemTruceNextAt?: string | null;
+  /** 单城丰收令生效截止时刻（v171，AISLG-364） */
+  harvestOrderUntil?: string | null;
   /** 新手保护截止（v38 AISLG-122，账号级）：期内别人不能侦察 / 攻击；null = 已出保 */
   newbieUntil: string | null;
   /** 主动免战截止（v38 AISLG-122，账号级）：TRUCE 开启后 12 小时基准；null = 未开启 */
@@ -1271,7 +1275,7 @@ export interface BuildStatePushData {
 export interface CityStatePushData {
   /** city_renamed=城池改名；account_reset=账号数据被重置（v9）；city_discarded=分城被放弃（v57）；capital_changed=设为主城（v82，cityId 为新主城）；troops_disbanded=城内驻军被遣散（v84）；troop_pools_changed=伤兵 / 俘虏 / 逃兵池子变化（v85，附 cityId 与 pool）；
    *  famous_expiring=名城任期快到（v111，附 stage 1 剩 24 小时 / 2 剩 1 小时与 expiresAt）；famous_expired=名城任期届满已重归无主（v111） */
-  reason: 'city_renamed' | 'account_reset' | 'city_discarded' | 'capital_changed' | 'troops_disbanded' | 'troop_pools_changed' | 'stratagem' | 'famous_expiring' | 'famous_expired';
+  reason: 'city_renamed' | 'account_reset' | 'city_discarded' | 'capital_changed' | 'troops_disbanded' | 'troop_pools_changed' | 'stratagem' | 'famous_expiring' | 'famous_expired' | 'harvest_changed';
   cityId: string;
   /** reason=city_renamed 时的新名称 */
   name?: string;

@@ -1,7 +1,8 @@
 // 任务与活动二期/三期（v56，AISLG-200）的前端载荷类型：与后端 common/src/quests.ts 的视图对齐。
 // op 号与导出在 ./protocol。
 
-import type { CityView, Resources } from './protocol';
+import type { CityView, ItemCounts, Resources } from './protocol';
+import type { ItemId } from './protocol-items';
 
 export interface MainStepView {
   id: string;
@@ -44,11 +45,23 @@ export interface AchievementView {
   tiers: AchievementTierView[];
 }
 
+export interface WeeklyQuestView {
+  id: string;
+  title: string;
+  desc: string;
+  reward: Resources;
+  items: { itemId: ItemId; count: number }[];
+  done: boolean;
+  claimed: boolean;
+  weekStart: string;
+}
+
 /** GET_QUESTS 的 data */
 export interface QuestsView {
   main: MainQuestView;
   side: SideQuestView[];
   achievements: AchievementView[];
+  weekly?: WeeklyQuestView[];
 }
 
 export interface ActivityTierView {
@@ -73,16 +86,19 @@ export interface GetQuestsResponseData {
   main: MainQuestView;
   side: SideQuestView[];
   achievements: AchievementView[];
+  weekly?: WeeklyQuestView[];
 }
 
 export interface ClaimQuestRequestData {
-  kind: 'main' | 'side' | 'achv';
+  kind: 'main' | 'side' | 'achv' | 'weekly';
   id: string;
 }
 
 export interface ClaimQuestResponseData {
   quests: QuestsView;
   granted: Resources;
+  grantedItems?: { itemId: ItemId; count: number }[];
+  items?: ItemCounts;
   city: CityView;
 }
 

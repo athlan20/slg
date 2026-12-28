@@ -126,6 +126,7 @@ import { loadPlunderDaily } from '../../common/src/plunder-daily-db';
 import type { PaymentService } from '../../common/src/payments';
 import { handleBuyItem, handleGetItems, agentSlotView, tradePermitView } from './handlers-items';
 import { handleUseItem } from './handlers-use-item';
+import { loadHarvestOrderState } from '../../common/src/harvest-order-db';
 import { handleRedeemCode } from './handlers-redeem';
 import { handleCreateTopup } from './handlers-topup';
 import { handleMoveCity } from './handlers-move-city';
@@ -871,6 +872,7 @@ async function handleGetState(
   const plunderDaily = await loadPlunderDaily(ctx.pool, accountId, new Date());
   // v143（AISLG-316）：本季 50 座固定城与当前归属（无主时 ownerId / ownerName 为 null；本人另有 mine）
   const fixedCities = await loadFixedCities(ctx.pool, accountId);
+  const harvestOrder = await loadHarvestOrderState(ctx.pool, accountId);
   respondOk(ctx.registry, conn, op, seq, {
     city,
     cities,
@@ -886,6 +888,7 @@ async function handleGetState(
     ...agentSlot,
     ...tradePermit,
     artisanOrderDaily,
+    harvestOrder,
     moveCity,
   });
 }
