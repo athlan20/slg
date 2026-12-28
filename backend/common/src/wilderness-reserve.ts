@@ -213,15 +213,21 @@ export function settleTerritoryReserves(tiles: TerritoryRow[], from: Date, to: D
  * 城池的产量展示口径（基准单位，与 productionPerHour 的 extra 参数一致）：占领加成 + 按当前储量封顶的
  * 瞬时采集（连片加成已计入）。只读库中状态，不做时间推进；结算以 settleTerritoryReserves 为准。
  */
-export function territoryDisplayRates(tiles: TerritoryRow[]): Partial<Record<ProducedResource, number>> {
-  const rates = territoryBonusRates(tiles);
+export function territoryDisplayRates(
+  tiles: TerritoryRow[],
+  /** 丰收令（AISLG-364）：命中这些 "x,y" 的野地，占领收益与采集展示均翻倍 */
+  boostedKeys?: ReadonlySet<string>,
+): Partial<Record<ProducedResource, number>> {
+  const rates = territoryBonusRates(tiles, boostedKeys);
   const sizes = territoryClusterSizes(tiles);
   for (const tile of tiles) {
+    const key = `${tile.x},${tile.y}`;
     const cap = reserveCapOf(tile.x, tile.y, tile.terrain, tile.level);
     const drain = gatherDrainOf(tile.terrain, tile.level, tile.garrison, cap);
     const resource = TERRAIN_INFO[tile.terrain].resource;
-    const multiplier = clusterBonusMultiplier(sizes.get(`${tile.x},${tile.y}`) ?? 1) * famousTerritoryMultiplier(tile.famous_name, resource);
-    rates[resource] = (rates[resource] ?? 0) + Math.round(effectiveGatherOf(tile.reserve, cap, drain) * multiplier);
+    const multiplier = clusterBonusMultiplier(sizes.get(key) ?? 1) * famousTerritoryMultiplier(tile.famous_name, resource);
+    const gather = Math.round(effectiveGatherOf(tile.reserve, cap, drain) * multiplier);
+    rates[resource] = (rates[resource] ?? 0) + (boostedKeys?.has(key) ? gather * 2 : gather);
   }
   return rates;
 }

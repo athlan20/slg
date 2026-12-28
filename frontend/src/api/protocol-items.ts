@@ -2,7 +2,46 @@
 // 推送复用 PUSH_ACCOUNT_STATE（reason = items_changed）。与后端 backend/common/src/protocol-items.ts 同构；
 // 道具文案取 copy-items.ts，这里只放数据形状。
 
-export type ItemId = 'city_order' | 'city_order_adv' | 'advisor_order' | 'truce_card' | 'trade_permit';
+export type ItemId = 'city_order' | 'city_order_adv' | 'advisor_order' | 'truce_card' | 'trade_permit' | 'harvest_order';
+
+/** 丰收令生效对象（v170，AISLG-364） */
+export interface HarvestOrderActiveView {
+  targetType: 'city' | 'tile';
+  cityId: string;
+  cityName: string;
+  x?: number;
+  y?: number;
+  until: string;
+}
+
+export interface HarvestOrderCityTargetView {
+  cityId: string;
+  cityName: string;
+  isMain: boolean;
+  until: string | null;
+}
+
+export interface HarvestOrderTileTargetView {
+  x: number;
+  y: number;
+  terrain: string;
+  level: number;
+  cityId: string;
+  cityName: string;
+  until: string | null;
+}
+
+export interface HarvestOrderStateView {
+  dailyUsed: number;
+  dailyLimit: number;
+  dailyRemaining: number;
+  resetAt: string;
+  active: HarvestOrderActiveView[];
+  targets: {
+    cities: HarvestOrderCityTargetView[];
+    tiles: HarvestOrderTileTargetView[];
+  };
+}
 
 /** 付款货币（v108，AISLG-251）：礼金（缺省，换季清零）或元宝（永久，买的道具换季保留） */
 export type ItemCurrency = 'gift' | 'ingot';
@@ -42,6 +81,8 @@ export interface GetItemsResponseData {
   agentConnLimit: number;
   /** 通商令生效截止时刻（ISO，v168 AISLG-349）；null = 未生效 */
   tradePermitUntil: string | null;
+  /** 丰收令状态（v170，AISLG-364） */
+  harvestOrder: HarvestOrderStateView;
 }
 
 export interface BuyItemRequestData {
@@ -85,12 +126,17 @@ export interface ItemsStatePushData {
   agentConnLimit: number;
   /** 通商令生效截止时刻（ISO，v168 AISLG-349）；null = 未生效 */
   tradePermitUntil: string | null;
+  /** 丰收令状态（v170，AISLG-364） */
+  harvestOrder: HarvestOrderStateView;
 }
 
 /** USE_ITEM（op 159，v126 AISLG-291；v158 AISLG-342 支持 truce_card；v168 AISLG-349 支持 trade_permit）请求 */
 export interface UseItemRequestData {
   itemId: ItemId;
   cityId?: string;
+  /** 丰收令野地模式（v170） */
+  x?: number;
+  y?: number;
 }
 
 /** USE_ITEM（op 159，v126 AISLG-291；v158 AISLG-342；v168 AISLG-349）响应 */
@@ -113,4 +159,11 @@ export interface UseItemResponseData {
   itemTruceUntil?: string | null;
   /** 账号共享冷却截止时刻（ISO） */
   itemTruceNextAt?: string | null;
+  /** 丰收令目标类型与坐标（v170） */
+  targetType?: 'city' | 'tile';
+  x?: number;
+  y?: number;
+  harvestOrderUntil?: string;
+  harvestOrderExtended?: boolean;
+  harvestOrder?: HarvestOrderStateView;
 }

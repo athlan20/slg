@@ -45,6 +45,7 @@ export interface CityOperatingStateView {
   deploy: CityView['deploy'];
   truceUntil: string | null;
   itemTruceUntil?: string | null;
+  harvestOrderUntil?: string | null;
   durability: number | null;
   starveAt: string | null;
   mutinyNextAt: string | null;

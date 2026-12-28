@@ -278,6 +278,8 @@ export interface TerritoryView {
   reserve: ReserveView;
   /** 这块地上的望楼（v97，AISLG-232）：等级、视野半径与进行中的建造 / 升级；没盖为 null */
   facility: TerritoryFacilityView | null;
+  /** 该野地的丰收令生效截止时刻（v170，AISLG-364；ISO 8601；null = 未生效） */
+  harvestOrderUntil?: string | null;
 }
 
 /** 行军视图（推送与查询共用同一结构） */

@@ -3,7 +3,7 @@
 // 首批两种：迁城令（random 模式）与高级迁城令（pointing 模式），由 AISLG-220 的 MOVE_CITY 消耗。
 
 /** 道具 id（新增道具：在 ITEM_IDS 与 ITEM_DEFS 各加一行） */
-export const ITEM_IDS = ['city_order', 'city_order_adv', 'advisor_order', 'truce_card', 'trade_permit'] as const;
+export const ITEM_IDS = ['city_order', 'city_order_adv', 'advisor_order', 'truce_card', 'trade_permit', 'harvest_order'] as const;
 export type ItemId = (typeof ITEM_IDS)[number];
 
 /** 道具种类（目前只有令类） */
@@ -85,6 +85,17 @@ export const ITEM_DEFS: ItemDef[] = [
     kind: 'order',
     shopPrice: 150,
     ingotPrice: 150,
+    stackMax: 99,
+  },
+  {
+    id: 'harvest_order',
+    name: '丰收令',
+    nameEn: 'Harvest Order',
+    desc: '指定自己一座城或一块已占领野地，对应产出翻倍 12 小时。城池仅农田/伐木场/采石场/铁矿/官府建筑产量翻倍（含金币）；野地仅该地占领收益与驻军采集翻倍（储量与扣减不变）。同目标再用延长 12 小时，不同目标可同时生效；每账号每日最多使用 10 张（按游戏日）。',
+    descEn: 'Target one of your cities or one occupied wilderness tile to double its matching output for 12 hours. City mode doubles farm/lumber mill/quarry/iron mine/government building output only (including gold); wilderness mode doubles only that tile\'s occupation income and garrison gathering (reserve cap, drain and recovery unchanged). Reusing on the same target adds 12 hours; different targets can run together; at most 10 uses per account per game day.',
+    kind: 'order',
+    shopPrice: 50,
+    ingotPrice: 50,
     stackMax: 99,
   },
 ];

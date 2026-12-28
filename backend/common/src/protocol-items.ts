@@ -4,6 +4,49 @@
 
 import type { ItemCurrency, ItemId, ItemKind } from './items';
 
+/** 丰收令生效对象（AISLG-364）：单城或单块野地 */
+export interface HarvestOrderActiveView {
+  targetType: 'city' | 'tile';
+  cityId: string;
+  cityName: string;
+  x?: number;
+  y?: number;
+  until: string;
+}
+
+/** 丰收令可选城池目标 */
+export interface HarvestOrderCityTargetView {
+  cityId: string;
+  cityName: string;
+  isMain: boolean;
+  until: string | null;
+}
+
+/** 丰收令可选野地目标 */
+export interface HarvestOrderTileTargetView {
+  x: number;
+  y: number;
+  terrain: string;
+  level: number;
+  cityId: string;
+  cityName: string;
+  until: string | null;
+}
+
+/** 丰收令账号级状态：每日额度 + 生效对象 + 可选目标（GET_ITEMS / GET_STATE / 推送共用） */
+export interface HarvestOrderStateView {
+  dailyUsed: number;
+  dailyLimit: number;
+  dailyRemaining: number;
+  /** 下次每日额度重置时刻（ISO 8601，按游戏日） */
+  resetAt: string;
+  active: HarvestOrderActiveView[];
+  targets: {
+    cities: HarvestOrderCityTargetView[];
+    tiles: HarvestOrderTileTargetView[];
+  };
+}
+
 /** 道具定义（GET_ITEMS 的 catalog 项；shopPrice 为 null 表示不卖） */
 export interface ItemDefView {
   id: ItemId;
@@ -42,6 +85,8 @@ export interface GetItemsResponseData {
   agentConnLimit: number;
   /** 通商令生效截止时刻（ISO；v168 AISLG-349，对齐本赛季结束时间）；null = 未生效或已过期 */
   tradePermitUntil: string | null;
+  /** 丰收令状态（v170，AISLG-364）：每日额度、生效对象与可选目标 */
+  harvestOrder: HarvestOrderStateView;
 }
 
 /** BUY_ITEM（op 149）请求 */
@@ -96,13 +141,18 @@ export interface ItemsStatePushData {
   agentConnLimit: number;
   /** 通商令生效截止时刻（ISO；v168 AISLG-349，对齐本赛季结束时间）；null = 未生效或已过期 */
   tradePermitUntil: string | null;
+  /** 丰收令状态（v170，AISLG-364） */
+  harvestOrder: HarvestOrderStateView;
 }
 
 /** USE_ITEM（op 159，v126 AISLG-291；v158 AISLG-342 支持 truce_card；v168 AISLG-349 支持 trade_permit）请求 */
 export interface UseItemRequestData {
-  /** 使用 truce_card 时必填：要保护的本账号城池 UUID */
+  /** 使用 truce_card 或 harvest_order（城池模式）时必填：本账号城池 UUID */
   cityId?: string;
-  /** 支持 advisor_order / truce_card / trade_permit */
+  /** 使用 harvest_order（野地模式）时必填：本账号已占领野地的坐标 */
+  x?: number;
+  y?: number;
+  /** 支持 advisor_order / truce_card / trade_permit / harvest_order */
   itemId: ItemId;
 }
 
@@ -129,4 +179,15 @@ export interface UseItemResponseData {
   itemTruceUntil?: string | null;
   /** 下次可使用免战牌的时刻（ISO；账号共享冷却；仅 truce_card） */
   itemTruceNextAt?: string | null;
+  /** 丰收令目标类型（v170，AISLG-364；仅 harvest_order） */
+  targetType?: 'city' | 'tile';
+  /** 丰收令野地模式的目标坐标（仅 harvest_order 且 targetType=tile） */
+  x?: number;
+  y?: number;
+  /** 丰收令本次生效的截止时刻（ISO；同目标已有生效时在原截止上 +12 小时） */
+  harvestOrderUntil?: string;
+  /** 本次是否在原生效期上延长（true = 同目标叠加） */
+  harvestOrderExtended?: boolean;
+  /** 使用后的丰收令账号状态 */
+  harvestOrder?: HarvestOrderStateView;
 }

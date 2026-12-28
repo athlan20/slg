@@ -109,6 +109,7 @@ export function toCitiesStateResponse(loaded: LoadedCitiesState): GetCitiesState
       },
       truceUntil: row.truce_until ? row.truce_until.toISOString() : null,
       itemTruceUntil: account.item_truce_city_id === row.id && account.item_truce_until && account.item_truce_until > now ? account.item_truce_until.toISOString() : null,
+      harvestOrderUntil: snap.harvestOrderUntil,
       durability,
       starveAt: starvation.starveAtMs === null ? null : new Date(starvation.starveAtMs).toISOString(),
       mutinyNextAt: row.mutiny_next_at ? row.mutiny_next_at.toISOString() : null,

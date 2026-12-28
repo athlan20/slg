@@ -96,6 +96,8 @@ export const RESET_TABLES: readonly string[] = [
   'star_tower_matches',
   'quest_claims',
   'quest_claims_once',
+  // 丰收令生效记录（v170，AISLG-364）：随赛季清空
+  'harvest_orders',
   'signin_state',
   'agent_plans',
   'agent_daily_reports',

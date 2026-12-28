@@ -226,6 +226,8 @@ export interface TerritoryView {
   clusterBonusPercent: number;
   /** 这块地上的望楼（v97，AISLG-232）：等级、视野半径与进行中的建造 / 升级；没盖为 null */
   facility: TerritoryFacilityView | null;
+  /** 该野地的丰收令生效截止时刻（v170，AISLG-364；ISO 8601；null = 未生效） */
+  harvestOrderUntil?: string | null;
 }
 
 /** 出征任务（v16）：plunder 掠夺（缺省）/ occupy 占领；v26 transport 运输（目标限本账号另一座城，须带 cargo） */

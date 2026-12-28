@@ -8,6 +8,8 @@
 
 import pg from 'pg';
 import type { Resources } from './protocol';
+import type { ItemId } from './items';
+import { grantItem } from './items-db';
 
 const RES_KEYS = ['gold', 'wood', 'food', 'stone', 'iron'] as const;
 
@@ -136,7 +138,8 @@ export async function claimAtomically(
   reward: Resources,
   insertSql: string,
   insertParams: unknown[],
-): Promise<void> {
+  items: readonly { itemId: ItemId; count: number }[] = [],
+): Promise<Array<{ itemId: ItemId; count: number }>> {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -146,7 +149,13 @@ export async function claimAtomically(
       throw new QuestError('ALREADY');
     }
     await grantRewards(client, accountId, reward);
+    const grantedItems: Array<{ itemId: ItemId; count: number }> = [];
+    for (const item of items) {
+      const granted = await grantItem(client, accountId, item.itemId, item.count, 'quest');
+      grantedItems.push({ itemId: item.itemId, count: granted });
+    }
     await client.query('COMMIT');
+    return grantedItems;
   } catch (err) {
     if (!(err instanceof QuestError)) {
       await client.query('ROLLBACK').catch(() => undefined);
