@@ -479,6 +479,22 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     desc: '（v54，AISLG-144；v104 AISLG-245 收窄）本账号已经拥有该名将——同一账号不能有两个同名名将；别的账号接手不影响本账号招揽。',
     action: '换一名在野名将；GET_HEROES 的 famousClaims 可查归属。',
   },
+  HERO_CLAIM_NOT_FOUND: {
+    desc: '（v172，AISLG-365）CLAIM_PENDING_HERO 找不到该名将的当季待领取资格：尚未获得、不属于本账号或已经领取过（核销后重复点击即返回本码）。',
+    action: '重拉 GET_HEROES 查看 pendingClaims；已领取的名将直接看 heroes[]。',
+  },
+  HERO_CLAIM_EXPIRED: {
+    desc: '（v172，AISLG-365）该待领取资格属于已结束的赛季或当前赛季已结束：待领取资格随换季清空，不能跨季领取。',
+    action: '等待新赛季重新参与活动；旧资格不再可领。',
+  },
+  FAMOUS_HERO_RESERVED: {
+    desc: '（v172，AISLG-365）该全服唯一名将已被其他账号的待领取资格独占保留，不能领取或授予。',
+    action: '换其他名将；待领取期间只有获奖人本人在本季可领取。',
+  },
+  FAMOUS_HERO_CAP_REACHED: {
+    desc: '（v172，AISLG-365）领取待领取名将时本账号名将已达 3 名上限（附 famousCap / famousCount）；失败回滚，待领取资格保留。',
+    action: '先 DISMISS_HERO 解雇一名已有名将腾出名额，再到武将界面手动 CLAIM_PENDING_HERO 领取。',
+  },
   GUARD_ASSIGN_DENIED: {
     desc: '（v36，AISLG-115）城守不能同时出征；城守只能任命未随行出征的本账号武将。',
     action: '先撤任（ASSIGN_HERO heroId=null）再出征，或换其他武将带队。',

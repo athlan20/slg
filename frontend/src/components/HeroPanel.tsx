@@ -12,6 +12,7 @@ import { useNow } from '../state/useNow';
 import { heroShareLabel } from './chat/chatText';
 import { HeroCard } from './HeroCard';
 import { HeroFriendship } from './HeroFriendship';
+import { HeroPendingClaims } from './HeroPendingClaims';
 import { HeroTavern } from './HeroTavern';
 import { Card } from './ui/Card';
 import { PagedList } from './ui/PagedList';
@@ -44,7 +45,7 @@ export function HeroPanel({ city, cityList, session }: HeroPanelProps) {
     <Card
       role="武将面板"
       title={HERO_COPY.panel.title}
-      meta={<span role="武将面板-上限">{state ? HERO_COPY.panel.meta(state.normalCount, state.normalCap, state.famousCount, state.famousCap) : ''}</span>}
+      meta={<span role="武将面板-上限">{state ? HERO_COPY.panel.meta(state.normalCount, state.normalCap, state.famousCount, state.famousCap, state.pendingCount) : ''}</span>}
     >
       <p role="武将面板-城守" className="shrink-0 truncate text-[12px] text-dim" title={`${HERO_COPY.guard.title}${EXTRA_PANEL.joiners.colon}${guardText}\n${HERO_COPY.panel.hint}`}>
         <span className="text-faint">{HERO_COPY.guard.title}{EXTRA_PANEL.joiners.colon}</span>
@@ -89,6 +90,11 @@ export function HeroPanel({ city, cityList, session }: HeroPanelProps) {
                 onCastStratagem={() => stratagem.openPanel({ heroId: hero.id })}
               />
             )}
+          />
+          <HeroPendingClaims
+            state={state}
+            busy={busy}
+            onClaim={(heroName) => void session.claimPending(heroName)}
           />
           <HeroTavern
             state={state}

@@ -10,7 +10,7 @@ import { EventType, Op, type ErrorCode, type InitiatorRole } from '../../common/
 import { insertEvent } from '../../common/src/events';
 import { insertServerBroadcast } from '../../common/src/server-broadcast';
 import { famousSourceKey, famousSourceLabel, FAMOUS_HERO_CAP } from '../../common/src/hero';
-import { grantFamousHero, heroCounts, heroView } from '../../common/src/hero-db';
+import { attemptGrantFamousHero, heroCounts, heroView } from '../../common/src/hero-db';
 import { heroDayIndex } from '../../common/src/hero-growth';
 import { mainCityId } from '../../common/src/hero-growth-db';
 import { activeFriendshipCount, dropFriendship } from '../../common/src/hero-friendship-db';
@@ -187,10 +187,19 @@ export async function handleRecruitFamousHero(
     if (counts.famousCount >= FAMOUS_HERO_CAP) {
       return await fail(ctx, conn, client, op, seq, 'HERO_CAP_REACHED', { famousCap: FAMOUS_HERO_CAP });
     }
-    const hero = await grantFamousHero(client, accountId, def, attrs);
-    if (!hero) {
-      return await fail(ctx, conn, client, op, seq, 'FAMOUS_CLAIMED');
+    const attempt = await attemptGrantFamousHero(client, accountId, def, attrs);
+    if (attempt.status !== 'granted') {
+      return await fail(
+        ctx,
+        conn,
+        client,
+        op,
+        seq,
+        attempt.status === 'cap_full' ? 'HERO_CAP_REACHED' : 'FAMOUS_CLAIMED',
+        attempt.status === 'cap_full' ? { famousCap: FAMOUS_HERO_CAP } : undefined,
+      );
     }
+    const hero = attempt.hero;
     await dropFriendship(client, accountId, def.name);
     const who = await client.query(`SELECT username FROM accounts WHERE id = $1`, [accountId]);
     const username = (who.rows[0] as { username: string }).username;

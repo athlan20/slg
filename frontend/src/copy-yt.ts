@@ -57,6 +57,12 @@ export const YT_COPY = {
     bossWon: (pos: string, killed: number, loot: string) => `击破张角老巢 ${pos}！歼敌 ${killed}，掠得${loot || '（负重不足）'}`,
     reward: (tier: string, rank: number, killed: number, reward: string) =>
       `黄巾之乱结算：歼敌 ${killed}，第 ${rank} 名（${tier}），奖励${reward}已发到主城`,
+    rewardHero: (name: string, status: string) =>
+      status === 'pending'
+        ? `；名将 ${name} 已保留待领取资格（满 3 名，腾出名额后到武将界面领取）`
+        : status === 'granted'
+          ? `；名将 ${name} 归你所有`
+          : '',
   },
   report: { kind: '黄巾营地' },
   tierLabel: { small: '黄巾营地（小）', medium: '黄巾营地（中）', large: '黄巾营地（大）', boss: '张角老巢' } as Record<string, string>,

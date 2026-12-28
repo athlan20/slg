@@ -104,7 +104,7 @@ export const REQUEST_GET_HEROES: RequestOpDoc = {
   name: 'GET_HEROES',
   title: '查询武将（账号武将 / 酒馆候选 / 名将归属，v36，AISLG-114/115/116）',
   preAuth: false,
-  summary: `返回账号全部武将（含属性、等级 / 经验、自由点数、俸禄、欠饷 / 重伤 / 历练状态、占用关系、今日剩余次数）、当前（或指定）城酒馆的候选（v87 AISLG-217 起：酒馆只在主城建造、候选账号只有一份，固定为主城那座，每 ${TAVERN_REFRESH_HOURS} 小时基准随时间缩放刷新 ${TAVERN_CANDIDATE_COUNT} 名）、普通将 / 名将数量与上限、全部 ${ALL_FAMOUS_HEROES.length} 名名将的归属（famousClaims：37 名在野名将按全服拥有人数 ownerCount 展示、ownerUsername 恒为 null，还没人获得时 wildAt 为 null、被获得后才给出落位；黄巾 3 / 势力首领 5 仍显示单一持有人 ownerUsername），以及在野名将的结交进度（friendships）与结交资格（unlocks）。${HERO_RULES}`,
+  summary: `返回账号全部武将（含属性、等级 / 经验、自由点数、俸禄、欠饷 / 重伤 / 历练状态、占用关系、今日剩余次数）、当季待领取名将资格（pendingCount / pendingClaims，v172 AISLG-365：满 3 名发不下时保留的资格，不占已持有数量，换季清空）、当前（或指定）城酒馆的候选（v87 AISLG-217 起：酒馆只在主城建造、候选账号只有一份，固定为主城那座，每 ${TAVERN_REFRESH_HOURS} 小时基准随时间缩放刷新 ${TAVERN_CANDIDATE_COUNT} 名）、普通将 / 名将数量与上限、全部 ${ALL_FAMOUS_HEROES.length} 名名将的归属（famousClaims：37 名在野名将按全服拥有人数 ownerCount 展示、ownerUsername 恒为 null，还没人获得时 wildAt 为 null、被获得后才给出落位；黄巾 3 / 势力首领 5 仍显示单一持有人 ownerUsername；待领取资格在真正领取前不计入 ownerCount / ownerUsername），以及在野名将的结交进度（friendships）与结交资格（unlocks）。${HERO_RULES} 待领取（v172，AISLG-365）：满 3 名时全服唯一名将（黄巾 3 / 势力首领 5）的奖励转为当季待领取资格，独占保留全服唯一资格、不发全服播报、不占持有数量；腾出名额后用 CLAIM_PENDING_HERO 手动领取，换季清理不能跨季领取。`,
   requestFields: [
     { name: 'cityId', type: 'string', desc: '可选但已忽略（v87，AISLG-217）：候选账号只有一份、固定在主城，传什么 cityId 都不报错，结果相同。' },
   ],
@@ -115,6 +115,7 @@ export const REQUEST_GET_HEROES: RequestOpDoc = {
     { name: 'cityId / tavernLevel', type: 'string / number', desc: '主城与其酒馆等级（0 = 未建；v87 起恒为主城）。' },
     { name: 'maxTavernLevel / normalCap / normalCount', type: 'number', desc: `主城的酒馆等级（v87 起只读主城）；普通将上限 = ⌈主城酒馆等级 ÷ 2⌉ + 1；当前普通将数量。` },
     { name: 'famousCap / famousCount', type: 'number', desc: `名将上限（固定 ${FAMOUS_HERO_CAP}，不占普通将上限）与当前数量。` },
+    { name: 'pendingCount / pendingClaims[]', type: 'number / array', desc: `v172（AISLG-365）当季待领取名将数量与列表（按获奖时间升序，玩家自选领取顺序）：{ id, heroName, source 稳定来源标识, sourceLabel 来源人读描述, awardedAt 获奖时刻 ISO, expiresAt 有效期（本季结束时刻）ISO, seasonId, uniqueSkill 专属特技, canClaim 当前名将未满 3 名时为 true }。待领取不占 famousCount，换季清空、不能跨季领取；满员时 canClaim=false，腾出名额后手动 CLAIM_PENDING_HERO。` },
     { name: 'heroes', type: 'array', desc: `账号全部武将：{ id, name, famous, lead, force, wit, level, exp, expNext 距下一级, salaryPerHour 已随时间缩放, arrears 欠饷, woundedUntil 重伤恢复时刻或 null, guardCityId 正在城守的城或 null, marchingMarchId 正在随行的行军或 null, bonus { atkPercent, defPercent, leadCap }（满编口径）, guardProductionPercent 城守产量加成, loyalty 忠诚度 0..100（v94 / v158，只有 37 位在野名将有，其余为 null；30 及以下应标红提醒）, captive 被俘囚禁 { capturedUntil 截止时刻, ransomGold 赎金 } 或 null（v94；被俘时不能出征 / 任城守 / 历练 / 赏赐 / 解雇 / 加点 / 洗点 / 施计，可用 RANSOM_HERO 赎回） }。` },
     { name: 'candidates', type: 'array', desc: `主城酒馆当前候选（v87 起账号只有一份）：{ id, name, lead, force, wit, cost 招募费, refreshedAt 本批刷新时刻 }；主城酒馆未建为空数组。` },
     { name: 'famousClaims', type: 'array', desc: '全部名将归属（v104 AISLG-245；v158）：{ name, sourceLabel 来源人读描述, ownerUsername 当前主人用户名（只对黄巾 3 / 势力首领 5 有意义，37 名在野名将恒为 null）, ownerCount 全服拥有该名将的账号数（在野名将可多人各有一份，0 = 还没人获得；其余 8 名为 0 或 1）, grantedAt 最早一次获得时刻, wildAt 在野名将有人获得后的落位 { x, y, level }（还没人获得时为 null，不泄露藏身位置）, uniqueSkill 专属特技（v120 AISLG-272；v158：8 名唯一名将有值，结构同 heroes[].uniqueSkill；在野名将恒为 null）}。' },
@@ -140,6 +141,8 @@ export const REQUEST_GET_HEROES: RequestOpDoc = {
             normalCount: 1,
             famousCap: FAMOUS_HERO_CAP,
             famousCount: 0,
+            pendingCount: 0,
+            pendingClaims: [],
             heroes: [HERO_VIEW],
             candidates: [CANDIDATE_VIEW],
             famousClaims: [FAMOUS_CLAIM_VIEW, `（共 ${ALL_FAMOUS_HEROES.length} 名，其余略）`],
@@ -224,8 +227,9 @@ export const PUSH_HERO_STATE: PushOpDoc = {
   title: '推送：武将状态变化（v36，AISLG-114/115/116）',
   summary: '账号武将发生变化时推给该账号全部在线连接（含 Agent）：招募 / 解雇 / 城守任命、欠饷开始 / 恢复、带队战败重伤、战斗获得经验（含升级）、获得名将；v54 起还有历练开始 / 结束、加点 / 洗点、赏赐、结交进度变化。载荷只带变化摘要，收到后重拉 GET_HEROES 对齐。',
   dataFields: [
-    { name: 'reason', type: 'string', desc: "recruited / dismissed / guard_changed / arrears / salary_paid / wounded / exp_gained / granted / training_started / training_done（历练结束、经验已到账）/ training_cancelled（历练被取消、武将回城，不给经验，v71）/ points_changed（加点或洗点）/ gifted（赏赐）/ friendship_changed（结交进度）/ loyalty_changed（v94，忠诚度自然下降或欠饷扣减，重拉 GET_HEROES 看数值）/ captured（v94，名将被俘）/ ransomed（v94，名将被赎回）/ left（v94，名将下野：忠诚度为 0 或囚禁超时）。" },
-    { name: 'heroId', type: 'string', desc: '涉及的武将 id（guard_changed 撤任时可能为 null）。' },
+    { name: 'reason', type: 'string', desc: "recruited / dismissed / guard_changed / arrears / salary_paid / wounded / exp_gained / granted / grant_pending（v172，满员保留待领取资格，重拉 GET_HEROES 查 pendingClaims）/ training_started / training_done（历练结束、经验已到账）/ training_cancelled（历练被取消、武将回城，不给经验，v71）/ points_changed（加点或洗点）/ gifted（赏赐）/ friendship_changed（结交进度）/ loyalty_changed（v94，忠诚度自然下降或欠饷扣减，重拉 GET_HEROES 看数值）/ captured（v94，名将被俘）/ ransomed（v94，名将被赎回）/ left（v94，名将下野：忠诚度为 0 或囚禁超时）。" },
+    { name: 'heroId', type: 'string', desc: '涉及的武将 id（guard_changed 撤任时可能为 null；grant_pending 时可能缺省）。' },
+    { name: 'heroName / pendingId', type: 'string', desc: 'v172（AISLG-365）：reason=grant_pending 时给出待领取名将名与资格 id。' },
     { name: 'exp', type: 'object', desc: 'reason=exp_gained 时给出 { gained 本次经验, level, leveledTo 升到几级或 null }。' },
   ],
   examples: [

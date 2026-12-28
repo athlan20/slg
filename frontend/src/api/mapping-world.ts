@@ -196,11 +196,18 @@ function baseEventText(view: EventView): string {
         troopsSuffix(view.detail.troops as Record<string, unknown> | undefined) || '—',
         cargoText(view.detail.refunded as Partial<Resources> | undefined) || '—',
       );
-    case 'yt_reward':
-      return YT_COPY.event.reward(
-        String(view.detail.tier ?? ''), Number(view.detail.rank ?? 0), Number(view.detail.killed ?? 0),
-        cargoText(view.detail.reward as Partial<Resources> | undefined),
+    case 'yt_reward': {
+      const heroTail =
+        typeof view.detail.heroName === 'string' && typeof view.detail.heroStatus === 'string'
+          ? YT_COPY.event.rewardHero(tName(view.detail.heroName), view.detail.heroStatus)
+          : '';
+      return (
+        YT_COPY.event.reward(
+          String(view.detail.tier ?? ''), Number(view.detail.rank ?? 0), Number(view.detail.killed ?? 0),
+          cargoText(view.detail.reward as Partial<Resources> | undefined),
+        ) + heroTail
       );
+    }
     case 'starvation_warning':
       return STARVE_COPY.event.warning(tName(String(view.detail.cityName ?? EXTRA_STATE.mapping.cityFallback)), formatClock(String(view.detail.starveAt ?? '')));
     case 'mutiny':
@@ -539,9 +546,10 @@ function baseEventText(view: EventView): string {
       return EXTRA_MAP.faction.lairBattle.reward(name, rank, gold, each);
     }
     case 'faction_lair_destroyed': {
-      // v101：这家势力本季被攻破（最后一击的玩家收到）
+      // v101：这家势力本季被攻破（最后一击的玩家收到）；v172 区分名将已到手 / 待领取 / 未获得
       const name = factionBannerName(view.detail.faction);
-      return EXTRA_MAP.faction.lairBattle.destroyedByYou(name, String(view.detail.heroName ?? ''));
+      const status = typeof view.detail.heroStatus === 'string' ? view.detail.heroStatus : undefined;
+      return EXTRA_MAP.faction.lairBattle.destroyedByYou(name, String(view.detail.heroName ?? ''), status);
     }
     case 'truce_started': {
       const until = typeof view.detail.until === 'string' ? formatClock(view.detail.until) : '?';

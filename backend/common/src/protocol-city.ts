@@ -295,6 +295,8 @@ export const EventType = {
   HERO_WOUNDED: 'hero_wounded',
   HERO_LEVEL_UP: 'hero_level_up',
   HERO_GRANTED: 'hero_granted',
+  /** v172（AISLG-365）：名将满员时保留当季待领取资格（detail = { pendingId, heroName, source, key, seasonId, awardedAt, expiresAt }） */
+  HERO_GRANT_PENDING: 'hero_grant_pending',
   GUARD_CHANGED: 'guard_changed',
   /** v94（AISLG-228）：名将离开主人（忠诚度 0 下野，或被俘超 24 小时未赎回）；detail = { heroName, cause = loyalty / captive_expired, ... } */
   HERO_LEFT: 'hero_left',

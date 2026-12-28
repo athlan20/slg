@@ -27,6 +27,12 @@ export function heroEventText(view: EventView): string | null {
     case 'hero_granted':
       // 来源标签（首占名城 / 黄巾老巢首杀 / 贡献榜名次）经 tHeroSource 翻译
       return HERO_COPY.event.granted(name, tHeroSource(String(d.source ?? '')));
+    case 'hero_grant_pending':
+      return HERO_COPY.event.grantPending(
+        name,
+        tHeroSource(String(d.source ?? '')),
+        typeof d.expiresAt === 'string' ? formatClock(d.expiresAt) : '',
+      );
     case 'guard_changed':
       return d.heroId ? HERO_COPY.event.guardAssigned(name) : HERO_COPY.event.guardRemoved();
     case 'hero_left':

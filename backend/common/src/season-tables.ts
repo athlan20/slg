@@ -87,6 +87,8 @@ export const RESET_TABLES: readonly string[] = [
   'famous_heroes',
   'hero_unlocks',
   'hero_friendship',
+  // 名将待领取资格（v172，AISLG-365）：只在本季有效，换季清空、不能跨季领取
+  'hero_pending_grants',
   // 名将被俘频率限制（v94，AISLG-228）：每账号最近一次被俘时刻，换季清空
   'hero_capture_limits',
   'arena_entries',

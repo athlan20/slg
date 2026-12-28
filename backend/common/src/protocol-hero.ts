@@ -93,6 +93,24 @@ export interface HeroCandidateView {
   refreshedAt: string;
 }
 
+/** 当季待领取名将资格（v172，AISLG-365）：满 3 名时保留，不占已持有数量；换季清空 */
+export interface FamousPendingClaimView {
+  id: string;
+  heroName: string;
+  /** 稳定来源标识（如 faction:heishan / yt_boss / yt_rank:1） */
+  source: string;
+  /** 来源人读描述 */
+  sourceLabel: string;
+  /** 获奖时刻（ISO 8601） */
+  awardedAt: string;
+  /** 有效期（当前赛季结束时刻，ISO 8601；过季不能领取） */
+  expiresAt: string;
+  seasonId: number;
+  uniqueSkill: UniqueSkillView | null;
+  /** 当前是否可领取（名将数量 < 3） */
+  canClaim: boolean;
+}
+
 /** 名将归属视图（GET_HEROES 一并返回，公开信息；v104 AISLG-245 / v158：37 名在野名将按人数展示，其余 8 名仍显示持有人） */
 export interface FamousClaimView {
   name: string;
@@ -134,6 +152,10 @@ export interface HeroStateView {
   famousCap: number;
   /** 名将当前数量 */
   famousCount: number;
+  /** 当季待领取名将数量（v172，AISLG-365；不占 famousCount） */
+  pendingCount: number;
+  /** 当季待领取名将资格（按获奖时间升序，玩家自选领取顺序） */
+  pendingClaims: FamousPendingClaimView[];
   /** 本账号全部武将 */
   heroes: HeroView[];
   /** 该城酒馆当前候选（酒馆未建为空数组） */
@@ -195,6 +217,7 @@ export interface HeroStatePushData {
     | 'wounded'          // 带队战败重伤
     | 'exp_gained'       // 战斗获得经验 / 升级
     | 'granted'          // 获得名将（全服另有播报）
+    | 'grant_pending'    // 名将满员，奖励转为当季待领取资格（v172，无全服播报）
     | 'training_started' // 开始历练（v54）
     | 'training_done'    // 历练结束，经验已到账（v54）
     | 'training_cancelled' // 历练被取消，武将回城、不给经验（v71，AISLG-190）
@@ -206,6 +229,9 @@ export interface HeroStatePushData {
     | 'ransomed'           // 名将被赎回（v94，AISLG-228）
     | 'left';              // 名将下野（v94，AISLG-228；忠诚度为 0 或被俘超时）
   heroId?: string;
+  /** v172：grant_pending 时的名将名与待领取资格 id */
+  heroName?: string;
+  pendingId?: string;
   /** exp_gained 时的经验与升级信息 */
   exp?: { gained: number; level: number; leveledTo: number | null };
   initiator?: InitiatorRole;
@@ -258,4 +284,17 @@ export interface RecruitFamousHeroRequestData {
 
 export interface RecruitFamousHeroResponseData {
   hero: HeroView;
+}
+
+
+/** CLAIM_PENDING_HERO（op 179，v172，AISLG-365）请求：领取当季待领取名将 */
+export interface ClaimPendingHeroRequestData {
+  /** 待领取名将名（GET_HEROES 的 pendingClaims[].heroName） */
+  heroName: string;
+}
+
+export interface ClaimPendingHeroResponseData {
+  hero: HeroView;
+  /** 领取后剩余的当季待领取数量 */
+  pendingCount: number;
 }
