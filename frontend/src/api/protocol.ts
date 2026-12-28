@@ -5,7 +5,7 @@ import type { CityGuardView } from './protocol-hero';
 import type { CityStratagemView } from './protocol-stratagem';
 import { RESOURCE_KEYS } from './protocol-wire';
 
-export const PROTOCOL_VERSION = 157;
+export const PROTOCOL_VERSION = 170;
 
 /** v125（AISLG-289）：同账号有新的网页登录，本连接被服务端顶替关闭的 close code；收到后不要自动重连 */
 export const PLAYER_REPLACED_CLOSE_CODE = 4005;
@@ -286,6 +286,8 @@ export const Op = {
   ALLIANCE_HELP_REQUEST: 176,
   ALLIANCE_HELP_CANCEL: 177,
   ALLIANCE_HELP_DONATE: 178,
+  /** 领取当季待领取名将（v170 AISLG-365）：data.heroName；满员返回 FAMOUS_HERO_CAP_REACHED 并保留资格 */
+  CLAIM_PENDING_HERO: 179,
   /** 用一次性登录码换会话令牌（v45）：data.code；OAuth 回跳进页面时使用 */
   OAUTH_REDEEM: 63,
   PUSH_BUILD_STATE: 2000,

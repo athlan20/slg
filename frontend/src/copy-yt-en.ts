@@ -69,6 +69,12 @@ export const YT_COPY_EN = {
       `Zhang Jiao's Stronghold ${pos} broken! ${killed} enemies slain, plundered ${loot || '(not enough load)'}`,
     reward: (tier: string, rank: number, killed: number, reward: string) =>
       `Yellow Turban Rebellion settlement: ${killed} enemies slain, rank ${rank} (${tier}); the reward ${reward} has been sent to your Main City`,
+    rewardHero: (name: string, status: string) =>
+      status === 'pending'
+        ? `; famous hero ${name} is kept as a pending grant (famous hero cap 3 reached — free a slot and claim it in the Heroes panel)`
+        : status === 'granted'
+          ? `; famous hero ${name} joins you`
+          : '',
   },
   report: { kind: 'Yellow Turban Camp' },
   tierLabel: { small: 'Small Camp', medium: 'Medium Camp', large: 'Large Camp', boss: "Zhang Jiao's Stronghold" } as Record<string, string>,

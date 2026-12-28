@@ -60,6 +60,7 @@ export type EventType =
   | 'hero_wounded'
   | 'hero_level_up'
   | 'hero_granted'
+  | 'hero_grant_pending'
   | 'hero_left'
   | 'hero_captured'
   | 'hero_ransomed'

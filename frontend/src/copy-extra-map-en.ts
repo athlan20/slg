@@ -316,10 +316,12 @@ export const EXTRA_MAP_EN = {
           : `Your attack on camp ${campNo} of the ${name} lair failed: the camp keeps its damage, you still wiped out ${killedPower} power and earned ${gold} gold (paid per enemy power, no carry load)`,
       reward: (name: string, rank: number, gold: number, each: number) =>
         `The ${name} was destroyed: contribution rank ${rank} pays ${gold} gold and ${each} of each resource`,
-      destroyedByYou: (name: string, heroName: string) =>
-        heroName
-          ? `You cleared the last camp of the ${name}: the faction is destroyed this season and its leader ${heroName} joins you`
-          : `You cleared the last camp of the ${name}: the faction is destroyed this season (its leader was already taken)`,
+      destroyedByYou: (name: string, heroName: string, heroStatus?: string) =>
+        heroName && heroStatus === 'pending'
+          ? `You cleared the last camp of the ${name}: the faction is destroyed this season and its leader ${heroName} is reserved as a pending grant (famous hero cap 3 reached — free a slot and claim it in the Heroes panel)`
+          : heroName && heroStatus !== 'unavailable'
+            ? `You cleared the last camp of the ${name}: the faction is destroyed this season and its leader ${heroName} joins you`
+            : `You cleared the last camp of the ${name}: the faction is destroyed this season (its leader was already taken)`,
     },
     siege: {
       raidTitle: (name: string) => `${name} incoming`,

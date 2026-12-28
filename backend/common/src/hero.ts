@@ -250,6 +250,22 @@ export function famousHeroForFaction(faction: FactionKey): FamousHeroDef | null 
   return FACTION_HEROES.find((def) => def.source.kind === 'faction' && def.source.faction === faction) ?? null;
 }
 
+/** 按名将名反查全部定义（名将 45 名；未知返回 null） */
+export function famousHeroDefByName(name: string): FamousHeroDef | null {
+  return ALL_FAMOUS_HEROES.find((def) => def.name === name) ?? null;
+}
+
+/** 是否全服唯一名将（黄巾 3 + 势力首领 5；在野名将每账号各一份、不参与待领取） */
+export function isUniqueFamousHero(def: FamousHeroDef): boolean {
+  return def.source.kind !== 'wild';
+}
+
+/** 全服唯一名将定义（按名查；不是 8 名之一返回 null） */
+export function uniqueFamousHeroDefByName(name: string): FamousHeroDef | null {
+  const def = famousHeroDefByName(name);
+  return def && isUniqueFamousHero(def) ? def : null;
+}
+
 /** 来源的人读描述（播报 / 事件 / 界面共用） */
 export function famousSourceLabel(source: FamousHeroSource): string {
   if (source.kind === 'yt_boss') {

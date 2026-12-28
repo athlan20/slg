@@ -169,8 +169,11 @@ export async function resolveCampArrival(
   if (tier === 'boss') {
     // 老巢被击破：首杀播报 + 收场（发奖 + 散成流寇）
     await ytBroadcast(client, yt, 'yt_boss_first_kill', { username: naming?.username ?? null, cityName: naming?.cityName ?? null });
-    // v36（AISLG-115）：首杀者获得名将张角（全服唯一；已被他人获得则跳过）
-    await grantFamousHeroWithBroadcast(client, march.account_id, YT_HERO_BOSS, notifies, yt.broadcasts);
+    // v36（AISLG-115）：首杀者获得名将张角（全服唯一；满员时保留待领取资格，已获得 / 已预留则跳过）
+    await grantFamousHeroWithBroadcast(client, march.account_id, YT_HERO_BOSS, notifies, yt.broadcasts, {
+      awardedAt: now,
+      sourceDetail: { kind: 'yt_boss', eventId: event.id, bossClearedAt: now.toISOString() },
+    });
     await client.query(`UPDATE yt_events SET boss_cleared_at = $2, boss_cleared_by = $3 WHERE id = $1`, [event.id, now, march.account_id]);
     event = { ...event, boss_cleared_at: now, boss_cleared_by: march.account_id } as YtEventRow;
     await finishYtEvent(client, yt, event, 'boss_cleared');

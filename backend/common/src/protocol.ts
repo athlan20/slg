@@ -325,6 +325,8 @@ export const Op = {
   ALLIANCE_HELP_CANCEL: 177,
   /** C→S 捐助盟友资源求助（v168，AISLG-350；玩家与 Agent 通用） */
   ALLIANCE_HELP_DONATE: 178,
+  /** C→S 领取当季待领取名将（v170，AISLG-365：data.heroName；满员保留资格返回 FAMOUS_HERO_CAP_REACHED） */
+  CLAIM_PENDING_HERO: 179,
   /** C→S 公告列表（v60，AISLG-162：生效中公告，或 history=true 的往期；玩家与 Agent 通用） */
   GET_ANNOUNCEMENTS: 96,
   /** C→S 公告正文（v60，AISLG-162：可见的公告，含往期；玩家与 Agent 通用） */
@@ -589,6 +591,14 @@ export const ErrorCode = {
   HERO_FAVOR_FULL: 'HERO_FAVOR_FULL',
   /** 名将已被他人获得（v54，AISLG-144） */
   FAMOUS_CLAIMED: 'FAMOUS_CLAIMED',
+  /** 全服唯一名将待领取资格不存在 / 不属于本账号 / 已领取（v170，AISLG-365） */
+  HERO_CLAIM_NOT_FOUND: 'HERO_CLAIM_NOT_FOUND',
+  /** 名将待领取资格已过季失效（v170，AISLG-365；不能跨季领取） */
+  HERO_CLAIM_EXPIRED: 'HERO_CLAIM_EXPIRED',
+  /** 全服唯一名将已被其他账号预留（定义上全服唯一；v170，AISLG-365） */
+  FAMOUS_HERO_RESERVED: 'FAMOUS_HERO_RESERVED',
+  /** 名将数量已达上限 3，领取待领名将前需先解雇腾出名额（v170，AISLG-365；资格保留） */
+  FAMOUS_HERO_CAP_REACHED: 'FAMOUS_HERO_CAP_REACHED',
   /** 目标玩家处于新手保护期（v38，AISLG-122：注册后 3 天或官府 5 级先到为准；不能被侦察 / 攻击），
    *  响应附 until 与 retryAfterSeconds */
   NEWBIE_PROTECTED: 'NEWBIE_PROTECTED',

@@ -400,11 +400,13 @@ export const EXTRA_MAP = {
       /** 灭亡奖励：名次 + 金币 + 每种资源 */
       reward: (name: string, rank: number, gold: number, each: number) =>
         `${name}已被攻破：贡献榜第 ${rank} 名奖励金币 ${gold}、木粮石铁各 ${each}`,
-      /** 最后一击的玩家：本季灭亡 + 首领名将归你 */
-      destroyedByYou: (name: string, heroName: string) =>
-        heroName
-          ? `你打掉了${name}最后一营：${name}本季灭亡，首领名将${heroName}归你所有`
-          : `你打掉了${name}最后一营：${name}本季灭亡（首领名将已被他人获得）`,
+      /** 最后一击的玩家：本季灭亡 + 首领名将归你 / 满员保留待领取资格 / 已被他人获得（v170 区分） */
+      destroyedByYou: (name: string, heroName: string, heroStatus?: string) =>
+        heroName && heroStatus === 'pending'
+          ? `你打掉了${name}最后一营：${name}本季灭亡，首领名将${heroName}已为你保留待领取资格（满 3 名，腾出名额后到武将界面领取）`
+          : heroName && heroStatus !== 'unavailable'
+            ? `你打掉了${name}最后一营：${name}本季灭亡，首领名将${heroName}归你所有`
+            : `你打掉了${name}最后一营：${name}本季灭亡（首领名将已被他人获得）`,
     },
     /** 势力出兵（v100，AISLG-240）：袭击旗号与围攻的文案，全部带势力名 */
     siege: {
