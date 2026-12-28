@@ -198,6 +198,21 @@ describe('盟友互不攻击（需 TEST_DATABASE_URL）', { skip: baseUrl ? fals
     await ally(a, target); // 出发时还不是盟友，到达前才入盟
 
     const cityTile = await tileAt(target.x, target.y);
+    // 目标分城（主城不可占领，占分城到达复核才走攻城结算）
+    const branchX = target.x + 5;
+    const branchY = target.y + 5;
+    const branchRes = await pool.query(
+      `INSERT INTO cities (account_id, name, gold, wood, food, stone, iron, x, y)
+       VALUES ($1, 'late-target分城', 5000, 5000, 5000, 5000, 5000, $2, $3) RETURNING id`,
+      [target.id, branchX, branchY],
+    );
+    const branchCityId = branchRes.rows[0].id as string;
+    await pool.query(`INSERT INTO city_buildings (city_id, kind, level) VALUES ($1, 'government', 5)`, [branchCityId]);
+    await pool.query(
+      `INSERT INTO world_tiles (x, y, terrain, kind, level, owner_city_id) VALUES ($1, $2, 'plain', 'city', 0, $3)`,
+      [branchX, branchY, branchCityId],
+    );
+    const branchTile = await tileAt(branchX, branchY);
 
     // 掠夺玩家城
     let march = await insertMarch(a, target.x, target.y, 'plunder');
@@ -207,8 +222,8 @@ describe('盟友互不攻击（需 TEST_DATABASE_URL）', { skip: baseUrl ? fals
     assert.equal(out.returns, 1);
 
     // 占领分城（攻城）
-    march = await insertMarch(a, target.x, target.y, 'occupy');
-    out = await arrival(march, (client, notifies, settled) => resolvePvpConquestArrival(client, march, { militia: 20 }, cityTile, settled, notifies), a);
+    march = await insertMarch(a, branchX, branchY, 'occupy');
+    out = await arrival(march, (client, notifies, settled) => resolvePvpConquestArrival(client, march, { militia: 20 }, branchTile, settled, notifies), a);
     assert.equal(out.events[0].detail.cause, 'ALLY_NOT_ATTACKABLE');
     assert.equal(out.returns, 2);
 

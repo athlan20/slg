@@ -103,7 +103,7 @@ export const REQUEST_ALLIANCE_RALLY_CREATE: RequestOpDoc = {
   title: '发起联盟集结（v167，AISLG-348）',
   preAuth: false,
   summary:
-    `仅联盟盟主（leader）与副盟主（vice）可调用（玩家与 Agent 通用）。支持通过 fromCityId 指定集合点城池（须属于发起人，缺省主城）。开放目标：他人玩家分城（含固定城 / 洛阳，支持 plunder / occupy）、NPC 城（含固定 NPC 城，支持 plunder / occupy）、势力老巢（仅 plunder）。拒绝他人主城、自己城池与野地。occupy 任务接城人默认为发起人。可选同时传入 cityId + troops（及可选 heroId）在创建时参战锁兵（从集合点本城出兵则立即 arrived，否则进入第一段 marching_to_rally）。`,
+    `仅联盟盟主（leader）与副盟主（vice）可调用（玩家与 Agent 通用）。支持通过 fromCityId 指定集合点城池（须属于发起人，缺省主城）。开放目标：他人玩家分城（含固定城 / 洛阳，支持 plunder / occupy）、NPC 城（含固定 NPC 城，支持 plunder / occupy）、势力老巢（仅 plunder）。拒绝他人主城、自己城池与野地。occupy 任务接城人默认为发起人；占领资格与 MARCH 同口径（AISLG-369：玩家分城不比较官府等级、也不要求主城官府 ≥ 3；无主 NPC 城仍要求主城官府 ≥ 3 且出发城官府 ≥ 目标城等级）。可选同时传入 cityId + troops（及可选 heroId）在创建时参战锁兵（从集合点本城出兵则立即 arrived，否则进入第一段 marching_to_rally）。`,
   requestFields: [
     { name: 'x', type: 'number', desc: '必填。目标地块整数 X 坐标。' },
     { name: 'y', type: 'number', desc: '必填。目标地块整数 Y 坐标。' },

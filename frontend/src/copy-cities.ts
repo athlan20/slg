@@ -17,7 +17,7 @@ export const CITY_COPY = {
   },
   /** 出征任务：占领固定城（变分城） */
   worldMap: {
-    occupyOrdinaryHint: (min: number) => `占领普通分城：主城官府 ≥ ${min} 级，出发城官府不低于目标等级，占用 1 个普通分城名额。`,
+    occupyOrdinaryHint: (min: number) => `占领 NPC 普通城：主城官府 ≥ ${min} 级，出发城官府不低于目标城等级，占用 1 个普通分城名额。`,
     attackHintNpc:
       '掠夺：战胜按幸存部队负重携走库存（含金币，库存不再生），不改归属。建议先侦察',
     confirmOccupyNpc: '占领为分城',
@@ -91,10 +91,10 @@ export const CITY_COPY = {
   errors: {
     ordinaryFull: '普通分城名额已满，请先释放一个名额。',
     discardCooldown: '放弃此城后的再次占领冷却尚未结束。',
-    governmentTooLow: '占领分城需要主城官府达到指定等级（见占领提示）',
+    governmentTooLow: '占领 NPC 城需要主城官府达到指定等级（见占领提示）',
     outerNotCleared: '名城外围驻军尚未清空，请先出征清理外围（掠夺），外围清空后限时内可攻城守',
     transportInsufficient: '出发城的资源不足以运送这批货物（已按最新库存刷新）',
-    targetLevelTooHigh: '目标 NPC 城等级高于出发城的官府等级，只能占领不高于出发城官府等级的城',
+    targetLevelTooHigh: '出发城官府等级不足：占领 NPC 城要求出发城官府不低于目标城等级；玩家分城不受官府等级限制。',
   },
 };
 

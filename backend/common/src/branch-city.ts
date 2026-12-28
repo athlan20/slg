@@ -46,7 +46,8 @@ export function discardCooldownDays(governmentLevel: number): number {
   return Math.max(1, Math.floor(Math.max(0, governmentLevel)));
 }
 
-export type OccupyCityDenial =
+/** 无主 NPC 城占领资格拒绝原因（主城官府门槛 / 不可占领 / 名额 / 旧名城 / 放弃冷却 / 目标等级）。 */
+export type NpcCityOccupyDenial =
   | 'GOVERNMENT_TOO_LOW'
   | 'NPC_CITY_NOT_OCCUPIABLE'
   | 'BRANCH_LIMIT'
@@ -54,7 +55,13 @@ export type OccupyCityDenial =
   | 'TARGET_LEVEL_TOO_HIGH'
   | FamousTenureDenial;
 
-/** 占领城池的资格判定。ordinaryCount 仅普通目标传入；固定城、旧名城不受普通名额限制。 */
+/** 玩家分城（含固定城与存量旧名城）占领资格拒绝原因：AISLG-369 起不比较任何官府等级。 */
+export type PlayerBranchOccupyDenial = 'BRANCH_LIMIT' | FamousTenureDenial;
+
+export type OccupyCityDenial = NpcCityOccupyDenial | PlayerBranchOccupyDenial;
+
+/** 占领无主 NPC 城（含固定城）的资格判定：主城官府 ≥ 3、出发城官府 ≥ 目标城等级；
+ *  普通目标另受 5 座名额限制，旧名城/放弃冷却按原规则。ordinaryCount 仅普通目标传入。 */
 export function checkOccupyNpcCity(args: {
   mainGovernment: number;
   fromGovernment: number;
@@ -66,7 +73,7 @@ export function checkOccupyNpcCity(args: {
   famous?: FamousTenureState;
   /** 判定用的当前时刻（与其它锁内判定同口径；缺省取进程当前时刻） */
   now?: Date;
-}): OccupyCityDenial | null {
+}): NpcCityOccupyDenial | null {
   if (args.mainGovernment < BRANCH_MIN_GOVERNMENT) {
     return 'GOVERNMENT_TOO_LOW';
   }
@@ -85,6 +92,25 @@ export function checkOccupyNpcCity(args: {
   }
   if (args.targetLevel > args.fromGovernment) {
     return 'TARGET_LEVEL_TOO_HIGH';
+  }
+  return null;
+}
+
+/** 占领其他玩家分城（含普通分城、固定城与存量旧名城）的资格判定（AISLG-369）：
+ *  不比较出发城与目标城官府等级，也不要求主城官府 ≥ 3；只保留普通分城名额与旧名城资格。
+ *  主城不可占领、同盟 / 保护 / 免战等由调用方先行判定。 */
+export function checkOccupyPlayerBranch(args: {
+  ordinaryCount?: number;
+  famous?: FamousTenureState;
+  /** 判定用的当前时刻（与其它锁内判定同口径；缺省取进程当前时刻） */
+  now?: Date;
+}): PlayerBranchOccupyDenial | null {
+  if (args.ordinaryCount !== undefined && args.ordinaryCount >= ORDINARY_BRANCH_LIMIT) {
+    return 'BRANCH_LIMIT';
+  }
+  const famousDenial = args.famous ? checkFamousTenure(args.famous, args.now ?? new Date()) : null;
+  if (famousDenial) {
+    return famousDenial;
   }
   return null;
 }

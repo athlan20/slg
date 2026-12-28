@@ -13,10 +13,9 @@ import { isEmptyArmy } from '../../common/src/battle';
 import { inPlunderCooldown, territoryLimit } from '../../common/src/plunder';
 import type { NpcCitySnapshot } from '../../common/src/world';
 import type { TileRow } from '../../common/src/world-db';
-import { checkOccupyNpcCity, npcCityOccupyKind, type OccupyCityDenial } from '../../common/src/branch-city';
+import { checkOccupyNpcCity, checkOccupyPlayerBranch, npcCityOccupyKind, type OccupyCityDenial } from '../../common/src/branch-city';
 import { famousStage } from '../../common/src/famous-city';
 import { isLuoyangName, luoyangWindowOpen, nextLuoyangOpen } from '../../common/src/luoyang';
-import { loadBuildingLevels } from '../../common/src/production';
 import { loadBranchStanding, loadDiscardCooldownActive } from '../../common/src/branch-city-db';
 import { loadFamousTenureState } from '../../common/src/famous-tenure-db';
 import { loadFixedCityAt, loadFixedCityByCityId } from '../../common/src/fixed-city-db';
@@ -157,7 +156,7 @@ export interface MarchTargetVerdict {
  * - 本账号**其他**城池（分城）→ transfer（调兵，不战斗）；
  * - 他人城池（v38，AISLG-122）→ plunder（掠夺）：先核守方新手保护（NEWBIE_PROTECTED）/
  *   免战（TARGET_IN_TRUCE，被动城级与主动账号级任一生效）与攻方主动免战（SELF_TRUCE_ACTIVE）；
- *   task='occupy' 仍拒绝（TASK_INVALID_FOR_TARGET，占领玩家城随后续阶段）；
+ *   task='occupy' 开放给他人分城（AISLG-124；AISLG-369 起不比较官府等级），主城拒绝；
  * - 其余（自己的出发主城等）→ 拒绝（TARGET_NOT_ATTACKABLE / INVALID_PARAMS）。
  *   到达结算由 Worker 在锁内复核（易主 / 冷却 / 上限 / 保护与免战）。
  */
@@ -350,20 +349,16 @@ export async function resolveMarchTarget(
     if ((mainRes.rows[0] as { id: string } | undefined)?.id === city.id) {
       return { purpose: null, reason: 'TASK_INVALID_FOR_TARGET' };
     }
-    // 分城：占领资格与 NPC 城同口径（主城官府 ≥3、目标等级 ≤ 出发城官府）；
-    // 普通分城共用 NPC 城名额；固定城与存量旧名城独立。
-    // 固定城不走旧名城限制；旧名城仍受「每账号最多 1 座」与「到期封禁 48 小时」限制。
+    // 玩家分城（AISLG-369）：不比较出发城与目标城官府等级，也不要求主城官府 ≥ 3；
+    // 普通分城仍受 5 座名额限制，固定城与存量旧名城独立（固定城不走旧名城限制，
+    // 旧名城仍受「每账号最多 1 座」与「到期封禁 48 小时」限制）。
     const standing = await loadBranchStanding(client, accountId);
-    const targetLevel = (await loadBuildingLevels(client, city.id)).government;
     const fixed = (await loadFixedCityByCityId(client, city.id)) !== null;
     const famousTenure =
       !fixed && city.famous_name !== null
         ? await loadFamousTenureState(client, accountId, city.famous_name, dbNow)
         : undefined;
-    const denial = checkOccupyNpcCity({
-      mainGovernment: standing.mainGovernment,
-      fromGovernment: governmentLevel,
-      targetLevel,
+    const denial = checkOccupyPlayerBranch({
       ordinaryCount: !fixed && city.famous_name === null ? standing.ordinaryCount : undefined,
       famous: famousTenure,
       now: dbNow,

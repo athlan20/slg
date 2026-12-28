@@ -177,15 +177,22 @@ describe('玩家攻破分城后的分档免战（AISLG-340 / AISLG-346，需 TES
     const held = await makeCity(defender, 3);
     const legacy = await makeCity(defender, 1);
     await pool.query('UPDATE cities SET durability=1, durability_settled_at=now() WHERE id=ANY($1::uuid[])', [[denied.id, capture.id]]);
-    // 发起后攻方出发城官府下降，归零也不能换主。
+    // 发起后攻方普通分城名额已满（且主城官府 <3）：归零也不能换主，拒绝为 BRANCH_LIMIT。
     await pool.query("UPDATE city_buildings SET level=1 WHERE city_id=$1 AND kind='government'", [fromCity]);
+    const fullBranches: string[] = [];
+    for (let i = 0; i < 5; i += 1) {
+      fullBranches.push((await makeCity(attacker, 1)).id);
+    }
     const failed = await attack(denied.x);
     await processDueMarches(pool);
-    assert.equal((await outcome(failed)).denial, 'GOVERNMENT_TOO_LOW');
+    assert.equal((await outcome(failed)).denial, 'BRANCH_LIMIT');
     const partial = await state(denied.id);
     assert.equal(partial.durability, 0);
     assert.equal(partial.account_id, defender);
     assert.equal(partial.truce_until!.getTime() - partial.durability_settled_at.getTime(), 15 * MINUTE);
+    await pool.query('DELETE FROM city_buildings WHERE city_id = ANY($1::uuid[])', [fullBranches]);
+    await pool.query('DELETE FROM world_tiles WHERE owner_city_id = ANY($1::uuid[])', [fullBranches]);
+    await pool.query('DELETE FROM cities WHERE id = ANY($1::uuid[])', [fullBranches]);
     await pool.query("UPDATE city_buildings SET level=20 WHERE city_id=$1 AND kind='government'", [fromCity]);
     const transfer = await attack(capture.x);
     await processDueMarches(pool);

@@ -296,7 +296,7 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     action: '升级官府提高上限、召回一块野地驻军，或改用 task=plunder（掠夺不受占领上限限制）。',
   },
   GOVERNMENT_TOO_LOW: {
-    desc: '占领 NPC 城（MARCH task=occupy 目标为 NPC 城池）需要主城官府 ≥ 3 级（v24，AISLG-58）。',
+    desc: '占领无主 NPC 城（MARCH task=occupy 目标为 NPC 城池）需要主城官府 ≥ 3 级（v24，AISLG-58）；AISLG-369 起占领其他玩家分城不要求主城官府等级。',
     action: '先升级主城官府到 3 级；或对该 NPC 城改用 task=plunder 掠夺。',
   },
   NPC_CITY_NOT_OCCUPIABLE: {
@@ -308,7 +308,7 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     action: '先用 DISCARD_CITY 放弃一座普通分城腾出名额，或改占 fixedCities 列表里的固定城（不占普通分城名额）。',
   },
   TARGET_LEVEL_TOO_HIGH: {
-    desc: '目标 NPC 城等级高于出发城的官府等级（v24：只能占领不高于出发城官府等级的城）。',
+    desc: '目标无主 NPC 城等级高于出发城的官府等级（v24：只能占领不高于出发城官府等级的 NPC 城）。AISLG-369：占领其他玩家分城（含普通分城、固定城与存量旧名城）不比较出发城与目标城官府等级。',
     action: '升级出发城的官府，或从官府更高的城出征，或先掠夺不占领。',
   },
   DISCARD_COOLDOWN: {
