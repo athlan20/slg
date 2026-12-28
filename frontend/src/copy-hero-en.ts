@@ -17,8 +17,8 @@ export const HERO_COPY_EN = {
   },
   panel: {
     title: 'Heroes',
-    meta: (normal: number, normalCap: number, famous: number, famousCap: number) =>
-      `Regular ${normal}/${normalCap} · Famous ${famous}/${famousCap}`,
+    meta: (normal: number, normalCap: number, famous: number, famousCap: number, pending = 0) =>
+      `Regular ${normal}/${normalCap} · Famous ${famous}/${famousCap}${pending > 0 ? ` · Pending ${pending}` : ''}`,
     hint: 'Heroes are shared across the account: bring 1 along on march / scout / intercept / transport tasks, or assign one as City Guard. Attributes only decide combat bonuses, and each bonus is capped at 20%.',
     alert: (captives: number, low: number) => `${captives} captive hero(es) to ransom · ${low} with low loyalty`,
     loading: 'Loading heroes…',
@@ -78,6 +78,17 @@ export const HERO_COPY_EN = {
     row: (name: string, atk: number, def: number, prod: number) =>
       `${name}: attack +${atk}% · damage taken reduced by ${def}% · output +${prod}%`,
   },
+  pending: {
+    title: 'Pending famous heroes',
+    count: (n: number) => `${n} pending`,
+    empty: 'No pending famous heroes',
+    source: (label: string) => `Source: ${label}`,
+    awardedAt: (clock: string) => `Awarded: ${clock}`,
+    expiresAt: (clock: string) => `Valid until ${clock}`,
+    claim: 'Claim',
+    fullHint: 'Famous hero cap reached (3): dismiss one famous hero to free a slot, then come back and claim manually (the pending grant is kept)',
+    hint: 'When you already hold 3 famous heroes, activity awards are kept as pending grants: they reserve the server-unique hero exclusively, do not count toward your cap, and expire at season reset (no cross-season claims).',
+  },
   famous: {
     title: 'Famous Hero ownership',
     toggleShow: 'Show',
@@ -110,6 +121,8 @@ export const HERO_COPY_EN = {
     wounded: (name: string, clock: string) => `Hero ${name} lost the battle while leading troops — wounded until ${clock}`,
     levelUp: (name: string, level: number) => `Hero ${name} reached Lv${level}`,
     granted: (name: string, source: string) => `Obtained Famous Hero ${name} (${source})`,
+    grantPending: (name: string, source: string, expires: string) =>
+      `The award for Famous Hero ${name} (${source}) is kept as a pending grant${expires ? `, valid until ${expires}` : ''} — claim it manually in the Heroes panel`,
     guardAssigned: (name: string) => `Assigned ${name} as City Guard`,
     guardRemoved: () => 'Removed as City Guard',
     expSuffix: (name: string, gained: number, leveledTo: number | null) =>
@@ -189,6 +202,10 @@ export const HERO_COPY_EN = {
       HERO_FAVOR_INSUFFICIENT: 'Favor is below 100 — cannot recruit yet',
       HERO_FAVOR_FULL: 'Favor is full — recruit directly',
       FAMOUS_CLAIMED: 'This famous hero has already been claimed by someone else',
+      FAMOUS_HERO_RESERVED: 'This server-unique famous hero is already reserved by another account',
+      FAMOUS_HERO_CAP_REACHED: 'Famous hero cap reached (3): dismiss one famous hero to free a slot, then claim manually (the pending grant is kept)',
+      HERO_CLAIM_NOT_FOUND: 'No pending grant was found for this famous hero (it may already be claimed or not belong to this account)',
+      HERO_CLAIM_EXPIRED: 'This famous hero pending grant has expired with the season and cannot be claimed across seasons',
       HERO_CAPTURED: 'This hero is held captive — the owner must ransom it before captivity ends',
       HERO_NOT_CAPTURED: 'This hero is not held captive (or captivity has ended) — nothing to ransom',
     } as Partial<Record<ErrorCode, string>>,

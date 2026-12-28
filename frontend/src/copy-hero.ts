@@ -15,8 +15,8 @@ export const HERO_COPY = {
   },
   panel: {
     title: '武将',
-    meta: (normal: number, normalCap: number, famous: number, famousCap: number) =>
-      `普通将 ${normal}/${normalCap} · 名将 ${famous}/${famousCap}`,
+    meta: (normal: number, normalCap: number, famous: number, famousCap: number, pending = 0) =>
+      `普通将 ${normal}/${normalCap} · 名将 ${famous}/${famousCap}${pending > 0 ? ` · 待领取 ${pending}` : ''}`,
     hint: '武将账号共享：出征 / 侦察 / 截击 / 运输时可带 1 名；也可任命为城守。属性只决定战斗加成，且加成各自封顶 20%。',
     alert: (captives: number, low: number) => `被俘待赎回 ${captives} 名 · 忠诚度低 ${low} 名`,
     loading: '正在读取武将…',
@@ -76,6 +76,17 @@ export const HERO_COPY = {
     row: (name: string, atk: number, def: number, prod: number) =>
       `${name}：守城攻击 +${atk}% · 减伤 ${def}% · 产量 +${prod}%`,
   },
+  pending: {
+    title: '待领取名将',
+    count: (n: number) => `待领取 ${n}`,
+    empty: '暂无待领取名将',
+    source: (label: string) => `来源：${label}`,
+    awardedAt: (clock: string) => `获奖时间：${clock}`,
+    expiresAt: (clock: string) => `有效期至 ${clock}`,
+    claim: '领取',
+    fullHint: '名将已满 3 名：请先解雇一名名将腾出名额，再回来手动领取（资格保留）',
+    hint: '满 3 名时发放的活动名将保留为待领取资格：独占保留全服唯一资格、不占持有数量，换季清空不能跨季领取。',
+  },
   famous: {
     title: '名将归属',
     toggleShow: '展开',
@@ -108,6 +119,8 @@ export const HERO_COPY = {
     wounded: (name: string, clock: string) => `武将 ${name} 带队战败，重伤至 ${clock}`,
     levelUp: (name: string, level: number) => `武将 ${name} 升到 Lv${level}`,
     granted: (name: string, source: string) => `获得名将 ${name}（${source}）`,
+    grantPending: (name: string, source: string, expires: string) =>
+      `名将 ${name}（${source}）的奖励已保留为待领取资格${expires ? `，有效期至 ${expires}` : ''}；请到武将界面手动领取`,
     guardAssigned: (name: string) => `任命 ${name} 为城守`,
     guardRemoved: () => '撤任城守',
     expSuffix: (name: string, gained: number, leveledTo: number | null) =>
@@ -187,6 +200,10 @@ export const HERO_COPY = {
       HERO_FAVOR_INSUFFICIENT: '好感度未满 100，还不能招揽',
       HERO_FAVOR_FULL: '好感度已满，直接招揽即可',
       FAMOUS_CLAIMED: '该名将已被他人获得',
+      FAMOUS_HERO_RESERVED: '该全服唯一名将已被其他账号的待领取资格预留',
+      FAMOUS_HERO_CAP_REACHED: '名将已达上限 3 名：请先解雇一名名将腾出名额，再手动领取（待领取资格保留）',
+      HERO_CLAIM_NOT_FOUND: '没有找到该名将的待领取资格（可能已领取或不属于本账号）',
+      HERO_CLAIM_EXPIRED: '该名将待领取资格已过季失效，不能跨季领取',
       HERO_CAPTURED: '该武将被俘囚禁中，需主人在囚禁结束前赎回',
       HERO_NOT_CAPTURED: '该武将未被俘（或囚禁已结束），不能赎回',
     } as Partial<Record<ErrorCode, string>>,

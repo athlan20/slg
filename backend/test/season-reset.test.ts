@@ -156,6 +156,12 @@ describe('换季重置端到端（需 TEST_DATABASE_URL）', { skip: dbUrl ? fal
     oldSeasonName = season.name;
     oldSeed = season.seed;
     oldFingerprint = await npcFingerprint(pool);
+    // v172（AISLG-365）：当季名将待领取资格换季必须清空
+    await pool.query(
+      `INSERT INTO hero_pending_grants (account_id, hero_name, source, season_id, awarded_at)
+       VALUES ($1, '张角', 'yt_boss', $2, now())`,
+      [accountA, oldSeasonId],
+    );
   });
 
   after(async () => {
@@ -171,6 +177,7 @@ describe('换季重置端到端（需 TEST_DATABASE_URL）', { skip: dbUrl ? fal
     assert.equal(counts.marches, 1);
     assert.equal(counts.account_heroes, 1);
     assert.equal(counts.star_tower_progress, 1);
+    assert.equal(counts.hero_pending_grants, 1);
     assert.equal(counts.world_tiles, WORLD_SIZE * WORLD_SIZE);
   });
 

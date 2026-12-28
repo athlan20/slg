@@ -132,7 +132,8 @@ export interface CityStatePushData {
    *  fog_reward=遗迹 / 名城首探奖励到账（v93，AISLG-227；cityId 为主城，收到后重新 GET_STATE）；
    *  famous_expiring=名城任期快到（v111，AISLG-259；cityId 为该城，stage 1 = 剩 24 小时 / 2 = 剩 1 小时，收到后刷新城池 / 地图上的剩余时间）；
    *  famous_expired=名城任期届满、已重归无主（v111，AISLG-259；cityId 为已消失的城，收到后重新 GET_STATE） */
-  reason: 'city_renamed' | 'account_reset' | 'city_discarded' | 'assist_changed' | 'capital_changed' | 'troops_disbanded' | 'troop_pools_changed' | 'stratagem' | 'city_moved' | 'fog_reward' | 'famous_expiring' | 'famous_expired';
+  reason: 'city_renamed' | 'account_reset' | 'city_discarded' | 'assist_changed' | 'capital_changed' | 'troops_disbanded' | 'troop_pools_changed' | 'stratagem' | 'city_moved' | 'fog_reward' | 'famous_expiring' | 'famous_expired' | 'harvest_changed';
+  /** reason=harvest_changed 时的目标城 id（v171，AISLG-364） */
   cityId: string;
   /** reason=city_renamed 时的新名称 */
   name?: string;
@@ -294,6 +295,8 @@ export const EventType = {
   HERO_WOUNDED: 'hero_wounded',
   HERO_LEVEL_UP: 'hero_level_up',
   HERO_GRANTED: 'hero_granted',
+  /** v172（AISLG-365）：名将满员时保留当季待领取资格（detail = { pendingId, heroName, source, key, seasonId, awardedAt, expiresAt }） */
+  HERO_GRANT_PENDING: 'hero_grant_pending',
   GUARD_CHANGED: 'guard_changed',
   /** v94（AISLG-228）：名将离开主人（忠诚度 0 下野，或被俘超 24 小时未赎回）；detail = { heroName, cause = loyalty / captive_expired, ... } */
   HERO_LEFT: 'hero_left',
@@ -446,6 +449,8 @@ export interface CityView {
   truceUntil: string | null;
   itemTruceUntil?: string | null;
   itemTruceNextAt?: string | null;
+  /** 单城丰收令生效截止时刻（v171，AISLG-364；ISO 8601；null = 未生效） */
+  harvestOrderUntil?: string | null;
   /** 新手保护截止（v38，AISLG-122，账号级）：注册后 3 天或任一城官府到 5 级先到为准；期内别人
    *  不能侦察 / 攻击他，他自己侦察 / 攻击其他玩家即失效（打野地 / NPC 不失效）。已出保为 null */
   newbieUntil: string | null;

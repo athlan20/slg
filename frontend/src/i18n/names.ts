@@ -23,6 +23,20 @@ const HERO_NAME_EN: Record<string, string> = {
   张角: 'Zhang Jiao',
   张宝: 'Zhang Bao',
   张梁: 'Zhang Liang',
+  韩遂: 'Han Sui',
+  蹋顿: 'Tadun',
+  孟获: 'Meng Huo',
+  费栈: 'Fei Zhan',
+  张燕: 'Zhang Yan',
+};
+
+/** 五方势力中文名 → 英文名（与 backend/common/src/faction.ts FACTIONS 一致） */
+const FACTION_NAME_EN: Record<string, string> = {
+  凉州军: 'Liangzhou Rebels',
+  乌桓: 'Wuhuan',
+  南蛮: 'Nanman',
+  山越: 'Shanyue',
+  黑山军: 'Heishan Army',
 };
 
 /** 普通将姓池的拼音镜像（与 backend/common/src/hero.ts SURNAMES 一致） */
@@ -156,6 +170,9 @@ function serverComposedNameEn(text: string): string | null {
  * 按整串中文查表；同一句话在多处复用（如「出征 1 次」）时只登记一次。
  */
 const QUEST_NAME_EN: Record<string, string> = {
+  // 每周任务（v171，AISLG-364）
+  每周登录: 'Weekly Login',
+  '本周登录游戏，领取丰收令 ×1（每周可领 1 次）': 'Log in this week to claim Harvest Order ×1 (once per week)',
   // 日常任务
   每日登录: 'Daily Login',
   今日登录游戏: 'Log in to the game today',
@@ -239,6 +256,10 @@ function heroSourceEn(source: string): string {
   }
   if (source === '黄巾老巢首杀') {
     return 'First to break the Yellow Turban stronghold';
+  }
+  const faction = source.match(/^攻破(.+)老巢（最后一击）$/);
+  if (faction) {
+    return `Broke the ${FACTION_NAME_EN[faction[1]] ?? faction[1]} lair (last hit)`;
   }
   const rank = source.match(/^黄巾之乱贡献榜第 (\d+) 名$/);
   if (rank) {

@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ApiClient } from '../api/client';
 import { Op, type CityView } from '../api/protocol';
+import type { CityList } from './useCityList';
 import { getCopy } from '../i18n/bundle';
 import type { ClaimDailyResponseData, GetDailyResponseData, QuestStateView, SigninResponseData } from '../api/protocol-quest';
 import type {
@@ -20,6 +21,7 @@ interface QuestSessionDeps {
   clientRef: { current: ApiClient | null };
   connected: boolean;
   setCity: (updater: (prev: CityView | null) => CityView | null) => void;
+  applyItems?: CityList['applyItems'];
 }
 
 export interface QuestSession {
@@ -34,13 +36,13 @@ export interface QuestSession {
   refresh: () => Promise<void>;
   claimDaily: (taskId: string) => Promise<boolean>;
   signin: () => Promise<boolean>;
-  claimQuest: (kind: 'main' | 'side' | 'achv', id: string) => Promise<boolean>;
+  claimQuest: (kind: 'main' | 'side' | 'achv' | 'weekly', id: string) => Promise<boolean>;
   claimActivity: (id: string) => Promise<boolean>;
   clear: () => void;
 }
 
 export function useQuestSession(deps: QuestSessionDeps): QuestSession {
-  const { clientRef, connected, setCity } = deps;
+  const { clientRef, connected, setCity, applyItems } = deps;
   const [quest, setQuest] = useState<QuestStateView | null>(null);
   const [quests, setQuests] = useState<QuestsView | null>(null);
   const [activities, setActivities] = useState<ActivityView[] | null>(null);
@@ -63,7 +65,7 @@ export function useQuestSession(deps: QuestSessionDeps): QuestSession {
       const q = await client.request(Op.GET_QUESTS, {});
       if (q.ok && q.data) {
         const data = q.data as unknown as GetQuestsResponseData;
-        setQuests({ main: data.main, side: data.side, achievements: data.achievements });
+        setQuests({ main: data.main, side: data.side, achievements: data.achievements, weekly: data.weekly });
       }
       const a = await client.request(Op.GET_ACTIVITIES, {});
       if (a.ok && a.data) {
@@ -99,6 +101,13 @@ export function useQuestSession(deps: QuestSessionDeps): QuestSession {
           if (data.city) {
             setCity(() => data.city);
           }
+          if (applyItems && (data.items || data.paidCounts)) {
+            applyItems({
+              ...(data.items ? { items: data.items } : {}),
+              ...(data.paidCounts ? { paidCounts: data.paidCounts } : {}),
+              ...(data.quest?.artisanOrderDaily ? { artisanOrderDaily: data.quest.artisanOrderDaily } : {}),
+            });
+          }
           await refresh();
           return true;
         }
@@ -111,7 +120,7 @@ export function useQuestSession(deps: QuestSessionDeps): QuestSession {
         setBusy(false);
       }
     },
-    [clientRef, busy, setCity, refresh],
+    [clientRef, busy, setCity, applyItems, refresh],
   );
 
   const signin = useCallback(async (): Promise<boolean> => {
@@ -145,7 +154,7 @@ export function useQuestSession(deps: QuestSessionDeps): QuestSession {
   }, [clientRef, busy, setCity, refresh]);
 
   const claimQuest = useCallback(
-    async (kind: 'main' | 'side' | 'achv', id: string): Promise<boolean> => {
+    async (kind: 'main' | 'side' | 'achv' | 'weekly', id: string): Promise<boolean> => {
       const client = clientRef.current;
       if (!client?.connected || busy) {
         return false;
@@ -162,6 +171,9 @@ export function useQuestSession(deps: QuestSessionDeps): QuestSession {
           if (data.city) {
             setCity(() => data.city);
           }
+          if (data.items) {
+            applyItems?.({ items: data.items });
+          }
           return true;
         }
         setError(res.error?.code === 'INVALID_PARAMS' ? getCopy().QUEST_COPY.errors.quest : getCopy().QUEST_COPY.errors.claim);
@@ -173,7 +185,7 @@ export function useQuestSession(deps: QuestSessionDeps): QuestSession {
         setBusy(false);
       }
     },
-    [clientRef, busy, setCity],
+    [clientRef, busy, setCity, applyItems],
   );
 
   const claimActivity = useCallback(

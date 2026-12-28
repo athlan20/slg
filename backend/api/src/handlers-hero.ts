@@ -28,6 +28,7 @@ import {
   tavernRefreshMs,
   type AccountHeroRow,
 } from '../../common/src/hero-db';
+import { loadPendingClaimViews } from '../../common/src/hero-pending-db';
 import { respondError, respondOk } from './frames';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
@@ -94,6 +95,7 @@ export async function buildHeroState(client: pg.PoolClient, accountId: string, c
   const busy = await heroBusyMarchMap(client, accountId);
   const guards = await heroGuardMaps(client, accountId);
   const counts = await heroCounts(client, accountId);
+  const pendingClaims = await loadPendingClaimViews(client, accountId, counts.famousCount < counts.famousCap);
   return {
     cityId,
     tavernLevel: levels.tavern,
@@ -102,6 +104,8 @@ export async function buildHeroState(client: pg.PoolClient, accountId: string, c
     normalCount: counts.normalCount,
     famousCap: counts.famousCap,
     famousCount: counts.famousCount,
+    pendingCount: pendingClaims.length,
+    pendingClaims,
     heroes: heroes.map((row) => heroView(row, guards.heroToCity.get(row.id) ?? null, busy.get(row.id) ?? null)),
     candidates,
     famousClaims: await loadFamousClaims(client),

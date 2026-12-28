@@ -83,6 +83,19 @@ export interface HeroCandidateView {
   refreshedAt: string;
 }
 
+/** 当季待领取名将资格（v172 AISLG-365）：满 3 名时保留，不占已持有数量；换季清空 */
+export interface FamousPendingClaimView {
+  id: string;
+  heroName: string;
+  source: string;
+  sourceLabel: string;
+  awardedAt: string;
+  expiresAt: string;
+  seasonId: number;
+  uniqueSkill?: UniqueSkillView | null;
+  canClaim: boolean;
+}
+
 /** 名将归属视图（GET_HEROES 一并返回，公开信息；v104 AISLG-245 / v158：37 名在野名将按人数展示） */
 export interface FamousClaimView {
   name: string;
@@ -120,6 +133,10 @@ export interface HeroStateView {
   famousCap: number;
   /** 名将当前数量 */
   famousCount: number;
+  /** 当季待领取名将数量（v172，AISLG-365；不占 famousCount） */
+  pendingCount: number;
+  /** 当季待领取名将资格（按获奖时间升序，玩家自选领取顺序） */
+  pendingClaims: FamousPendingClaimView[];
   /** 本账号全部武将 */
   heroes: HeroView[];
   /** 该城酒馆当前候选（酒馆未建为空数组） */
@@ -207,6 +224,7 @@ export interface HeroStatePushData {
     | 'wounded'          // 带队战败重伤
     | 'exp_gained'       // 战斗获得经验 / 升级
     | 'granted'          // 获得名将（全服另有播报）
+    | 'grant_pending'    // 名将满员，奖励转为当季待领取资格（v172，无全服播报）
     | 'training_started' // 开始历练（v54）
     | 'training_done'    // 历练结束，经验已到账（v54）
     | 'training_cancelled' // 历练被取消，武将回城、不给经验（v71，AISLG-190）
@@ -218,6 +236,11 @@ export interface HeroStatePushData {
     | 'ransomed'          // 名将被赎回（v94）
     | 'left';             // 名将下野（v94）
   heroId?: string;
+  /** v172：grant_pending 时的名将名与待领取资格 id */
+  heroName?: string;
+  pendingId?: string;
+  /** v172：领取待领资格成功时标记来源 */
+  fromPending?: boolean;
   /** exp_gained 时的经验与升级信息 */
   exp?: { gained: number; level: number; leveledTo: number | null };
   initiator?: InitiatorRole;
@@ -261,4 +284,15 @@ export interface HeroExpDetail {
   leveledTo: number | null;
   /** 带队战败重伤的恢复时刻（健康为 null） */
   woundedUntil: string | null;
+}
+
+
+/** CLAIM_PENDING_HERO（op 179，v172 AISLG-365）请求 / 响应 */
+export interface ClaimPendingHeroRequestData {
+  heroName: string;
+}
+
+export interface ClaimPendingHeroResponseData {
+  hero: HeroView;
+  pendingCount: number;
 }

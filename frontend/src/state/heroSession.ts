@@ -55,6 +55,8 @@ export interface HeroSession {
   befriend: (heroName: string) => Promise<boolean>;
   /** 招揽在野名将（v54，好感满 100） */
   recruitFamous: (heroName: string) => Promise<boolean>;
+  /** 领取当季待领取名将（v172 AISLG-365） */
+  claimPending: (heroName: string) => Promise<boolean>;
   onHeroPush: (data: HeroStatePushData) => void;
   clear: () => void;
 }
@@ -173,6 +175,7 @@ export function useHeroSession(deps: HeroSessionDeps): HeroSession {
   const ransom = useCallback((heroId: string) => run(Op.RANSOM_HERO, { heroId }), [run]);
   const befriend = useCallback((heroName: string) => run(Op.BEFRIEND_HERO, { heroName }), [run]);
   const recruitFamous = useCallback((heroName: string) => run(Op.RECRUIT_FAMOUS_HERO, { heroName }), [run]);
+  const claimPending = useCallback((heroName: string) => run(Op.CLAIM_PENDING_HERO, { heroName }), [run]);
   const dismiss = useCallback(
     (heroId: string) => run(Op.DISMISS_HERO, { heroId }, () => setSelectedHeroId((prev) => (prev === heroId ? null : prev))),
     [run],
@@ -217,6 +220,7 @@ export function useHeroSession(deps: HeroSessionDeps): HeroSession {
       ransom,
       befriend,
       recruitFamous,
+      claimPending,
       onHeroPush,
       clear,
     }),
@@ -237,6 +241,7 @@ export function useHeroSession(deps: HeroSessionDeps): HeroSession {
       ransom,
       befriend,
       recruitFamous,
+      claimPending,
       onHeroPush,
       clear,
     ],

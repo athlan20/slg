@@ -18,6 +18,8 @@ import { rememberAgentSlot } from './agent-quota';
 import { pushItemsState } from './handlers-items';
 import { handleItemTruce } from './handlers-item-truce';
 import { handleItemTradePermit } from './handlers-item-trade-permit';
+import { handleArtisanOrder } from './handlers-artisan-order';
+import { handleItemHarvestOrder } from './handlers-item-harvest';
 
 const ADVISOR_ORDER = 'advisor_order' as const;
 
@@ -40,6 +42,14 @@ export async function handleUseItem(
   }
   if (rawItemId === 'trade_permit') {
     await handleItemTradePermit(ctx, conn, op, seq);
+    return;
+  }
+  if (rawItemId === 'artisan_order') {
+    await handleArtisanOrder(ctx, conn, op, seq, data);
+    return;
+  }
+  if (rawItemId === 'harvest_order') {
+    await handleItemHarvestOrder(ctx, conn, op, seq, data);
     return;
   }
   if (rawItemId !== ADVISOR_ORDER) {

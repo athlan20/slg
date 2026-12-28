@@ -205,11 +205,14 @@ export async function finishYtEvent(
   let rank = 0;
   for (const row of ranked.rows as Array<{ account_id: string; killed: number }>) {
     rank += 1;
-    // v36（AISLG-115）：贡献榜第 1、2 名获得名将张宝 / 张梁（全服唯一；已被他人获得则跳过）
+    // v36（AISLG-115）：贡献榜第 1、2 名获得名将张宝 / 张梁（全服唯一；满员时保留待领取资格，已获得 / 已预留则跳过）
     const famousDef = rank === 1 ? YT_HERO_RANKS[0] : rank === 2 ? YT_HERO_RANKS[1] : null;
-    if (famousDef) {
-      await grantFamousHeroWithBroadcast(client, row.account_id, famousDef, n.heroStates, n.broadcasts);
-    }
+    const heroOutcome = famousDef
+      ? await grantFamousHeroWithBroadcast(client, row.account_id, famousDef, n.heroStates, n.broadcasts, {
+          awardedAt: event.finished_at ?? event.boss_cleared_at ?? undefined,
+          sourceDetail: { kind: 'yt_rank', rank, eventId: event.id },
+        })
+      : null;
     const tier = ytRewardFor(rank);
     const reward: Resources = { ...tier.reward };
     const city = await client.query(`SELECT id FROM cities WHERE account_id = $1 ORDER BY created_at LIMIT 1`, [row.account_id]);
@@ -223,7 +226,17 @@ export async function finishYtEvent(
       cityId,
       type: EventType.YT_REWARD,
       initiator: null,
-      detail: { rank, killed: row.killed, tier: tier.label, reward, reason, eventId: event.id },
+      detail: {
+        rank,
+        killed: row.killed,
+        tier: tier.label,
+        reward,
+        reason,
+        eventId: event.id,
+        heroName: famousDef?.name ?? null,
+        heroStatus: heroOutcome?.status ?? null,
+        heroAwardReason: heroOutcome?.reason ?? null,
+      },
     });
   }
 

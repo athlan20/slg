@@ -3,7 +3,7 @@
 // 首批两种：迁城令（random 模式）与高级迁城令（pointing 模式），由 AISLG-220 的 MOVE_CITY 消耗。
 
 /** 道具 id（新增道具：在 ITEM_IDS 与 ITEM_DEFS 各加一行） */
-export const ITEM_IDS = ['city_order', 'city_order_adv', 'advisor_order', 'truce_card', 'trade_permit'] as const;
+export const ITEM_IDS = ['city_order', 'city_order_adv', 'advisor_order', 'truce_card', 'trade_permit', 'artisan_order', 'harvest_order'] as const;
 export type ItemId = (typeof ITEM_IDS)[number];
 
 /** 道具种类（目前只有令类） */
@@ -85,6 +85,28 @@ export const ITEM_DEFS: ItemDef[] = [
     kind: 'order',
     shopPrice: 150,
     ingotPrice: 150,
+    stackMax: 99,
+  },
+  {
+    id: 'artisan_order',
+    name: '能工巧匠令',
+    nameEn: 'Artisan Order',
+    desc: '消耗 1 张，令自己主城 / 分城一座在建的农田、伐木场、采石场、铁矿或官府缩短 30 分钟实际剩余施工时间；新建与升级均可用，连续升级剩余时间顺延至同一建筑后续等级。仅对正在施工的任务使用（排队中 / 已完成 / 城墙等其它建筑不可用）。每账号每游戏日最多成功使用 10 张（与其它道具独立计数），礼金购买 / 任务发放部分换季清空，元宝购买部分跨季保留。',
+    descEn: 'Uses 1 order to shorten an active construction or upgrade of your Farm, Lumber Mill, Quarry, Iron Mine or Government in your main or branch city by 30 minutes of actual remaining time. Works for new builds and upgrades; leftover reduction carries over to later levels of the same continuous upgrade. Only active construction tasks qualify (queued, completed, walls and other buildings are rejected). At most 10 successful uses per account per game day (counted separately from other items). Gift-bought or quest-granted copies are cleared at season reset; ingot-bought copies are kept.',
+    kind: 'order',
+    shopPrice: 10,
+    ingotPrice: 10,
+    stackMax: 99,
+  },
+  {
+    id: 'harvest_order',
+    name: '丰收令',
+    nameEn: 'Harvest Order',
+    desc: '指定自己一座城或一块已占领野地，对应产出翻倍 12 小时。城池仅农田/伐木场/采石场/铁矿/官府建筑产量翻倍（含金币）；野地仅该地占领收益与驻军采集翻倍（储量与扣减不变）。同目标再用延长 12 小时，不同目标可同时生效；每账号每日最多使用 10 张（按游戏日）。',
+    descEn: 'Target one of your cities or one occupied wilderness tile to double its matching output for 12 hours. City mode doubles farm/lumber mill/quarry/iron mine/government building output only (including gold); wilderness mode doubles only that tile\'s occupation income and garrison gathering (reserve cap, drain and recovery unchanged). Reusing on the same target adds 12 hours; different targets can run together; at most 10 uses per account per game day.',
+    kind: 'order',
+    shopPrice: 50,
+    ingotPrice: 50,
     stackMax: 99,
   },
 ];

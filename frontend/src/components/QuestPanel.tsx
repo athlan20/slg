@@ -9,6 +9,7 @@ import { formatDate } from '../api/format';
 import { useCopy } from '../i18n/bundle';
 import { tName } from '../i18n/names';
 import type { QuestSession } from '../state/questSession';
+import { useGame } from '../state/GameContext';
 import { Card } from './ui/Card';
 
 /** 资源奖励的可读文本，如「金+1500 木+1500」 */
@@ -17,6 +18,13 @@ function rewardText(r: Resources, labels: Record<keyof Resources, string>): stri
     .filter((k) => (r[k] ?? 0) > 0)
     .map((k) => `${labels[k]}+${r[k]}`)
     .join(' ');
+}
+
+function itemRewardText(
+  items: Array<{ itemId: string; count: number }> | undefined,
+  names: Record<string, string>,
+): string {
+  return (items ?? []).map((item) => `${names[item.itemId] ?? item.itemId}×${item.count}`).join(' ');
 }
 
 type Tab = 'daily' | 'main' | 'achv' | 'act';
@@ -32,7 +40,8 @@ export function QuestPanel({ session }: { session: QuestSession }) {
     void refresh();
   }, [refresh]);
 
-  const dailyClaimable = quest ? quest.daily.filter((t) => t.done && !t.claimed).length + (quest.signin.todaySigned ? 0 : 1) : 0;
+  const weeklyClaimable = quests?.weekly ? quests.weekly.filter((t) => t.done && !t.claimed).length : 0;
+  const dailyClaimable = (quest ? quest.daily.filter((t) => t.done && !t.claimed).length + (quest.signin.todaySigned ? 0 : 1) : 0) + weeklyClaimable;
   const mainClaimable = quests ? quests.main.steps.filter((s) => s.done && !s.claimed && s.unlocked).length : 0;
   const achvClaimable = quests ? quests.achievements.reduce((n, a) => n + a.tiers.filter((t) => t.done && !t.claimed).length, 0) : 0;
   const actClaimable = activities ? activities.reduce((n, a) => n + a.tiers.filter((t) => t.done && !t.claimed).length, 0) : 0;
@@ -82,7 +91,7 @@ export function QuestPanel({ session }: { session: QuestSession }) {
 
 function DailyTab({ session }: { session: QuestSession }) {
   const copy = useCopy();
-  const { QUEST_COPY, RESOURCE_LABEL } = copy;
+  const { QUEST_COPY, RESOURCE_LABEL, ITEM_COPY } = copy;
   const { quest, busy } = session;
   if (!quest) {
     return <p className="text-[12px] text-faint">{QUEST_COPY.panel.loading}</p>;
@@ -133,30 +142,98 @@ function DailyTab({ session }: { session: QuestSession }) {
         </div>
       </div>
 
+      <WeeklyBlock session={session} />
+
       <div role="任务面板-列表" className="flex flex-col gap-1">
-        {daily.map((t) => (
-          <div key={t.id} role={`任务面板-条目-${t.id}`} className="flex items-center gap-2 rounded border border-line-soft bg-panel-2 px-2 py-1">
+        {daily.map((t) => {
+          const rewardLine = [
+            rewardText(t.reward, RESOURCE_LABEL),
+            itemRewardText(t.itemRewards as Array<{ itemId: string; count: number }> | undefined, ITEM_COPY.names),
+          ].filter(Boolean).join(' ');
+          const hasArtisan = (t.itemRewards ?? []).some((item) => item.itemId === 'artisan_order');
+          return (
+            <div key={t.id} role={`任务面板-条目-${t.id}`} className="flex items-center gap-2 rounded border border-line-soft bg-panel-2 px-2 py-1">
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[12.5px]">
+                  {tName(t.title)}
+                  {t.done ? <span className="ml-1 text-accent">✓</span> : null}
+                </div>
+                <div className="truncate text-[10.5px] text-faint" title={QUEST_COPY.reward.line(tName(t.desc), rewardLine)}>
+                  {QUEST_COPY.reward.line(tName(t.desc), rewardLine)}
+                </div>
+                {hasArtisan ? (
+                  <div role={`任务面板-能工巧匠令规则-${t.id}`} className="truncate text-[10px] text-warn" title={ITEM_COPY.artisanRule}>
+                    {ITEM_COPY.artisanRule}
+                    {quest.artisanOrderDaily
+                      ? ` · ${ITEM_COPY.artisanRemaining(quest.artisanOrderDaily.used, quest.artisanOrderDaily.limit, quest.artisanOrderDaily.remaining)}`
+                      : ''}
+                  </div>
+                ) : null}
+              </div>
+              <button
+                type="button"
+                role={`任务面板-领取按钮-${t.id}`}
+                disabled={busy || !t.done || t.claimed}
+                onClick={() => void session.claimDaily(t.id)}
+                className="btn shrink-0"
+              >
+                {t.claimed ? QUEST_COPY.panel.claimed : t.done ? QUEST_COPY.panel.claim : QUEST_COPY.panel.undone}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function WeeklyBlock({ session }: { session: QuestSession }) {
+  const { QUEST_COPY, ITEM_COPY, RESOURCE_LABEL } = useCopy();
+  const { session: gameSession } = useGame();
+  const weekly = session.quests?.weekly ?? [];
+  const remaining = gameSession.cityList.harvestOrder?.dailyRemaining ?? 0;
+  const limit = gameSession.cityList.harvestOrder?.dailyLimit ?? 10;
+  if (weekly.length === 0) {
+    return null;
+  }
+  return (
+    <div role="任务面板-每周任务" className="flex flex-col gap-1 rounded border border-accent-dim/60 bg-panel-2 px-2 py-1.5">
+      <div className="flex flex-wrap items-baseline gap-2">
+        <span className="text-[12.5px] font-semibold">{QUEST_COPY.weekly.title}</span>
+        <span className="text-[10.5px] text-faint">{QUEST_COPY.weekly.reset(weekly[0].weekStart)}</span>
+        <span role="任务面板-每周丰收令剩余" className="ml-auto text-[10.5px] text-accent">
+          {QUEST_COPY.weekly.rule(remaining, limit)}
+        </span>
+      </div>
+      {weekly.map((q) => {
+        const resources = rewardText(q.reward, RESOURCE_LABEL);
+        const items = q.items
+          .map((item) => QUEST_COPY.weekly.itemReward(ITEM_COPY.names[item.itemId], item.count))
+          .join(' ');
+        const rewardLine = [resources, items].filter(Boolean).join(' ');
+        return (
+          <div key={q.id} role={`任务面板-每周-${q.id}`} className="flex items-center gap-2 rounded border border-line-soft bg-panel px-2 py-1">
             <div className="min-w-0 flex-1">
               <div className="truncate text-[12.5px]">
-                {tName(t.title)}
-                {t.done ? <span className="ml-1 text-accent">✓</span> : null}
+                {tName(q.title)}
+                {q.done ? <span className="ml-1 text-accent">✓</span> : null}
               </div>
-              <div className="truncate text-[10.5px] text-faint" title={QUEST_COPY.reward.line(tName(t.desc), rewardText(t.reward, RESOURCE_LABEL))}>
-                {QUEST_COPY.reward.line(tName(t.desc), rewardText(t.reward, RESOURCE_LABEL))}
+              <div className="truncate text-[10.5px] text-faint" title={QUEST_COPY.reward.line(tName(q.desc), rewardLine)}>
+                {QUEST_COPY.reward.line(tName(q.desc), rewardLine)} · {QUEST_COPY.weekly.rule(remaining, limit)}
               </div>
             </div>
             <button
               type="button"
-              role={`任务面板-领取按钮-${t.id}`}
-              disabled={busy || !t.done || t.claimed}
-              onClick={() => void session.claimDaily(t.id)}
+              role={`任务面板-每周领取-${q.id}`}
+              disabled={session.busy || !q.done || q.claimed}
+              onClick={() => void session.claimQuest('weekly', q.id)}
               className="btn shrink-0"
             >
-              {t.claimed ? QUEST_COPY.panel.claimed : t.done ? QUEST_COPY.panel.claim : QUEST_COPY.panel.undone}
+              {q.claimed ? QUEST_COPY.panel.claimed : q.done ? QUEST_COPY.panel.claim : QUEST_COPY.panel.undone}
             </button>
           </div>
-        ))}
-      </div>
+        );
+      })}
     </div>
   );
 }

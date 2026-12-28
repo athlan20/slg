@@ -42,6 +42,13 @@ export const QUEST_COPY = {
     endsTag: (date: string) => `截止 ${date}`,
     rewardLine: (reward: string) => `奖励 ${reward}`,
   },
+  weekly: {
+    title: '每周任务',
+    tag: '每周',
+    reset: (weekStart: string) => `本周（${weekStart} 起，每周刷新）`,
+    rule: (remaining: number, limit: number) => `丰收令每账号每日最多使用 ${limit} 张，今日剩余 ${remaining} 张（城池与野地共用额度）`,
+    itemReward: (name: string, count: number) => `${name} ×${count}`,
+  },
   reward: {
     line: (desc: string, reward: string) => `${desc} · 奖励 ${reward}`,
   },

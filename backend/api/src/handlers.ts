@@ -120,11 +120,13 @@ import { handleSetCapital } from './handlers-capital';
 import { loadCapitalSwapView } from '../../common/src/capital-swap-db';
 import { loadGift } from '../../common/src/gift-db';
 import { loadItems, loadPaidCounts } from '../../common/src/items-db';
+import { loadArtisanOrderDaily } from '../../common/src/artisan-order-db';
 import { loadIngot } from '../../common/src/ingot-db';
 import { loadPlunderDaily } from '../../common/src/plunder-daily-db';
 import type { PaymentService } from '../../common/src/payments';
 import { handleBuyItem, handleGetItems, agentSlotView, tradePermitView } from './handlers-items';
 import { handleUseItem } from './handlers-use-item';
+import { loadHarvestOrderState } from '../../common/src/harvest-order-db';
 import { handleRedeemCode } from './handlers-redeem';
 import { handleCreateTopup } from './handlers-topup';
 import { handleMoveCity } from './handlers-move-city';
@@ -446,6 +448,7 @@ async function dispatchOp(
     case Op.BEFRIEND_HERO:
     case Op.RECRUIT_FAMOUS_HERO:
     case Op.RANSOM_HERO:
+    case Op.CLAIM_PENDING_HERO:
       await routeHeroGrowthOp(ctx, conn, op, seq, data);
       break;
     case Op.TRUCE:
@@ -862,12 +865,15 @@ async function handleGetState(
   const agentSlot = await agentSlotView(ctx, accountId);
   // v168（AISLG-349）：通商令生效截止时刻（交易所每日成交上限 +50 万×缩放、挂单上限 +5；未生效为 null）
   const tradePermit = await tradePermitView(ctx, accountId);
+  // v170（AISLG-363）：能工巧匠令每日使用额度（每账号每游戏日 10 张，与其它道具独立）
+  const artisanOrderDaily = await loadArtisanOrderDaily(ctx.pool, accountId);
   // v91（AISLG-220）：逐城迁城不可迁原因、出限截止时刻与两种令的持有数
   const moveCity = await loadMoveCityView(ctx.pool, accountId, items);
   // v118 / v122（AISLG-270 / AISLG-275）：今日掠夺次数（野地与 NPC 城合计）与下一次的收益倍数（超门槛递减）
   const plunderDaily = await loadPlunderDaily(ctx.pool, accountId, new Date());
   // v143（AISLG-316）：本季 50 座固定城与当前归属（无主时 ownerId / ownerName 为 null；本人另有 mine）
   const fixedCities = await loadFixedCities(ctx.pool, accountId);
+  const harvestOrder = await loadHarvestOrderState(ctx.pool, accountId);
   respondOk(ctx.registry, conn, op, seq, {
     city,
     cities,
@@ -882,6 +888,8 @@ async function handleGetState(
     ingot,
     ...agentSlot,
     ...tradePermit,
+    artisanOrderDaily,
+    harvestOrder,
     moveCity,
   });
 }

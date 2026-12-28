@@ -21,6 +21,7 @@ import {
   TAVERN_CANDIDATE_COUNT,
   TAVERN_REFRESH_HOURS,
   FAMOUS_HERO_CAP,
+  isUniqueFamousHero,
   type FamousHeroDef,
   type HeroAttrs,
   type HeroBattleBonus,
@@ -32,6 +33,7 @@ import { uniqueSkillConditionMet, uniqueSkillOf, uniqueSkillViewOf, type UniqueS
 // v120（AISLG-272）：行 → 视图的纯组装拆到 hero-view.ts（本文件已接近 500 行上限），
 // 这里原名再导出，现有 import 与单测不用改。
 import { buildFamousClaims, heroAttrs, type FamousClaimRow, type WildTileRow } from './hero-view';
+import { loadPendingGrantByName, lockHeroAccount, lockHeroName } from './hero-pending-db';
 
 export { buildFamousClaims, heroAttrs, heroBaseAttrs, heroView, usedToday } from './hero-view';
 export type { FamousClaimRow, WildTileRow } from './hero-view';
@@ -235,34 +237,52 @@ export async function deleteHero(client: Writer, heroId: string): Promise<void> 
   await client.query(`DELETE FROM account_heroes WHERE id = $1`, [heroId]);
 }
 
+/** 名将授予尝试结果（待领取逻辑据此区分满员与其他原因；v172，AISLG-365） */
+export type FamousGrantAttempt =
+  | { status: 'granted'; hero: AccountHeroRow }
+  | { status: 'cap_full' }
+  | { status: 'taken' }
+  | { status: 'reserved' };
+
 /**
- * 授予名将（v36，AISLG-115；v54 在野名将带固定属性；v104 AISLG-245 在野名将每账号各一份）：
- * - 在野名将（source.kind='wild'）：唯一性只到「同一账号不能有两个」——famous_heroes 主键
- *   (name, owner_account_id) + ON CONFLICT DO NOTHING，别的账号有没有同名名将与本账号无关；
- * - 黄巾 3 / 势力首领 5（8 名）：仍全服唯一——先查同名行，已被任何人获得即返回 null；
- *   并发下由 uq_famous_heroes_sole_owner 部分唯一索引兜底（ON CONFLICT DO NOTHING 让后来者失败）。
- * 本账号名将 ≥ 3 名返回 null，不产生副作用。成功返回新武将行。
- * attrs 缺省时随机（黄巾 / 势力首领）；在野名将传入其落位时固定的属性（侦察看到的就是它）。
+ * 尝试授予名将（核心实现；调用方事务内）：
+ * - 锁序：账号咨询锁 → 全服唯一名将咨询锁（在野名将只取账号锁）；
+ * - 在野名将：唯一性只到「同一账号不能有两个」——famous_heroes 主键 + ON CONFLICT；
+ * - 黄巾 3 / 势力首领 5：先查同名归属与待领取预留（待领取期间独占保留全服唯一资格），
+ *   再查本账号名将上限 3，最后插入并由 uq_famous_heroes_sole_owner 兜底；
+ * - 唯一性检查在满员检查之前，确保「已被占有 / 已被预留」不会被误判为满员待领；
+ * - opts.allowPendingId：领取流程核销自己已锁定的待领资格时放行该行（仍校验归属）。
  */
-export async function grantFamousHero(
+export async function attemptGrantFamousHero(
   client: Writer,
   accountId: string,
   def: FamousHeroDef,
   attrs?: HeroAttrs,
-): Promise<AccountHeroRow | null> {
+  opts?: { allowPendingId?: string },
+): Promise<FamousGrantAttempt> {
+  const unique = isUniqueFamousHero(def);
+  await lockHeroAccount(client, accountId);
+  if (unique) {
+    await lockHeroName(client, def.name);
+    const taken = await client.query(`SELECT 1 FROM famous_heroes WHERE name = $1`, [def.name]);
+    if (taken.rowCount) {
+      return { status: 'taken' };
+    }
+    const pending = await loadPendingGrantByName(client, def.name);
+    if (pending) {
+      if (pending.id !== opts?.allowPendingId || pending.account_id !== accountId) {
+        return { status: 'reserved' };
+      }
+    } else if (opts?.allowPendingId) {
+      return { status: 'reserved' };
+    }
+  }
   const count = await client.query(
     `SELECT count(*)::int AS n FROM account_heroes WHERE account_id = $1 AND famous`,
     [accountId],
   );
   if ((count.rows[0] as { n: number }).n >= FAMOUS_HERO_CAP) {
-    return null;
-  }
-  // 非在野名将仍全服唯一：先查再插（并发下由部分唯一索引兜底）
-  if (def.source.kind !== 'wild') {
-    const taken = await client.query(`SELECT 1 FROM famous_heroes WHERE name = $1`, [def.name]);
-    if (taken.rowCount) {
-      return null;
-    }
+    return { status: 'cap_full' };
   }
   // v120（AISLG-272；v158）：8 名唯一名将的统率随机 60–75（武力 / 智力仍 45–65）；37 名在野名将三项仍 45–65
   const rolled = attrs
@@ -277,9 +297,22 @@ export async function grantFamousHero(
   );
   if (!claim.rowCount) {
     await deleteHero(client, hero.id);
-    return null;
+    return { status: 'taken' };
   }
-  return hero;
+  return { status: 'granted', hero };
+}
+
+/**
+ * 授予名将（兼容旧调用方；只返回新武将或 null）。需要区分满员 / 已占有 / 已预留时用 attemptGrantFamousHero。
+ */
+export async function grantFamousHero(
+  client: Writer,
+  accountId: string,
+  def: FamousHeroDef,
+  attrs?: HeroAttrs,
+): Promise<AccountHeroRow | null> {
+  const outcome = await attemptGrantFamousHero(client, accountId, def, attrs);
+  return outcome.status === 'granted' ? outcome.hero : null;
 }
 
 /**

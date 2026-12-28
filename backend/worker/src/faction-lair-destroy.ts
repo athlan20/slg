@@ -101,11 +101,15 @@ export async function destroyFactionLair(
     rewarded += 1;
   }
 
-  // 5) 最后一击的玩家：该势力首领名将（全服唯一；已被他人获得则静默跳过）
+  // 5) 最后一击的玩家：该势力首领名将（全服唯一；满员时保留当季待领取资格，已被他人获得 / 已预留则跳过）
   const heroDef = famousHeroForFaction(args.key);
+  let heroOutcome: Awaited<ReturnType<typeof grantFamousHeroWithBroadcast>> | null = null;
   if (heroDef) {
     const heroBroadcasts: ServerBroadcastCreated[] = [];
-    await grantFamousHeroWithBroadcast(client, args.accountId, heroDef, args.notifies, heroBroadcasts);
+    heroOutcome = await grantFamousHeroWithBroadcast(client, args.accountId, heroDef, args.notifies, heroBroadcasts, {
+      awardedAt: args.now,
+      sourceDetail: { kind: 'faction_lair', faction: args.key, destroyedAt: args.now.toISOString() },
+    });
     for (const created of heroBroadcasts) {
       args.notifies.push({ reason: 'server_broadcast', accountId: '', broadcast: created });
     }
@@ -122,6 +126,8 @@ export async function destroyFactionLair(
       factionName: factionNameOf(args.key),
       leader: def?.leader ?? null,
       heroName: heroDef?.name ?? null,
+      heroStatus: heroOutcome?.status ?? null,
+      heroAwardReason: heroOutcome?.reason ?? null,
       convertedCities: converted,
       rewardedPlayers: rewarded,
     },

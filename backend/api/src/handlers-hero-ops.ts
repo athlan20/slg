@@ -7,6 +7,7 @@ import type { ConnInfo } from './connections';
 import { handleAllocateHeroPoints, handleCancelTraining, handleGiftHero, handleResetHeroPoints, handleTrainHero } from './handlers-hero-growth';
 import { handleBefriendHero, handleRecruitFamousHero } from './handlers-hero-friendship';
 import { handleRansomHero } from './handlers-hero-ransom';
+import { handleClaimPendingHero } from './handlers-hero-pending';
 
 export async function routeHeroGrowthOp(
   ctx: HandlerContext,
@@ -32,6 +33,8 @@ export async function routeHeroGrowthOp(
       return handleRecruitFamousHero(ctx, conn, op, seq, data);
     case Op.RANSOM_HERO:
       return handleRansomHero(ctx, conn, op, seq, data);
+    case Op.CLAIM_PENDING_HERO:
+      return handleClaimPendingHero(ctx, conn, op, seq, data);
     default:
       return;
   }

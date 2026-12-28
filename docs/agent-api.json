@@ -1,5 +1,5 @@
 {
-  "version": 169,
+  "version": 172,
   "title": "SLG Agent API 参考",
   "compatPolicy": [
     "只加不改：已发布的协议号、字段与错误码只新增、不删除、不改变类型与语义。",
@@ -887,7 +887,7 @@
                 "role": "player",
                 "sessionToken": "session-example-token-for-doc-0000000000000",
                 "expiresAt": "2026-10-25T08:00:00.000Z",
-                "protocolVersion": 169,
+                "protocolVersion": 172,
                 "docNotice": null,
                 "season": {
                   "id": 2,
@@ -936,7 +936,7 @@
                 "role": "player",
                 "sessionToken": "session-example-token-for-doc-0000000000000",
                 "expiresAt": "2026-10-25T08:00:00.000Z",
-                "protocolVersion": 169,
+                "protocolVersion": 172,
                 "docNotice": null,
                 "season": {
                   "id": 2,
@@ -956,14 +956,14 @@
           ]
         },
         {
-          "caption": "Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/166 补读增量）",
+          "caption": "Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/169 补读增量）",
           "request": {
             "op": 1,
             "seq": 1,
             "data": {
               "token": "session-example-token-for-doc-0000000000000",
               "asAgent": true,
-              "docVersion": 166,
+              "docVersion": 169,
               "agentModel": "claude-opus-5-5"
             }
           },
@@ -978,8 +978,8 @@
                 "role": "agent",
                 "sessionToken": "session-example-token-for-doc-0000000000000",
                 "expiresAt": null,
-                "protocolVersion": 169,
-                "docNotice": "接口文档已从 v166 更新到 v169：请 GET /agent-api/changes/166 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
+                "protocolVersion": 172,
+                "docNotice": "接口文档已从 v169 更新到 v172：请 GET /agent-api/changes/169 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
                 "season": {
                   "id": 2,
                   "endsAt": "2026-11-22T00:00:00.000Z"
@@ -1071,12 +1071,12 @@
       "name": "GET_STATE",
       "title": "查询当前城池状态",
       "preAuth": false,
-      "summary": "返回一座城（缺省主城，即账号创建最早的城；v24 起可传 cityId 查分城）的资源、人口、仓储上限、按类型统计的已建建筑、当前小时产量、建造 / 征兵队列、进行中行军与占领野地（v12）；响应另附 cities：账号全部城池的坐标、名称与等级（主城在前，占领城池后出现分城）以及 branch 分城名额。v143（AISLG-316）起响应还附 fixedCities：本季最多 50 座固定城与当前归属（无主时 ownerId / ownerName 为 null，本人持有另给 mine）。读取时服务端会先把离线累积的产量与人口结算进状态，返回值即权威现状。v24（AISLG-58）起每座分城可独立建造、征兵、出征（城池类协议带 cityId），各城资源 / 人口 / 仓储 / 军队独立结算。v150（AISLG-329）新增可选请求字段 cityOnly：缺省 / false 保持完整响应与 cityId 语义不变；true 时只返回 city（单城各字段与完整模式的 city 同口径、结构一致，仍先结算本城产量与人口），不返回 cities / branch / fixedCities / capitalSwap / plunderDaily / gift / giftSeasonGrant / items / paidCounts / ingot / agentSlotUntil / agentSlotCount / agentConnLimit / tradePermitUntil / moveCity，并跳过这些账号级公共查询（城池列表、设为主城、迁城条件、每日掠夺、礼金 / 背包 / 元宝、幕僚令、通商令、固定城归属）。连续查分城可传 cityId + cityOnly:true，复用上一次完整 GET_STATE 的账号级字段；刷新时机：首次登录 / 重连、换季或账号重置、城池增删 / 改主 / 改名 / 迁城、固定城易主、购买 / 消耗道具、礼金或元宝变动、幕僚令或通商令变动、准备发起 MOVE_CITY 或迁城前后、成功掠夺后或跨游戏日，以及收到 PUSH_ACCOUNT_STATE / PUSH_CITY_STATE 等提示时，再发一次完整 GET_STATE（或对应 GET_ITEMS / MOVE_CITY 预览）。本模式与批量查城接口互相独立，不新增 op。",
+      "summary": "返回一座城（缺省主城，即账号创建最早的城；v24 起可传 cityId 查分城）的资源、人口、仓储上限、按类型统计的已建建筑、当前小时产量、建造 / 征兵队列、进行中行军与占领野地（v12）；响应另附 cities：账号全部城池的坐标、名称与等级（主城在前，占领城池后出现分城）以及 branch 分城名额。v143（AISLG-316）起响应还附 fixedCities：本季最多 50 座固定城与当前归属（无主时 ownerId / ownerName 为 null，本人持有另给 mine）。读取时服务端会先把离线累积的产量与人口结算进状态，返回值即权威现状。v24（AISLG-58）起每座分城可独立建造、征兵、出征（城池类协议带 cityId），各城资源 / 人口 / 仓储 / 军队独立结算。v150（AISLG-329）新增可选请求字段 cityOnly：缺省 / false 保持完整响应与 cityId 语义不变；true 时只返回 city（单城各字段与完整模式的 city 同口径、结构一致，仍先结算本城产量与人口），不返回 cities / branch / fixedCities / capitalSwap / plunderDaily / gift / giftSeasonGrant / items / paidCounts / ingot / agentSlotUntil / agentSlotCount / agentConnLimit / tradePermitUntil / artisanOrderDaily / harvestOrder / moveCity，并跳过这些账号级公共查询（城池列表、设为主城、迁城条件、每日掠夺、礼金 / 背包 / 元宝、幕僚令、通商令、能工巧匠令每日额度、固定城归属）。连续查分城可传 cityId + cityOnly:true，复用上一次完整 GET_STATE 的账号级字段；刷新时机：首次登录 / 重连、换季或账号重置、城池增删 / 改主 / 改名 / 迁城、固定城易主、购买 / 消耗道具、礼金或元宝变动、幕僚令或通商令变动、准备发起 MOVE_CITY 或迁城前后、成功掠夺后或跨游戏日，以及收到 PUSH_ACCOUNT_STATE / PUSH_CITY_STATE 等提示时，再发一次完整 GET_STATE（或对应 GET_ITEMS / MOVE_CITY 预览）。本模式与批量查城接口互相独立，不新增 op。",
       "requestFields": [
         {
           "name": "cityOnly",
           "type": "boolean",
-          "desc": "可选（v150，AISLG-329）。默认 false / 缺省返回完整响应；true 时只返回 data.city，跳过并省略账号级公共查询与字段（cities / branch / fixedCities / capitalSwap / plunderDaily / gift / giftSeasonGrant / items / paidCounts / ingot / agentSlotUntil / agentSlotCount / agentConnLimit / tradePermitUntil / moveCity）。cityId 语义不变（缺省主城）。非布尔值返回 INVALID_PARAMS。可复用上一次完整 GET_STATE 的账号级字段；首次登录 / 重连、换季或账号重置、城池增删 / 改主 / 改名 / 迁城、固定城易主、背包 / 礼金 / 元宝 / 幕僚令 / 通商令变化、准备迁城或迁城前后、成功掠夺后或跨游戏日时，重新发一次完整 GET_STATE（或对应 GET_ITEMS / MOVE_CITY 预览）。"
+          "desc": "可选（v150，AISLG-329）。默认 false / 缺省返回完整响应；true 时只返回 data.city，跳过并省略账号级公共查询与字段（cities / branch / fixedCities / capitalSwap / plunderDaily / gift / giftSeasonGrant / items / paidCounts / ingot / agentSlotUntil / agentSlotCount / agentConnLimit / tradePermitUntil / artisanOrderDaily / harvestOrder / moveCity）。cityId 语义不变（缺省主城）。非布尔值返回 INVALID_PARAMS。可复用上一次完整 GET_STATE 的账号级字段；首次登录 / 重连、换季或账号重置、城池增删 / 改主 / 改名 / 迁城、固定城易主、背包 / 礼金 / 元宝 / 幕僚令 / 通商令变化、准备迁城或迁城前后、成功掠夺后或跨游戏日时，重新发一次完整 GET_STATE（或对应 GET_ITEMS / MOVE_CITY 预览）。"
         },
         {
           "name": "cityId",
@@ -1251,6 +1251,11 @@
           "desc": "账号共享的免战牌冷却截止时刻（v158，AISLG-342；ISO 8601；24 小时基准随缩放）；当前可用为 null。"
         },
         {
+          "name": "city.harvestOrderUntil",
+          "type": "string | null",
+          "desc": "单城丰收令生效截止时刻（v171，AISLG-364；ISO 8601；仅 cityId 目标生效时为截止时刻，null = 未生效或已过期）；生效期间该城农田 / 伐木场 / 采石场 / 铁矿 / 官府的建筑产量翻倍（含金币），基础产量、所属野地与人口增长不翻倍。"
+        },
+        {
           "name": "city.durability",
           "type": "number | null",
           "desc": "分城城防值（v40 AISLG-124；v165 AISLG-346 调整）：0..100，被「占领」打赢一击 −40（冲车加成最多再 −15，满额 55）、归零一击换主；未换主时另按普通 PvP 掠夺口径带走 50% 资源（随残部返程入账）；免战结束后每小时回涨 5 至满（免战内不回涨，维修科技满级 7.5 点/小时）。主城为 null（永不被占领）。"
@@ -1313,7 +1318,7 @@
         {
           "name": "city.territory",
           "type": "array",
-          "desc": "本城占领的野地（v12 新增）：{ x, y, terrain, level, resource, bonusRate 占领加成/小时, gatherRate 驻军采集/小时, garrison 驻军总数, clusterSize 连片块数（v23 新增，AISLG-59）, clusterBonusPercent 连片产量加成百分数（v23 新增：3–4 块 10 / ≥5 块 20，不足 3 块为 0）, reserve 野地储量（v61 新增，AISLG-165；档位与当前储量 / 上限 / 预计采空或回满时刻，本城占领的地块恒给出数值）, facility 这块地上的望楼（v97 新增，AISLG-232；{ kind（恒为 watchtower）, level 已建成等级 0..3, visionRadius 视野半径 1 级 6 / 2 级 8 / 3 级 10 格（丘陵上的野地各 +2：8 / 10 / 12，上限 12；level 为 0 时 0，AISLG-233）, building: { toLevel, finishAt } | null 进行中的建造 / 升级 }，没盖为 null）}；production 已计入 bonusRate、gatherRate 与连片加成——连片按同地形 + 上下左右相邻计算，占领 / 失守后按最新领地自动重算。v61 起 gatherRate 受储量约束：储量空时驻军只按恢复速度（5%/h，v130 起）采集，采空不需要撤兵，留兵即按恢复速度小量采集。"
+          "desc": "本城占领的野地（v12 新增）：{ x, y, terrain, level, resource, bonusRate 占领加成/小时, gatherRate 驻军采集/小时, garrison 驻军总数, clusterSize 连片块数（v23 新增，AISLG-59）, clusterBonusPercent 连片产量加成百分数（v23 新增：3–4 块 10 / ≥5 块 20，不足 3 块为 0）, reserve 野地储量（v61 新增，AISLG-165；档位与当前储量 / 上限 / 预计采空或回满时刻，本城占领的地块恒给出数值）, facility 这块地上的望楼（v97 新增，AISLG-232；{ kind（恒为 watchtower）, level 已建成等级 0..3, visionRadius 视野半径 1 级 6 / 2 级 8 / 3 级 10 格（丘陵上的野地各 +2：8 / 10 / 12，上限 12；level 为 0 时 0，AISLG-233）, building: { toLevel, finishAt } | null 进行中的建造 / 升级 }，没盖为 null）, harvestOrderUntil 该野地的丰收令生效截止时刻（v171，AISLG-364；ISO 8601，null = 未生效；生效期间该地占领收益与驻军实际采集翻倍，储量与扣减不变）}；production 已计入 bonusRate、gatherRate 与连片加成——连片按同地形 + 上下左右相邻计算，占领 / 失守后按最新领地自动重算。v61 起 gatherRate 受储量约束：储量空时驻军只按恢复速度（5%/h，v130 起）采集，采空不需要撤兵，留兵即按恢复速度小量采集。"
         },
         {
           "name": "plunderDaily",
@@ -1354,6 +1359,16 @@
           "name": "tradePermitUntil",
           "type": "string | null",
           "desc": "（v168，AISLG-349）通商令生效截止时刻（ISO 时间，固定对齐本赛季结束时间，新赛季清空）；null = 未生效或已过期。与 GET_ITEMS / GET_MARKET limits 的 tradePermitUntil 同口径。"
+        },
+        {
+          "name": "artisanOrderDaily",
+          "type": "object",
+          "desc": "（v170，AISLG-363）能工巧匠令今日使用额度：{ used 今日已成功使用张数, limit 每日上限 10, remaining 剩余可用张数, resetAt 下一个游戏日额度重置时刻（ISO 8601，东八区自然日 / 随全局时间缩放） }。每账号每游戏日最多成功使用 10 张，与其它道具独立计数。与 GET_ITEMS / GET_DAILY 的 artisanOrderDaily 同口径。"
+        },
+        {
+          "name": "harvestOrder",
+          "type": "object",
+          "desc": "（v171，AISLG-364）丰收令账号级状态：{ dailyUsed 今日已成功使用张数, dailyLimit 每游戏日上限（10）, dailyRemaining 今日剩余可用张数, resetAt 每日额度重置时刻（ISO 8601，按游戏日）, active[] 生效中的目标（{ targetType: city|tile, cityId, cityName, x?, y?, until ISO }）, targets: { cities[]（{ cityId, cityName, isMain, until }）, tiles[]（{ x, y, terrain, level, cityId, cityName, until }） } }。与 GET_ITEMS 的 harvestOrder 同口径；cityOnly 模式不下发。"
         },
         {
           "name": "ingot",
@@ -3296,7 +3311,7 @@
         {
           "name": "events[].type",
           "type": "string",
-          "desc": "事件类型：'build_started' | 'build_queued' | 'build_completed' | 'build_cancelled'（v7） | 'recruit_started' | 'recruit_queued' | 'recruit_completed' | 'recruit_cancelled'（v11） | 'march_started' | 'march_completed' | 'wilderness_occupied' | 'wilderness_lost'（detail = { x, y, cause = npc_attack / recall / conquest / inactive（v98，AISLG-238，账号长期未上线被收回）, terrain, level }） | 'npc_city_occupied' | 'npc_raid'（v12） | 'city_renamed'（v7） | 'account_reset'（v9，重置后事件流只剩这一条） | 'famous_expiring' / 'famous_expired'（v111，AISLG-259 名城任期快到 / 任期届满重归无主；detail = { name, cityId, x, y, stage?, expiresAt?, expiredAt?, bannedUntil? }） | 'agent_connected' | 'agent_disconnected' | 'gift_spent'（v89，礼金扣除，detail = { reason, amount, balance }）· 'item_granted' / 'item_used' / 'item_bought'（v90，AISLG-222，道具发放 { itemId, requested, granted, reason } / 消耗 { itemId, amount, left, reason } / 礼金购买 { itemId, count, price, cost, owned, gift }） | 'resource_exchanged'（v22，集市兑换成交，detail = { resource, amount, gold, rate }） | 'npc_attack_warning'（v23，NPC 袭击预警，detail = { x, y, target, terrain, level, armyMin, armyMax, arriveAt, attackId }；v100 起势力范围内的袭击另带 faction = { key, name, nameEn } 与 lair = { x, y }（出发老巢），见 PUSH_NPC_ATTACK_WARNING） | 'starvation_warning' / 'mutiny'（v34，断粮预警 / 哗变） | 'hero_recruited' / 'hero_dismissed' / 'hero_arrears' / 'hero_wounded' / 'hero_level_up' / 'hero_granted' / 'guard_changed'（v36，AISLG-114/115/116，武将：招募 / 解雇 / 欠饷 / 重伤 / 升级 / 获得名将 / 城守任命）· 'wilderness_depleted'（v61，AISLG-165，名下野地储量采空，detail = { x, y, terrain, level, at }）· 'truce_cancelled'（v71，AISLG-190，主动免战提前解除，detail = { until, cancelledAt }）· 'troops_disbanded'（v84，AISLG-209，遣散城内驻军，detail = { cityId, troops, refunded }）· 'hero_left'（v94，AISLG-228，名将下野，detail = { heroId, heroName, cause = loyalty / captive_expired }，胜方得结交资格时另有一条 qualified = true）/ 'hero_captured'（v94，名将被俘，主人与胜方各一条，detail = { heroId, heroName, ownerUsername, captorUsername, capturedUntil, ransomGold, side }）/ 'hero_ransomed'（v94，名将被赎回，detail = { heroId, heroName, ransomGold, taxShare, destroyed, side }）/ 'hero_loyalty_low'（v94，忠诚度降到 30 及以下，detail = { heroId, heroName, loyalty }）· 'faction_siege_warning'（v100，AISLG-240，势力围攻分城预警，detail = { siegeId, faction: { key, name, nameEn }, cityId, cityName, x, y, level, power, durability, beaconLevel, intel, armyMin, armyMax, arriveAt }）/ 'faction_siege'（v100，围攻结算，detail = { siegeId, faction, cityId, cityName, x, y, power, garrisonPower, rounds, losses, reportId, outcome = repelled / hit / swallowed, durability, damage?, durabilityAfter?, protectedUntil? }）/ 'faction_city_lost'（v100，城被势力吞下，detail = { cityId, cityName, x, y, faction, mainCityId, wildernessLost, facilitiesLost, reportId, siegeId }）。"
+          "desc": "事件类型：'build_started' | 'build_queued' | 'build_completed' | 'build_cancelled'（v7） | 'recruit_started' | 'recruit_queued' | 'recruit_completed' | 'recruit_cancelled'（v11） | 'march_started' | 'march_completed' | 'wilderness_occupied' | 'wilderness_lost'（detail = { x, y, cause = npc_attack / recall / conquest / inactive（v98，AISLG-238，账号长期未上线被收回）, terrain, level }） | 'npc_city_occupied' | 'npc_raid'（v12） | 'city_renamed'（v7） | 'account_reset'（v9，重置后事件流只剩这一条） | 'famous_expiring' / 'famous_expired'（v111，AISLG-259 名城任期快到 / 任期届满重归无主；detail = { name, cityId, x, y, stage?, expiresAt?, expiredAt?, bannedUntil? }） | 'agent_connected' | 'agent_disconnected' | 'gift_spent'（v89，礼金扣除，detail = { reason, amount, balance }）· 'item_granted' / 'item_used' / 'item_bought'（v90，AISLG-222，道具发放 { itemId, requested, granted, reason } / 消耗 { itemId, amount, left, reason } / 礼金购买 { itemId, count, price, cost, owned, gift }） | 'resource_exchanged'（v22，集市兑换成交，detail = { resource, amount, gold, rate }） | 'npc_attack_warning'（v23，NPC 袭击预警，detail = { x, y, target, terrain, level, armyMin, armyMax, arriveAt, attackId }；v100 起势力范围内的袭击另带 faction = { key, name, nameEn } 与 lair = { x, y }（出发老巢），见 PUSH_NPC_ATTACK_WARNING） | 'starvation_warning' / 'mutiny'（v34，断粮预警 / 哗变） | 'hero_recruited' / 'hero_dismissed' / 'hero_arrears' / 'hero_wounded' / 'hero_level_up' / 'hero_granted' / 'hero_grant_pending' / 'guard_changed'（v36，AISLG-114/115/116，武将：招募 / 解雇 / 欠饷 / 重伤 / 升级 / 获得名将 / 城守任命；v172 AISLG-365：hero_grant_pending 为满员保留的当季待领取资格 detail = { pendingId, heroName, source, key, seasonId, awardedAt, expiresAt }，与真正到手的 hero_granted 区分）· 'wilderness_depleted'（v61，AISLG-165，名下野地储量采空，detail = { x, y, terrain, level, at }）· 'truce_cancelled'（v71，AISLG-190，主动免战提前解除，detail = { until, cancelledAt }）· 'troops_disbanded'（v84，AISLG-209，遣散城内驻军，detail = { cityId, troops, refunded }）· 'hero_left'（v94，AISLG-228，名将下野，detail = { heroId, heroName, cause = loyalty / captive_expired }，胜方得结交资格时另有一条 qualified = true）/ 'hero_captured'（v94，名将被俘，主人与胜方各一条，detail = { heroId, heroName, ownerUsername, captorUsername, capturedUntil, ransomGold, side }）/ 'hero_ransomed'（v94，名将被赎回，detail = { heroId, heroName, ransomGold, taxShare, destroyed, side }）/ 'hero_loyalty_low'（v94，忠诚度降到 30 及以下，detail = { heroId, heroName, loyalty }）· 'faction_siege_warning'（v100，AISLG-240，势力围攻分城预警，detail = { siegeId, faction: { key, name, nameEn }, cityId, cityName, x, y, level, power, durability, beaconLevel, intel, armyMin, armyMax, arriveAt }）/ 'faction_siege'（v100，围攻结算，detail = { siegeId, faction, cityId, cityName, x, y, power, garrisonPower, rounds, losses, reportId, outcome = repelled / hit / swallowed, durability, damage?, durabilityAfter?, protectedUntil? }）/ 'faction_city_lost'（v100，城被势力吞下，detail = { cityId, cityName, x, y, faction, mainCityId, wildernessLost, facilitiesLost, reportId, siegeId }）。"
         },
         {
           "name": "events[].initiator",
@@ -7381,7 +7396,7 @@
         {
           "name": "broadcasts[].detail",
           "type": "object",
-          "desc": "按类型解释：npc_city_emptied = { username, cityName, x, y, level }；gold_mine_first = { username, cityName, x, y }；city_broken = { username, cityName, x, y }；win_streak = { username, cityName, streak }；yt_started = { totalCamps, endsAt }；yt_grown = { count, tier, label }（count 个营地升到 tier 档）；yt_boss = { x, y }（老巢坐标）；yt_boss_first_kill = { username, cityName }；yt_finished = { reason: boss_cleared|timeout, clearedCamps, totalCamps, scatteredCamps }（人名可能是玩家本人，也可能是其 Agent 打出的成绩——成绩记在账号上）；arena_champion = { username, previous }（username 登上第 1 名，previous 为被取代的原第 1 名，可能是守擂者）；star_tower_cleared = { username, floor }（floor 为刚首通的 Boss 层）；battlefield_signup = { eventId, script, signupStartAt, startAt, endAt }；battlefield_started = { eventId, script, startAt, endAt }（script = guandu|dongzhuo|chibi，v112 起新发的记录才有，旧记录缺省）；battlefield_start_soon = { eventId, script, startAt }；battlefield_wind = { eventId, script, switchAt, nextWind: se|nw }；faction_season_started = { placed, skipped: [{ key, name, nameEn }] }（placed = 本季放下的老巢数，skipped = 因该处已有玩家城本季没登场的势力）；famous_expired = { name, username, cityName, x, y }（v111，name 为名城名，username 为任期届满的原主人用户名，cityName 为原城的城名；走普通限频）；season_ending = { seasonId, seasonName, endAt, stage: T-3d|T-1d|T-1h|T-10m }；battlefield_stronghold = { eventId, strongholdId, name, camp, username, firstCapture, reportId }（据点易手，camp 为新归属）；battlefield_finished = { eventId, winner, reason: score|base_captured, scoreYuan, scoreCao }；nobility_promoted = { accountId, username, nobility, name, prestige }；alliance_diplomacy = { kind: friendly|hostile|neutral, actorAlliance, actorAllianceName, otherAlliance, otherAllianceName }；hero_granted = { username, heroName, source }（source 为获得途径文字，如「黄巾老巢首杀」「黄巾之乱贡献榜第 N 名」「攻破<势力>老巢（最后一击）」「在野名将（打赢守军后结交招揽）」；v158 前旧记录可能含「首占名城「X」」）；city_conquered = { username（攻方）, cityName, from（守方用户名）, x, y }；announcement = { announcementId, title }（title 为公告中文标题）；luoyang_window = { phase, ... }：phase = holder 洛阳易主（allianceId, allianceName, username）｜ soon 窗口前预告（startAt, endAt）｜ started 窗口开始（startAt, endAt）｜ ended 窗口结束（startAt, endAt）｜ decree 盟主发政令（allianceId, decreeKind = recruit|march|research, until）；famous_first_explored = { username, name }（name 为名城名，不带坐标）；hero_site_first_explored = { username, name, hero }（name 为处所名，hero 为名将名，不带坐标）；legendary_relic_claimed = { username, kind }（kind 为遗迹种类，当前唯一的传说遗迹为 mausoleum，不带坐标）；hero_left = { username, heroName }（username 为主人用户名，查不到时为 null）；hero_captured = { ownerUsername, captorUsername, heroName }（主人与胜方用户名，查不到时为 null）；faction_expanded = { radius, day }（五家的势力范围半径同时扩大到 radius 格，day 为本季第几天；不带坐标）；faction_city_swallowed = { username, cityName, faction, factionName, x, y }（username 为失城玩家，cityName 为失城名，faction / factionName 为吞下它的势力）；faction_lair_destroyed = { username, faction, factionName, leader, leaderEn }（username 为最后一击的玩家，faction / factionName 为被攻破的势力，leader 为它的首领名将名）；faction_suppressed = { faction, factionName, level, previousLevel, direction: up|down, campsTotal, campsRemaining }（level 为变化后的压制档 0~3，previousLevel 为变化前的档位，direction = up 表示被打到升档、down 表示营恢复导致降档；不带坐标与玩家名）。"
+          "desc": "按类型解释：npc_city_emptied = { username, cityName, x, y, level }；gold_mine_first = { username, cityName, x, y }；city_broken = { username, cityName, x, y }；win_streak = { username, cityName, streak }；yt_started = { totalCamps, endsAt }；yt_grown = { count, tier, label }（count 个营地升到 tier 档）；yt_boss = { x, y }（老巢坐标）；yt_boss_first_kill = { username, cityName }；yt_finished = { reason: boss_cleared|timeout, clearedCamps, totalCamps, scatteredCamps }（人名可能是玩家本人，也可能是其 Agent 打出的成绩——成绩记在账号上）；arena_champion = { username, previous }（username 登上第 1 名，previous 为被取代的原第 1 名，可能是守擂者）；star_tower_cleared = { username, floor }（floor 为刚首通的 Boss 层）；battlefield_signup = { eventId, script, signupStartAt, startAt, endAt }；battlefield_started = { eventId, script, startAt, endAt }（script = guandu|dongzhuo|chibi，v112 起新发的记录才有，旧记录缺省）；battlefield_start_soon = { eventId, script, startAt }；battlefield_wind = { eventId, script, switchAt, nextWind: se|nw }；faction_season_started = { placed, skipped: [{ key, name, nameEn }] }（placed = 本季放下的老巢数，skipped = 因该处已有玩家城本季没登场的势力）；famous_expired = { name, username, cityName, x, y }（v111，name 为名城名，username 为任期届满的原主人用户名，cityName 为原城的城名；走普通限频）；season_ending = { seasonId, seasonName, endAt, stage: T-3d|T-1d|T-1h|T-10m }；battlefield_stronghold = { eventId, strongholdId, name, camp, username, firstCapture, reportId }（据点易手，camp 为新归属）；battlefield_finished = { eventId, winner, reason: score|base_captured, scoreYuan, scoreCao }；nobility_promoted = { accountId, username, nobility, name, prestige }；alliance_diplomacy = { kind: friendly|hostile|neutral, actorAlliance, actorAllianceName, otherAlliance, otherAllianceName }；hero_granted = { username, heroName, source }（source 为获得途径文字，如「黄巾老巢首杀」「黄巾之乱贡献榜第 N 名」「攻破<势力>老巢（最后一击）」「在野名将（打赢守军后结交招揽）」；v158 前旧记录可能含「首占名城「X」」；v172 AISLG-365：仅在真正发放到账时播报，满员保留待领取资格不播报）；city_conquered = { username（攻方）, cityName, from（守方用户名）, x, y }；announcement = { announcementId, title }（title 为公告中文标题）；luoyang_window = { phase, ... }：phase = holder 洛阳易主（allianceId, allianceName, username）｜ soon 窗口前预告（startAt, endAt）｜ started 窗口开始（startAt, endAt）｜ ended 窗口结束（startAt, endAt）｜ decree 盟主发政令（allianceId, decreeKind = recruit|march|research, until）；famous_first_explored = { username, name }（name 为名城名，不带坐标）；hero_site_first_explored = { username, name, hero }（name 为处所名，hero 为名将名，不带坐标）；legendary_relic_claimed = { username, kind }（kind 为遗迹种类，当前唯一的传说遗迹为 mausoleum，不带坐标）；hero_left = { username, heroName }（username 为主人用户名，查不到时为 null）；hero_captured = { ownerUsername, captorUsername, heroName }（主人与胜方用户名，查不到时为 null）；faction_expanded = { radius, day }（五家的势力范围半径同时扩大到 radius 格，day 为本季第几天；不带坐标）；faction_city_swallowed = { username, cityName, faction, factionName, x, y }（username 为失城玩家，cityName 为失城名，faction / factionName 为吞下它的势力）；faction_lair_destroyed = { username, faction, factionName, leader, leaderEn, heroName?, heroStatus? }（username 为最后一击的玩家，faction / factionName 为被攻破的势力，leader 为它的首领名将名；v172 起新记录可带 heroName 与 heroStatus = granted / pending / unavailable，区分名将已到手 / 待领取 / 未获得）；faction_suppressed = { faction, factionName, level, previousLevel, direction: up|down, campsTotal, campsRemaining }（level 为变化后的压制档 0~3，previousLevel 为变化前的档位，direction = up 表示被打到升档、down 表示营恢复导致降档；不带坐标与玩家名）。"
         },
         {
           "name": "broadcasts[].createdAt",
@@ -8145,7 +8160,7 @@
       "name": "GET_HEROES",
       "title": "查询武将（账号武将 / 酒馆候选 / 名将归属，v36，AISLG-114/115/116）",
       "preAuth": false,
-      "summary": "返回账号全部武将（含属性、等级 / 经验、自由点数、俸禄、欠饷 / 重伤 / 历练状态、占用关系、今日剩余次数）、当前（或指定）城酒馆的候选（v87 AISLG-217 起：酒馆只在主城建造、候选账号只有一份，固定为主城那座，每 4 小时基准随时间缩放刷新 3 名）、普通将 / 名将数量与上限、全部 45 名名将的归属（famousClaims：37 名在野名将按全服拥有人数 ownerCount 展示、ownerUsername 恒为 null，还没人获得时 wildAt 为 null、被获得后才给出落位；黄巾 3 / 势力首领 5 仍显示单一持有人 ownerUsername），以及在野名将的结交进度（friendships）与结交资格（unlocks）。武将规则（数值均为占位）：**普通将**从酒馆招募，三项属性（统率 lead / 武力 force / 智力 wit）各 10–40 随机；招募费 = 500 + 三项合计 × 20（金币，从主城扣）。**名将**（三项各 45–65；v120 / v158 起 8 名全服唯一的唯一名将统率 60–75、武力与智力仍 45–65）只从 PvE 获得：37 名在野名将每个账号各能有一份（v104，AISLG-245；v158 合入原名城 8 名，同账号同名唯一），黄巾 3 / 势力首领 5 仍全服唯一（见 famousClaims）。带兵加成：全军攻击 + 武力 × 0.3%、全军受到伤害 − 智力 × 0.3%，各自封顶 20%；能吃到加成的兵数 = 统率 × 20，部队超出时按比例摊薄（统率是带大军的关键）。俸禄每小时从主城扣（普通将 20 × 等级、名将 100 × 等级金币，随全局时间缩放），主城金币不够即「欠饷」（arrears=true，不能出征），扣款成功自动恢复。带队战败（攻方失败或全灭）武将重伤 2 小时（随缩放），期间不能出征、不会死亡。经验（v36 AISLG-116）：带队参战（含城守守城）获得经验 = 本场歼灭敌军的参考战力，战败减半；升到 L+1 级需 100 × L²，每升一级获得自由点数（普通将 3、名将 5，由玩家分到三项属性，v54 起升级不再自动加属性），上限 40 级——加成仍受 20% 封顶，高等级的主要收益是统率提高（带更多兵吃满加成）。在野名将（v54，AISLG-144；v158 合入原名城 8 名）：37 名名将隐居在 Lv3 以上的野地里（开服时分配，之后不变；已开服世界重启时自动补刷缺失名将）。地图上该野地带 wildFamous 标记；派部队打赢它的原住守军（守军为同级野地的 2 倍）即获得该名将的结交资格（GET_HEROES 的 unlocks）。结交（BEFRIEND_HERO）花主城金币 500 × 野地等级，好感 +10，每个名将每游戏日最多 5 次，同时结交（好感未满、未被招揽）最多 2 名。好感满 100 后招揽（RECRUIT_FAMOUS_HERO）。**v104（AISLG-245）/ v158 起每个账号各拿一个**：37 名在野名将的唯一性只到「同一账号不能有两个」，不同账号各走一遍流程互不影响（先到先得不再成立）；本账号招到之后结交进度清空，名将解雇 / 下野后本账号可从头再来（别人的同名名将与进度不受影响）。",
+      "summary": "返回账号全部武将（含属性、等级 / 经验、自由点数、俸禄、欠饷 / 重伤 / 历练状态、占用关系、今日剩余次数）、当季待领取名将资格（pendingCount / pendingClaims，v172 AISLG-365：满 3 名发不下时保留的资格，不占已持有数量，换季清空）、当前（或指定）城酒馆的候选（v87 AISLG-217 起：酒馆只在主城建造、候选账号只有一份，固定为主城那座，每 4 小时基准随时间缩放刷新 3 名）、普通将 / 名将数量与上限、全部 45 名名将的归属（famousClaims：37 名在野名将按全服拥有人数 ownerCount 展示、ownerUsername 恒为 null，还没人获得时 wildAt 为 null、被获得后才给出落位；黄巾 3 / 势力首领 5 仍显示单一持有人 ownerUsername；待领取资格在真正领取前不计入 ownerCount / ownerUsername），以及在野名将的结交进度（friendships）与结交资格（unlocks）。武将规则（数值均为占位）：**普通将**从酒馆招募，三项属性（统率 lead / 武力 force / 智力 wit）各 10–40 随机；招募费 = 500 + 三项合计 × 20（金币，从主城扣）。**名将**（三项各 45–65；v120 / v158 起 8 名全服唯一的唯一名将统率 60–75、武力与智力仍 45–65）只从 PvE 获得：37 名在野名将每个账号各能有一份（v104，AISLG-245；v158 合入原名城 8 名，同账号同名唯一），黄巾 3 / 势力首领 5 仍全服唯一（见 famousClaims）。带兵加成：全军攻击 + 武力 × 0.3%、全军受到伤害 − 智力 × 0.3%，各自封顶 20%；能吃到加成的兵数 = 统率 × 20，部队超出时按比例摊薄（统率是带大军的关键）。俸禄每小时从主城扣（普通将 20 × 等级、名将 100 × 等级金币，随全局时间缩放），主城金币不够即「欠饷」（arrears=true，不能出征），扣款成功自动恢复。带队战败（攻方失败或全灭）武将重伤 2 小时（随缩放），期间不能出征、不会死亡。经验（v36 AISLG-116）：带队参战（含城守守城）获得经验 = 本场歼灭敌军的参考战力，战败减半；升到 L+1 级需 100 × L²，每升一级获得自由点数（普通将 3、名将 5，由玩家分到三项属性，v54 起升级不再自动加属性），上限 40 级——加成仍受 20% 封顶，高等级的主要收益是统率提高（带更多兵吃满加成）。在野名将（v54，AISLG-144；v158 合入原名城 8 名）：37 名名将隐居在 Lv3 以上的野地里（开服时分配，之后不变；已开服世界重启时自动补刷缺失名将）。地图上该野地带 wildFamous 标记；派部队打赢它的原住守军（守军为同级野地的 2 倍）即获得该名将的结交资格（GET_HEROES 的 unlocks）。结交（BEFRIEND_HERO）花主城金币 500 × 野地等级，好感 +10，每个名将每游戏日最多 5 次，同时结交（好感未满、未被招揽）最多 2 名。好感满 100 后招揽（RECRUIT_FAMOUS_HERO）。**v104（AISLG-245）/ v158 起每个账号各拿一个**：37 名在野名将的唯一性只到「同一账号不能有两个」，不同账号各走一遍流程互不影响（先到先得不再成立）；本账号招到之后结交进度清空，名将解雇 / 下野后本账号可从头再来（别人的同名名将与进度不受影响）。 待领取（v172，AISLG-365）：满 3 名时全服唯一名将（黄巾 3 / 势力首领 5）的奖励转为当季待领取资格，独占保留全服唯一资格、不发全服播报、不占持有数量；腾出名额后用 CLAIM_PENDING_HERO 手动领取，换季清理不能跨季领取。",
       "requestFields": [
         {
           "name": "cityId",
@@ -8188,6 +8203,11 @@
           "name": "famousCap / famousCount",
           "type": "number",
           "desc": "名将上限（固定 3，不占普通将上限）与当前数量。"
+        },
+        {
+          "name": "pendingCount / pendingClaims[]",
+          "type": "number / array",
+          "desc": "v172（AISLG-365）当季待领取名将数量与列表（按获奖时间升序，玩家自选领取顺序）：{ id, heroName, source 稳定来源标识, sourceLabel 来源人读描述, awardedAt 获奖时刻 ISO, expiresAt 有效期（本季结束时刻）ISO, seasonId, uniqueSkill 专属特技, canClaim 当前名将未满 3 名时为 true }。待领取不占 famousCount，换季清空、不能跨季领取；满员时 canClaim=false，腾出名额后手动 CLAIM_PENDING_HERO。"
         },
         {
           "name": "heroes",
@@ -8242,6 +8262,8 @@
                 "normalCount": 1,
                 "famousCap": 3,
                 "famousCount": 0,
+                "pendingCount": 0,
+                "pendingClaims": [],
                 "heroes": [
                   {
                     "id": "5b1f9a2c-0000-4000-8000-0000000000a1",
@@ -10894,13 +10916,13 @@
       "name": "GET_DAILY",
       "title": "查询日常任务与签到状态",
       "preAuth": false,
-      "summary": "任务与签到是本地自建分支新增的日常玩法（AISLG-200）：6 条日常任务按「北京日」（Asia/Shanghai）刷新，完成判定读取当日事件（登录恒完成）；签到每天一次、连续签到 7 天一轮循环。奖励发往主城。",
+      "summary": "任务与签到是本地自建分支新增的日常玩法（AISLG-200）：6 条日常任务按「北京日」（Asia/Shanghai）刷新，完成判定读取当日事件（登录恒完成）；签到每天一次、连续签到 7 天一轮循环。奖励发往主城；v170（AISLG-363）起每日登录另奖励 1 张能工巧匠令（artisan_order），响应附道具奖励与能工巧匠令每日使用额度 artisanOrderDaily。",
       "requestFields": [],
       "dataFields": [
         {
           "name": "quest",
           "type": "object",
-          "desc": "任务与签到状态：{ day（今日北京日 YYYY-MM-DD）, daily（6 条任务）, signin（签到状态） }。daily[]：{ id, title, desc, done（今日是否达成）, claimed（是否已领奖）, reward（资源） }；signin：{ streak（连续天数）, total（累计次数）, todaySigned, days[7]（{ day, reward, claimed }） }。"
+          "desc": "任务与签到状态：{ day（今日北京日 YYYY-MM-DD）, daily（6 条任务）, signin（签到状态）, artisanOrderDaily（v170，AISLG-363：能工巧匠令每日额度 { used, limit, remaining, resetAt }） }。daily[]：{ id, title, desc, done（今日是否达成）, claimed（是否已领奖）, reward（资源）, itemRewards（v170：道具奖励数组 [{ itemId, count }]，无则空数组；每日登录含 1 张 artisan_order） }；signin：{ streak（连续天数）, total（累计次数）, todaySigned, days[7]（{ day, reward, claimed }） }。"
         }
       ],
       "errors": [],
@@ -10932,7 +10954,13 @@
                         "food": 0,
                         "stone": 0,
                         "iron": 0
-                      }
+                      },
+                      "itemRewards": [
+                        {
+                          "itemId": "artisan_order",
+                          "count": 1
+                        }
+                      ]
                     },
                     {
                       "id": "build",
@@ -10946,7 +10974,8 @@
                         "food": 0,
                         "stone": 0,
                         "iron": 0
-                      }
+                      },
+                      "itemRewards": []
                     },
                     {
                       "id": "recruit",
@@ -10960,7 +10989,8 @@
                         "food": 2000,
                         "stone": 0,
                         "iron": 0
-                      }
+                      },
+                      "itemRewards": []
                     },
                     {
                       "id": "march",
@@ -10974,7 +11004,8 @@
                         "food": 0,
                         "stone": 0,
                         "iron": 1500
-                      }
+                      },
+                      "itemRewards": []
                     },
                     {
                       "id": "research",
@@ -10988,7 +11019,8 @@
                         "food": 0,
                         "stone": 1500,
                         "iron": 0
-                      }
+                      },
+                      "itemRewards": []
                     },
                     {
                       "id": "occupy",
@@ -11002,9 +11034,16 @@
                         "food": 0,
                         "stone": 1500,
                         "iron": 0
-                      }
+                      },
+                      "itemRewards": []
                     }
                   ],
+                  "artisanOrderDaily": {
+                    "used": 0,
+                    "limit": 10,
+                    "remaining": 10,
+                    "resetAt": "2026-10-14T16:00:00.000Z"
+                  },
                   "signin": {
                     "streak": 3,
                     "total": 10,
@@ -11123,6 +11162,21 @@
           "desc": "本次发放的资源（{ gold, wood, food, stone, iron }）。"
         },
         {
+          "name": "grantedItems",
+          "type": "array",
+          "desc": "（v170，仅奖励含道具的任务时返回）本次发放的道具 [{ itemId, requested, granted }]（超出堆叠上限的部分 granted < requested）。"
+        },
+        {
+          "name": "items",
+          "type": "object",
+          "desc": "（v170，仅奖励含道具的任务时返回）领取后的背包全量 { [itemId]: count }。"
+        },
+        {
+          "name": "paidCounts",
+          "type": "object",
+          "desc": "（v170，仅奖励含道具的任务时返回）每种道具里元宝买的张数。"
+        },
+        {
           "name": "city",
           "type": "object",
           "desc": "发奖后的主城状态（字段同 GET_STATE）。"
@@ -11162,7 +11216,13 @@
                         "food": 0,
                         "stone": 0,
                         "iron": 0
-                      }
+                      },
+                      "itemRewards": [
+                        {
+                          "itemId": "artisan_order",
+                          "count": 1
+                        }
+                      ]
                     },
                     {
                       "id": "build",
@@ -11176,7 +11236,8 @@
                         "food": 0,
                         "stone": 0,
                         "iron": 0
-                      }
+                      },
+                      "itemRewards": []
                     },
                     {
                       "id": "recruit",
@@ -11190,7 +11251,8 @@
                         "food": 2000,
                         "stone": 0,
                         "iron": 0
-                      }
+                      },
+                      "itemRewards": []
                     },
                     {
                       "id": "march",
@@ -11204,7 +11266,8 @@
                         "food": 0,
                         "stone": 0,
                         "iron": 1500
-                      }
+                      },
+                      "itemRewards": []
                     },
                     {
                       "id": "research",
@@ -11218,7 +11281,8 @@
                         "food": 0,
                         "stone": 1500,
                         "iron": 0
-                      }
+                      },
+                      "itemRewards": []
                     },
                     {
                       "id": "occupy",
@@ -11232,9 +11296,16 @@
                         "food": 0,
                         "stone": 1500,
                         "iron": 0
-                      }
+                      },
+                      "itemRewards": []
                     }
                   ],
+                  "artisanOrderDaily": {
+                    "used": 0,
+                    "limit": 10,
+                    "remaining": 10,
+                    "resetAt": "2026-10-14T16:00:00.000Z"
+                  },
                   "signin": {
                     "streak": 3,
                     "total": 10,
@@ -11326,6 +11397,29 @@
                   "food": 0,
                   "stone": 0,
                   "iron": 0
+                },
+                "grantedItems": [
+                  {
+                    "itemId": "artisan_order",
+                    "requested": 1,
+                    "granted": 1
+                  }
+                ],
+                "items": {
+                  "city_order": 0,
+                  "city_order_adv": 0,
+                  "advisor_order": 0,
+                  "truce_card": 0,
+                  "trade_permit": 0,
+                  "artisan_order": 1
+                },
+                "paidCounts": {
+                  "city_order": 0,
+                  "city_order_adv": 0,
+                  "advisor_order": 0,
+                  "truce_card": 0,
+                  "trade_permit": 0,
+                  "artisan_order": 0
                 },
                 "city": {
                   "id": "c8a1f1de-3b2a-4c5d-8e9f-0a1b2c3d4e5f",
@@ -12506,7 +12600,7 @@
       "name": "GET_QUESTS",
       "title": "查询主线/支线任务与成就",
       "preAuth": false,
-      "summary": "主线任务链（10 环，顺序解锁与领取）、支线任务（并行）与成就（多条 × 3 档，逐档领取）。进度从 events / 建筑等级 / 科技 / 武将 / 签到等既有数据派生，奖励发往主城。",
+      "summary": "主线任务链（10 环，顺序解锁与领取）、支线任务（并行）、成就（多条 × 3 档，逐档领取）与每周任务（v171，AISLG-364：按北京时间自然周刷新，每周可领一次，免费奖励丰收令 × 1）。进度从 events / 建筑等级 / 科技 / 武将 / 签到等既有数据派生，资源奖励发往主城，道具奖励进入背包。",
       "requestFields": [],
       "dataFields": [
         {
@@ -12523,6 +12617,11 @@
           "name": "achievements",
           "type": "array",
           "desc": "成就：{ id, title, desc, value（当前值）, tiers[] }；tiers[]：{ tier, threshold, reward, done, claimed }。"
+        },
+        {
+          "name": "weekly",
+          "type": "array",
+          "desc": "（v171，AISLG-364）每周任务：{ id（如 w_harvest）, title, desc, reward（资源）, items（[{ itemId, count }] 道具奖励）, done, claimed, weekStart（本周周一，YYYY-MM-DD，北京时间） }。按自然周刷新，每周可领一次；当前任务 w_harvest 免费奖励丰收令 harvest_order × 1。"
         }
       ],
       "errors": [],
@@ -12668,6 +12767,29 @@
                       }
                     ]
                   }
+                ],
+                "weekly": [
+                  {
+                    "id": "w_harvest",
+                    "title": "每周登录",
+                    "desc": "本周登录游戏，领取丰收令 ×1（每周可领 1 次）",
+                    "reward": {
+                      "gold": 0,
+                      "wood": 0,
+                      "food": 0,
+                      "stone": 0,
+                      "iron": 0
+                    },
+                    "items": [
+                      {
+                        "itemId": "harvest_order",
+                        "count": 1
+                      }
+                    ],
+                    "done": true,
+                    "claimed": false,
+                    "weekStart": "2026-10-12"
+                  }
                 ]
               }
             }
@@ -12682,17 +12804,17 @@
       "name": "CLAIM_QUEST",
       "title": "领取任务/成就奖励",
       "preAuth": false,
-      "summary": "领取已完成、未领取的主线 / 支线 / 成就奖励，资源发往主城。条件未达成 / 前置未完成 / 重复领取均返回 INVALID_PARAMS。",
+      "summary": "领取已完成、未领取的主线 / 支线 / 成就 / 每周任务奖励，资源发往主城；每周任务的道具奖励（丰收令 × 1）进入背包。条件未达成 / 前置未完成 / 重复领取均返回 INVALID_PARAMS。每周任务每周（北京时间自然周）刷新后可再领一次。",
       "requestFields": [
         {
           "name": "kind",
           "type": "string",
-          "desc": "必填。main（主线）/ side（支线）/ achv（成就）。"
+          "desc": "必填。main（主线）/ side（支线）/ achv（成就）/ weekly（每周任务，v170）。"
         },
         {
           "name": "id",
           "type": "string",
-          "desc": "必填。main/side 用其 id（如 m2 / s_build）；achv 用「成就 id:档位序号」（如 a_build:0，序号从 0 起）。"
+          "desc": "必填。main/side/weekly 用其 id（如 m2 / s_build / w_harvest）；achv 用「成就 id:档位序号」（如 a_build:0，序号从 0 起）。"
         }
       ],
       "dataFields": [
@@ -12705,6 +12827,16 @@
           "name": "granted",
           "type": "object",
           "desc": "本次发放的资源（{ gold, wood, food, stone, iron }）。"
+        },
+        {
+          "name": "grantedItems",
+          "type": "array",
+          "desc": "（v170，仅含道具奖励的任务，如 weekly）本次实际入包的道具 [{ itemId, count }]（超出堆叠上限的部分作废）。"
+        },
+        {
+          "name": "items",
+          "type": "object",
+          "desc": "（v170，仅含道具奖励的任务）领取后的背包全量 { [itemId]: count }，与 GET_ITEMS.items 同口径。"
         },
         {
           "name": "city",
@@ -12861,6 +12993,29 @@
                           "claimed": false
                         }
                       ]
+                    }
+                  ],
+                  "weekly": [
+                    {
+                      "id": "w_harvest",
+                      "title": "每周登录",
+                      "desc": "本周登录游戏，领取丰收令 ×1（每周可领 1 次）",
+                      "reward": {
+                        "gold": 0,
+                        "wood": 0,
+                        "food": 0,
+                        "stone": 0,
+                        "iron": 0
+                      },
+                      "items": [
+                        {
+                          "itemId": "harvest_order",
+                          "count": 1
+                        }
+                      ],
+                      "done": true,
+                      "claimed": false,
+                      "weekStart": "2026-10-12"
                     }
                   ]
                 },
@@ -20811,7 +20966,7 @@
       "name": "GET_ITEMS",
       "title": "查询道具背包、道具目录与礼金余额（v90，AISLG-222）",
       "preAuth": false,
-      "summary": "返回账号的道具背包 items（每种道具的总数）、每种道具里元宝买的张数 paidCounts（= 换季后保留的数量）、全部道具定义 catalog（名称、说明、礼金单价 shopPrice、元宝单价 ingotPrice，null 表示该货币不卖，堆叠上限 stackMax）、礼金余额 gift 与元宝余额 ingot。商店出售的是 shopPrice 或 ingotPrice 非 null 的道具：迁城令（city_order，礼金 30 / 元宝 30，堆叠上限 99）；高级迁城令（city_order_adv，礼金 50 / 元宝 50，堆叠上限 99）；幕僚令（advisor_order，礼金 500 / 元宝 500，堆叠上限 99）；免战牌（truce_card，礼金 50 / 元宝 50，堆叠上限 99）；通商令（trade_permit，礼金 150 / 元宝 150，堆叠上限 99）。礼金是每季免费发的，换季清零、礼金买的道具也换季作废；元宝是付费货币，永久保留、元宝买的道具换季保留（paidCounts）。",
+      "summary": "返回账号的道具背包 items（每种道具的总数）、每种道具里元宝买的张数 paidCounts（= 换季后保留的数量）、全部道具定义 catalog（名称、说明、礼金单价 shopPrice、元宝单价 ingotPrice，null 表示该货币不卖，堆叠上限 stackMax）、礼金余额 gift、元宝余额 ingot 与能工巧匠令今日额度 artisanOrderDaily。商店出售的是 shopPrice 或 ingotPrice 非 null 的道具：迁城令（city_order，礼金 30 / 元宝 30，堆叠上限 99）；高级迁城令（city_order_adv，礼金 50 / 元宝 50，堆叠上限 99）；幕僚令（advisor_order，礼金 500 / 元宝 500，堆叠上限 99）；免战牌（truce_card，礼金 50 / 元宝 50，堆叠上限 99）；通商令（trade_permit，礼金 150 / 元宝 150，堆叠上限 99）；能工巧匠令（artisan_order，礼金 10 / 元宝 10，堆叠上限 99）；丰收令（harvest_order，礼金 50 / 元宝 50，堆叠上限 99）。礼金是每季免费发的，换季清零、礼金买的道具也换季作废；元宝是付费货币，永久保留、元宝买的道具换季保留（paidCounts）。能工巧匠令（v170，AISLG-363）礼金 / 元宝单价均为 10、堆叠上限 99；每日任务「每日登录」免费发 1 张；每账号每游戏日最多成功使用 10 张，与其它道具独立计数。v171 新增可购买 / 可使用的丰收令（harvest_order，50 礼金 / 50 元宝）：规则、每日剩余次数、生效对象与可选目标见 harvestOrder。",
       "requestFields": [],
       "dataFields": [
         {
@@ -20860,6 +21015,11 @@
           "desc": "（v168，AISLG-349）通商令生效截止时刻（ISO 时间，固定对齐本赛季结束时间，新赛季清空）；null = 未生效或已过期。"
         },
         {
+          "name": "artisanOrderDaily",
+          "type": "object",
+          "desc": "（v170，AISLG-363）能工巧匠令今日使用额度：{ used, limit（10）, remaining, resetAt（ISO 8601） }。与 GET_STATE / GET_DAILY 的 artisanOrderDaily 同口径。"
+        },
+        {
           "name": "itemTruceCityId",
           "type": "string | null",
           "desc": "（v158，AISLG-342）当前免战牌保护的本账号城池 UUID；未生效或城池已失守为 null。"
@@ -20873,6 +21033,11 @@
           "name": "itemTruceNextAt",
           "type": "string | null",
           "desc": "（v158，AISLG-342）下次可使用免战牌的时刻（ISO 8601，账号共享 24 小时冷却基准随缩放）；可用时为 null。"
+        },
+        {
+          "name": "harvestOrder",
+          "type": "object",
+          "desc": "（v171，AISLG-364）丰收令账号级状态：{ dailyUsed, dailyLimit（10）, dailyRemaining, resetAt, active[]（{ targetType: city|tile, cityId, cityName, x?, y?, until }）, targets: { cities[]（{ cityId, cityName, isMain, until }）, tiles[]（{ x, y, terrain, level, cityId, cityName, until }） } }。展示规则、剩余次数与可选目标用。"
         }
       ],
       "errors": [],
@@ -20895,14 +21060,18 @@
                   "city_order_adv": 0,
                   "advisor_order": 1,
                   "truce_card": 1,
-                  "trade_permit": 0
+                  "trade_permit": 0,
+                  "artisan_order": 2,
+                  "harvest_order": 2
                 },
                 "paidCounts": {
                   "city_order": 1,
                   "city_order_adv": 0,
                   "advisor_order": 0,
                   "truce_card": 0,
-                  "trade_permit": 0
+                  "trade_permit": 0,
+                  "artisan_order": 1,
+                  "harvest_order": 1
                 },
                 "catalog": [
                   {
@@ -20959,6 +21128,28 @@
                     "shopPrice": 150,
                     "ingotPrice": 150,
                     "stackMax": 99
+                  },
+                  {
+                    "id": "artisan_order",
+                    "name": "能工巧匠令",
+                    "nameEn": "Artisan Order",
+                    "desc": "消耗 1 张，令自己主城 / 分城一座在建的农田、伐木场、采石场、铁矿或官府缩短 30 分钟实际剩余施工时间；新建与升级均可用，连续升级剩余时间顺延至同一建筑后续等级。仅对正在施工的任务使用（排队中 / 已完成 / 城墙等其它建筑不可用）。每账号每游戏日最多成功使用 10 张（与其它道具独立计数），礼金购买 / 任务发放部分换季清空，元宝购买部分跨季保留。",
+                    "descEn": "Uses 1 order to shorten an active construction or upgrade of your Farm, Lumber Mill, Quarry, Iron Mine or Government in your main or branch city by 30 minutes of actual remaining time. Works for new builds and upgrades; leftover reduction carries over to later levels of the same continuous upgrade. Only active construction tasks qualify (queued, completed, walls and other buildings are rejected). At most 10 successful uses per account per game day (counted separately from other items). Gift-bought or quest-granted copies are cleared at season reset; ingot-bought copies are kept.",
+                    "kind": "order",
+                    "shopPrice": 10,
+                    "ingotPrice": 10,
+                    "stackMax": 99
+                  },
+                  {
+                    "id": "harvest_order",
+                    "name": "丰收令",
+                    "nameEn": "Harvest Order",
+                    "desc": "指定自己一座城或一块已占领野地，对应产出翻倍 12 小时。城池仅农田/伐木场/采石场/铁矿/官府建筑产量翻倍（含金币）；野地仅该地占领收益与驻军采集翻倍（储量与扣减不变）。同目标再用延长 12 小时，不同目标可同时生效；每账号每日最多使用 10 张（按游戏日）。",
+                    "descEn": "Target one of your cities or one occupied wilderness tile to double its matching output for 12 hours. City mode doubles farm/lumber mill/quarry/iron mine/government building output only (including gold); wilderness mode doubles only that tile's occupation income and garrison gathering (reserve cap, drain and recovery unchanged). Reusing on the same target adds 12 hours; different targets can run together; at most 10 uses per account per game day.",
+                    "kind": "order",
+                    "shopPrice": 50,
+                    "ingotPrice": 50,
+                    "stackMax": 99
                   }
                 ],
                 "gift": 600,
@@ -20969,7 +21160,38 @@
                 "tradePermitUntil": null,
                 "itemTruceCityId": null,
                 "itemTruceUntil": null,
-                "itemTruceNextAt": null
+                "itemTruceNextAt": null,
+                "artisanOrderDaily": {
+                  "used": 0,
+                  "limit": 10,
+                  "remaining": 10,
+                  "resetAt": "2026-10-04T16:00:00.000Z"
+                },
+                "harvestOrder": {
+                  "dailyUsed": 1,
+                  "dailyLimit": 10,
+                  "dailyRemaining": 9,
+                  "resetAt": "2026-10-08T16:00:00.000Z",
+                  "active": [
+                    {
+                      "targetType": "city",
+                      "cityId": "1a2b3c4d-0000-4000-8000-000000000001",
+                      "cityName": "主城",
+                      "until": "2026-10-07T22:00:00.000Z"
+                    }
+                  ],
+                  "targets": {
+                    "cities": [
+                      {
+                        "cityId": "1a2b3c4d-0000-4000-8000-000000000001",
+                        "cityName": "主城",
+                        "isMain": true,
+                        "until": "2026-10-07T22:00:00.000Z"
+                      }
+                    ],
+                    "tiles": []
+                  }
+                }
               }
             }
           ]
@@ -22148,19 +22370,34 @@
       "op": 159,
       "kind": "request",
       "name": "USE_ITEM",
-      "title": "使用道具（幕僚令 / 免战牌 / 通商令；v126 AISLG-291；v158 AISLG-342；v163 AISLG-344；v168 AISLG-349）",
+      "title": "使用道具（幕僚令 / 免战牌 / 通商令 / 能工巧匠令 / 丰收令；v126 AISLG-291；v158 AISLG-342；v163 AISLG-344；v168 AISLG-349；v170 AISLG-363；v171 AISLG-364）",
       "preAuth": false,
-      "summary": "使用 1 张背包里的道具。目前支持 advisor_order（幕僚令）、truce_card（免战牌）与 trade_permit（通商令）：\n\n1) **advisor_order（幕僚令）**：账号的额外 Agent 连接名额 +1（见 LOGIN 的 Agent 连接上限说明），有效期**固定对齐当前活跃赛季的结束时间（end_at），新赛季换季清空**（v163，AISLG-344；不再按每张延期 7 天，也不再设 28 天上限）。所有额外连接共用同一个到期时刻；已过期（或没有）时先视为额外 0 条；之后额外条数 = min(原条数 + 1, 10 − 基础上限)，Agent 连接总数最多 10 条。若额外条数已满（总数达 10 条）或当前无进行中赛季 / 本赛季已结束，则拒绝（ADVISOR_ORDER_MAX_DURATION，不消耗，data.reason 为 slot_full 或 season_ended）。换季时清空所有账号已生效的幕僚令（agent_slot_count = 0、agent_slot_until = NULL，API 请求额度缓存同步失效）；若在线 Agent 数超过上限，服务端在 1 分钟内关掉登录最早的那条（close code 4004，同 v124，不要自动重连）。背包里未使用的幕僚令仍沿用元宝购买保留、礼金购买清空的规则。成功后向该账号其他在线连接推送 PUSH_ACCOUNT_STATE（reason = items_changed，带 agentSlotUntil / agentSlotCount / agentConnLimit）。v144（AISLG-318）：生效中的幕僚令还提升 Agent 的每分钟请求额度——第 1～3 张每张加 GET_STATE 200 / GET_WORLD_MAP 200 / GET_TILE 600、合计 +1000（基础 2000 → 3000 / 4000 / 5000），第 4 张起只加连接名额；最多计 3 张，与在线 Agent 连接数无关。\n\n2) **truce_card（免战牌，v158 AISLG-342）**：必填 data.cityId（本账号城池 UUID）。消耗 1 张，令该城进入单城道具免战 6 小时（基准，随 timeScale 缩放），并触发账号共享 24 小时冷却（基准，随缩放）。保护期内其他玩家不能掠夺 / 占领 / 侦察该城，也不能对该城施进攻类计谋（Worker 到达时亦会复核并返程）；**NPC 袭击与五方势力不受道具免战限制**。受保护城池不能发起针对其他玩家的进攻 / 侦察 / 调兵 / 运输 / 协防（打无主野地 / NPC 不受限；同账号其他城池不受限）。使用前校验：目标城已有被动/免费/道具免战 → ITEM_TRUCE_ACTIVE；账号共享冷却中 → ITEM_TRUCE_COOLDOWN；目标城有在途玩家进攻/侦察 → ITEM_TRUCE_INCOMING；分城城防未满 100 → ITEM_TRUCE_DURABILITY；库存不足 → INSUFFICIENT_ITEM。可用 CANCEL_CITY_TRUCE（op 162）提前解除（道具与冷却均不返还）。\n\n3) **trade_permit（通商令，v168 AISLG-349）**：本赛季有效、**不可叠加**、新赛季清空。消耗 1 张（优先扣礼金购买的免费部分），将 tradePermitUntil 设为当前活跃赛季的 end_at；生效期间交易所每日成交上限额外 +500,000 × 全局时间缩放、同时挂单上限 +5（5 → 10 张）。若本赛季已生效则拒绝（TRADE_PERMIT_ACTIVE，不消耗）；若无进行中赛季或本赛季已结束则拒绝（TRADE_PERMIT_NO_SEASON，不消耗）。换季重置清空所有账号的 trade_permit_until = NULL（背包未用道具仍按元宝保留、礼金清空处理）。成功后推送 PUSH_ACCOUNT_STATE（reason = items_changed，带 tradePermitUntil）。\n\n玩家与 Agent 都可以使用。",
+      "summary": "使用 1 张背包里的道具。目前支持 advisor_order（幕僚令）、truce_card（免战牌）、trade_permit（通商令）、artisan_order（能工巧匠令）与 harvest_order（丰收令）：\n\n1) **advisor_order（幕僚令）**：账号的额外 Agent 连接名额 +1（见 LOGIN 的 Agent 连接上限说明），有效期**固定对齐当前活跃赛季的结束时间（end_at），新赛季换季清空**（v163，AISLG-344；不再按每张延期 7 天，也不再设 28 天上限）。所有额外连接共用同一个到期时刻；已过期（或没有）时先视为额外 0 条；之后额外条数 = min(原条数 + 1, 10 − 基础上限)，Agent 连接总数最多 10 条。若额外条数已满（总数达 10 条）或当前无进行中赛季 / 本赛季已结束，则拒绝（ADVISOR_ORDER_MAX_DURATION，不消耗，data.reason 为 slot_full 或 season_ended）。换季时清空所有账号已生效的幕僚令（agent_slot_count = 0、agent_slot_until = NULL，API 请求额度缓存同步失效）；若在线 Agent 数超过上限，服务端在 1 分钟内关掉登录最早的那条（close code 4004，同 v124，不要自动重连）。背包里未使用的幕僚令仍沿用元宝购买保留、礼金购买清空的规则。成功后向该账号其他在线连接推送 PUSH_ACCOUNT_STATE（reason = items_changed，带 agentSlotUntil / agentSlotCount / agentConnLimit）。v144（AISLG-318）：生效中的幕僚令还提升 Agent 的每分钟请求额度——第 1～3 张每张加 GET_STATE 200 / GET_WORLD_MAP 200 / GET_TILE 600、合计 +1000（基础 2000 → 3000 / 4000 / 5000），第 4 张起只加连接名额；最多计 3 张，与在线 Agent 连接数无关。\n\n2) **truce_card（免战牌，v158 AISLG-342）**：必填 data.cityId（本账号城池 UUID）。消耗 1 张，令该城进入单城道具免战 6 小时（基准，随 timeScale 缩放），并触发账号共享 24 小时冷却（基准，随缩放）。保护期内其他玩家不能掠夺 / 占领 / 侦察该城，也不能对该城施进攻类计谋（Worker 到达时亦会复核并返程）；**NPC 袭击与五方势力不受道具免战限制**。受保护城池不能发起针对其他玩家的进攻 / 侦察 / 调兵 / 运输 / 协防（打无主野地 / NPC 不受限；同账号其他城池不受限）。使用前校验：目标城已有被动/免费/道具免战 → ITEM_TRUCE_ACTIVE；账号共享冷却中 → ITEM_TRUCE_COOLDOWN；目标城有在途玩家进攻/侦察 → ITEM_TRUCE_INCOMING；分城城防未满 100 → ITEM_TRUCE_DURABILITY；库存不足 → INSUFFICIENT_ITEM。可用 CANCEL_CITY_TRUCE（op 162）提前解除（道具与冷却均不返还）。\n\n3) **trade_permit（通商令，v168 AISLG-349）**：本赛季有效、**不可叠加**、新赛季清空。消耗 1 张（优先扣礼金购买的免费部分），将 tradePermitUntil 设为当前活跃赛季的 end_at；生效期间交易所每日成交上限额外 +500,000 × 全局时间缩放、同时挂单上限 +5（5 → 10 张）。若本赛季已生效则拒绝（TRADE_PERMIT_ACTIVE，不消耗）；若无进行中赛季或本赛季已结束则拒绝（TRADE_PERMIT_NO_SEASON，不消耗）。换季重置清空所有账号的 trade_permit_until = NULL（背包未用道具仍按元宝保留、礼金清空处理）。成功后推送 PUSH_ACCOUNT_STATE（reason = items_changed，带 tradePermitUntil）。\n\n4) **artisan_order（能工巧匠令，v170 AISLG-363）**：必填 data.buildId（自己主城 / 分城在建建造条目的 UUID；可选 data.cityId 校验归属）。消耗 1 张，令该条目缩短 30 分钟**实际剩余施工时间**：仅支持自己的农田、伐木场、采石场、铁矿与官府；新建与升级均可用（无等级门槛），保留原有资源成本与升级条件；仅对 status=building 且 dueAt 未到的在建任务生效（城墙等其它建筑返回 ARTISAN_ORDER_TARGET_INVALID；仅排队 / 已完成 / 已取消 / 已到期返回 ARTISAN_ORDER_TARGET_NOT_ACTIVE，均不扣道具不占次数）。剩余超过 30 分钟时 dueAt 直接前移 30 分钟；剩余不足 30 分钟时当前级立即完成（立即结算产量、写入建筑等级、触发完成事件并按现有规则激活该城排队下一条），剩余加速时间顺延到同一建筑的后续连续升级、逐级结算，不传给其它建筑。每账号每游戏日最多成功使用 10 张（按游戏日重置，所有城池 / 目标 / 获取来源 / 玩家与 Agent 共用），第 11 张返回 ARTISAN_ORDER_DAILY_LIMIT（不扣道具）；库存不足返回 INSUFFICIENT_ITEM。优先消耗任务奖励 / 礼金购买的库存，换季时这两类清空、元宝购买的库存跨季保留。成功后响应附 build（加速后的建造视图）、completedLevels、activatedBuilds 与 artisanOrderDaily，并向同账号其他连接推送 PUSH_ACCOUNT_STATE（reason = items_changed，带 artisanOrderDaily）与对应 PUSH_BUILD_STATE。\n\n5) **harvest_order（丰收令，v171 AISLG-364）**：无等级门槛。目标二选一：传 data.cityId（自己的主城或分城）或同时传 data.x 与 data.y（自己已占领的一块野地，含金矿）；两者都给或都不给返回 INVALID_PARAMS，不是自己的 / 未占领返回 HARVEST_ORDER_TARGET_INVALID（均不消耗）。每张基准持续 12 小时（随全局时间缩放）；同一目标已有生效时再用延长 12 小时、倍率维持 2 倍，不同目标可同时生效（入口按城池 / 野地分开）。单城模式只翻倍该城农田 / 伐木场 / 采石场 / 铁矿 / 官府的**建筑产量**（含金币），城池基础产量（四资源 100/h）、所属野地产出与人口增长不翻倍；野地模式只翻倍该块野地的占领收益与驻军实际采集收益，连片加成正常计算、不扩散到相邻野地，储量上限 / 扣减 / 恢复速度不变，采空后只对实际可采到部分加倍。既有科技 / 城守 / 名城 / 扩张折扣照常叠加，军队耗粮正常扣除，储存上限不变；掠夺 / 任务奖励等不受影响。每账号每游戏日最多成功使用 10 张（所有目标、来源与玩家 / Agent 共用额度，按游戏日重置，与其它道具独立计数）；超出返回 HARVEST_ORDER_DAILY_LIMIT（不消耗）。失去目标（城池易主 / 放弃 / 删除，野地被抢 / 放弃 / 收回）效果立即终止，新占领者不继承。结算按生效区间分段：跨日、离线、升级、驻军变化、采空、满仓、到期、易主均不追溯历史或过期多发。消耗优先扣免费（任务 / 礼金）库存，元宝购买的库存换季保留。成功后返回 harvestOrderUntil / harvestOrderExtended / targetType 与最新 harvestOrder 状态，并推送 PUSH_ACCOUNT_STATE（reason=items_changed）与 PUSH_CITY_STATE（reason=harvest_changed）。\n\n玩家与 Agent 都可以使用。",
       "requestFields": [
         {
           "name": "itemId",
           "type": "string",
-          "desc": "必填。支持 advisor_order、truce_card 或 trade_permit。"
+          "desc": "必填。支持 advisor_order、truce_card、trade_permit、artisan_order 或 harvest_order。"
         },
         {
           "name": "cityId",
           "type": "string",
-          "desc": "（v158，truce_card 必填）要挂免战牌的本账号城池 UUID。"
+          "desc": "（v158，truce_card 必填；v170 artisan_order 可选；v171 harvest_order 单城模式必填）要挂免战牌或使用丰收令的本账号城池 UUID；artisan_order 时可选定目标所属城池（给了就必须与 buildId 所属城一致，否则 ARTISAN_ORDER_TARGET_INVALID）。"
+        },
+        {
+          "name": "buildId",
+          "type": "string",
+          "desc": "（v170，artisan_order 必填）要加速的在建建造条目 UUID（来自 GET_STATE / GET_CITIES_STATE 的 city.queue 中 status=building 的条目）。缺失或非 UUID 返回 INVALID_PARAMS。"
+        },
+        {
+          "name": "x",
+          "type": "number",
+          "desc": "（v171，harvest_order 野地模式必填，需与 y 同时提供）本账号已占领野地的坐标 x。"
+        },
+        {
+          "name": "y",
+          "type": "number",
+          "desc": "（v171，harvest_order 野地模式必填，需与 x 同时提供）本账号已占领野地的坐标 y。"
         }
       ],
       "dataFields": [
@@ -22218,6 +22455,61 @@
           "name": "itemTruceNextAt",
           "type": "string | null",
           "desc": "（v158，仅 truce_card）下次可使用免战牌的时刻（ISO 8601，账号共享冷却）。"
+        },
+        {
+          "name": "buildId",
+          "type": "string",
+          "desc": "（v170，仅 artisan_order）本次加速的建造条目 UUID。"
+        },
+        {
+          "name": "build",
+          "type": "object",
+          "desc": "（v170，仅 artisan_order）加速后的建造视图（结构同 BUILD 响应的 build）；立即完成时 status=completed，连续升级顺延且未完成时为下一级 building。"
+        },
+        {
+          "name": "completedLevels",
+          "type": "array",
+          "desc": "（v170，仅 artisan_order）本次加速立即完成的等级列表（如 [5,6]）；未立即完成为空数组。"
+        },
+        {
+          "name": "activatedBuilds",
+          "type": "array",
+          "desc": "（v170，仅 artisan_order）立即完成让出在建位后，本城排队被激活的建造视图列表。"
+        },
+        {
+          "name": "artisanOrderDaily",
+          "type": "object",
+          "desc": "（v170，仅 artisan_order）使用后的能工巧匠令每日额度 { used, limit, remaining, resetAt }。"
+        },
+        {
+          "name": "targetType",
+          "type": "string",
+          "desc": "（v171，仅 harvest_order）本次目标类型：city 或 tile。"
+        },
+        {
+          "name": "x",
+          "type": "number",
+          "desc": "（v171，仅 harvest_order 且 targetType=tile）目标野地坐标 x。"
+        },
+        {
+          "name": "y",
+          "type": "number",
+          "desc": "（v171，仅 harvest_order 且 targetType=tile）目标野地坐标 y。"
+        },
+        {
+          "name": "harvestOrderUntil",
+          "type": "string",
+          "desc": "（v171，仅 harvest_order）本次使用后的生效截止时刻（ISO 8601；同目标已有生效时为原截止 + 12 小时）。"
+        },
+        {
+          "name": "harvestOrderExtended",
+          "type": "boolean",
+          "desc": "（v171，仅 harvest_order）是否在原生效期上延长（true = 同目标叠加，false = 新开启）。"
+        },
+        {
+          "name": "harvestOrder",
+          "type": "object",
+          "desc": "（v171，仅 harvest_order）使用后的丰收令账号状态（结构同 GET_ITEMS 的 harvestOrder）。"
         }
       ],
       "errors": [
@@ -22230,7 +22522,12 @@
         "ITEM_TRUCE_ACTIVE",
         "ITEM_TRUCE_COOLDOWN",
         "ITEM_TRUCE_INCOMING",
-        "ITEM_TRUCE_DURABILITY"
+        "ITEM_TRUCE_DURABILITY",
+        "ARTISAN_ORDER_TARGET_INVALID",
+        "ARTISAN_ORDER_TARGET_NOT_ACTIVE",
+        "ARTISAN_ORDER_DAILY_LIMIT",
+        "HARVEST_ORDER_DAILY_LIMIT",
+        "HARVEST_ORDER_TARGET_INVALID"
       ],
       "examples": [
         {
@@ -22309,6 +22606,116 @@
           ]
         },
         {
+          "caption": "使用 1 张丰收令：单城模式（主城建筑产量翻倍 12 小时）",
+          "request": {
+            "op": 159,
+            "seq": 70,
+            "data": {
+              "itemId": "harvest_order",
+              "cityId": "1a2b3c4d-0000-4000-8000-000000000001"
+            }
+          },
+          "responses": [
+            {
+              "op": 159,
+              "seq": 70,
+              "ok": true,
+              "data": {
+                "itemId": "harvest_order",
+                "cityId": "1a2b3c4d-0000-4000-8000-000000000001",
+                "count": 1,
+                "paidCount": 1,
+                "targetType": "city",
+                "harvestOrderUntil": "2026-10-08T00:00:00.000Z",
+                "harvestOrderExtended": false,
+                "harvestOrder": {
+                  "dailyUsed": 1,
+                  "dailyLimit": 10,
+                  "dailyRemaining": 9,
+                  "resetAt": "2026-10-08T16:00:00.000Z",
+                  "active": [
+                    {
+                      "targetType": "city",
+                      "cityId": "1a2b3c4d-0000-4000-8000-000000000001",
+                      "cityName": "主城",
+                      "until": "2026-10-08T00:00:00.000Z"
+                    }
+                  ],
+                  "targets": {
+                    "cities": [
+                      {
+                        "cityId": "1a2b3c4d-0000-4000-8000-000000000001",
+                        "cityName": "主城",
+                        "isMain": true,
+                        "until": "2026-10-08T00:00:00.000Z"
+                      }
+                    ],
+                    "tiles": []
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "caption": "使用 1 张丰收令：野地模式（已占领野地产出翻倍 12 小时）",
+          "request": {
+            "op": 159,
+            "seq": 71,
+            "data": {
+              "itemId": "harvest_order",
+              "x": 12,
+              "y": 34
+            }
+          },
+          "responses": [
+            {
+              "op": 159,
+              "seq": 71,
+              "ok": true,
+              "data": {
+                "itemId": "harvest_order",
+                "cityId": "1a2b3c4d-0000-4000-8000-000000000001",
+                "x": 12,
+                "y": 34,
+                "count": 0,
+                "paidCount": 0,
+                "targetType": "tile",
+                "harvestOrderUntil": "2026-10-08T00:00:00.000Z",
+                "harvestOrderExtended": false
+              }
+            }
+          ]
+        },
+        {
+          "caption": "每日已用满 10 张：HARVEST_ORDER_DAILY_LIMIT（不消耗道具）",
+          "request": {
+            "op": 159,
+            "seq": 72,
+            "data": {
+              "itemId": "harvest_order",
+              "cityId": "1a2b3c4d-0000-4000-8000-000000000001"
+            }
+          },
+          "responses": [
+            {
+              "op": 159,
+              "seq": 72,
+              "ok": false,
+              "error": {
+                "code": "HARVEST_ORDER_DAILY_LIMIT",
+                "message": "今日丰收令使用次数已达上限（每账号每日 10 张）"
+              },
+              "data": {
+                "limit": 10,
+                "used": 10,
+                "remaining": 0,
+                "resetAt": "2026-10-08T16:00:00.000Z"
+              }
+            }
+          ]
+        },
+        {
           "caption": "额外条数已满（总数达 10 条）：被拒，不消耗",
           "request": {
             "op": 159,
@@ -22336,9 +22743,54 @@
               }
             }
           ]
+        },
+        {
+          "caption": "使用 1 张能工巧匠令加速在建农田（剩余 50 分钟 → 20 分钟）",
+          "request": {
+            "op": 159,
+            "seq": 70,
+            "data": {
+              "itemId": "artisan_order",
+              "buildId": "b1c2d3e4-0000-4000-8000-000000000010"
+            }
+          },
+          "responses": [
+            {
+              "op": 159,
+              "seq": 70,
+              "ok": true,
+              "data": {
+                "itemId": "artisan_order",
+                "count": 1,
+                "paidCount": 0,
+                "buildId": "b1c2d3e4-0000-4000-8000-000000000010",
+                "cityId": "1a2b3c4d-0000-4000-8000-000000000001",
+                "build": {
+                  "id": "b1c2d3e4-0000-4000-8000-000000000010",
+                  "cityId": "c8a1f1de-3b2a-4c5d-8e9f-0a1b2c3d4e5f",
+                  "kind": "farm",
+                  "status": "building",
+                  "level": 1,
+                  "toLevel": null,
+                  "initiator": "agent",
+                  "startedAt": "2026-09-25T08:00:00.000Z",
+                  "dueAt": "2026-10-03T12:20:00.000Z",
+                  "completedAt": null
+                },
+                "completedLevels": [],
+                "activatedBuilds": [],
+                "artisanOrderDaily": {
+                  "used": 1,
+                  "limit": 10,
+                  "remaining": 9,
+                  "resetAt": "2026-10-04T16:00:00.000Z"
+                }
+              }
+            }
+          ]
         }
       ],
-      "agentNote": "只在玩家明确要用时调用。幕僚令每张多挂 1 个 Agent 连接（前 3 张兼提升请求额度），仅在本赛季有效、新赛季清空，调用前请确认本赛季剩余时间。免战牌仅保护指定单城免受玩家攻击 / 侦察 / 进攻计谋（不防 NPC 与势力），触发全账号 24 小时冷却；使用前请确认 cityId 无来袭玩家部队、分城城防已满 100。"
+      "agentNote": "只在玩家明确要用时调用。幕僚令每张多挂 1 个 Agent 连接（前 3 张兼提升请求额度），仅在本赛季有效、新赛季清空，调用前请确认本赛季剩余时间。免战牌仅保护指定单城免受玩家攻击 / 侦察 / 进攻计谋（不防 NPC 与势力），触发全账号 24 小时冷却；使用前请确认 cityId 无来袭玩家部队、分城城防已满 100。能工巧匠令只对四种资源建筑与官府的在建任务生效（无等级门槛，新建 / 升级均可），每张缩短 30 分钟实际剩余施工时间、连续升级顺延，每账号每游戏日最多成功 10 张（先看 artisanOrderDaily.remaining）；排队中 / 已完成 / 城墙等目标不要调用。丰收令每日最多 10 张（与其它道具独立），先用 GET_ITEMS 的 harvestOrder 看剩余次数、生效对象与可选目标；单城用 cityId、野地用 x+y（二选一），目标失去后效果立即终止。"
     },
     {
       "op": 160,
@@ -22604,7 +23056,7 @@
           "desc": "下一次可开启主动免战的时刻（ISO 8601；当前可开启为 null），与 GET_STATE 的 city.shieldNextAt 同口径。"
         },
         {
-          "name": "account.itemTruceNextAt",
+          "name": "account.itemTruceNextAt / harvestOrderUntil（v171 丰收令单城到期时刻，null = 未生效）",
           "type": "string | null",
           "desc": "免战牌账号共享冷却截止（v158，AISLG-342；ISO 8601；当前可用为 null），与 GET_STATE 的 city.itemTruceNextAt 同口径。"
         },
@@ -24622,6 +25074,78 @@
       ]
     },
     {
+      "op": 179,
+      "kind": "request",
+      "name": "CLAIM_PENDING_HERO",
+      "title": "领取当季待领取名将（v172，AISLG-365）",
+      "preAuth": false,
+      "summary": "领取本账号当季待领取的全服唯一名将资格（GET_HEROES 的 pendingClaims[].heroName；满 3 名发不下时由赛季活动奖励保留，不占已持有数量、独占保留全服唯一资格、后续活动不可重复预留）。服务端在同一事务内复核本季（不能跨季领取）、账号、资格、名将名额（当前 < 3）与全服唯一归属，原子完成发将与核销；失败回滚且原资格保留（满员返回 FAMOUS_HERO_CAP_REACHED，需先解雇一名名将腾出名额再手动领取）。真正发放时才写 hero_granted 事件、发全服 hero_granted 播报并推送 PUSH_HERO_STATE reason=granted；并发领取 / 直接授予 / 在野招揽都不会突破 3 人或重复发放，重复点击返回 HERO_CLAIM_NOT_FOUND。可同时待领多名不同名将，由玩家自选领取顺序。",
+      "requestFields": [
+        {
+          "name": "heroName",
+          "type": "string",
+          "desc": "必填。待领取名将名（GET_HEROES 的 pendingClaims[].heroName）。"
+        }
+      ],
+      "dataFields": [
+        {
+          "name": "hero",
+          "type": "object",
+          "desc": "新到手的武将视图（结构同 GET_HEROES 的 heroes[] 元素）。"
+        },
+        {
+          "name": "pendingCount",
+          "type": "number",
+          "desc": "领取后剩余的当季待领取数量。"
+        }
+      ],
+      "errors": [
+        "INVALID_PARAMS",
+        "HERO_CLAIM_NOT_FOUND",
+        "HERO_CLAIM_EXPIRED",
+        "FAMOUS_HERO_CAP_REACHED",
+        "FAMOUS_HERO_RESERVED",
+        "FAMOUS_CLAIMED"
+      ],
+      "examples": [
+        {
+          "caption": "满员时先解雇腾出名额，再领取待领取名将",
+          "request": {
+            "op": 179,
+            "seq": 36,
+            "data": {
+              "heroName": "张燕"
+            }
+          },
+          "responses": [
+            {
+              "op": 179,
+              "seq": 36,
+              "ok": true,
+              "data": {
+                "hero": {
+                  "id": "5b1f9a2c-0000-4000-8000-0000000000a1",
+                  "name": "张燕",
+                  "famous": true
+                },
+                "pendingCount": 0
+              }
+            },
+            {
+              "op": 179,
+              "seq": 36,
+              "ok": false,
+              "error": {
+                "code": "FAMOUS_HERO_CAP_REACHED",
+                "message": "名将已达上限 3 名：请先解雇一名名将腾出名额，再手动领取（待领取资格保留）"
+              }
+            }
+          ]
+        }
+      ],
+      "agentNote": "收到 hero_grant_pending 事件或 PUSH_HERO_STATE reason=grant_pending 后重拉 GET_HEROES：pendingClaims 列出待领名将、来源、获奖时间、有效期（expiresAt 为本季结束）与 canClaim。满 3 名时先 DISMISS_HERO 解雇一名名将，再逐个 CLAIM_PENDING_HERO；有效期前领完，换季清空不能跨季领取。"
+    },
+    {
       "op": 2000,
       "kind": "push",
       "name": "PUSH_BUILD_STATE",
@@ -24769,11 +25293,11 @@
       "kind": "push",
       "name": "PUSH_CITY_STATE",
       "title": "推送：城池级状态变化",
-      "summary": "城池级状态变化时推送给该账号所有在线连接（发起连接除外）：city_renamed=城池改名（RENAME_CITY）、account_reset=账号数据被 RESET_ACCOUNT 重置（v9，重置后全部游戏数据回到开号初始状态）、city_discarded=分城被放弃（DISCARD_CITY，v57；推送只带 cityId，收到后用 GET_STATE 刷新城池列表）、capital_changed=设为主城（SET_CAPITAL，v82，AISLG-205；cityId 为新主城，formerCapitalId 为原主城，收到后用 GET_STATE 刷新）、troops_disbanded=城内驻军被遣散（DISBAND_TROOPS，v84，AISLG-209；只带 cityId，收到后用 GET_STATE 刷新驻军与资源）。city_moved=城池迁移（MOVE_CITY，v91，AISLG-220；带 cityId 与 from / to 新旧坐标，收到后用 GET_STATE 刷新，新旧两格另有 PUSH_TILE_STATE reason = city_moved）。v111（AISLG-259 名城任期轮换）：famous_expiring=名城任期快到（带 cityId、stage 1 剩 24 小时 / 2 剩 1 小时、expiresAt 到期时刻，收到后刷新剩余时间）、famous_expired=名城任期届满已重归无主（带 cityId，收到后用 GET_STATE 刷新城池列表）。建造队列相关变化走 PUSH_BUILD_STATE。推送只携带变化摘要，完整现状用 GET_STATE 查询。",
+      "summary": "城池级状态变化时推送给该账号所有在线连接（发起连接除外）：city_renamed=城池改名（RENAME_CITY）、account_reset=账号数据被 RESET_ACCOUNT 重置（v9，重置后全部游戏数据回到开号初始状态）、city_discarded=分城被放弃（DISCARD_CITY，v57；推送只带 cityId，收到后用 GET_STATE 刷新城池列表）、capital_changed=设为主城（SET_CAPITAL，v82，AISLG-205；cityId 为新主城，formerCapitalId 为原主城，收到后用 GET_STATE 刷新）、troops_disbanded=城内驻军被遣散（DISBAND_TROOPS，v84，AISLG-209；只带 cityId，收到后用 GET_STATE 刷新驻军与资源）。city_moved=城池迁移（MOVE_CITY，v91，AISLG-220；带 cityId 与 from / to 新旧坐标，收到后用 GET_STATE 刷新，新旧两格另有 PUSH_TILE_STATE reason = city_moved）。v111（AISLG-259 名城任期轮换）：famous_expiring=名城任期快到（带 cityId、stage 1 剩 24 小时 / 2 剩 1 小时、expiresAt 到期时刻，收到后刷新剩余时间）、famous_expired=名城任期届满已重归无主（带 cityId，收到后用 GET_STATE 刷新城池列表）。v171（AISLG-364）：harvest_changed=丰收令使用成功（带 cityId 为目标城池或野地所属城，收到后用 GET_STATE / GET_ITEMS 刷新产量与丰收令状态）。建造队列相关变化走 PUSH_BUILD_STATE。推送只携带变化摘要，完整现状用 GET_STATE 查询。",
       "dataFields": [
         {
           "name": "reason",
-          "type": "'city_renamed' | 'account_reset' | 'city_discarded' | 'capital_changed' | 'troops_disbanded' | 'famous_expiring' | 'famous_expired'",
+          "type": "'city_renamed' | 'account_reset' | 'city_discarded' | 'capital_changed' | 'troops_disbanded' | 'famous_expiring' | 'famous_expired' | 'harvest_changed'",
           "desc": "触发本次推送的状态变化。"
         },
         {
@@ -25772,12 +26296,17 @@
         {
           "name": "reason",
           "type": "string",
-          "desc": "recruited / dismissed / guard_changed / arrears / salary_paid / wounded / exp_gained / granted / training_started / training_done（历练结束、经验已到账）/ training_cancelled（历练被取消、武将回城，不给经验，v71）/ points_changed（加点或洗点）/ gifted（赏赐）/ friendship_changed（结交进度）/ loyalty_changed（v94，忠诚度自然下降或欠饷扣减，重拉 GET_HEROES 看数值）/ captured（v94，名将被俘）/ ransomed（v94，名将被赎回）/ left（v94，名将下野：忠诚度为 0 或囚禁超时）。"
+          "desc": "recruited / dismissed / guard_changed / arrears / salary_paid / wounded / exp_gained / granted / grant_pending（v172，满员保留待领取资格，重拉 GET_HEROES 查 pendingClaims）/ training_started / training_done（历练结束、经验已到账）/ training_cancelled（历练被取消、武将回城，不给经验，v71）/ points_changed（加点或洗点）/ gifted（赏赐）/ friendship_changed（结交进度）/ loyalty_changed（v94，忠诚度自然下降或欠饷扣减，重拉 GET_HEROES 看数值）/ captured（v94，名将被俘）/ ransomed（v94，名将被赎回）/ left（v94，名将下野：忠诚度为 0 或囚禁超时）。"
         },
         {
           "name": "heroId",
           "type": "string",
-          "desc": "涉及的武将 id（guard_changed 撤任时可能为 null）。"
+          "desc": "涉及的武将 id（guard_changed 撤任时可能为 null；grant_pending 时可能缺省）。"
+        },
+        {
+          "name": "heroName / pendingId",
+          "type": "string",
+          "desc": "v172（AISLG-365）：reason=grant_pending 时给出待领取名将名与资格 id。"
         },
         {
           "name": "exp",
@@ -26010,7 +26539,7 @@
         {
           "name": "reason",
           "type": "'account_renamed' | 'items_changed' | 'ingot_changed'",
-          "desc": "触发本次推送的状态变化。items_changed（v90，AISLG-222）：道具背包或礼金余额变化，data 另带 items（每种道具的总数）、paidCounts（v108：每种道具里元宝买的张数）、gift（礼金余额）与 ingot（元宝余额）。ingot_changed（v108，AISLG-251）：元宝余额变化（充值入账 / 退款回收），data 另带 ingot（变化后的余额）。"
+          "desc": "触发本次推送的状态变化。items_changed（v90，AISLG-222）：道具背包或礼金余额变化，data 另带 items（每种道具的总数）、paidCounts（v108：每种道具里元宝买的张数）、gift（礼金余额）、ingot（元宝余额）与 artisanOrderDaily（v170 AISLG-363：能工巧匠令每日额度 { used, limit, remaining, resetAt }）。ingot_changed（v108，AISLG-251）：元宝余额变化（充值入账 / 退款回收），data 另带 ingot（变化后的余额）。"
         },
         {
           "name": "username",
@@ -27225,6 +27754,22 @@
       "desc": "（v54，AISLG-144；v104 AISLG-245 收窄）本账号已经拥有该名将——同一账号不能有两个同名名将；别的账号接手不影响本账号招揽。",
       "action": "换一名在野名将；GET_HEROES 的 famousClaims 可查归属。"
     },
+    "HERO_CLAIM_NOT_FOUND": {
+      "desc": "（v172，AISLG-365）CLAIM_PENDING_HERO 找不到该名将的当季待领取资格：尚未获得、不属于本账号或已经领取过（核销后重复点击即返回本码）。",
+      "action": "重拉 GET_HEROES 查看 pendingClaims；已领取的名将直接看 heroes[]。"
+    },
+    "HERO_CLAIM_EXPIRED": {
+      "desc": "（v172，AISLG-365）该待领取资格属于已结束的赛季或当前赛季已结束：待领取资格随换季清空，不能跨季领取。",
+      "action": "等待新赛季重新参与活动；旧资格不再可领。"
+    },
+    "FAMOUS_HERO_RESERVED": {
+      "desc": "（v172，AISLG-365）该全服唯一名将已被其他账号的待领取资格独占保留，不能领取或授予。",
+      "action": "换其他名将；待领取期间只有获奖人本人在本季可领取。"
+    },
+    "FAMOUS_HERO_CAP_REACHED": {
+      "desc": "（v172，AISLG-365）领取待领取名将时本账号名将已达 3 名上限（附 famousCap / famousCount）；失败回滚，待领取资格保留。",
+      "action": "先 DISMISS_HERO 解雇一名已有名将腾出名额，再到武将界面手动 CLAIM_PENDING_HERO 领取。"
+    },
     "GUARD_ASSIGN_DENIED": {
       "desc": "（v36，AISLG-115）城守不能同时出征；城守只能任命未随行出征的本账号武将。",
       "action": "先撤任（ASSIGN_HERO heroId=null）再出征，或换其他武将带队。"
@@ -27778,8 +28323,16 @@
       "action": "用 GET_ITEMS 刷新目录，把新单价告诉玩家，让玩家重新确认后带新单价重发；不要自动用新价重试。"
     },
     "ITEM_NOT_USABLE": {
-      "desc": "（v126，AISLG-291；v158 AISLG-342；v168 AISLG-349）USE_ITEM 的 itemId 不是可直接使用的道具（目前支持 advisor_order、truce_card 与 trade_permit；迁城令等由各自玩法协议消耗）。不消耗、不改数据。",
-      "action": "仅对 advisor_order、truce_card 或 trade_permit 调用 USE_ITEM；迁城令用 MOVE_CITY。"
+      "desc": "（v126，AISLG-291；v158 AISLG-342；v168 AISLG-349；v171 AISLG-364）USE_ITEM 的 itemId 不是可直接使用的道具（目前支持 advisor_order、truce_card、trade_permit、artisan_order 与 harvest_order；迁城令等由各自玩法协议消耗）。不消耗、不改数据。",
+      "action": "仅对 advisor_order、truce_card、trade_permit、artisan_order 或 harvest_order 调用 USE_ITEM；迁城令用 MOVE_CITY。"
+    },
+    "HARVEST_ORDER_DAILY_LIMIT": {
+      "desc": "（v171，AISLG-364）丰收令每日使用额度已满：每账号每个游戏日最多成功使用 10 张（按账号 + 游戏日 + 道具 id 计数，与其它道具独立；所有城池 / 野地目标、玩家与 Agent 共用）。响应附 limit（10）、used、remaining（0）与 resetAt（下次重置时刻 ISO 8601）。不消耗道具、不改动任何数据。",
+      "action": "等 resetAt 之后再使用；不要重复重试。可改用其它道具或等待次日额度恢复。"
+    },
+    "HARVEST_ORDER_TARGET_INVALID": {
+      "desc": "（v171，AISLG-364）丰收令目标不合法：城池模式不是本账号的城池（主城或分城），或野地模式不是本账号已占领的野地（无主 / 他人 / 城池 / NPC 城）。不消耗道具、不改动任何数据。",
+      "action": "用 GET_ITEMS 的 harvestOrder.targets.cities / tiles 选择合法目标；目标易主后需重新选择。"
     },
     "ADVISOR_ORDER_MAX_DURATION": {
       "desc": "（v126 AISLG-291；v163 AISLG-344 改义）幕僚令额外条数已满（总数上限 10 条），或当前无进行中赛季 / 本赛季已结束，使用被拒；响应附 reason（slot_full / season_ended）、seasonEndsAt、remainSeconds、agentSlotUntil、agentSlotCount 与 agentConnLimit。不消耗、不改动。",
@@ -27792,6 +28345,18 @@
     "TRADE_PERMIT_NO_SEASON": {
       "desc": "（v168，AISLG-349）当前无进行中赛季或本赛季已结束，无法使用通商令；响应附 reason（season_ended）、seasonEndsAt、remainSeconds 与 tradePermitUntil。不消耗、不改动。",
       "action": "等待新赛季开启后再使用通商令。"
+    },
+    "ARTISAN_ORDER_TARGET_INVALID": {
+      "desc": "（v170，AISLG-363）能工巧匠令目标无效：建造条目不存在、不属于本账号、与传入的 cityId 不匹配，或建筑类型不是农田 / 伐木场 / 采石场 / 铁矿 / 官府（城墙等不可用）；响应附 buildId 与 reason。不消耗、不改动。",
+      "action": "用 GET_STATE / GET_CITIES_STATE 确认自己主城 / 分城的 city.queue 中 status=building 的条目，并只选四种资源建筑或官府。"
+    },
+    "ARTISAN_ORDER_TARGET_NOT_ACTIVE": {
+      "desc": "（v170，AISLG-363）能工巧匠令目标不是在施工的任务：仅排队（queued）、已完成 / 已取消，或已到 due_at 正等 Worker 自然结算；响应附 buildId 与 reason（queued / completed / cancelled / due）。不消耗、不改动。",
+      "action": "只对 status=building 且 dueAt 尚未到达的条目使用；已到期或排队中的任务不要重试。"
+    },
+    "ARTISAN_ORDER_DAILY_LIMIT": {
+      "desc": "（v170，AISLG-363）本账号本游戏日已成功使用 10 张能工巧匠令，再使用被拒；响应附 itemId、limit、used、remaining 与 resetAt。不扣道具、不消耗次数。",
+      "action": "等 resetAt（下一个游戏日）额度恢复后再用，或先用别的加速手段；不要重复重试。"
     },
     "CODE_INVALID": {
       "desc": "（v109，AISLG-253）兑换码无效：码不存在、输入规范化后不是 16 位（或含字符集外的字符）、所属批次已停用（运营停用后未兑换的码立即失效）。什么都不发，也算一次失败（影响每小时的失败次数限制）。",

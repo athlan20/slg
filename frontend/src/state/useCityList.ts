@@ -13,7 +13,9 @@ import type {
   FixedCityView,
   ItemCounts,
   MoveCityView,
+  HarvestOrderStateView,
   PlunderDailyView,
+  ArtisanOrderDailyView,
 } from '../api/protocol';
 import { normalizeFixedCities } from './fixedCities';
 
@@ -40,6 +42,10 @@ export interface ItemsUpdate {
   itemTruceCityId?: string | null;
   itemTruceUntil?: string | null;
   itemTruceNextAt?: string | null;
+  /** 能工巧匠令每日额度（AISLG-363）；缺省不改 */
+  artisanOrderDaily?: ArtisanOrderDailyView;
+  /** 丰收令状态（v171，AISLG-364）；缺省不改 */
+  harvestOrder?: HarvestOrderStateView | null;
 }
 
 export interface CityList {
@@ -71,8 +77,12 @@ export interface CityList {
   itemTruceCityId: string | null;
   itemTruceUntil: string | null;
   itemTruceNextAt: string | null;
+  /** 能工巧匠令每日额度（AISLG-363；GET_STATE / GET_ITEMS / 推送同步） */
+  artisanOrderDaily: ArtisanOrderDailyView | null;
   /** 城池迁移视图（v91，AISLG-220；GET_STATE 的 moveCity，未拉到为 null） */
   moveCity: MoveCityView | null;
+  /** 丰收令状态（v171，AISLG-364；GET_STATE / GET_ITEMS 的 harvestOrder） */
+  harvestOrder: HarvestOrderStateView | null;
   /** 今日掠夺次数（野地与 NPC 城合计）与下一次的收益倍数（v118，AISLG-270；v122 AISLG-275 起共用计数；GET_STATE 的 plunderDaily，未拉到为 null） */
   plunderDaily: PlunderDailyView | null;
   /** 当前正在操作的城池 id（null = 尚未获取） */
@@ -111,7 +121,9 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
   const [tradePermitUntil, setTradePermitUntil] = useState<string | null>(null);
   const [itemTruce, setItemTruce] = useState<{ cityId: string | null; until: string | null }>({ cityId: null, until: null });
   const [itemTruceNextAt, setItemTruceNextAt] = useState<string | null>(null);
+  const [artisanOrderDaily, setArtisanOrderDaily] = useState<ArtisanOrderDailyView | null>(null);
   const [moveCity, setMoveCity] = useState<MoveCityView | null>(null);
+  const [harvestOrder, setHarvestOrder] = useState<HarvestOrderStateView | null>(null);
   const [plunderDaily, setPlunderDaily] = useState<PlunderDailyView | null>(null);
   const [activeCityId, setActive] = useState<string | null>(null);
 
@@ -174,9 +186,17 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
     if (data && 'tradePermitUntil' in data) {
       setTradePermitUntil(typeof data.tradePermitUntil === 'string' ? data.tradePermitUntil : null);
     }
+    const artisanDaily = data?.artisanOrderDaily as ArtisanOrderDailyView | undefined;
+    if (artisanDaily && typeof artisanDaily.limit === 'number' && typeof artisanDaily.remaining === 'number') {
+      setArtisanOrderDaily(artisanDaily);
+    }
     const move = data?.moveCity as MoveCityView | undefined;
     if (move && Array.isArray(move.cities)) {
       setMoveCity(move);
+    }
+    const harvest = data?.harvestOrder as HarvestOrderStateView | undefined;
+    if (harvest && typeof harvest.dailyRemaining === 'number') {
+      setHarvestOrder(harvest);
     }
     const plunder = data?.plunderDaily as PlunderDailyView | undefined;
     if (plunder && typeof plunder.count === 'number' && typeof plunder.lootPercent === 'number') {
@@ -231,6 +251,12 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
     if (update.itemTruceNextAt !== undefined) {
       setItemTruceNextAt(update.itemTruceNextAt);
     }
+    if (update.artisanOrderDaily !== undefined) {
+      setArtisanOrderDaily(update.artisanOrderDaily);
+    }
+    if (update.harvestOrder !== undefined) {
+      setHarvestOrder(update.harvestOrder);
+    }
     if (typeof update.gift === 'number') {
       const balance = update.gift;
       // 每季额度来自 GET_STATE（giftSeasonGrant）；还没拉到时不凭空造数
@@ -252,7 +278,9 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
     setTradePermitUntil(null);
     setItemTruce({ cityId: null, until: null });
     setItemTruceNextAt(null);
+    setArtisanOrderDaily(null);
     setMoveCity(null);
+    setHarvestOrder(null);
     setPlunderDaily(null);
     setActive(null);
   }, []);
@@ -289,7 +317,9 @@ export function useCityList(setCity: (city: CityView | null) => void): CityList 
     itemTruceCityId: itemTruce.cityId,
     itemTruceUntil: itemTruce.until,
     itemTruceNextAt,
+    artisanOrderDaily,
     moveCity,
+    harvestOrder,
     plunderDaily,
     activeCityId,
     applyState,

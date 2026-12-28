@@ -43,6 +43,13 @@ export const QUEST_COPY_EN = {
     endsTag: (date: string) => `Ends ${date}`,
     rewardLine: (reward: string) => `Reward ${reward}`,
   },
+  weekly: {
+    title: 'Weekly Quests',
+    tag: 'Weekly',
+    reset: (weekStart: string) => `This week (from ${weekStart}, resets weekly)`,
+    rule: (remaining: number, limit: number) => `Harvest Order: max ${limit} uses per account per day, ${remaining} left today (cities and tiles share the quota)`,
+    itemReward: (name: string, count: number) => `${name} ×${count}`,
+  },
   reward: {
     line: (desc: string, reward: string) => `${desc} · Reward ${reward}`,
   },
