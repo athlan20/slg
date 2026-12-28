@@ -603,9 +603,9 @@ export const ErrorCode = {
   ITEM_TRUCE_INCOMING: 'ITEM_TRUCE_INCOMING',
   ITEM_TRUCE_DURABILITY: 'ITEM_TRUCE_DURABILITY',
   ITEM_TRUCE_NOT_ACTIVE: 'ITEM_TRUCE_NOT_ACTIVE',
-  /** 丰收令每日使用额度已满（v170，AISLG-364；每账号每游戏日 10 张，不消耗道具；附 limit / used / remaining / resetAt） */
+  /** 丰收令每日使用额度已满（v171，AISLG-364；每账号每游戏日 10 张，不消耗道具；附 limit / used / remaining / resetAt） */
   HARVEST_ORDER_DAILY_LIMIT: 'HARVEST_ORDER_DAILY_LIMIT',
-  /** 丰收令目标不合法（v170，AISLG-364；不是本账号城池，或不是本账号已占领的野地）；不消耗道具 */
+  /** 丰收令目标不合法（v171，AISLG-364；不是本账号城池，或不是本账号已占领的野地）；不消耗道具 */
   HARVEST_ORDER_TARGET_INVALID: 'HARVEST_ORDER_TARGET_INVALID',
   /** 固定城联盟转让错误码（v162，AISLG-343） */
   TRANSFER_NOT_FIXED_CITY: 'TRANSFER_NOT_FIXED_CITY',
@@ -891,6 +891,12 @@ export const ErrorCode = {
   TRADE_PERMIT_ACTIVE: 'TRADE_PERMIT_ACTIVE',
   /** 当前无进行中赛季或本赛季已结束，无法使用通商令（v168，AISLG-349）：不消耗、不改动 */
   TRADE_PERMIT_NO_SEASON: 'TRADE_PERMIT_NO_SEASON',
+  /** 能工巧匠令目标无效（v170，AISLG-363）：建造条目不存在 / 不属于本账号 / 与 cityId 不匹配 / 建筑类型不在四种资源建筑与官府；不消耗、不改动 */
+  ARTISAN_ORDER_TARGET_INVALID: 'ARTISAN_ORDER_TARGET_INVALID',
+  /** 能工巧匠令目标不是在施工的任务（v170，AISLG-363）：仅排队、已完成 / 已取消，或已到到期时刻待 Worker 结算；不消耗、不改动 */
+  ARTISAN_ORDER_TARGET_NOT_ACTIVE: 'ARTISAN_ORDER_TARGET_NOT_ACTIVE',
+  /** 能工巧匠令今日使用次数已达上限 10 张（v170，AISLG-363）：不消耗、不改动（附 limit / used / remaining / resetAt） */
+  ARTISAN_ORDER_DAILY_LIMIT: 'ARTISAN_ORDER_DAILY_LIMIT',
   /** 迁城：固定城不能迁（v143，AISLG-316）：固定城保留历史名称与编号，坐标不可移动 */
   MOVE_CITY_FIXED: 'MOVE_CITY_FIXED',
   /** 迁城：名城不能迁（v91，AISLG-220） */
@@ -1615,6 +1621,7 @@ export type {
   ItemsStatePushData,
   UseItemRequestData,
   UseItemResponseData,
+  ArtisanOrderDailyView,
 } from './protocol-items';
 // 充值（v108，AISLG-251）：CREATE_TOPUP（op 155）与元宝推送（PUSH_ACCOUNT_STATE reason = ingot_changed）
 export type {

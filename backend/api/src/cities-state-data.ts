@@ -328,7 +328,7 @@ export async function fetchRawCitiesData(
     ...(battleMarchRes.rows as Array<{ city_id: string }>).map((row) => row.city_id),
     ...(battleNpcRes.rows as Array<{ city_id: string }>).map((row) => row.city_id),
   ]);
-  // v170（AISLG-364）：批量读取丰收令记录（覆盖任一城自最早 settled_at 到 now 的区间）
+  // v171（AISLG-364）：批量读取丰收令记录（覆盖任一城自最早 settled_at 到 now 的区间）
   const nowDate = rows[0].db_now;
   const minSettledAt = new Date(Math.min(...rows.map((row) => new Date(row.settled_at).getTime())));
   const harvestByCity = await loadHarvestRowsForCities(client, ids, minSettledAt, nowDate);

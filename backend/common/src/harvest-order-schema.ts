@@ -1,4 +1,4 @@
-// 丰收令生效记录（AISLG-364，v170）：
+// 丰收令生效记录（AISLG-364，v171）：
 // harvest_orders = 每个「账号 × 目标」的生效区间（单城或单块野地，支持同目标叠加延长）。
 // 结算按 starts_at / ends_at 区间分段（见 harvest-order.ts / harvest-order-settle.ts）。
 // 失去目标时由 world_tiles / cities 上的触发器立即把 ends_at 截到当前时刻：

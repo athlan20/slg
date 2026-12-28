@@ -584,7 +584,7 @@ export function useGameSession(): GameSession {
   // 计谋切片（v86 AISLG-211）：定义 / 计谋令 / 逐武将预览 / 施计动作 / 被施计警报
   const stratagem = useStratagemSession(clientRef, { scheduleSync });
   const { clear: stratagemClear, onPush: onStratagemPush } = stratagem;
-  const items = useItemsSession(clientRef, { applyItems: applyCityItems, onTruceChanged: scheduleSync, onHarvestChanged: scheduleSync });
+  const items = useItemsSession(clientRef, { applyItems: applyCityItems, onTruceChanged: scheduleSync, onHarvestChanged: scheduleSync, onCityChanged: scheduleSync });
   const { clear: itemsClear } = items;
   const topup = useTopupSession(clientRef, {
     ingot: cityList.ingot,
@@ -835,6 +835,7 @@ export function useGameSession(): GameSession {
             ...(push.itemTruceCityId !== undefined ? { itemTruceCityId: push.itemTruceCityId } : {}),
             ...(push.itemTruceUntil !== undefined ? { itemTruceUntil: push.itemTruceUntil } : {}),
             ...(push.itemTruceNextAt !== undefined ? { itemTruceNextAt: push.itemTruceNextAt } : {}),
+            ...(push.artisanOrderDaily !== undefined ? { artisanOrderDaily: push.artisanOrderDaily } : {}),
             ...(push.harvestOrder !== undefined ? { harvestOrder: push.harvestOrder } : {}),
           });
         } else if (data.reason === 'ingot_changed' && typeof data.ingot === 'number') {

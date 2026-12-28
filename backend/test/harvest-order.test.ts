@@ -1,4 +1,4 @@
-// 丰收令（AISLG-364，v170）纯规则 / 分段结算测试（不连数据库）。
+// 丰收令（AISLG-364，v171）纯规则 / 分段结算测试（不连数据库）。
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { itemDef, ITEM_IDS } from '../common/src/items';

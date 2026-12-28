@@ -80,7 +80,7 @@ const ACTIVITIES_EXAMPLE = [
 ];
 
 const QUESTS_SUMMARY =
-  '主线任务链（10 环，顺序解锁与领取）、支线任务（并行）、成就（多条 × 3 档，逐档领取）与每周任务（v170，AISLG-364：按北京时间自然周刷新，每周可领一次，免费奖励丰收令 × 1）。进度从 events / 建筑等级 / 科技 / 武将 / 签到等既有数据派生，资源奖励发往主城，道具奖励进入背包。';
+  '主线任务链（10 环，顺序解锁与领取）、支线任务（并行）、成就（多条 × 3 档，逐档领取）与每周任务（v171，AISLG-364：按北京时间自然周刷新，每周可领一次，免费奖励丰收令 × 1）。进度从 events / 建筑等级 / 科技 / 武将 / 签到等既有数据派生，资源奖励发往主城，道具奖励进入背包。';
 
 /** GET_QUESTS（op 90，v56）：查询主线/支线任务与成就 */
 export const REQUEST_GET_QUESTS: RequestOpDoc = {
@@ -94,7 +94,7 @@ export const REQUEST_GET_QUESTS: RequestOpDoc = {
     { name: 'main', type: 'object', desc: '主线：{ currentIndex（已领取环数）, total, steps[] }。steps[]：{ id, title, desc, reward, done, claimed, unlocked（前置环是否已领，未解锁不可领） }。' },
     { name: 'side', type: 'array', desc: '支线：{ id, title, desc, reward, done, claimed }。' },
     { name: 'achievements', type: 'array', desc: '成就：{ id, title, desc, value（当前值）, tiers[] }；tiers[]：{ tier, threshold, reward, done, claimed }。' },
-    { name: 'weekly', type: 'array', desc: '（v170，AISLG-364）每周任务：{ id（如 w_harvest）, title, desc, reward（资源）, items（[{ itemId, count }] 道具奖励）, done, claimed, weekStart（本周周一，YYYY-MM-DD，北京时间） }。按自然周刷新，每周可领一次；当前任务 w_harvest 免费奖励丰收令 harvest_order × 1。' },
+    { name: 'weekly', type: 'array', desc: '（v171，AISLG-364）每周任务：{ id（如 w_harvest）, title, desc, reward（资源）, items（[{ itemId, count }] 道具奖励）, done, claimed, weekStart（本周周一，YYYY-MM-DD，北京时间） }。按自然周刷新，每周可领一次；当前任务 w_harvest 免费奖励丰收令 harvest_order × 1。' },
   ],
   errors: [],
   examples: [

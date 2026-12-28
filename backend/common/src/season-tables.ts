@@ -96,7 +96,9 @@ export const RESET_TABLES: readonly string[] = [
   'star_tower_matches',
   'quest_claims',
   'quest_claims_once',
-  // 丰收令生效记录（v170，AISLG-364）：随赛季清空
+  // 能工巧匠令每日使用额度（AISLG-363）：随赛季清空（跨游戏日也会自然归零）
+  'artisan_order_daily_uses',
+  // 丰收令生效记录（v171，AISLG-364）：随赛季清空
   'harvest_orders',
   'signin_state',
   'agent_plans',

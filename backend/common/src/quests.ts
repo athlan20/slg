@@ -254,7 +254,7 @@ export interface QuestsView {
   main: MainQuestView;
   side: SideQuestView[];
   achievements: AchievementView[];
-  /** 每周任务（v170，AISLG-364）：按北京时间自然周刷新，可领一次 */
+  /** 每周任务（v171，AISLG-364）：按北京时间自然周刷新，可领一次 */
   weekly: WeeklyQuestView[];
 }
 
@@ -513,7 +513,7 @@ export async function claimQuest(
     [accountId, questId, kind],
     rewardItems,
   );
-  return rewardItems.length > 0 ? { reward, items: grantedItems } : { reward };
+  return rewardItems.length > 0 ? { reward, items: grantedItems.map(({ itemId, granted }) => ({ itemId, count: granted })) } : { reward };
 }
 
 /** 领取活动阶梯。id = tier id（如 act_launch:1 / act_daily:3）。 */

@@ -1,4 +1,4 @@
-// 丰收令使用处理（AISLG-364，v170）：USE_ITEM（op 159）itemId = 'harvest_order'。
+// 丰收令使用处理（AISLG-364，v171）：USE_ITEM（op 159）itemId = 'harvest_order'。
 // 目标二选一：data.cityId（本账号城池，含主城 / 分城）或 data.x + data.y（本账号已占领的野地）。
 // 每日额度按账号 + 游戏日 + 道具 id 统计 ITEM_USED 事件（与其它道具独立），账号行锁串行化并发，
 // 校验通过才 consumeItem（失败回滚，不扣道具）。锁序：目标城池 → 目标地块 → user_items → accounts → harvest_orders。

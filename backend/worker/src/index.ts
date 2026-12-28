@@ -179,7 +179,7 @@ async function main(): Promise<void> {
       }
     }
     try {
-      // v170（AISLG-364）：丰收令到点结算（按生效区间分段，到期后不多发；仅处理尚未 finalized 的记录）
+      // v171（AISLG-364）：丰收令到点结算（按生效区间分段，到期后不多发；仅处理尚未 finalized 的记录）
       const harvestDone = await processDueHarvestOrders(pool);
       if (harvestDone > 0) {
         console.log(`settled ${harvestDone} harvest order(s)`);

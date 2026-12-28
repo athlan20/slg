@@ -2,9 +2,9 @@
 // 推送复用 PUSH_ACCOUNT_STATE（reason = items_changed）。与后端 backend/common/src/protocol-items.ts 同构；
 // 道具文案取 copy-items.ts，这里只放数据形状。
 
-export type ItemId = 'city_order' | 'city_order_adv' | 'advisor_order' | 'truce_card' | 'trade_permit' | 'harvest_order';
+export type ItemId = 'city_order' | 'city_order_adv' | 'advisor_order' | 'truce_card' | 'trade_permit' | 'artisan_order' | 'harvest_order';
 
-/** 丰收令生效对象（v170，AISLG-364） */
+/** 丰收令生效对象（v171，AISLG-364） */
 export interface HarvestOrderActiveView {
   targetType: 'city' | 'tile';
   cityId: string;
@@ -62,6 +62,14 @@ export interface ItemDefView {
 
 export type ItemCounts = Record<ItemId, number>;
 
+/** 能工巧匠令每日使用额度（AISLG-363）：每账号每游戏日最多 10 张，与其它道具独立 */
+export interface ArtisanOrderDailyView {
+  used: number;
+  limit: number;
+  remaining: number;
+  resetAt: string;
+}
+
 export interface GetItemsResponseData {
   itemTruceCityId?: string | null;
   itemTruceUntil?: string | null;
@@ -81,7 +89,9 @@ export interface GetItemsResponseData {
   agentConnLimit: number;
   /** 通商令生效截止时刻（ISO，v168 AISLG-349）；null = 未生效 */
   tradePermitUntil: string | null;
-  /** 丰收令状态（v170，AISLG-364） */
+  /** 能工巧匠令每日使用额度（AISLG-363） */
+  artisanOrderDaily: ArtisanOrderDailyView;
+  /** 丰收令状态（v171，AISLG-364） */
   harvestOrder: HarvestOrderStateView;
 }
 
@@ -126,15 +136,19 @@ export interface ItemsStatePushData {
   agentConnLimit: number;
   /** 通商令生效截止时刻（ISO，v168 AISLG-349）；null = 未生效 */
   tradePermitUntil: string | null;
-  /** 丰收令状态（v170，AISLG-364） */
+  /** 能工巧匠令每日使用额度（AISLG-363） */
+  artisanOrderDaily: ArtisanOrderDailyView;
+  /** 丰收令状态（v171，AISLG-364） */
   harvestOrder: HarvestOrderStateView;
 }
 
-/** USE_ITEM（op 159，v126 AISLG-291；v158 AISLG-342 支持 truce_card；v168 AISLG-349 支持 trade_permit）请求 */
+/** USE_ITEM（op 159，v126 AISLG-291；v158 AISLG-342；v168 AISLG-349；v170 AISLG-363 支持 artisan_order）请求 */
 export interface UseItemRequestData {
   itemId: ItemId;
   cityId?: string;
-  /** 丰收令野地模式（v170） */
+  /** artisan_order 必填：在建建造条目 UUID */
+  buildId?: string;
+  /** 丰收令野地模式（v171） */
   x?: number;
   y?: number;
 }
@@ -159,7 +173,15 @@ export interface UseItemResponseData {
   itemTruceUntil?: string | null;
   /** 账号共享冷却截止时刻（ISO） */
   itemTruceNextAt?: string | null;
-  /** 丰收令目标类型与坐标（v170） */
+  /** 能工巧匠令：加速后的建造条目 UUID 与建造视图（AISLG-363） */
+  buildId?: string;
+  build?: import('./protocol').BuildView;
+  /** 能工巧匠令：本次立即完成的等级列表与激活的排队条目 */
+  completedLevels?: number[];
+  activatedBuilds?: import('./protocol').BuildView[];
+  /** 能工巧匠令：使用后的每日额度 */
+  artisanOrderDaily?: ArtisanOrderDailyView;
+  /** 丰收令目标类型与坐标（v171） */
   targetType?: 'city' | 'tile';
   x?: number;
   y?: number;

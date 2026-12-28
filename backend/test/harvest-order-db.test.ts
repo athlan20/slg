@@ -1,4 +1,4 @@
-// 丰收令（AISLG-364，v170）数据库全链路测试：购买 / 使用 / 每日限额与并发 / 周任务 / 换季 / Worker / 易主。
+// 丰收令（AISLG-364，v171）数据库全链路测试：购买 / 使用 / 每日限额与并发 / 周任务 / 换季 / Worker / 易主。
 // 需要 TEST_DATABASE_URL（临时集群，测试在其中新建独立库），否则跳过。
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';

@@ -4,7 +4,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { ApiClient } from '../api/client';
-import { Op, type CityView, type ItemCounts } from '../api/protocol';
+import { Op, type CityView } from '../api/protocol';
+import type { CityList } from './useCityList';
 import { getCopy } from '../i18n/bundle';
 import type { ClaimDailyResponseData, GetDailyResponseData, QuestStateView, SigninResponseData } from '../api/protocol-quest';
 import type {
@@ -20,7 +21,7 @@ interface QuestSessionDeps {
   clientRef: { current: ApiClient | null };
   connected: boolean;
   setCity: (updater: (prev: CityView | null) => CityView | null) => void;
-  applyItems?: (update: { items?: Partial<ItemCounts> }) => void;
+  applyItems?: CityList['applyItems'];
 }
 
 export interface QuestSession {
@@ -100,6 +101,13 @@ export function useQuestSession(deps: QuestSessionDeps): QuestSession {
           if (data.city) {
             setCity(() => data.city);
           }
+          if (applyItems && (data.items || data.paidCounts)) {
+            applyItems({
+              ...(data.items ? { items: data.items } : {}),
+              ...(data.paidCounts ? { paidCounts: data.paidCounts } : {}),
+              ...(data.quest?.artisanOrderDaily ? { artisanOrderDaily: data.quest.artisanOrderDaily } : {}),
+            });
+          }
           await refresh();
           return true;
         }
@@ -112,7 +120,7 @@ export function useQuestSession(deps: QuestSessionDeps): QuestSession {
         setBusy(false);
       }
     },
-    [clientRef, busy, setCity, refresh],
+    [clientRef, busy, setCity, applyItems, refresh],
   );
 
   const signin = useCallback(async (): Promise<boolean> => {

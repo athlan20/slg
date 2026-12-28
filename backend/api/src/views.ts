@@ -298,7 +298,7 @@ export interface CitySnapshot {
   stratagems: CityStratagemView;
   /** AISLG-317：固定分城的扩张折扣（非粮产出 / 人口乘数；主城与存量普通分城恒为 1） */
   expansion: CityExpansion;
-  /** v170（AISLG-364）：当前生效的丰收令（单城到期时刻 / 野地 key→到期时刻） */
+  /** v171（AISLG-364）：当前生效的丰收令（单城到期时刻 / 野地 key→到期时刻） */
   harvestCityUntil: Date | null;
   harvestTileUntil: Map<string, Date>;
 }
@@ -352,7 +352,7 @@ export async function lockCitySnapshot(
   );
   // 储量已推进到结算时刻：快照里的地块同步为落库值，视图与结算一致
   applyReserveUpdates(territory, settled.reserves);
-  // v170（AISLG-364）：当前生效的丰收令（展示生效对象、到期时间与实际产量）
+  // v171（AISLG-364）：当前生效的丰收令（展示生效对象、到期时间与实际产量）
   const harvestRows = await loadActiveHarvestRowsForCity(client, row.id, accountId, row.db_now);
   const harvestCityUntil = activeCityHarvestUntil(harvestRows, row.id, row.db_now);
   const harvestTileUntil = activeTileHarvestUntil(harvestRows, row.id, row.db_now);

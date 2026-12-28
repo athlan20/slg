@@ -2,7 +2,7 @@ import { phase, addMetric } from './perf';
 // 资源生产与人口增长（v8，docs/phase-1-launch-scope.md「城池、建筑与经济」2026-09-27 确认规则）。
 // 纯公式已拆到 production-formulas.ts（AISLG-364），本文件保留数据库衔接与城池结算；
 // 既有从 production.ts 导入公式与常量的路径由下方 export * 保持不变。
-// v170（AISLG-364）：丰收令生效区间由 harvest-order-settle.ts 按区间分段结算。
+// v171（AISLG-364）：丰收令生效区间由 harvest-order-settle.ts 按区间分段结算。
 
 import pg from 'pg';
 import { MAX_BUILDING_LEVEL, effectiveBuildingLevel, populationGrowthPerHour, popCap } from './rules';
@@ -166,7 +166,7 @@ export async function settleCityProduction(
   const guardPercent = guard ? guardProductionPercent(guard.wit) : 0;
   // AISLG-317：固定分城的非粮 / 人口扩张折扣（主城与存量普通分城的乘数恒为 1）
   const expansion = await loadCityExpansion(client, city.id);
-  // v170（AISLG-364）：有丰收令生效区间时按区间分段结算（未命中时走下方原路径）
+  // v171（AISLG-364）：有丰收令生效区间时按区间分段结算（未命中时走下方原路径）
   const harvestRows =
     now.getTime() > city.settled_at.getTime()
       ? await loadHarvestRowsForSettlement(client, city.id, city.settled_at, now)

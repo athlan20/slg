@@ -66,7 +66,7 @@ export function expansionRateFactor(key: ProducedResource, multiplier: number): 
 }
 
 /** 城池的小时产量（纯函数；详细口径见 docs/phase-1-launch-scope.md）。
- *  v170（AISLG-364）：harvestCityBoost 为 true 时仅建筑产量翻倍（基础产量、野地 extra 不加倍）。
+ *  v171（AISLG-364）：harvestCityBoost 为 true 时仅建筑产量翻倍（基础产量、野地 extra 不加倍）。
  */
 export function productionPerHour(
   levels: Partial<BuildingLevels>,
