@@ -186,7 +186,7 @@ export const EXTRA_STATE = {
   denial: {
     TERRITORY_LIMIT: '已达官府占领上限',
     GOVERNMENT_TOO_LOW: '主城官府不足 3 级',
-    TARGET_LEVEL_TOO_HIGH: '目标城等级高于出发城官府等级',
+    TARGET_LEVEL_TOO_HIGH: '目标城（NPC 城或玩家分城）等级高于出发城官府等级',
   } as Record<string, string>,
   /** api/errorText.ts：本地兜底的人读提示（错误码映射仍在 errorText.ts） */
   errorText: {

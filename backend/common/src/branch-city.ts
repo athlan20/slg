@@ -3,6 +3,7 @@
 
 import type { FamousTenureDenial, FamousTenureState } from './famous-tenure';
 import { checkFamousTenure } from './famous-tenure';
+import { MAX_BUILDING_LEVEL } from './rules';
 
 /** 占领 NPC 城所需的主城官府最低等级 */
 export const BRANCH_MIN_GOVERNMENT = 3;
@@ -39,6 +40,12 @@ export function branchCityLimit(_mainGovernmentLevel: number): number {
 /** 城池等级 = 该城官府等级（未建官府按 0；旧列 cities.level 恒为 1，不再作为展示口径） */
 export function cityLevelOf(governmentLevel: number): number {
   return Math.max(0, Math.floor(governmentLevel));
+}
+
+/** 玩家分城用于占领资格判定的目标等级（AISLG-369）：固定城主题官府可升到 25，
+ *  但占领门槛仍按普通建筑上限 20 级封顶；只用于资格比较，不影响真实等级、展示、升级与产出。 */
+export function playerBranchOccupyTargetLevel(governmentLevel: number): number {
+  return Math.min(cityLevelOf(governmentLevel), MAX_BUILDING_LEVEL);
 }
 
 /** 放弃分城后的冷却天数 = 放弃时的官府等级（参考旧游戏 discardCity；未建官府按 1 天）。调用方再按时间缩放换算 */

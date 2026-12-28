@@ -1,7 +1,7 @@
 // GET_TILE / GET_TILES 城池占领资格预览（AISLG-341）：
 // 从 views-world.ts 拆出以控制单文件行数，判定口径与 march-target / Worker 共用 branch-city.ts。
 
-import { checkOccupyNpcCity, npcCityOccupyKind, ownedCityKind } from '../../common/src/branch-city';
+import { checkOccupyNpcCity, npcCityOccupyKind, ownedCityKind, playerBranchOccupyTargetLevel } from '../../common/src/branch-city';
 import type { BranchStanding } from '../../common/src/branch-city-db';
 import type { TileDetailView } from '../../common/src/protocol-world';
 import type { NpcCitySnapshot } from '../../common/src/world';
@@ -43,7 +43,7 @@ export function cityOccupyView(
           : checkOccupyNpcCity({
               mainGovernment: standing.mainGovernment,
               fromGovernment: targetGovernment, // 出发城由玩家选择；这里只预览账号与目标城资格
-              targetLevel: targetGovernment,
+              targetLevel: npc ? targetGovernment : playerBranchOccupyTargetLevel(targetGovernment),
               ordinaryCount: kind === 'ordinary' ? standing.ordinaryCount : undefined,
               discardCooldown: npc && row.discard_cooldown,
               famous:

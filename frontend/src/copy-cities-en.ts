@@ -115,7 +115,7 @@ export const CITY_COPY_EN = {
     transportInsufficient:
       'The origin city does not have enough resources for this cargo (refreshed against the latest stockpile)',
     targetLevelTooHigh:
-      "The target NPC city's level is above the origin city's Government Hall level — you can only occupy cities " +
-      "whose level does not exceed the origin city's Government Hall",
+      "The target city's (NPC city or player branch) level is above the origin city's Government Hall level — " +
+      "you can only occupy cities whose level does not exceed the origin city's Government Hall",
   },
 } satisfies typeof CITY_COPY;

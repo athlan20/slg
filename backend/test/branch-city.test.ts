@@ -12,6 +12,7 @@ import {
   npcCityOccupyKind,
   ordinaryBranchDenial,
   ownedCityKind,
+  playerBranchOccupyTargetLevel,
 } from '../common/src/branch-city';
 import { branchStandingOf, type BranchCityRow } from '../common/src/branch-city-db';
 import { cityOccupyView, type CityOccupyRow } from '../api/src/city-occupy-view';
@@ -28,6 +29,20 @@ test('放弃冷却天数 = 放弃时的官府等级，未建官府按 1 天', ()
 test('城池等级 = 官府等级（未建官府为 0）', () => {
   assert.equal(cityLevelOf(0), 0);
   assert.equal(cityLevelOf(7), 7);
+});
+
+test('AISLG-369 玩家分城占领资格目标等级按普通建筑上限 20 封顶，真实等级不改', () => {
+  assert.deepEqual([0, 1, 19, 20, 21, 25, 30].map(playerBranchOccupyTargetLevel), [0, 1, 19, 20, 20, 20, 20]);
+  const margin = { mainGovernment: 20, fromGovernment: 20 };
+  for (const level of [20, 21, 25]) {
+    const capped = playerBranchOccupyTargetLevel(level);
+    assert.equal(checkOccupyNpcCity({ ...margin, targetLevel: capped }), null, `20 级攻方对 ${level} 级玩家分城`);
+    assert.equal(
+      checkOccupyNpcCity({ mainGovernment: 19, fromGovernment: 19, targetLevel: capped }),
+      'TARGET_LEVEL_TOO_HIGH',
+      `19 级攻方对 ${level} 级玩家分城`,
+    );
+  }
 });
 
 test('占领资格：官府门槛 → 普通 NPC 城不可占 → 目标等级，按此优先级返回拒绝原因', () => {
@@ -141,6 +156,11 @@ test('cityOccupyView：预览普通 NPC、固定城、势力特殊城、旧名�
   assert.deepEqual(
     cityOccupyView({ ...base, kind: 'city', owner_account_id: 'other', owner_is_main_city: false, fixed_city_id: 33, owner_government: 4 }, full, 'me'),
     { kind: 'fixed', targetGovernment: 4, denial: null },
+  );
+  assert.deepEqual(
+    cityOccupyView({ ...base, kind: 'city', owner_account_id: 'other', owner_is_main_city: false, fixed_city_id: 4, owner_government: 25 }, full, 'me'),
+    { kind: 'fixed', targetGovernment: 25, denial: null },
+    '预览保留固定城真实官府等级，前端按 20 级封顶比较',
   );
   assert.deepEqual(
     cityOccupyView({ ...base, kind: 'city', owner_account_id: 'other', owner_is_main_city: false, owner_famous_name: '洛阳', owner_government: 4 }, full, 'me'),

@@ -13,7 +13,7 @@ import { isEmptyArmy } from '../../common/src/battle';
 import { inPlunderCooldown, territoryLimit } from '../../common/src/plunder';
 import type { NpcCitySnapshot } from '../../common/src/world';
 import type { TileRow } from '../../common/src/world-db';
-import { checkOccupyNpcCity, npcCityOccupyKind, type OccupyCityDenial } from '../../common/src/branch-city';
+import { checkOccupyNpcCity, npcCityOccupyKind, playerBranchOccupyTargetLevel, type OccupyCityDenial } from '../../common/src/branch-city';
 import { famousStage } from '../../common/src/famous-city';
 import { isLuoyangName, luoyangWindowOpen, nextLuoyangOpen } from '../../common/src/luoyang';
 import { loadBuildingLevels } from '../../common/src/production';
@@ -351,6 +351,7 @@ export async function resolveMarchTarget(
       return { purpose: null, reason: 'TASK_INVALID_FOR_TARGET' };
     }
     // 分城：占领资格与 NPC 城同口径（主城官府 ≥3、目标等级 ≤ 出发城官府）；
+    // AISLG-369：固定城特色官府可到 25 级，但占领资格按普通建筑上限 20 级封顶比较。
     // 普通分城共用 NPC 城名额；固定城与存量旧名城独立。
     // 固定城不走旧名城限制；旧名城仍受「每账号最多 1 座」与「到期封禁 48 小时」限制。
     const standing = await loadBranchStanding(client, accountId);
@@ -363,7 +364,7 @@ export async function resolveMarchTarget(
     const denial = checkOccupyNpcCity({
       mainGovernment: standing.mainGovernment,
       fromGovernment: governmentLevel,
-      targetLevel,
+      targetLevel: playerBranchOccupyTargetLevel(targetLevel),
       ordinaryCount: !fixed && city.famous_name === null ? standing.ordinaryCount : undefined,
       famous: famousTenure,
       now: dbNow,

@@ -35,7 +35,7 @@ import { battleBonusOf, loadCityGuard } from '../../common/src/hero-db';
 import { cannotAttack } from '../../common/src/alliance-db';
 import { isLuoyangName, luoyangWindowOpen } from '../../common/src/luoyang';
 import { refreshLuoyangHolder } from '../../common/src/luoyang-db';
-import { checkOccupyNpcCity } from '../../common/src/branch-city';
+import { checkOccupyNpcCity, playerBranchOccupyTargetLevel } from '../../common/src/branch-city';
 import { loadBranchStandingForOccupy } from '../../common/src/branch-city-db';
 import { famousTenureMs } from '../../common/src/famous-tenure';
 import { loadFamousTenureState } from '../../common/src/famous-tenure-db';
@@ -208,7 +208,7 @@ export async function resolveRallyVsPlayerBranch(
       denial = checkOccupyNpcCity({
         mainGovernment: standing.mainGovernment,
         fromGovernment: Math.max(creatorLevels.government, standing.mainGovernment),
-        targetLevel: defLevels.government,
+        targetLevel: playerBranchOccupyTargetLevel(defLevels.government),
         ordinaryCount: ordinary ? standing.ordinaryCount : undefined,
         famous: famousTenure,
         now,

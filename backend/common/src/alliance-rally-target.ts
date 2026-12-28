@@ -12,7 +12,7 @@ import { activeAt, inNewbieProtection, inTruce } from './protection';
 import { isLuoyangName, luoyangWindowOpen, nextLuoyangOpen } from './luoyang';
 import { famousStage } from './famous-city';
 import { inPlunderCooldown } from './plunder';
-import { checkOccupyNpcCity, npcCityOccupyKind } from './branch-city';
+import { checkOccupyNpcCity, npcCityOccupyKind, playerBranchOccupyTargetLevel } from './branch-city';
 import { loadBranchStanding, loadDiscardCooldownActive } from './branch-city-db';
 import { loadFamousTenureState } from './famous-tenure-db';
 import { loadFixedCityAt, loadFixedCityByCityId } from './fixed-city-db';
@@ -233,7 +233,7 @@ export async function checkRallyTarget(
     const denial = checkOccupyNpcCity({
       mainGovernment: standing.mainGovernment,
       fromGovernment: Math.max(occupyFromGovernment, standing.mainGovernment),
-      targetLevel,
+      targetLevel: playerBranchOccupyTargetLevel(targetLevel),
       ordinaryCount: !fixed && city.famous_name === null ? standing.ordinaryCount : undefined,
       famous: famousTenure,
       now,

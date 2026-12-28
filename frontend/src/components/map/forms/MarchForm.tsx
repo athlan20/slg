@@ -9,6 +9,7 @@ import { carryBonusPercent, marchBonusPercent, marchTravelSeconds } from '../../
 import { BRANCH_MIN_GOVERNMENT } from '../../../copy-cities';
 import { PLUNDER_DAILY_FULL_LIMIT } from '../../../api/protocol';
 import { useCopy } from '../../../i18n/bundle';
+import { occupyTargetLevel } from '../../../state/branchOccupy';
 import { useDeployBlockedText } from '../../../state/deployContext';
 import { ConfirmButton } from './ConfirmButton';
 import type { TargetCtx } from './targetTypes';
@@ -90,6 +91,8 @@ export function MarchForm({ ctx, act }: { ctx: TargetCtx; act: MarchAct }) {
             : COPY.worldMap.transferHint;
 
   const occupyPreview = act === 'occupy' ? detail?.cityOccupy : null;
+  // AISLG-369：玩家分城占领资格按普通建筑上限 20 级封顶比较（固定城主题官府真实等级仍可到 25）
+  const occupyCompareLevel = occupyPreview ? occupyTargetLevel(isNpc, occupyPreview.targetGovernment) : 0;
   const ordinaryTarget = occupyPreview?.kind === 'ordinary';
   const accountDenial = ordinaryTarget && branch?.ordinaryDenial !== undefined
     ? branch.ordinaryDenial : occupyPreview?.denial;
@@ -99,7 +102,7 @@ export function MarchForm({ ctx, act }: { ctx: TargetCtx; act: MarchAct }) {
     : denial === 'FAMOUS_LIMIT' ? CITY_COPY.famous.unbannedRow
     : denial === 'FAMOUS_BANNED' ? (detail?.bannedUntil ? CITY_COPY.famous.bannedRow(formatClock(detail.bannedUntil)) : CITY_COPY.famous.unbannedRow)
     : denial === 'DISCARD_COOLDOWN' ? CITY_COPY.errors.discardCooldown
-    : occupyPreview && occupyPreview.targetGovernment > (city.levels.government ?? 0) ? CITY_COPY.errors.targetLevelTooHigh
+    : occupyPreview && occupyCompareLevel > (city.levels.government ?? 0) ? CITY_COPY.errors.targetLevelTooHigh
     : null;
 
   const label =

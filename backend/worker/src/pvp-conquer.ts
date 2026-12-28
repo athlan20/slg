@@ -28,7 +28,7 @@ import { towerStats } from '../../common/src/building-effects';
 import { loadFamousName } from '../../common/src/famous-effects-db';
 import { famousTowerPercent, famousWallExtraPercent } from '../../common/src/famous-effects';
 import { loadBuildingLevels } from '../../common/src/production';
-import { checkOccupyNpcCity } from '../../common/src/branch-city';
+import { checkOccupyNpcCity, playerBranchOccupyTargetLevel } from '../../common/src/branch-city';
 import { loadBranchStandingForOccupy } from '../../common/src/branch-city-db';
 import { famousTenureMs } from '../../common/src/famous-tenure';
 import { loadFamousTenureState } from '../../common/src/famous-tenure-db';
@@ -306,7 +306,7 @@ export async function resolvePvpConquestArrival(
   const denial = checkOccupyNpcCity({
     mainGovernment: standing.mainGovernment,
     fromGovernment: fromLevels.government,
-    targetLevel,
+    targetLevel: playerBranchOccupyTargetLevel(targetLevel),
     ordinaryCount: ordinary ? standing.ordinaryCount : undefined,
     famous: famousTenure,
     now,

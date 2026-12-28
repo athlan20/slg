@@ -296,8 +296,8 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     action: '升级官府提高上限、召回一块野地驻军，或改用 task=plunder（掠夺不受占领上限限制）。',
   },
   GOVERNMENT_TOO_LOW: {
-    desc: '占领 NPC 城（MARCH task=occupy 目标为 NPC 城池）需要主城官府 ≥ 3 级（v24，AISLG-58）。',
-    action: '先升级主城官府到 3 级；或对该 NPC 城改用 task=plunder 掠夺。',
+    desc: '占领分城（MARCH task=occupy 目标为 NPC 城或玩家分城）需要主城官府 ≥ 3 级（v24，AISLG-58）。',
+    action: '先升级主城官府到 3 级；或对该目标改用 task=plunder 掠夺。',
   },
   NPC_CITY_NOT_OCCUPIABLE: {
     desc: '特殊 NPC 城（势力城）或已停用新增占领的旧名城不可转为本账号分城（v143 起，v158 AISLG-341 调整范围）：普通随机 NPC 城已恢复占领并计入普通分城名额；本季固定城同样可占且不占普通名额。',
@@ -308,7 +308,7 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     action: '先用 DISCARD_CITY 放弃一座普通分城腾出名额，或改占 fixedCities 列表里的固定城（不占普通分城名额）。',
   },
   TARGET_LEVEL_TOO_HIGH: {
-    desc: '目标 NPC 城等级高于出发城的官府等级（v24：只能占领不高于出发城官府等级的城）。',
+    desc: '目标城（NPC 城或玩家分城）等级高于出发城的官府等级（v24：只能占领不高于出发城官府等级的城）。AISLG-369：玩家分城的占领资格按普通建筑上限 20 级封顶比较（固定城特色官府 21～25 级不影响资格，真实等级、展示、升级与产出不变）。',
     action: '升级出发城的官府，或从官府更高的城出征，或先掠夺不占领。',
   },
   DISCARD_COOLDOWN: {

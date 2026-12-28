@@ -496,13 +496,13 @@ export const ErrorCode = {
   WILD_HERO_UNOCCUPIABLE: 'WILD_HERO_UNOCCUPIABLE',
   /** 占领野地数已达官府等级上限（v16：上限 = 官府等级；到达结算同样复核） */
   TERRITORY_LIMIT: 'TERRITORY_LIMIT',
-  /** 占领 NPC 城需要主城官府 ≥ 3 级（v24，AISLG-58） */
+  /** 占领分城（NPC 城或玩家分城）需要主城官府 ≥ 3 级（v24，AISLG-58） */
   GOVERNMENT_TOO_LOW: 'GOVERNMENT_TOO_LOW',
   /** 普通随机 NPC 城不能再转分城（v143，AISLG-316）：只能掠夺，固定城与旧名城仍可占领 */
   NPC_CITY_NOT_OCCUPIABLE: 'NPC_CITY_NOT_OCCUPIABLE',
   /** 分城数已达上限（v24，AISLG-58；v57 由 ÷3 放宽；v143 AISLG-316 起取消上限，保留错误码仅作兼容，不再返回） */
   BRANCH_LIMIT: 'BRANCH_LIMIT',
-  /** 目标 NPC 城等级高于出发城的官府等级（v24，AISLG-58） */
+  /** 目标城（NPC 城或玩家分城）等级高于出发城的官府等级（v24，AISLG-58；玩家分城按普通建筑上限 20 级封顶比较，AISLG-369） */
   TARGET_LEVEL_TOO_HIGH: 'TARGET_LEVEL_TOO_HIGH',
   /** 名城外围未清空，不能攻城守 / 占领（v24，AISLG-56）：先出征清理外围 */
   OUTER_NOT_CLEARED: 'OUTER_NOT_CLEARED',

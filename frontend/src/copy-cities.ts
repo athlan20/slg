@@ -94,7 +94,7 @@ export const CITY_COPY = {
     governmentTooLow: '占领分城需要主城官府达到指定等级（见占领提示）',
     outerNotCleared: '名城外围驻军尚未清空，请先出征清理外围（掠夺），外围清空后限时内可攻城守',
     transportInsufficient: '出发城的资源不足以运送这批货物（已按最新库存刷新）',
-    targetLevelTooHigh: '目标 NPC 城等级高于出发城的官府等级，只能占领不高于出发城官府等级的城',
+    targetLevelTooHigh: '目标城（NPC 城或玩家分城）等级高于出发城的官府等级，只能占领不高于出发城官府等级的城',
   },
 };
 
