@@ -1,6 +1,7 @@
 // AISLG-354 只收固定操作与代码定义的阶段，不收请求参数。阶段可嵌套。
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { diagEnabled } from './diag-log';
+import { classifySql } from './sql-diagnostics';
 
 export const DEFAULT_SLOW_REQ_MS = 3000;
 
@@ -51,8 +52,15 @@ export async function phase<T>(key: string, fn: () => Promise<T>): Promise<T> {
 
 // 复用已有 pg 查询观测器，计量整条锁定语句，不能等同于纯锁等待。
 export function sqlMetric(sql: string, ms: number, error?: unknown): void {
-  if (!currentTrace()) return;
-  if ((error as {code?: string} | null)?.code === '40P01') addMetric('deadlocks', 1);
+  const trace = currentTrace();
+  if (!trace) return;
+  if (error) {
+    if ((error as {code?: string} | null)?.code === '40P01') addMetric('deadlocks', 1);
+    // AISLG-367：出征/侦察出错时只记录失败语句的固定类别，不写 SQL 原文、参数或异常文本。
+    if (trace.op === 'march' || trace.op === 'scout') {
+      addMetric('internal_sql_' + classifySql(sql), 1);
+    }
+  }
   if (/^\s*COMMIT\b/i.test(sql)) addMetric('commit_ms', ms);
   else if (/^\s*ROLLBACK\b/i.test(sql)) addMetric('rollbacks', 1);
   else if (/^\s*INSERT INTO events\b/i.test(sql)) addMetric('event_ms', ms);
@@ -107,9 +115,18 @@ export class PerfBuffer {
       b.internal_samples.push(values);
       if (b.internal_samples.length > 5) b.internal_samples.shift();
     }
-    if (values.total_ms >= slowMs || values.deadlocks) {
+    // AISLG-366：行军批次即使执行很快，只要调度等待或启动前逾期明显，也保留有界样本，
+    // 让同一批的逐任务耗时能和 start_overdue_ms / before_batch_ms 关联起来。
+    const scheduleScore = (v: Values) => Math.max(
+      v.total_ms ?? 0, v.before_batch_ms ?? 0, v.other_work_ms ?? 0,
+      v.start_overdue_ms ?? 0, v.timer_lag_ms ?? 0,
+    );
+    const rank = (v: Values) => (op === 'march_batch' ? scheduleScore(v) : v.total_ms);
+    const slow = values.total_ms >= slowMs || values.deadlocks ||
+      (op === 'march_batch' && scheduleScore(values) >= slowMs);
+    if (slow) {
       b.slow.push(values);
-      b.slow.sort((x, y) => (y.deadlocks ?? 0) - (x.deadlocks ?? 0) || y.total_ms - x.total_ms);
+      b.slow.sort((x, y) => (y.deadlocks ?? 0) - (x.deadlocks ?? 0) || rank(y) - rank(x));
       b.slow.length = Math.min(5, b.slow.length);
     }
   }

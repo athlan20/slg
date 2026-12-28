@@ -56,15 +56,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS trg_harvest_order_tile_change ON world_tiles;
-CREATE TRIGGER trg_harvest_order_tile_change
-  AFTER UPDATE OF owner_city_id, kind ON world_tiles
-  FOR EACH ROW EXECUTE FUNCTION harvest_order_end_tile_effects();
+-- 触发器替换放在单个 DO 块里，避免拆条执行时出现「已 DROP、尚未 CREATE」的可观察窗口。
+DO $harvest_trigger$ BEGIN
+  EXECUTE 'DROP TRIGGER IF EXISTS trg_harvest_order_tile_change ON world_tiles';
+  EXECUTE 'CREATE TRIGGER trg_harvest_order_tile_change AFTER UPDATE OF owner_city_id, kind ON world_tiles FOR EACH ROW EXECUTE FUNCTION harvest_order_end_tile_effects()';
+END $harvest_trigger$;
 
-DROP TRIGGER IF EXISTS trg_harvest_order_tile_delete ON world_tiles;
-CREATE TRIGGER trg_harvest_order_tile_delete
-  BEFORE DELETE ON world_tiles
-  FOR EACH ROW EXECUTE FUNCTION harvest_order_end_tile_effects();
+DO $harvest_trigger$ BEGIN
+  EXECUTE 'DROP TRIGGER IF EXISTS trg_harvest_order_tile_delete ON world_tiles';
+  EXECUTE 'CREATE TRIGGER trg_harvest_order_tile_delete BEFORE DELETE ON world_tiles FOR EACH ROW EXECUTE FUNCTION harvest_order_end_tile_effects()';
+END $harvest_trigger$;
 
 CREATE OR REPLACE FUNCTION harvest_order_end_city_effects() RETURNS trigger AS $$
 BEGIN
@@ -78,8 +79,8 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS trg_harvest_order_city_owner ON cities;
-CREATE TRIGGER trg_harvest_order_city_owner
-  AFTER UPDATE OF account_id ON cities
-  FOR EACH ROW EXECUTE FUNCTION harvest_order_end_city_effects();
+DO $harvest_trigger$ BEGIN
+  EXECUTE 'DROP TRIGGER IF EXISTS trg_harvest_order_city_owner ON cities';
+  EXECUTE 'CREATE TRIGGER trg_harvest_order_city_owner AFTER UPDATE OF account_id ON cities FOR EACH ROW EXECUTE FUNCTION harvest_order_end_city_effects()';
+END $harvest_trigger$;
 `;
