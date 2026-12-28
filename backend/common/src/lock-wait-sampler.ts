@@ -1,5 +1,7 @@
 // 数据库锁等待采样（AISLG-327）：独立于连接池的小连接，按固定间隔查询
 // pg_stat_activity 中当前被请求借出、且 wait_event_type='Lock' 的后端 pid。
+// AISLG-367 起同时按 pg_locks / pg_class 归出固定等待路径（表级锁 / 元组 / transactionid），
+// 只输出白名单分类，不保留 SQL 原文、参数或玩家信息。
 // 只在 API 有借出连接时才查询（没借出直接跳过），拿不到结果时回调 null，调用方标明「无法归因」。
 // 采样值是按间隔估算的下界（默认 200ms 粒度），只用于把真实行锁等待从「其余耗时」里分出来。
 // DIAG_LOG=0 时不启动、不建连接、不起定时器。
@@ -9,24 +11,36 @@ import pg from 'pg';
 import { readDbConfig } from './db';
 import { diagEnabled, diagLogThrottled, quoteText } from './diag-log';
 import { errorCodeOf } from './db-diag';
+import { waitPathOf } from './sql-diagnostics';
 
 export const LOCK_SAMPLE_INTERVAL_MS = 200;
 const LOCK_SAMPLE_THROTTLE_MS = 10_000;
 const QUERY_TIMEOUT_MS = 1_000;
 
 const WAITING_SQL =
-  `SELECT pid FROM pg_stat_activity ` +
-  `WHERE pid = ANY($1::int[]) AND wait_event_type = 'Lock'`;
+  `SELECT a.pid, l.locktype, c.relname AS relation ` +
+  `FROM pg_stat_activity a ` +
+  `LEFT JOIN pg_locks l ON l.pid = a.pid AND NOT l.granted ` +
+  `LEFT JOIN pg_class c ON c.oid = l.relation ` +
+  `WHERE a.pid = ANY($1::int[]) AND a.wait_event_type = 'Lock'`;
+
+export interface WaitingLockRow {
+  pid: number | string;
+  locktype?: string | null;
+  relation?: string | null;
+}
 
 export interface LockWaitSamplerOptions {
   /** 进程名（如 slg-api），用于独立连接的 application_name 与日志 */
   name: string;
   /** 当前仍有请求借出的数据库后端 pid；为空时直接跳过查询 */
   activePids: () => number[];
-  /** waiting 为等待 Lock 的 pid 集合；null 表示本轮采样失败 / 无法归因 */
-  onSample: (waitingPids: Set<number> | null, dtMs: number) => void;
+  /** waiting 为等待 Lock 的 pid 集合；null 表示本轮采样失败 / 无法归因；waitPaths 为本轮等待锁的固定路径分类 */
+  onSample: (waitingPids: Set<number> | null, dtMs: number, waitPaths?: Map<number, string> | null) => void;
   /** 注入查询实现（测试用）；默认用独立 pg.Client */
   queryWaitingPids?: (pids: number[]) => Promise<number[]>;
+  /** 注入等待锁明细（测试用） */
+  queryWaitingLocks?: (pids: number[]) => Promise<WaitingLockRow[]>;
   /** 覆盖独立连接串（只用于临时库集成测试；生产不传，沿用 readDbConfig） */
   connectionString?: string;
   intervalMs?: number;
@@ -41,9 +55,30 @@ export interface LockWaitSampler {
   stop(): void;
 }
 
+interface WaitingLocksResult {
+  pids: number[];
+  paths: Map<number, string> | null;
+}
+
 interface SamplerQuery {
-  query(pids: number[]): Promise<number[]>;
+  query(pids: number[]): Promise<WaitingLocksResult>;
   close(): void;
+}
+
+function collectWaitingLocks(rows: WaitingLockRow[]): WaitingLocksResult {
+  const pids = new Set<number>();
+  const paths = new Map<number, string>();
+  for (const row of rows) {
+    const pid = Number(row.pid);
+    if (!Number.isInteger(pid) || pid <= 0) {
+      continue;
+    }
+    pids.add(pid);
+    if (!paths.has(pid)) {
+      paths.set(pid, waitPathOf(row.locktype ?? null, row.relation ?? null));
+    }
+  }
+  return { pids: [...pids], paths };
 }
 
 function pgQuery(name: string, connectionString?: string): SamplerQuery {
@@ -69,7 +104,7 @@ function pgQuery(name: string, connectionString?: string): SamplerQuery {
   };
 
   return {
-    async query(pids: number[]): Promise<number[]> {
+    async query(pids: number[]): Promise<WaitingLocksResult> {
       if (!client) {
         const fresh = new pg.Client(config);
         try {
@@ -89,9 +124,7 @@ function pgQuery(name: string, connectionString?: string): SamplerQuery {
         client = fresh;
       }
       const res = await client.query(WAITING_SQL, [pids]);
-      return (res.rows as { pid?: number | string }[])
-        .map((row) => Number(row.pid))
-        .filter((pid) => Number.isInteger(pid) && pid > 0);
+      return collectWaitingLocks(res.rows as WaitingLockRow[]);
     },
     close,
   };
@@ -106,9 +139,17 @@ export function startLockWaitSampler(options: LockWaitSamplerOptions): LockWaitS
   }
   const intervalMs = options.intervalMs ?? LOCK_SAMPLE_INTERVAL_MS;
   const clock = options.clock ?? Date.now;
-  const query: SamplerQuery = options.queryWaitingPids
-    ? { query: options.queryWaitingPids, close: () => undefined }
-    : pgQuery(options.name, options.connectionString);
+  const query: SamplerQuery = options.queryWaitingLocks
+    ? {
+        query: async (pids) => collectWaitingLocks(await options.queryWaitingLocks!(pids)),
+        close: () => undefined,
+      }
+    : options.queryWaitingPids
+      ? {
+          query: async (pids) => ({ pids: await options.queryWaitingPids!(pids), paths: null }),
+          close: () => undefined,
+        }
+      : pgQuery(options.name, options.connectionString);
 
   let stopped = false;
   let running = false;
@@ -131,9 +172,9 @@ export function startLockWaitSampler(options: LockWaitSamplerOptions): LockWaitS
     running = true;
     lastTickAt = now;
     try {
-      const waiting = await query.query(pids);
+      const result = await query.query(pids);
       if (!stopped) {
-        options.onSample(new Set(waiting), dtMs);
+        options.onSample(new Set(result.pids), dtMs, result.paths);
       }
     } catch (err) {
       query.close();
