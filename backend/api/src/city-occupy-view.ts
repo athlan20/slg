@@ -1,7 +1,7 @@
 // GET_TILE / GET_TILES 城池占领资格预览（AISLG-341）：
 // 从 views-world.ts 拆出以控制单文件行数，判定口径与 march-target / Worker 共用 branch-city.ts。
 
-import { checkOccupyNpcCity, npcCityOccupyKind, ownedCityKind } from '../../common/src/branch-city';
+import { checkOccupyNpcCity, checkOccupyPlayerBranch, npcCityOccupyKind, ownedCityKind } from '../../common/src/branch-city';
 import type { BranchStanding } from '../../common/src/branch-city-db';
 import type { TileDetailView } from '../../common/src/protocol-world';
 import type { NpcCitySnapshot } from '../../common/src/world';
@@ -33,23 +33,31 @@ export function cityOccupyView(
     : ownedCityKind(row.owner_is_main_city === true, row.fixed_city_id, row.owner_famous_name);
   const targetGovernment = npc ? row.level : row.owner_government;
   const occupiable = !npc || kind === 'fixed' || kind === 'ordinary';
-  const denial =
-    kind === 'main' || row.owner_account_id === accountId
-      ? 'TASK_INVALID_FOR_TARGET'
-      : !occupiable
-        ? 'NPC_CITY_NOT_OCCUPIABLE'
-        : !standing
-          ? null
-          : checkOccupyNpcCity({
-              mainGovernment: standing.mainGovernment,
-              fromGovernment: targetGovernment, // 出发城由玩家选择；这里只预览账号与目标城资格
-              targetLevel: targetGovernment,
-              ordinaryCount: kind === 'ordinary' ? standing.ordinaryCount : undefined,
-              discardCooldown: npc && row.discard_cooldown,
-              famous:
-                !npc && kind === 'legacy'
-                  ? { famousOwned: standing.famousCount, bannedUntil: row.requester_ban_until ?? null }
-                  : undefined,
-            });
+  let denial: NonNullable<TileDetailView['cityOccupy']>['denial'] = null;
+  if (kind === 'main' || row.owner_account_id === accountId) {
+    denial = 'TASK_INVALID_FOR_TARGET';
+  } else if (!occupiable) {
+    denial = 'NPC_CITY_NOT_OCCUPIABLE';
+  } else if (standing) {
+    if (npc) {
+      // 无主 NPC 城（含固定城）：预览账号与目标城门槛；出发城等级由前端 / MARCH 复核
+      denial = checkOccupyNpcCity({
+        mainGovernment: standing.mainGovernment,
+        fromGovernment: targetGovernment,
+        targetLevel: targetGovernment,
+        ordinaryCount: kind === 'ordinary' ? standing.ordinaryCount : undefined,
+        discardCooldown: row.discard_cooldown,
+      });
+    } else {
+      // 玩家分城（含固定城 / 存量旧名城）：不比较官府等级，只保留普通名额与旧名城资格
+      denial = checkOccupyPlayerBranch({
+        ordinaryCount: kind === 'ordinary' ? standing.ordinaryCount : undefined,
+        famous:
+          kind === 'legacy'
+            ? { famousOwned: standing.famousCount, bannedUntil: row.requester_ban_until ?? null }
+            : undefined,
+      });
+    }
+  }
   return { kind, targetGovernment, denial };
 }

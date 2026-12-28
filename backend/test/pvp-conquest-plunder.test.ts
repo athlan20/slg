@@ -214,14 +214,18 @@ describe('占领攻破未换主 50% 阶段性掠夺（AISLG-346，需 TEST_DATAB
 
   test('城防归零但名额/资格不足未换主时仍触发 50% 掠夺；当场换主不掠夺；战败不掠夺；普通掠夺仍 4h', async () => {
     const startRes = { gold: 10_000, wood: 10_000, food: 10_000, stone: 10_000, iron: 10_000 };
-    // 1) 归零但出发城官府不够（未换主）→ 仍 50% 掠夺 + 分档免战
+    // 1) 归零但普通分城名额已满（且主城官府 <3）→ 仍 50% 掠夺 + 分档免战，拒绝为 BRANCH_LIMIT
     const denied = await makeCity(defender, 3, startRes, 0);
     await pool.query('UPDATE cities SET durability=1, durability_settled_at=now() WHERE id=$1', [denied.id]);
     await pool.query("UPDATE city_buildings SET level=1 WHERE city_id=$1 AND kind='government'", [fromCity]);
+    const fullBranches: string[] = [];
+    for (let i = 0; i < 5; i += 1) {
+      fullBranches.push((await makeCity(attacker, 1)).id);
+    }
     const deniedId = await attack(denied.x, { archer: 50, supply_wagon: 5 }, 'occupy');
     await processDueMarches(pool);
     const deniedDetail = await outcome(deniedId);
-    assert.equal(deniedDetail.denial, 'GOVERNMENT_TOO_LOW');
+    assert.equal(deniedDetail.denial, 'BRANCH_LIMIT');
     assert.equal(deniedDetail.occupied, false);
     const expectedDenied = pvpConquestPartialPlunderPool(startRes, 0, 1, 3);
     assert.deepEqual(deniedDetail.loot, expectedDenied);
@@ -229,6 +233,9 @@ describe('占领攻破未换主 50% 阶段性掠夺（AISLG-346，需 TEST_DATAB
     assert.equal(deniedState.durability, 0);
     assert.equal(deniedState.gold, startRes.gold - expectedDenied.gold);
     assert.equal(deniedState.truceUntil!.getTime() - deniedState.settledAt!.getTime(), 15 * MINUTE);
+    await pool.query('DELETE FROM city_buildings WHERE city_id = ANY($1::uuid[])', [fullBranches]);
+    await pool.query('DELETE FROM world_tiles WHERE owner_city_id = ANY($1::uuid[])', [fullBranches]);
+    await pool.query('DELETE FROM cities WHERE id = ANY($1::uuid[])', [fullBranches]);
 
     // 2) 当场换主 → 不发生返程掠夺，整城剩余资源归新主人，战报与事件无 loot
     await pool.query("UPDATE city_buildings SET level=10 WHERE city_id=$1 AND kind='government'", [fromCity]);

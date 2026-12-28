@@ -39,6 +39,8 @@ interface Scope {
   read: PoolStats;
   write: PoolStats;
   lockWaitMs: number;
+  /** 等待锁路径（固定分类）→ 估算等待毫秒，仅对有路径明细的采样累加 */
+  waitPaths: Map<string, number>;
   /** 成功采样的 tick 数（当时该请求仍持有连接） */
   lockTicks: number;
   /** 采样失败的 tick 数 */
@@ -87,7 +89,11 @@ function bindActivePid(pid: number, scope: Scope): () => void {
  * 应用一轮锁等待采样：waiting 为 null 表示采样失败（无法归因）；否则按本轮间隔给等待中的 pid
  * 所属请求累计锁等待。这里只统计当前仍持有连接、尚未结束的请求。
  */
-export function applyLockWaitSample(waiting: Set<number> | null, dtMs: number): void {
+export function applyLockWaitSample(
+  waiting: Set<number> | null,
+  dtMs: number,
+  waitPaths?: Map<number, string> | null,
+): void {
   if (!Number.isFinite(dtMs) || dtMs < 0) {
     return;
   }
@@ -106,6 +112,10 @@ export function applyLockWaitSample(waiting: Set<number> | null, dtMs: number): 
     for (const [pid, binding] of activeBindings) {
       if (binding.scope === scope && waiting.has(pid)) {
         scope.lockWaitMs += dtMs;
+        const path = waitPaths?.get(pid);
+        if (path) {
+          scope.waitPaths.set(path, (scope.waitPaths.get(path) ?? 0) + dtMs);
+        }
       }
     }
   }
@@ -308,6 +318,17 @@ function finishScope(scope: Scope, totalMs: number, failed: boolean): void {
     }
     if (lockSource === 'sampled') addMetric('sampled_lock_ms', lockWaitMs);
     else addMetric('unsampled', 1);
+    // AISLG-367：仅内部失败样本补等待锁路径；采样粒度 200ms，无法归类的部分记 unclassified。
+    if ((scope.op === Op.MARCH || scope.op === Op.SCOUT) && trace.internalFailure && scope.lockWaitMs > 0) {
+      let classified = 0;
+      for (const [path, ms] of scope.waitPaths) {
+        addMetric(`internal_wait_ms_${path}`, ms);
+        classified += ms;
+      }
+      if (scope.lockWaitMs > classified) {
+        addMetric('internal_wait_ms_unclassified', scope.lockWaitMs - classified);
+      }
+    }
   }
   requestTiming.recordMetric({
     op: scope.op,
@@ -363,6 +384,7 @@ function newScope(op: number, role: MetricRole, accountId: string | null, writeP
     read: { waitMs: 0, checkouts: 0, failures: 0 },
     write: { waitMs: 0, checkouts: 0, failures: 0 },
     lockWaitMs: 0,
+    waitPaths: new Map(),
     lockTicks: 0,
     lockUnknownTicks: 0,
     finished: false,

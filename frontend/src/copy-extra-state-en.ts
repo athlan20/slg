@@ -164,8 +164,8 @@ export const EXTRA_STATE_EN = {
   },
   denial: {
     TERRITORY_LIMIT: 'Government occupation limit reached',
-    GOVERNMENT_TOO_LOW: 'Main city government below level 3',
-    TARGET_LEVEL_TOO_HIGH: 'Target city level is higher than the origin city government level',
+    GOVERNMENT_TOO_LOW: 'Main city government below level 3 (NPC city occupation)',
+    TARGET_LEVEL_TOO_HIGH: 'Target NPC city level is higher than the origin city government level (player branches have no level limit)',
   } as Record<string, string>,
   errorText: {
     heroGoldInsufficient: 'Not enough gold. Recruit cost = 500 + (total of the three attributes) × 20',

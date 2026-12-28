@@ -64,8 +64,9 @@ CREATE TABLE IF NOT EXISTS redeem_claims (
 CREATE UNIQUE INDEX IF NOT EXISTS uq_redeem_claims_single_code ON redeem_claims (code) WHERE kind = 'single';
 -- AISLG-256：一次性码不再限制「同一账号同一批次只领一张」，删掉旧库上的整表唯一约束；
 -- 改为只约束通用码（一个批次只有一个码，所以「同批同账号」即「同码同账号」）。重复启动是幂等的。
-ALTER TABLE redeem_claims DROP CONSTRAINT IF EXISTS redeem_claims_batch_account_key;
+-- AISLG-367：先建通用码唯一索引，再移除旧约束，避免逐条提交时中断导致通用码可重复领取。
 CREATE UNIQUE INDEX IF NOT EXISTS uq_redeem_claims_shared_account ON redeem_claims (batch_id, account_id) WHERE kind = 'shared';
+ALTER TABLE redeem_claims DROP CONSTRAINT IF EXISTS redeem_claims_batch_account_key;
 
 CREATE TABLE IF NOT EXISTS redeem_attempts (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
