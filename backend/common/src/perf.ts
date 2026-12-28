@@ -115,9 +115,18 @@ export class PerfBuffer {
       b.internal_samples.push(values);
       if (b.internal_samples.length > 5) b.internal_samples.shift();
     }
-    if (values.total_ms >= slowMs || values.deadlocks) {
+    // AISLG-366：行军批次即使执行很快，只要调度等待或启动前逾期明显，也保留有界样本，
+    // 让同一批的逐任务耗时能和 start_overdue_ms / before_batch_ms 关联起来。
+    const scheduleScore = (v: Values) => Math.max(
+      v.total_ms ?? 0, v.before_batch_ms ?? 0, v.other_work_ms ?? 0,
+      v.start_overdue_ms ?? 0, v.timer_lag_ms ?? 0,
+    );
+    const rank = (v: Values) => (op === 'march_batch' ? scheduleScore(v) : v.total_ms);
+    const slow = values.total_ms >= slowMs || values.deadlocks ||
+      (op === 'march_batch' && scheduleScore(values) >= slowMs);
+    if (slow) {
       b.slow.push(values);
-      b.slow.sort((x, y) => (y.deadlocks ?? 0) - (x.deadlocks ?? 0) || y.total_ms - x.total_ms);
+      b.slow.sort((x, y) => (y.deadlocks ?? 0) - (x.deadlocks ?? 0) || rank(y) - rank(x));
       b.slow.length = Math.min(5, b.slow.length);
     }
   }
