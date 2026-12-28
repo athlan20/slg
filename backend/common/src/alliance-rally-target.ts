@@ -12,11 +12,10 @@ import { activeAt, inNewbieProtection, inTruce } from './protection';
 import { isLuoyangName, luoyangWindowOpen, nextLuoyangOpen } from './luoyang';
 import { famousStage } from './famous-city';
 import { inPlunderCooldown } from './plunder';
-import { checkOccupyNpcCity, npcCityOccupyKind, playerBranchOccupyTargetLevel } from './branch-city';
+import { checkOccupyNpcCity, checkOccupyPlayerBranch, npcCityOccupyKind } from './branch-city';
 import { loadBranchStanding, loadDiscardCooldownActive } from './branch-city-db';
 import { loadFamousTenureState } from './famous-tenure-db';
 import { loadFixedCityAt, loadFixedCityByCityId } from './fixed-city-db';
-import { loadBuildingLevels } from './production';
 import { factionLairAttackable, isFactionLairTarget } from './faction-db';
 import { factionNameOf } from './faction';
 import { FAMOUS_CITY_NOBILITY_INDEX } from './nobility';
@@ -223,17 +222,15 @@ export async function checkRallyTarget(
     }
   }
   if (task === 'occupy') {
+    // 玩家分城（AISLG-369）：不比较出发城与目标城官府等级，也不要求主城官府 ≥ 3；
+    // 普通分城仍核 5 座名额，旧名城仍核每账号 1 座与到期封禁。
     const standing = await loadBranchStanding(client, creatorAccountId);
-    const targetLevel = (await loadBuildingLevels(client, city.id)).government;
     const fixed = (await loadFixedCityByCityId(client, city.id)) !== null;
     const famousTenure =
       !fixed && city.famous_name !== null
         ? await loadFamousTenureState(client, creatorAccountId, city.famous_name, now)
         : undefined;
-    const denial = checkOccupyNpcCity({
-      mainGovernment: standing.mainGovernment,
-      fromGovernment: Math.max(occupyFromGovernment, standing.mainGovernment),
-      targetLevel: playerBranchOccupyTargetLevel(targetLevel),
+    const denial = checkOccupyPlayerBranch({
       ordinaryCount: !fixed && city.famous_name === null ? standing.ordinaryCount : undefined,
       famous: famousTenure,
       now,

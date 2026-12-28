@@ -19,7 +19,7 @@ export const CITY_COPY_EN = {
   },
   /** 出征任务：占领固定城（变分城） */
   worldMap: {
-    occupyOrdinaryHint: (min: number) => `Capture a regular branch: main government ≥ Lv${min}, origin government ≥ target level. Uses one regular branch slot.`,
+    occupyOrdinaryHint: (min: number) => `Capture an NPC regular city: main government ≥ Lv${min}, origin government ≥ target city level. Uses one regular branch slot.`,
     attackHintNpc:
       'Plunder: on victory, surviving troops carry off the stockpile by load (gold included; stockpiles do not ' +
       'regenerate) without changing ownership. Scouting first is recommended',
@@ -108,13 +108,13 @@ export const CITY_COPY_EN = {
     ordinaryFull: 'Regular branch slots are full. Free a slot first.',
     discardCooldown: 'The recapture cooldown for this discarded city has not ended.',
     governmentTooLow:
-      'Occupying a branch city requires the Main City Government Hall at the specified level (see the occupy hint)',
+      'Occupying an NPC city requires the Main City Government Hall at the specified level (see the occupy hint)',
     outerNotCleared:
       'The outer-ring garrison of this Famous City is not cleared yet — march out and clear the outer ring first ' +
       '(Plunder); once cleared, you can attack the keeper and occupy within the time limit',
     transportInsufficient:
       'The origin city does not have enough resources for this cargo (refreshed against the latest stockpile)',
     targetLevelTooHigh:
-      "Your origin Government Hall level is too low. Player branches require at most level 20. NPC cities require their actual level.",
+      'Your origin Government Hall level is too low: occupying an NPC city requires the origin Government Hall to be at least the target city level. Player branch cities have no government level requirement.',
   },
 } satisfies typeof CITY_COPY;

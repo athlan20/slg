@@ -28,7 +28,7 @@ import { towerStats } from '../../common/src/building-effects';
 import { loadFamousName } from '../../common/src/famous-effects-db';
 import { famousTowerPercent, famousWallExtraPercent } from '../../common/src/famous-effects';
 import { loadBuildingLevels } from '../../common/src/production';
-import { checkOccupyNpcCity, playerBranchOccupyTargetLevel } from '../../common/src/branch-city';
+import { checkOccupyPlayerBranch } from '../../common/src/branch-city';
 import { loadBranchStandingForOccupy } from '../../common/src/branch-city-db';
 import { famousTenureMs } from '../../common/src/famous-tenure';
 import { loadFamousTenureState } from '../../common/src/famous-tenure-db';
@@ -303,10 +303,8 @@ export async function resolvePvpConquestArrival(
   const famousTenure = !fixed && city.famous_name
     ? await loadFamousTenureState(client, march.account_id, city.famous_name, now)
     : undefined;
-  const denial = checkOccupyNpcCity({
-    mainGovernment: standing.mainGovernment,
-    fromGovernment: fromLevels.government,
-    targetLevel: playerBranchOccupyTargetLevel(targetLevel),
+  // AISLG-369：玩家分城不比较官府等级、不要求主城官府 ≥ 3，只复核普通名额与旧名城资格
+  const denial = checkOccupyPlayerBranch({
     ordinaryCount: ordinary ? standing.ordinaryCount : undefined,
     famous: famousTenure,
     now,

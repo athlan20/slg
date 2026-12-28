@@ -35,7 +35,7 @@ import { battleBonusOf, loadCityGuard } from '../../common/src/hero-db';
 import { cannotAttack } from '../../common/src/alliance-db';
 import { isLuoyangName, luoyangWindowOpen } from '../../common/src/luoyang';
 import { refreshLuoyangHolder } from '../../common/src/luoyang-db';
-import { checkOccupyNpcCity, playerBranchOccupyTargetLevel } from '../../common/src/branch-city';
+import { checkOccupyPlayerBranch } from '../../common/src/branch-city';
 import { loadBranchStandingForOccupy } from '../../common/src/branch-city-db';
 import { famousTenureMs } from '../../common/src/famous-tenure';
 import { loadFamousTenureState } from '../../common/src/famous-tenure-db';
@@ -205,10 +205,8 @@ export async function resolveRallyVsPlayerBranch(
       const famousTenure = !fixed && city.famous_name
         ? await loadFamousTenureState(client, rally.creator_id, city.famous_name, now)
         : undefined;
-      denial = checkOccupyNpcCity({
-        mainGovernment: standing.mainGovernment,
-        fromGovernment: Math.max(creatorLevels.government, standing.mainGovernment),
-        targetLevel: playerBranchOccupyTargetLevel(defLevels.government),
+      // AISLG-369：玩家分城不比较官府等级、不要求主城官府 ≥ 3，只复核普通名额与旧名城资格
+      denial = checkOccupyPlayerBranch({
         ordinaryCount: ordinary ? standing.ordinaryCount : undefined,
         famous: famousTenure,
         now,

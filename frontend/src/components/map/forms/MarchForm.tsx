@@ -9,7 +9,7 @@ import { carryBonusPercent, marchBonusPercent, marchTravelSeconds } from '../../
 import { BRANCH_MIN_GOVERNMENT } from '../../../copy-cities';
 import { PLUNDER_DAILY_FULL_LIMIT } from '../../../api/protocol';
 import { useCopy } from '../../../i18n/bundle';
-import { occupyTargetLevel } from '../../../state/branchOccupy';
+import { occupyDenial } from '../../../state/branchOccupy';
 import { useDeployBlockedText } from '../../../state/deployContext';
 import { ConfirmButton } from './ConfirmButton';
 import type { TargetCtx } from './targetTypes';
@@ -91,18 +91,22 @@ export function MarchForm({ ctx, act }: { ctx: TargetCtx; act: MarchAct }) {
             : COPY.worldMap.transferHint;
 
   const occupyPreview = act === 'occupy' ? detail?.cityOccupy : null;
-  // AISLG-369：玩家分城占领资格按普通建筑上限 20 级封顶比较（固定城主题官府真实等级仍可到 25）
-  const occupyCompareLevel = occupyPreview ? occupyTargetLevel(isNpc, occupyPreview.targetGovernment) : 0;
-  const ordinaryTarget = occupyPreview?.kind === 'ordinary';
-  const accountDenial = ordinaryTarget && branch?.ordinaryDenial !== undefined
-    ? branch.ordinaryDenial : occupyPreview?.denial;
-  const denial = accountDenial ?? (occupyPreview?.denial !== 'BRANCH_LIMIT' && occupyPreview?.denial !== 'GOVERNMENT_TOO_LOW' ? occupyPreview?.denial : null);
+  const denial = occupyPreview
+    ? occupyDenial({
+        isNpc,
+        previewKind: occupyPreview.kind,
+        previewDenial: occupyPreview.denial,
+        targetGovernment: occupyPreview.targetGovernment,
+        originGovernment: city.levels.government ?? 0,
+        branch,
+      })
+    : null;
   const occupyBlocked = denial === 'GOVERNMENT_TOO_LOW' ? CITY_COPY.errors.governmentTooLow
     : denial === 'BRANCH_LIMIT' ? CITY_COPY.errors.ordinaryFull
     : denial === 'FAMOUS_LIMIT' ? CITY_COPY.famous.unbannedRow
     : denial === 'FAMOUS_BANNED' ? (detail?.bannedUntil ? CITY_COPY.famous.bannedRow(formatClock(detail.bannedUntil)) : CITY_COPY.famous.unbannedRow)
     : denial === 'DISCARD_COOLDOWN' ? CITY_COPY.errors.discardCooldown
-    : occupyPreview && occupyCompareLevel > (city.levels.government ?? 0) ? CITY_COPY.errors.targetLevelTooHigh
+    : denial === 'TARGET_LEVEL_TOO_HIGH' ? CITY_COPY.errors.targetLevelTooHigh
     : null;
 
   const label =
