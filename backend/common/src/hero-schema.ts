@@ -78,6 +78,8 @@ CREATE TABLE IF NOT EXISTS hero_friendship (
 -- 37 名在野名将每个账号各能获得一份（同名多行），存量行原样保留、可直接使用；同账号同名唯一即主键本身。
 -- 黄巾 3 / 势力首领 5 共 8 名仍全服唯一：source <> 'wild' 的部分唯一索引兜底（兼容存量旧名城 source='famous_city:*' 行），
 -- 应用层（grantFamousHero）对非在野名将先查后插，冲突语义仍是「已被他人获得即失败」。
+-- AISLG-367：先建非在野名将唯一索引，再放宽旧主键，避免逐条提交时中断导致唯一名将可重复归属。
+CREATE UNIQUE INDEX IF NOT EXISTS uq_famous_heroes_sole_owner ON famous_heroes (name) WHERE source <> 'wild';
 DO $famous_pk$
 DECLARE
   pk_name text;
@@ -99,7 +101,6 @@ BEGIN
   END IF;
 END
 $famous_pk$;
-CREATE UNIQUE INDEX IF NOT EXISTS uq_famous_heroes_sole_owner ON famous_heroes (name) WHERE source <> 'wild';
 
 -- v172（AISLG-365 满员保留名将领取资格）：全服唯一名将（黄巾 3 / 势力首领 5）的当季待领取资格。
 -- 待领取期间为获奖人独占保留全服唯一资格，不占已持有数量；换季清空（RESET_TABLES）。

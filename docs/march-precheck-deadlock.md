@@ -22,6 +22,7 @@ ensureSchema：持 accounts 表锁（AccessExclusiveLock）→ 等 cities 表锁
 
 - `ensureSchema` 将建表脚本用 `splitSqlStatements` 拆成单条语句逐条执行、逐条提交（保留 dollar quote 函数体、字符串与注释中的分号）。单条 `ALTER TABLE` 只锁单表，不再跨表形成一个事务；运行中的 MARCH 最多短暂等待某一条 DDL，不会与另一张表的等待构成环。
 - `harvest-order-schema.ts` 的三组触发器替换改为单个 `DO` 块内完成 DROP + CREATE，拆条后不出现「触发器已删除、尚未重建」的窗口。
+- 旧库升级时先建立通用码和非在野名将的部分唯一索引，再移除兑换旧约束、放宽名将旧主键。建索引失败时旧约束继续生效，重启可重试。
 - 保留 `ensureSchema` 原有的幂等脚本与 40P01 短暂退避（仅启动建表流程），不给 MARCH 请求增加自动重试、额外加锁或改锁序；失败仍回滚整笔出征并向客户端返回 `INTERNAL`。
 - 未改动 Worker 调度与行军批次结算逻辑。
 
@@ -31,7 +32,7 @@ ensureSchema：持 accounts 表锁（AccessExclusiveLock）→ 等 cities 表锁
 
 ```bash
 cd backend
-npx tsx --test test/march-precheck-lock.test.ts
+npx tsx --test test/march-precheck-lock.test.ts test/schema-unique-upgrade.test.ts
 ```
 
 | 版本 | 结果 | MARCH 返回 | 单次测试耗时（观测） |
