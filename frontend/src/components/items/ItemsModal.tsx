@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { useCopy } from '../../i18n/bundle';
 import { tName } from '../../i18n/names';
 import { formatAdvisorUntil } from '../../api/itemText';
-import type { CityRefView, ItemCounts, ItemDefView, ItemId } from '../../api/protocol';
+import type { ArtisanOrderDailyView, CityRefView, ItemCounts, ItemDefView, ItemId } from '../../api/protocol';
 import type { ItemsSession, ItemsTab } from '../../state/itemsSession';
 import type { RedeemSession } from '../../state/redeemSession';
 import type { SeasonInfo } from '../../state/seasonSession';
@@ -18,6 +18,7 @@ import { Modal } from '../ui/Modal';
 import { PagedList } from '../ui/PagedList';
 import { AdvisorOrderConfirmModal } from './AdvisorOrderConfirmModal';
 import { TradePermitConfirmModal } from './TradePermitConfirmModal';
+import { ArtisanOrderConfirmModal } from './ArtisanOrderConfirmModal';
 import { ItemShopRow } from './ItemShopRow';
 import { ItemBalanceStrip } from './ItemBalanceStrip';
 import { TopupPanel } from './TopupPanel';
@@ -44,6 +45,8 @@ interface ItemsModalProps {
   itemTruceCityId: string | null;
   itemTruceUntil: string | null;
   itemTruceNextAt: string | null;
+  /** 能工巧匠令每日额度（AISLG-363） */
+  artisanOrderDaily: ArtisanOrderDailyView | null;
 }
 
 export function ItemsModal({
@@ -64,6 +67,7 @@ export function ItemsModal({
   itemTruceCityId,
   itemTruceUntil,
   itemTruceNextAt,
+  artisanOrderDaily,
 }: ItemsModalProps) {
   const { ITEM_COPY } = useCopy();
   const catalog = session.catalog ?? [];
@@ -73,6 +77,8 @@ export function ItemsModal({
   const balances = { gift: gift?.balance ?? null, ingot };
   const [advisorConfirmOpen, setAdvisorConfirmOpen] = useState(false);
   const [tradePermitConfirmOpen, setTradePermitConfirmOpen] = useState(false);
+  const [artisanConfirmOpen, setArtisanConfirmOpen] = useState(false);
+  const artisanRemaining = artisanOrderDaily?.remaining ?? 0;
   const tradePermitActive = Boolean(tradePermitUntil && new Date(tradePermitUntil).getTime() > Date.now());
   const [truceCityId, setTruceCityId] = useState<string>(activeCityId ?? cities[0]?.id ?? '');
   const selectedCityId = cities.some((city) => city.id === truceCityId) ? truceCityId : (activeCityId ?? cities[0]?.id ?? '');
@@ -107,6 +113,8 @@ export function ItemsModal({
             setAdvisorConfirmOpen(false);
           } else if (tradePermitConfirmOpen) {
             setTradePermitConfirmOpen(false);
+          } else if (artisanConfirmOpen) {
+            setArtisanConfirmOpen(false);
           } else {
             session.closePanel();
           }
@@ -136,6 +144,16 @@ export function ItemsModal({
                   <div className="min-w-0 flex-1">
                     <b className="block truncate text-[13px]">{ITEM_COPY.names[def.id]}</b>
                     <small className="block truncate text-[11.5px] text-dim">{ITEM_COPY.descs[def.id]}</small>
+                    {def.id === 'artisan_order' ? (
+                      <small role="背包商店-背包行-能工巧匠令规则" className="block truncate text-[10.5px] text-faint" title={ITEM_COPY.artisanRule}>
+                        {ITEM_COPY.artisanRule}
+                      </small>
+                    ) : null}
+                    {def.id === 'artisan_order' && artisanOrderDaily ? (
+                      <small role="背包商店-背包行-能工巧匠令次数" className="block truncate text-[10.5px] text-warn">
+                        {ITEM_COPY.artisanRemaining(artisanOrderDaily.used, artisanOrderDaily.limit, artisanRemaining)}
+                      </small>
+                    ) : null}
                     {def.id === 'truce_card' && truceActive && itemTruceUntil ? (
                       <small role="背包商店-背包行-免战牌生效" className="block truncate text-[11.5px] text-st-online">
                         {ITEM_COPY.truceActive(truceActiveCity ? tName(truceActiveCity.name) : (itemTruceCityId ?? ''), formatAdvisorUntil(itemTruceUntil))}
@@ -182,6 +200,17 @@ export function ItemsModal({
                       role="背包商店-通商令使用"
                       disabled={session.busy || ownedOf(def.id) <= 0 || tradePermitActive}
                       onClick={() => setTradePermitConfirmOpen(true)}
+                      className="shrink-0 cursor-pointer rounded border border-accent-dim bg-accent-soft px-2.5 py-1 text-[12px] text-accent disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      {ITEM_COPY.use}
+                    </button>
+                  ) : null}
+                  {def.id === 'artisan_order' ? (
+                    <button
+                      type="button"
+                      role="背包商店-背包行-能工巧匠令使用"
+                      disabled={session.busy || ownedOf(def.id) <= 0 || artisanRemaining <= 0}
+                      onClick={() => setArtisanConfirmOpen(true)}
                       className="shrink-0 cursor-pointer rounded border border-accent-dim bg-accent-soft px-2.5 py-1 text-[12px] text-accent disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       {ITEM_COPY.use}
@@ -247,6 +276,7 @@ export function ItemsModal({
                   paidKept={paidOf(def.id)}
                   balances={balances}
                   busy={session.busy}
+                  artisanDaily={artisanOrderDaily}
                   onBuy={(itemId, count, price, currency) => void session.buy(itemId, count, price, currency)}
                 />
               )}
@@ -293,6 +323,19 @@ export function ItemsModal({
           onConfirm={() => {
             setTradePermitConfirmOpen(false);
             void session.use('trade_permit');
+          }}
+        />
+      ) : null}
+      {artisanConfirmOpen ? (
+        <ArtisanOrderConfirmModal
+          owned={ownedOf('artisan_order')}
+          busy={session.busy}
+          daily={artisanOrderDaily}
+          loadTargets={session.loadArtisanTargets}
+          onCancel={() => setArtisanConfirmOpen(false)}
+          onConfirm={(target) => {
+            setArtisanConfirmOpen(false);
+            void session.use('artisan_order', target.cityId, target.cityName, target.buildId);
           }}
         />
       ) : null}

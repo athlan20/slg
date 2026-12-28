@@ -307,6 +307,7 @@ export async function handleResetAccount(
     // 累计掠夺台账随重置清零（v23 AISLG-61）
     await client.query(`UPDATE accounts SET plunder_total = 0, pvp_merit = 0, pvp_merit_at = NULL, prestige = 0, nobility = 0 WHERE id = $1`, [accountId]);
     await client.query(`DELETE FROM pvp_merit_daily WHERE attacker_id = $1 OR defender_id = $1`, [accountId]);
+    await client.query(`DELETE FROM artisan_order_daily_uses WHERE account_id = $1`, [accountId]);
     await client.query(`DELETE FROM nobility_claims WHERE account_id = $1`, [accountId]);
     // v38（AISLG-122）：重置 = 回到开号初始状态——重新进入新手保护（3 天基准随缩放），
     // 清掉主动免战与本城被动免战（免战是「城被攻破」的产物，重置后不再是）

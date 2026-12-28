@@ -23,6 +23,7 @@ import { loadGift, spendGift } from '../../common/src/gift-db';
 import { loadIngot, spendIngot } from '../../common/src/ingot-db';
 import { loadAgentSlot } from '../../common/src/advisor-order-db';
 import { loadTradePermitUntil } from '../../common/src/trade-permit-db';
+import { loadArtisanOrderDaily } from '../../common/src/artisan-order-db';
 import { loadItemTruce } from '../../common/src/item-truce';
 import { baseAgentConnLimit } from './agent-conn-limit';
 import { insertEvent } from '../../common/src/events';
@@ -77,6 +78,7 @@ export async function pushItemsState(ctx: HandlerContext, accountId: string, exc
     ...(await agentSlotView(ctx, accountId)),
     ...(await tradePermitView(ctx, accountId)),
     ...(await loadItemTruce(ctx.pool, accountId)),
+    artisanOrderDaily: await loadArtisanOrderDaily(ctx.pool, accountId),
   };
   ctx.registry.broadcast(accountId, { op: Op.PUSH_ACCOUNT_STATE, push: true, data: data as unknown as Record<string, unknown> }, except);
 }
@@ -93,6 +95,7 @@ export async function handleGetItems(ctx: HandlerContext, conn: ConnInfo, op: nu
     ...(await agentSlotView(ctx, accountId)),
     ...(await tradePermitView(ctx, accountId)),
     ...(await loadItemTruce(ctx.pool, accountId)),
+    artisanOrderDaily: await loadArtisanOrderDaily(ctx.pool, accountId),
   };
   respondOk(ctx.registry, conn, op, seq, data as unknown as Record<string, unknown>);
 }

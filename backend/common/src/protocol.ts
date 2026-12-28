@@ -887,6 +887,12 @@ export const ErrorCode = {
   TRADE_PERMIT_ACTIVE: 'TRADE_PERMIT_ACTIVE',
   /** 当前无进行中赛季或本赛季已结束，无法使用通商令（v168，AISLG-349）：不消耗、不改动 */
   TRADE_PERMIT_NO_SEASON: 'TRADE_PERMIT_NO_SEASON',
+  /** 能工巧匠令目标无效（v170，AISLG-363）：建造条目不存在 / 不属于本账号 / 与 cityId 不匹配 / 建筑类型不在四种资源建筑与官府；不消耗、不改动 */
+  ARTISAN_ORDER_TARGET_INVALID: 'ARTISAN_ORDER_TARGET_INVALID',
+  /** 能工巧匠令目标不是在施工的任务（v170，AISLG-363）：仅排队、已完成 / 已取消，或已到到期时刻待 Worker 结算；不消耗、不改动 */
+  ARTISAN_ORDER_TARGET_NOT_ACTIVE: 'ARTISAN_ORDER_TARGET_NOT_ACTIVE',
+  /** 能工巧匠令今日使用次数已达上限 10 张（v170，AISLG-363）：不消耗、不改动（附 limit / used / remaining / resetAt） */
+  ARTISAN_ORDER_DAILY_LIMIT: 'ARTISAN_ORDER_DAILY_LIMIT',
   /** 迁城：固定城不能迁（v143，AISLG-316）：固定城保留历史名称与编号，坐标不可移动 */
   MOVE_CITY_FIXED: 'MOVE_CITY_FIXED',
   /** 迁城：名城不能迁（v91，AISLG-220） */
@@ -1611,6 +1617,7 @@ export type {
   ItemsStatePushData,
   UseItemRequestData,
   UseItemResponseData,
+  ArtisanOrderDailyView,
 } from './protocol-items';
 // 充值（v108，AISLG-251）：CREATE_TOPUP（op 155）与元宝推送（PUSH_ACCOUNT_STATE reason = ingot_changed）
 export type {
