@@ -134,3 +134,33 @@ test('DIAG_LOG=0：不启动采样，不查询', async () => {
     assert.equal(queries, 0);
   });
 });
+
+test('AISLG-367 连续采样返回固定等待锁路径，非白名单表名归 other', async () => {
+  const clock = { now: 2_000_000 };
+  const samples: Array<{ waiting: number[] | null; dt: number; paths: Array<[number, string]> | null }> = [];
+  const sampler = startLockWaitSampler({
+    name: 'test-lock-path',
+    activePids: () => [101, 202, 303],
+    onSample: (waiting, dtMs, paths) => samples.push({
+      waiting: waiting ? [...waiting] : null,
+      dt: dtMs,
+      paths: paths ? [...paths.entries()] : null,
+    }),
+    queryWaitingLocks: async () => [
+      { pid: 101, locktype: 'relation', relation: 'accounts' },
+      { pid: 202, locktype: 'relation', relation: 'private_player_table' },
+      { pid: 303, locktype: 'transactionid', relation: null },
+    ],
+    intervalMs: 200,
+    clock: () => clock.now,
+    startTimer: false,
+  });
+  clock.now += 200;
+  await sampler.tick();
+  assert.deepEqual(samples, [{
+    waiting: [101, 202, 303],
+    dt: 200,
+    paths: [[101, 'relation_accounts'], [202, 'relation_other'], [303, 'transaction']],
+  }]);
+  sampler.stop();
+});
