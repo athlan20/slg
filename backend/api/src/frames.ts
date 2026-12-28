@@ -68,7 +68,7 @@ export const ERROR_MESSAGES: Record<ErrorCodeType, string> = {
   GOVERNMENT_TOO_LOW: '占领分城（NPC 城或玩家分城）需要主城官府达到 3 级',
   NPC_CITY_NOT_OCCUPIABLE: '该特殊 NPC 城不可占领，可以掠夺',
   BRANCH_LIMIT: '普通分城名额已满',
-  TARGET_LEVEL_TOO_HIGH: '目标城（NPC 城或玩家分城）等级高于出发城的官府等级（只能占领不高于出发城官府等级的城）',
+  TARGET_LEVEL_TOO_HIGH: '出发城官府等级不足。占领玩家分城最高要求 20 级，NPC 城按实际等级计算。',
   OUTER_NOT_CLEARED: '名城外围驻军尚未清空，不能直接攻城守或占领；请先出征清理外围（task=plunder），外围清空后在限时内攻城',
   DISCARD_COOLDOWN: '该分城刚被本账号放弃，冷却未结束前不能再占回（冷却天数 = 放弃时的官府等级）',
   FAMOUS_LIMIT: '你名下已有一座名城：同一时间只能占 1 座，等它的 7 天任期结束（或主动放弃它）后才能再占新的名城',

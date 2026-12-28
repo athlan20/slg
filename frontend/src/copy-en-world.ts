@@ -85,7 +85,7 @@ export const WORLD_MAP_EN = {
     'unclaimed). The owner receives an incoming-attack warning; with no garrison you take it outright.',
   confirmOccupyEnemyWild: 'March to Take Over',
   attackHintEnemyBranch:
-    "Take over another player's Branch City: each siege victory lowers city durability by 40 (up to 15 more with " +
+    "To capture a player's Branch City, your origin Government Hall must match or exceed the target's level, up to a required maximum of 20. Each siege victory lowers city durability by 40 (up to 15 more with " +
     'Battering Rams, 55 max — 2 waves with enough rams vs. 3 waves without); at zero the city changes hands if occupation requirements are met. ' +
     'If the city does not change hands, surviving troops carry back 50% of normal PvP plunderable resources, and its completed Government Hall level sets the truce: ' +
     'Lv 1–3: 15 minutes, Lv 4–6: 30 minutes, Lv 7–9: 60 minutes, Lv 10–12: 90 minutes, Lv 13+: 120 minutes ' +

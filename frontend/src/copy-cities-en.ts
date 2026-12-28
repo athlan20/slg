@@ -115,7 +115,6 @@ export const CITY_COPY_EN = {
     transportInsufficient:
       'The origin city does not have enough resources for this cargo (refreshed against the latest stockpile)',
     targetLevelTooHigh:
-      "The target city's (NPC city or player branch) level is above the origin city's Government Hall level — " +
-      "you can only occupy cities whose level does not exceed the origin city's Government Hall",
+      "Your origin Government Hall level is too low. Player branches require at most level 20. NPC cities require their actual level.",
   },
 } satisfies typeof CITY_COPY;
