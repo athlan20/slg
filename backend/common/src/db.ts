@@ -36,6 +36,7 @@ import { FACTION_SCHEMA_SQL } from './faction-schema';
 import { REDEEM_SCHEMA_SQL } from './redeem-schema';
 import { famousTenureMs } from './famous-tenure';
 import { migrateFactionLairAnchors } from './faction-lair-migrate';
+import { splitSqlStatements } from './schema-split';
 
 /** Worker 完成建造后通知 API 的 PostgreSQL 通道名 */
 export const NOTIFY_CHANNEL = 'slg_build_completed';
@@ -878,8 +879,9 @@ CREATE TABLE IF NOT EXISTS pvp_merit_daily (
 
 /**
  * 幂等地创建表结构；并发调用由咨询锁串行化。要求 PostgreSQL 13+（gen_random_uuid）。
- * 另一个进程（如已在跑的 Worker）正持有表行锁时，ALTER TABLE 的 ACCESS EXCLUSIVE 锁可能与其互等
- * 而被 PostgreSQL 判为死锁（40P01，本进程为牺牲者）——DDL 整体是幂等的，回滚后短暂退避重试即可。
+ * AISLG-367：脚本拆成单条语句逐条提交，避免一个隐式事务同时占住 accounts、cities 等多表锁，
+ * 与运行中的出征（持 cities 行锁、读 accounts）构成死锁环。拆条后旧请求最多短暂等单条 DDL。
+ * 偶发 40P01（例如与其他带多表锁的维护事务并发）仍按幂等脚本短暂退避重试。
  */
 
 /**
@@ -949,9 +951,14 @@ export async function ensureSchema(pool: pg.Pool): Promise<void> {
   const client = await pool.connect();
   try {
     await client.query(`SELECT pg_advisory_lock(${SCHEMA_LOCK_ID})`);
+    const statements = splitSqlStatements(
+      SCHEMA_SQL + ALLIANCE_SCHEMA_SQL + CHAT_SCHEMA_SQL + ARENA_SCHEMA_SQL + HERO_SCHEMA_SQL + STAR_TOWER_SCHEMA_SQL + ANNOUNCEMENT_SCHEMA_SQL + SEASON_SCHEMA_SQL + BATTLEFIELD_SCHEMA_SQL + NOBILITY_SCHEMA_SQL + MARKET_SCHEMA_SQL + STRATAGEM_SCHEMA_SQL + ITEMS_SCHEMA_SQL + ARTISAN_ORDER_SCHEMA_SQL + HARVEST_ORDER_SCHEMA_SQL + MOVE_CITY_SCHEMA_SQL + FOG_SCHEMA_SQL + FACILITY_SCHEMA_SQL + FACTION_SCHEMA_SQL + TOPUP_SCHEMA_SQL + REDEEM_SCHEMA_SQL + FIXED_CITIES_SCHEMA_SQL + CITY_TRANSFER_SCHEMA_SQL + ALLIANCE_RALLY_SCHEMA_SQL + ALLIANCE_HELP_SCHEMA_SQL,
+    );
     for (let attempt = 1; ; attempt += 1) {
       try {
-        await client.query(SCHEMA_SQL + ALLIANCE_SCHEMA_SQL + CHAT_SCHEMA_SQL + ARENA_SCHEMA_SQL + HERO_SCHEMA_SQL + STAR_TOWER_SCHEMA_SQL + ANNOUNCEMENT_SCHEMA_SQL + SEASON_SCHEMA_SQL + BATTLEFIELD_SCHEMA_SQL + NOBILITY_SCHEMA_SQL + MARKET_SCHEMA_SQL + STRATAGEM_SCHEMA_SQL + ITEMS_SCHEMA_SQL + ARTISAN_ORDER_SCHEMA_SQL + HARVEST_ORDER_SCHEMA_SQL + MOVE_CITY_SCHEMA_SQL + FOG_SCHEMA_SQL + FACILITY_SCHEMA_SQL + FACTION_SCHEMA_SQL + TOPUP_SCHEMA_SQL + REDEEM_SCHEMA_SQL + FIXED_CITIES_SCHEMA_SQL + CITY_TRANSFER_SCHEMA_SQL + ALLIANCE_RALLY_SCHEMA_SQL + ALLIANCE_HELP_SCHEMA_SQL);
+        for (const statement of statements) {
+          await client.query(statement);
+        }
         // 赛季（AISLG-134）：seasons 为空时播种第 1 季（幂等，咨询锁内执行）
         await seedFirstSeason(client);
         // 数据迁移（幂等，咨询锁内、独立事务）
