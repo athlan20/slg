@@ -1120,8 +1120,8 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     action: '用 GET_ITEMS 刷新目录，把新单价告诉玩家，让玩家重新确认后带新单价重发；不要自动用新价重试。',
   },
   ITEM_NOT_USABLE: {
-    desc: '（v126，AISLG-291；v158 AISLG-342；v168 AISLG-349）USE_ITEM 的 itemId 不是可直接使用的道具（目前支持 advisor_order、truce_card 与 trade_permit；迁城令等由各自玩法协议消耗）。不消耗、不改数据。',
-    action: '仅对 advisor_order、truce_card 或 trade_permit 调用 USE_ITEM；迁城令用 MOVE_CITY。',
+    desc: '（v126，AISLG-291；v158 AISLG-342；v168 AISLG-349；v170 AISLG-363）USE_ITEM 的 itemId 不是可直接使用的道具（目前支持 advisor_order、truce_card、trade_permit 与 artisan_order；迁城令等由各自玩法协议消耗）。不消耗、不改数据。',
+    action: '仅对 advisor_order、truce_card、trade_permit 或 artisan_order 调用 USE_ITEM；迁城令用 MOVE_CITY。',
   },
   ADVISOR_ORDER_MAX_DURATION: {
     desc: '（v126 AISLG-291；v163 AISLG-344 改义）幕僚令额外条数已满（总数上限 10 条），或当前无进行中赛季 / 本赛季已结束，使用被拒；响应附 reason（slot_full / season_ended）、seasonEndsAt、remainSeconds、agentSlotUntil、agentSlotCount 与 agentConnLimit。不消耗、不改动。',
@@ -1134,6 +1134,18 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
   TRADE_PERMIT_NO_SEASON: {
     desc: '（v168，AISLG-349）当前无进行中赛季或本赛季已结束，无法使用通商令；响应附 reason（season_ended）、seasonEndsAt、remainSeconds 与 tradePermitUntil。不消耗、不改动。',
     action: '等待新赛季开启后再使用通商令。',
+  },
+  ARTISAN_ORDER_TARGET_INVALID: {
+    desc: '（v170，AISLG-363）能工巧匠令目标无效：建造条目不存在、不属于本账号、与传入的 cityId 不匹配，或建筑类型不是农田 / 伐木场 / 采石场 / 铁矿 / 官府（城墙等不可用）；响应附 buildId 与 reason。不消耗、不改动。',
+    action: '用 GET_STATE / GET_CITIES_STATE 确认自己主城 / 分城的 city.queue 中 status=building 的条目，并只选四种资源建筑或官府。',
+  },
+  ARTISAN_ORDER_TARGET_NOT_ACTIVE: {
+    desc: '（v170，AISLG-363）能工巧匠令目标不是在施工的任务：仅排队（queued）、已完成 / 已取消，或已到 due_at 正等 Worker 自然结算；响应附 buildId 与 reason（queued / completed / cancelled / due）。不消耗、不改动。',
+    action: '只对 status=building 且 dueAt 尚未到达的条目使用；已到期或排队中的任务不要重试。',
+  },
+  ARTISAN_ORDER_DAILY_LIMIT: {
+    desc: '（v170，AISLG-363）本账号本游戏日已成功使用 10 张能工巧匠令，再使用被拒；响应附 itemId、limit、used、remaining 与 resetAt。不扣道具、不消耗次数。',
+    action: '等 resetAt（下一个游戏日）额度恢复后再用，或先用别的加速手段；不要重复重试。',
   },
   CODE_INVALID: {
     desc: '（v109，AISLG-253）兑换码无效：码不存在、输入规范化后不是 16 位（或含字符集外的字符）、所属批次已停用（运营停用后未兑换的码立即失效）。什么都不发，也算一次失败（影响每小时的失败次数限制）。',

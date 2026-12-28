@@ -5,7 +5,7 @@ import type { CityGuardView } from './protocol-hero';
 import type { CityStratagemView } from './protocol-stratagem';
 import { RESOURCE_KEYS } from './protocol-wire';
 
-export const PROTOCOL_VERSION = 157;
+export const PROTOCOL_VERSION = 170;
 
 /** v125（AISLG-289）：同账号有新的网页登录，本连接被服务端顶替关闭的 close code；收到后不要自动重连 */
 export const PLAYER_REPLACED_CLOSE_CODE = 4005;
@@ -592,6 +592,9 @@ export type ErrorCode =
   | 'TRADE_PERMIT_ACTIVE'
   /** 当前无进行中赛季或本赛季已结束，无法使用通商令（v168，AISLG-349） */
   | 'TRADE_PERMIT_NO_SEASON'
+  | 'ARTISAN_ORDER_TARGET_INVALID'
+  | 'ARTISAN_ORDER_TARGET_NOT_ACTIVE'
+  | 'ARTISAN_ORDER_DAILY_LIMIT'
   /** 元宝不足（v108，AISLG-251；响应附 balance / cost） */
   | 'INSUFFICIENT_INGOT'
   /** 充值：本月已达上限（v108） */

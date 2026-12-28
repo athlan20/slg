@@ -19,6 +19,13 @@ function rewardText(r: Resources, labels: Record<keyof Resources, string>): stri
     .join(' ');
 }
 
+function itemRewardText(
+  items: Array<{ itemId: string; count: number }> | undefined,
+  names: Record<string, string>,
+): string {
+  return (items ?? []).map((item) => `${names[item.itemId] ?? item.itemId}×${item.count}`).join(' ');
+}
+
 type Tab = 'daily' | 'main' | 'achv' | 'act';
 
 export function QuestPanel({ session }: { session: QuestSession }) {
@@ -82,7 +89,7 @@ export function QuestPanel({ session }: { session: QuestSession }) {
 
 function DailyTab({ session }: { session: QuestSession }) {
   const copy = useCopy();
-  const { QUEST_COPY, RESOURCE_LABEL } = copy;
+  const { QUEST_COPY, RESOURCE_LABEL, ITEM_COPY } = copy;
   const { quest, busy } = session;
   if (!quest) {
     return <p className="text-[12px] text-faint">{QUEST_COPY.panel.loading}</p>;
@@ -134,28 +141,43 @@ function DailyTab({ session }: { session: QuestSession }) {
       </div>
 
       <div role="任务面板-列表" className="flex flex-col gap-1">
-        {daily.map((t) => (
-          <div key={t.id} role={`任务面板-条目-${t.id}`} className="flex items-center gap-2 rounded border border-line-soft bg-panel-2 px-2 py-1">
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-[12.5px]">
-                {tName(t.title)}
-                {t.done ? <span className="ml-1 text-accent">✓</span> : null}
+        {daily.map((t) => {
+          const rewardLine = [
+            rewardText(t.reward, RESOURCE_LABEL),
+            itemRewardText(t.itemRewards as Array<{ itemId: string; count: number }> | undefined, ITEM_COPY.names),
+          ].filter(Boolean).join(' ');
+          const hasArtisan = (t.itemRewards ?? []).some((item) => item.itemId === 'artisan_order');
+          return (
+            <div key={t.id} role={`任务面板-条目-${t.id}`} className="flex items-center gap-2 rounded border border-line-soft bg-panel-2 px-2 py-1">
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[12.5px]">
+                  {tName(t.title)}
+                  {t.done ? <span className="ml-1 text-accent">✓</span> : null}
+                </div>
+                <div className="truncate text-[10.5px] text-faint" title={QUEST_COPY.reward.line(tName(t.desc), rewardLine)}>
+                  {QUEST_COPY.reward.line(tName(t.desc), rewardLine)}
+                </div>
+                {hasArtisan ? (
+                  <div role={`任务面板-能工巧匠令规则-${t.id}`} className="truncate text-[10px] text-warn" title={ITEM_COPY.artisanRule}>
+                    {ITEM_COPY.artisanRule}
+                    {quest.artisanOrderDaily
+                      ? ` · ${ITEM_COPY.artisanRemaining(quest.artisanOrderDaily.used, quest.artisanOrderDaily.limit, quest.artisanOrderDaily.remaining)}`
+                      : ''}
+                  </div>
+                ) : null}
               </div>
-              <div className="truncate text-[10.5px] text-faint" title={QUEST_COPY.reward.line(tName(t.desc), rewardText(t.reward, RESOURCE_LABEL))}>
-                {QUEST_COPY.reward.line(tName(t.desc), rewardText(t.reward, RESOURCE_LABEL))}
-              </div>
+              <button
+                type="button"
+                role={`任务面板-领取按钮-${t.id}`}
+                disabled={busy || !t.done || t.claimed}
+                onClick={() => void session.claimDaily(t.id)}
+                className="btn shrink-0"
+              >
+                {t.claimed ? QUEST_COPY.panel.claimed : t.done ? QUEST_COPY.panel.claim : QUEST_COPY.panel.undone}
+              </button>
             </div>
-            <button
-              type="button"
-              role={`任务面板-领取按钮-${t.id}`}
-              disabled={busy || !t.done || t.claimed}
-              onClick={() => void session.claimDaily(t.id)}
-              className="btn shrink-0"
-            >
-              {t.claimed ? QUEST_COPY.panel.claimed : t.done ? QUEST_COPY.panel.claim : QUEST_COPY.panel.undone}
-            </button>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

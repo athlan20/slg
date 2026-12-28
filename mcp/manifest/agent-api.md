@@ -1,11 +1,11 @@
 # SLG Agent API 参考
 
-> 协议版本：**169** · 兼容策略：只加不改（见「版本与兼容」）
+> 协议版本：**170** · 兼容策略：只加不改（见「版本与兼容」）
 > 本文档由后端协议定义生成（`npm run gen:api-doc`），请勿手工编辑。
 > 运行中的服务提供同版本文档：`GET /agent-api.md`（本文件）与 `GET /agent-api.json`（机器可读清单）。
 > 给 Agent 的用法：把本文件（或 JSON 清单）连同服务器地址与你本账号的 Agent 令牌一起交给 Agent（你只给它令牌，不要给账号密码——Agent 不能密码登录）；它按第 1、2 节连接，用 LOGIN {token, asAgent: true} 登录（接入步骤见 op 1 的 Agent 提示），不要让它自行注册新账号。
 
-> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 169）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
+> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 170）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
 
 > **全局时间缩放（v20）**：当前部署开启了全局时间缩放（time_scale，settings 表运行时配置）：文档中的时长数值为未加速基准，实际耗时 = 基准 ÷ time_scale（**下限 1 秒作用于任务总时长**——征兵按「单兵基准 × 数量」、升级按「建造基准 × 等级」、行军按「距离 × 每格基准 ÷ 速度系数」合并成总时长后再缩放，v22 修复 AISLG-39 / AISLG-38；**取整到整秒：建造/升级、征兵、掠夺冷却、NPC 袭击间隔向下取整，行军向上取整**）——建造/升级、征兵、行军、掠夺冷却、NPC 袭击间隔同规则；实际速率 = 基准 × time_scale——资源产出、人口增长（growthPerHour）、军队耗粮（armyFoodUsePerHour）同幅放大，经济关系不变。只作用于新发起的任务与下一次结算（存量任务到期时间不变）。以响应内的 dueAt / production / growthPerHour 等实际下发值为准，不要按文档数值本地折算时长。
 
@@ -589,7 +589,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 169,
+    "protocolVersion": 170,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -655,7 +655,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 169,
+    "protocolVersion": 170,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -679,7 +679,7 @@
 }
 ```
 
-**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/166 补读增量）**
+**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/167 补读增量）**
 
 请求：
 
@@ -690,7 +690,7 @@
   "data": {
     "token": "session-example-token-for-doc-0000000000000",
     "asAgent": true,
-    "docVersion": 166,
+    "docVersion": 167,
     "agentModel": "claude-opus-5-5"
   }
 }
@@ -709,8 +709,8 @@
     "role": "agent",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": null,
-    "protocolVersion": 169,
-    "docNotice": "接口文档已从 v166 更新到 v169：请 GET /agent-api/changes/166 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
+    "protocolVersion": 170,
+    "docNotice": "接口文档已从 v167 更新到 v170：请 GET /agent-api/changes/167 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
     "season": {
       "id": 2,
       "endsAt": "2026-11-22T00:00:00.000Z"
@@ -821,13 +821,13 @@
 
 `C→S` 请求-响应 · 需登录后发送
 
-返回一座城（缺省主城，即账号创建最早的城；v24 起可传 cityId 查分城）的资源、人口、仓储上限、按类型统计的已建建筑、当前小时产量、建造 / 征兵队列、进行中行军与占领野地（v12）；响应另附 cities：账号全部城池的坐标、名称与等级（主城在前，占领城池后出现分城）以及 branch 分城名额。v143（AISLG-316）起响应还附 fixedCities：本季最多 50 座固定城与当前归属（无主时 ownerId / ownerName 为 null，本人持有另给 mine）。读取时服务端会先把离线累积的产量与人口结算进状态，返回值即权威现状。v24（AISLG-58）起每座分城可独立建造、征兵、出征（城池类协议带 cityId），各城资源 / 人口 / 仓储 / 军队独立结算。v150（AISLG-329）新增可选请求字段 cityOnly：缺省 / false 保持完整响应与 cityId 语义不变；true 时只返回 city（单城各字段与完整模式的 city 同口径、结构一致，仍先结算本城产量与人口），不返回 cities / branch / fixedCities / capitalSwap / plunderDaily / gift / giftSeasonGrant / items / paidCounts / ingot / agentSlotUntil / agentSlotCount / agentConnLimit / tradePermitUntil / moveCity，并跳过这些账号级公共查询（城池列表、设为主城、迁城条件、每日掠夺、礼金 / 背包 / 元宝、幕僚令、通商令、固定城归属）。连续查分城可传 cityId + cityOnly:true，复用上一次完整 GET_STATE 的账号级字段；刷新时机：首次登录 / 重连、换季或账号重置、城池增删 / 改主 / 改名 / 迁城、固定城易主、购买 / 消耗道具、礼金或元宝变动、幕僚令或通商令变动、准备发起 MOVE_CITY 或迁城前后、成功掠夺后或跨游戏日，以及收到 PUSH_ACCOUNT_STATE / PUSH_CITY_STATE 等提示时，再发一次完整 GET_STATE（或对应 GET_ITEMS / MOVE_CITY 预览）。本模式与批量查城接口互相独立，不新增 op。
+返回一座城（缺省主城，即账号创建最早的城；v24 起可传 cityId 查分城）的资源、人口、仓储上限、按类型统计的已建建筑、当前小时产量、建造 / 征兵队列、进行中行军与占领野地（v12）；响应另附 cities：账号全部城池的坐标、名称与等级（主城在前，占领城池后出现分城）以及 branch 分城名额。v143（AISLG-316）起响应还附 fixedCities：本季最多 50 座固定城与当前归属（无主时 ownerId / ownerName 为 null，本人持有另给 mine）。读取时服务端会先把离线累积的产量与人口结算进状态，返回值即权威现状。v24（AISLG-58）起每座分城可独立建造、征兵、出征（城池类协议带 cityId），各城资源 / 人口 / 仓储 / 军队独立结算。v150（AISLG-329）新增可选请求字段 cityOnly：缺省 / false 保持完整响应与 cityId 语义不变；true 时只返回 city（单城各字段与完整模式的 city 同口径、结构一致，仍先结算本城产量与人口），不返回 cities / branch / fixedCities / capitalSwap / plunderDaily / gift / giftSeasonGrant / items / paidCounts / ingot / agentSlotUntil / agentSlotCount / agentConnLimit / tradePermitUntil / artisanOrderDaily / moveCity，并跳过这些账号级公共查询（城池列表、设为主城、迁城条件、每日掠夺、礼金 / 背包 / 元宝、幕僚令、通商令、能工巧匠令每日额度、固定城归属）。连续查分城可传 cityId + cityOnly:true，复用上一次完整 GET_STATE 的账号级字段；刷新时机：首次登录 / 重连、换季或账号重置、城池增删 / 改主 / 改名 / 迁城、固定城易主、购买 / 消耗道具、礼金或元宝变动、幕僚令或通商令变动、准备发起 MOVE_CITY 或迁城前后、成功掠夺后或跨游戏日，以及收到 PUSH_ACCOUNT_STATE / PUSH_CITY_STATE 等提示时，再发一次完整 GET_STATE（或对应 GET_ITEMS / MOVE_CITY 预览）。本模式与批量查城接口互相独立，不新增 op。
 
 **请求字段**
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| cityOnly | boolean | 可选（v150，AISLG-329）。默认 false / 缺省返回完整响应；true 时只返回 data.city，跳过并省略账号级公共查询与字段（cities / branch / fixedCities / capitalSwap / plunderDaily / gift / giftSeasonGrant / items / paidCounts / ingot / agentSlotUntil / agentSlotCount / agentConnLimit / tradePermitUntil / moveCity）。cityId 语义不变（缺省主城）。非布尔值返回 INVALID_PARAMS。可复用上一次完整 GET_STATE 的账号级字段；首次登录 / 重连、换季或账号重置、城池增删 / 改主 / 改名 / 迁城、固定城易主、背包 / 礼金 / 元宝 / 幕僚令 / 通商令变化、准备迁城或迁城前后、成功掠夺后或跨游戏日时，重新发一次完整 GET_STATE（或对应 GET_ITEMS / MOVE_CITY 预览）。 |
+| cityOnly | boolean | 可选（v150，AISLG-329）。默认 false / 缺省返回完整响应；true 时只返回 data.city，跳过并省略账号级公共查询与字段（cities / branch / fixedCities / capitalSwap / plunderDaily / gift / giftSeasonGrant / items / paidCounts / ingot / agentSlotUntil / agentSlotCount / agentConnLimit / tradePermitUntil / artisanOrderDaily / moveCity）。cityId 语义不变（缺省主城）。非布尔值返回 INVALID_PARAMS。可复用上一次完整 GET_STATE 的账号级字段；首次登录 / 重连、换季或账号重置、城池增删 / 改主 / 改名 / 迁城、固定城易主、背包 / 礼金 / 元宝 / 幕僚令 / 通商令变化、准备迁城或迁城前后、成功掠夺后或跨游戏日时，重新发一次完整 GET_STATE（或对应 GET_ITEMS / MOVE_CITY 预览）。 |
 | cityId | string | 可选（v24，AISLG-58）。要操作的城池 id（GET_STATE 响应的 cities[].id）；缺省 = 主城（账号创建最早的城），旧客户端不受影响。非本账号名下的城或格式不对返回 INVALID_PARAMS。每座城的资源 / 人口 / 仓储 / 建造与征兵队列 / 驻军各自独立；出征、侦察从该城出发、扣减该城驻军。取消类协议（CANCEL_BUILD / CANCEL_RECRUIT）按条目所属城池定位，无需传 cityId。与主城绑定、会忽略本字段的协议：GET_TECHS / RESEARCH_TECH / GET_HEROES（v87，AISLG-217：书院与酒馆只在主城建造，研究、招募与候选一律按主城判定；传了也不报错，结果与不传相同）。 |
 
 **响应 data 字段**
@@ -888,6 +888,7 @@
 | agentSlotCount | number | （v127，AISLG-292；v144）幕僚令生效中的额外 Agent 连接条数（未生效为 0）。其中前 3 张同时提升 Agent 请求额度（见「按账号限速」）。与 GET_ITEMS 的 agentSlotCount 同口径。 |
 | agentConnLimit | number | （v127）账号当前的 Agent 连接上限 = 基础上限（默认 3）+ agentSlotCount。 |
 | tradePermitUntil | string \| null | （v168，AISLG-349）通商令生效截止时刻（ISO 时间，固定对齐本赛季结束时间，新赛季清空）；null = 未生效或已过期。与 GET_ITEMS / GET_MARKET limits 的 tradePermitUntil 同口径。 |
+| artisanOrderDaily | object | （v170，AISLG-363）能工巧匠令今日使用额度：{ used 今日已成功使用张数, limit 每日上限 10, remaining 剩余可用张数, resetAt 下一个游戏日额度重置时刻（ISO 8601，东八区自然日 / 随全局时间缩放） }。每账号每游戏日最多成功使用 10 张，与其它道具独立计数。与 GET_ITEMS / GET_DAILY 的 artisanOrderDaily 同口径。 |
 | ingot | number | （v108，AISLG-251）账号元宝余额（付费货币）。永久保留——换季不清零、重置账号也不动，不能转让 / 赠送 / 交易；用途与礼金相同：在道具商店买便利道具。充值只能由玩家本人在道具商店页发起（Agent 无权充值）。 |
 | paidCounts | object | （v108，AISLG-251）每种道具里有多少张是**元宝买的**（= 换季后保留的数量）：{ [itemId]: paidCount }，每种已定义道具都有键（缺省 0）。GET_STATE.items / GET_ITEMS.items 仍是**总数**；换成免费的那部分优先消耗，元宝买的尽量留到下一季。 |
 | moveCity | object | （v91，AISLG-220）城池迁移视图：cities[] 逐城给出 { cityId, reasons（不可迁原因，全部列出：MOVE_CITY_FIXED / MOVE_CITY_FAMOUS / ARMY_OUTSIDE / HAS_ALLY_FORCE / IN_BATTLE，空数组 = 前五条都通过）, moveLockUntil（指定坐标迁后的出征限制截止时刻，仅未结束时给出） }；items.random = { itemId: 'city_order', count }（迁城令持有数），items.pointing = { itemId: 'city_order_adv', count }（高级迁城令持有数）。目标格与近邻条件不在此视图内，以 MOVE_CITY 的 preview 为准。 |
@@ -9761,7 +9762,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 
 `C→S` 请求-响应 · 需登录后发送
 
-任务与签到是本地自建分支新增的日常玩法（AISLG-200）：6 条日常任务按「北京日」（Asia/Shanghai）刷新，完成判定读取当日事件（登录恒完成）；签到每天一次、连续签到 7 天一轮循环。奖励发往主城。
+任务与签到是本地自建分支新增的日常玩法（AISLG-200）：6 条日常任务按「北京日」（Asia/Shanghai）刷新，完成判定读取当日事件（登录恒完成）；签到每天一次、连续签到 7 天一轮循环。奖励发往主城；v170（AISLG-363）起每日登录另奖励 1 张能工巧匠令（artisan_order），响应附道具奖励与能工巧匠令每日使用额度 artisanOrderDaily。
 
 **请求字段**
 
@@ -9771,7 +9772,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| quest | object | 任务与签到状态：{ day（今日北京日 YYYY-MM-DD）, daily（6 条任务）, signin（签到状态） }。daily[]：{ id, title, desc, done（今日是否达成）, claimed（是否已领奖）, reward（资源） }；signin：{ streak（连续天数）, total（累计次数）, todaySigned, days[7]（{ day, reward, claimed }） }。 |
+| quest | object | 任务与签到状态：{ day（今日北京日 YYYY-MM-DD）, daily（6 条任务）, signin（签到状态）, artisanOrderDaily（v170，AISLG-363：能工巧匠令每日额度 { used, limit, remaining, resetAt }） }。daily[]：{ id, title, desc, done（今日是否达成）, claimed（是否已领奖）, reward（资源）, itemRewards（v170：道具奖励数组 [{ itemId, count }]，无则空数组；每日登录含 1 张 artisan_order） }；signin：{ streak（连续天数）, total（累计次数）, todaySigned, days[7]（{ day, reward, claimed }） }。 |
 
 **Agent 提示**：Agent 可查询并代领任务奖励（与玩家同一套规则）。任务 id 与条件在未来版本可能增删，请以本协议响应的 daily 列表为准，不要硬编码。
 
@@ -9811,7 +9812,13 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
             "food": 0,
             "stone": 0,
             "iron": 0
-          }
+          },
+          "itemRewards": [
+            {
+              "itemId": "artisan_order",
+              "count": 1
+            }
+          ]
         },
         {
           "id": "build",
@@ -9825,7 +9832,8 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
             "food": 0,
             "stone": 0,
             "iron": 0
-          }
+          },
+          "itemRewards": []
         },
         {
           "id": "recruit",
@@ -9839,7 +9847,8 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
             "food": 2000,
             "stone": 0,
             "iron": 0
-          }
+          },
+          "itemRewards": []
         },
         {
           "id": "march",
@@ -9853,7 +9862,8 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
             "food": 0,
             "stone": 0,
             "iron": 1500
-          }
+          },
+          "itemRewards": []
         },
         {
           "id": "research",
@@ -9867,7 +9877,8 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
             "food": 0,
             "stone": 1500,
             "iron": 0
-          }
+          },
+          "itemRewards": []
         },
         {
           "id": "occupy",
@@ -9881,9 +9892,16 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
             "food": 0,
             "stone": 1500,
             "iron": 0
-          }
+          },
+          "itemRewards": []
         }
       ],
+      "artisanOrderDaily": {
+        "used": 0,
+        "limit": 10,
+        "remaining": 10,
+        "resetAt": "2026-10-14T16:00:00.000Z"
+      },
       "signin": {
         "streak": 3,
         "total": 10,
@@ -9991,6 +10009,9 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 | --- | --- | --- |
 | quest | object | 领取后的任务与签到状态（结构同 GET_DAILY 的 quest）。 |
 | granted | object | 本次发放的资源（{ gold, wood, food, stone, iron }）。 |
+| grantedItems | array | （v170，仅奖励含道具的任务时返回）本次发放的道具 [{ itemId, requested, granted }]（超出堆叠上限的部分 granted < requested）。 |
+| items | object | （v170，仅奖励含道具的任务时返回）领取后的背包全量 { [itemId]: count }。 |
+| paidCounts | object | （v170，仅奖励含道具的任务时返回）每种道具里元宝买的张数。 |
 | city | object | 发奖后的主城状态（字段同 GET_STATE）。 |
 
 **可能错误**：`INVALID_PARAMS`（处置建议见第 4 节）
@@ -10036,7 +10057,13 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
             "food": 0,
             "stone": 0,
             "iron": 0
-          }
+          },
+          "itemRewards": [
+            {
+              "itemId": "artisan_order",
+              "count": 1
+            }
+          ]
         },
         {
           "id": "build",
@@ -10050,7 +10077,8 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
             "food": 0,
             "stone": 0,
             "iron": 0
-          }
+          },
+          "itemRewards": []
         },
         {
           "id": "recruit",
@@ -10064,7 +10092,8 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
             "food": 2000,
             "stone": 0,
             "iron": 0
-          }
+          },
+          "itemRewards": []
         },
         {
           "id": "march",
@@ -10078,7 +10107,8 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
             "food": 0,
             "stone": 0,
             "iron": 1500
-          }
+          },
+          "itemRewards": []
         },
         {
           "id": "research",
@@ -10092,7 +10122,8 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
             "food": 0,
             "stone": 1500,
             "iron": 0
-          }
+          },
+          "itemRewards": []
         },
         {
           "id": "occupy",
@@ -10106,9 +10137,16 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
             "food": 0,
             "stone": 1500,
             "iron": 0
-          }
+          },
+          "itemRewards": []
         }
       ],
+      "artisanOrderDaily": {
+        "used": 0,
+        "limit": 10,
+        "remaining": 10,
+        "resetAt": "2026-10-14T16:00:00.000Z"
+      },
       "signin": {
         "streak": 3,
         "total": 10,
@@ -10200,6 +10238,29 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
       "food": 0,
       "stone": 0,
       "iron": 0
+    },
+    "grantedItems": [
+      {
+        "itemId": "artisan_order",
+        "requested": 1,
+        "granted": 1
+      }
+    ],
+    "items": {
+      "city_order": 0,
+      "city_order_adv": 0,
+      "advisor_order": 0,
+      "truce_card": 0,
+      "trade_permit": 0,
+      "artisan_order": 1
+    },
+    "paidCounts": {
+      "city_order": 0,
+      "city_order_adv": 0,
+      "advisor_order": 0,
+      "truce_card": 0,
+      "trade_permit": 0,
+      "artisan_order": 0
     },
     "city": {
       "id": "c8a1f1de-3b2a-4c5d-8e9f-0a1b2c3d4e5f",
@@ -19138,7 +19199,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 
 `C→S` 请求-响应 · 需登录后发送
 
-返回账号的道具背包 items（每种道具的总数）、每种道具里元宝买的张数 paidCounts（= 换季后保留的数量）、全部道具定义 catalog（名称、说明、礼金单价 shopPrice、元宝单价 ingotPrice，null 表示该货币不卖，堆叠上限 stackMax）、礼金余额 gift 与元宝余额 ingot。商店出售的是 shopPrice 或 ingotPrice 非 null 的道具：迁城令（city_order，礼金 30 / 元宝 30，堆叠上限 99）；高级迁城令（city_order_adv，礼金 50 / 元宝 50，堆叠上限 99）；幕僚令（advisor_order，礼金 500 / 元宝 500，堆叠上限 99）；免战牌（truce_card，礼金 50 / 元宝 50，堆叠上限 99）；通商令（trade_permit，礼金 150 / 元宝 150，堆叠上限 99）。礼金是每季免费发的，换季清零、礼金买的道具也换季作废；元宝是付费货币，永久保留、元宝买的道具换季保留（paidCounts）。
+返回账号的道具背包 items（每种道具的总数）、每种道具里元宝买的张数 paidCounts（= 换季后保留的数量）、全部道具定义 catalog（名称、说明、礼金单价 shopPrice、元宝单价 ingotPrice，null 表示该货币不卖，堆叠上限 stackMax）、礼金余额 gift、元宝余额 ingot 与能工巧匠令今日额度 artisanOrderDaily。商店出售的是 shopPrice 或 ingotPrice 非 null 的道具：迁城令（city_order，礼金 30 / 元宝 30，堆叠上限 99）；高级迁城令（city_order_adv，礼金 50 / 元宝 50，堆叠上限 99）；幕僚令（advisor_order，礼金 500 / 元宝 500，堆叠上限 99）；免战牌（truce_card，礼金 50 / 元宝 50，堆叠上限 99）；通商令（trade_permit，礼金 150 / 元宝 150，堆叠上限 99）；能工巧匠令（artisan_order，礼金 10 / 元宝 10，堆叠上限 99）。礼金是每季免费发的，换季清零、礼金买的道具也换季作废；元宝是付费货币，永久保留、元宝买的道具换季保留（paidCounts）。能工巧匠令（v170，AISLG-363）礼金 / 元宝单价均为 10、堆叠上限 99；每日任务「每日登录」免费发 1 张；每账号每游戏日最多成功使用 10 张，与其它道具独立计数。
 
 **请求字段**
 
@@ -19157,6 +19218,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 | agentSlotCount | number | （v127，AISLG-292；v144）幕僚令生效中的额外 Agent 连接条数；未生效为 0。前 3 张同时提升 Agent 请求额度。 |
 | agentConnLimit | number | （v127）账号当前的 Agent 连接上限 = 基础上限（默认 3）+ agentSlotCount。 |
 | tradePermitUntil | string \| null | （v168，AISLG-349）通商令生效截止时刻（ISO 时间，固定对齐本赛季结束时间，新赛季清空）；null = 未生效或已过期。 |
+| artisanOrderDaily | object | （v170，AISLG-363）能工巧匠令今日使用额度：{ used, limit（10）, remaining, resetAt（ISO 8601） }。与 GET_STATE / GET_DAILY 的 artisanOrderDaily 同口径。 |
 | itemTruceCityId | string \| null | （v158，AISLG-342）当前免战牌保护的本账号城池 UUID；未生效或城池已失守为 null。 |
 | itemTruceUntil | string \| null | （v158，AISLG-342）当前免战牌到期时刻（ISO 8601）；未生效或城池已失守为 null。 |
 | itemTruceNextAt | string \| null | （v158，AISLG-342）下次可使用免战牌的时刻（ISO 8601，账号共享 24 小时冷却基准随缩放）；可用时为 null。 |
@@ -19190,14 +19252,16 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
       "city_order_adv": 0,
       "advisor_order": 1,
       "truce_card": 1,
-      "trade_permit": 0
+      "trade_permit": 0,
+      "artisan_order": 2
     },
     "paidCounts": {
       "city_order": 1,
       "city_order_adv": 0,
       "advisor_order": 0,
       "truce_card": 0,
-      "trade_permit": 0
+      "trade_permit": 0,
+      "artisan_order": 1
     },
     "catalog": [
       {
@@ -19254,6 +19318,17 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
         "shopPrice": 150,
         "ingotPrice": 150,
         "stackMax": 99
+      },
+      {
+        "id": "artisan_order",
+        "name": "能工巧匠令",
+        "nameEn": "Artisan Order",
+        "desc": "消耗 1 张，令自己主城 / 分城一座在建的农田、伐木场、采石场、铁矿或官府缩短 30 分钟实际剩余施工时间；新建与升级均可用，连续升级剩余时间顺延至同一建筑后续等级。仅对正在施工的任务使用（排队中 / 已完成 / 城墙等其它建筑不可用）。每账号每游戏日最多成功使用 10 张（与其它道具独立计数），礼金购买 / 任务发放部分换季清空，元宝购买部分跨季保留。",
+        "descEn": "Uses 1 order to shorten an active construction or upgrade of your Farm, Lumber Mill, Quarry, Iron Mine or Government in your main or branch city by 30 minutes of actual remaining time. Works for new builds and upgrades; leftover reduction carries over to later levels of the same continuous upgrade. Only active construction tasks qualify (queued, completed, walls and other buildings are rejected). At most 10 successful uses per account per game day (counted separately from other items). Gift-bought or quest-granted copies are cleared at season reset; ingot-bought copies are kept.",
+        "kind": "order",
+        "shopPrice": 10,
+        "ingotPrice": 10,
+        "stackMax": 99
       }
     ],
     "gift": 600,
@@ -19264,7 +19339,13 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
     "tradePermitUntil": null,
     "itemTruceCityId": null,
     "itemTruceUntil": null,
-    "itemTruceNextAt": null
+    "itemTruceNextAt": null,
+    "artisanOrderDaily": {
+      "used": 0,
+      "limit": 10,
+      "remaining": 10,
+      "resetAt": "2026-10-04T16:00:00.000Z"
+    }
   }
 }
 ```
@@ -20266,11 +20347,11 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 }
 ```
 
-### op 159 · USE_ITEM — 使用道具（幕僚令 / 免战牌 / 通商令；v126 AISLG-291；v158 AISLG-342；v163 AISLG-344；v168 AISLG-349）
+### op 159 · USE_ITEM — 使用道具（幕僚令 / 免战牌 / 通商令 / 能工巧匠令；v126 AISLG-291；v158 AISLG-342；v163 AISLG-344；v168 AISLG-349；v170 AISLG-363）
 
 `C→S` 请求-响应 · 需登录后发送
 
-使用 1 张背包里的道具。目前支持 advisor_order（幕僚令）、truce_card（免战牌）与 trade_permit（通商令）：
+使用 1 张背包里的道具。目前支持 advisor_order（幕僚令）、truce_card（免战牌）、trade_permit（通商令）与 artisan_order（能工巧匠令）：
 
 1) **advisor_order（幕僚令）**：账号的额外 Agent 连接名额 +1（见 LOGIN 的 Agent 连接上限说明），有效期**固定对齐当前活跃赛季的结束时间（end_at），新赛季换季清空**（v163，AISLG-344；不再按每张延期 7 天，也不再设 28 天上限）。所有额外连接共用同一个到期时刻；已过期（或没有）时先视为额外 0 条；之后额外条数 = min(原条数 + 1, 10 − 基础上限)，Agent 连接总数最多 10 条。若额外条数已满（总数达 10 条）或当前无进行中赛季 / 本赛季已结束，则拒绝（ADVISOR_ORDER_MAX_DURATION，不消耗，data.reason 为 slot_full 或 season_ended）。换季时清空所有账号已生效的幕僚令（agent_slot_count = 0、agent_slot_until = NULL，API 请求额度缓存同步失效）；若在线 Agent 数超过上限，服务端在 1 分钟内关掉登录最早的那条（close code 4004，同 v124，不要自动重连）。背包里未使用的幕僚令仍沿用元宝购买保留、礼金购买清空的规则。成功后向该账号其他在线连接推送 PUSH_ACCOUNT_STATE（reason = items_changed，带 agentSlotUntil / agentSlotCount / agentConnLimit）。v144（AISLG-318）：生效中的幕僚令还提升 Agent 的每分钟请求额度——第 1～3 张每张加 GET_STATE 200 / GET_WORLD_MAP 200 / GET_TILE 600、合计 +1000（基础 2000 → 3000 / 4000 / 5000），第 4 张起只加连接名额；最多计 3 张，与在线 Agent 连接数无关。
 
@@ -20278,14 +20359,17 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 
 3) **trade_permit（通商令，v168 AISLG-349）**：本赛季有效、**不可叠加**、新赛季清空。消耗 1 张（优先扣礼金购买的免费部分），将 tradePermitUntil 设为当前活跃赛季的 end_at；生效期间交易所每日成交上限额外 +500,000 × 全局时间缩放、同时挂单上限 +5（5 → 10 张）。若本赛季已生效则拒绝（TRADE_PERMIT_ACTIVE，不消耗）；若无进行中赛季或本赛季已结束则拒绝（TRADE_PERMIT_NO_SEASON，不消耗）。换季重置清空所有账号的 trade_permit_until = NULL（背包未用道具仍按元宝保留、礼金清空处理）。成功后推送 PUSH_ACCOUNT_STATE（reason = items_changed，带 tradePermitUntil）。
 
+4) **artisan_order（能工巧匠令，v170 AISLG-363）**：必填 data.buildId（自己主城 / 分城在建建造条目的 UUID；可选 data.cityId 校验归属）。消耗 1 张，令该条目缩短 30 分钟**实际剩余施工时间**：仅支持自己的农田、伐木场、采石场、铁矿与官府；新建与升级均可用（无等级门槛），保留原有资源成本与升级条件；仅对 status=building 且 dueAt 未到的在建任务生效（城墙等其它建筑返回 ARTISAN_ORDER_TARGET_INVALID；仅排队 / 已完成 / 已取消 / 已到期返回 ARTISAN_ORDER_TARGET_NOT_ACTIVE，均不扣道具不占次数）。剩余超过 30 分钟时 dueAt 直接前移 30 分钟；剩余不足 30 分钟时当前级立即完成（立即结算产量、写入建筑等级、触发完成事件并按现有规则激活该城排队下一条），剩余加速时间顺延到同一建筑的后续连续升级、逐级结算，不传给其它建筑。每账号每游戏日最多成功使用 10 张（按游戏日重置，所有城池 / 目标 / 获取来源 / 玩家与 Agent 共用），第 11 张返回 ARTISAN_ORDER_DAILY_LIMIT（不扣道具）；库存不足返回 INSUFFICIENT_ITEM。优先消耗任务奖励 / 礼金购买的库存，换季时这两类清空、元宝购买的库存跨季保留。成功后响应附 build（加速后的建造视图）、completedLevels、activatedBuilds 与 artisanOrderDaily，并向同账号其他连接推送 PUSH_ACCOUNT_STATE（reason = items_changed，带 artisanOrderDaily）与对应 PUSH_BUILD_STATE。
+
 玩家与 Agent 都可以使用。
 
 **请求字段**
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| itemId | string | 必填。支持 advisor_order、truce_card 或 trade_permit。 |
-| cityId | string | （v158，truce_card 必填）要挂免战牌的本账号城池 UUID。 |
+| itemId | string | 必填。支持 advisor_order、truce_card、trade_permit 或 artisan_order。 |
+| cityId | string | （v158，truce_card 必填；v170 artisan_order 可选）要挂免战牌的本账号城池 UUID；artisan_order 时可选定目标所属城池（给了就必须与 buildId 所属城一致，否则 ARTISAN_ORDER_TARGET_INVALID）。 |
+| buildId | string | （v170，artisan_order 必填）要加速的在建建造条目 UUID（来自 GET_STATE / GET_CITIES_STATE 的 city.queue 中 status=building 的条目）。缺失或非 UUID 返回 INVALID_PARAMS。 |
 
 **响应 data 字段**
 
@@ -20302,10 +20386,15 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 | cityId | string | （v158，仅 truce_card）免战牌生效的城池 UUID。 |
 | itemTruceUntil | string \| null | （v158，仅 truce_card）该城道具免战截止时刻（ISO 8601）。 |
 | itemTruceNextAt | string \| null | （v158，仅 truce_card）下次可使用免战牌的时刻（ISO 8601，账号共享冷却）。 |
+| buildId | string | （v170，仅 artisan_order）本次加速的建造条目 UUID。 |
+| build | object | （v170，仅 artisan_order）加速后的建造视图（结构同 BUILD 响应的 build）；立即完成时 status=completed，连续升级顺延且未完成时为下一级 building。 |
+| completedLevels | array | （v170，仅 artisan_order）本次加速立即完成的等级列表（如 [5,6]）；未立即完成为空数组。 |
+| activatedBuilds | array | （v170，仅 artisan_order）立即完成让出在建位后，本城排队被激活的建造视图列表。 |
+| artisanOrderDaily | object | （v170，仅 artisan_order）使用后的能工巧匠令每日额度 { used, limit, remaining, resetAt }。 |
 
-**可能错误**：`INVALID_PARAMS`、`ITEM_NOT_USABLE`、`INSUFFICIENT_ITEM`、`ADVISOR_ORDER_MAX_DURATION`、`TRADE_PERMIT_ACTIVE`、`TRADE_PERMIT_NO_SEASON`、`ITEM_TRUCE_ACTIVE`、`ITEM_TRUCE_COOLDOWN`、`ITEM_TRUCE_INCOMING`、`ITEM_TRUCE_DURABILITY`（处置建议见第 4 节）
+**可能错误**：`INVALID_PARAMS`、`ITEM_NOT_USABLE`、`INSUFFICIENT_ITEM`、`ADVISOR_ORDER_MAX_DURATION`、`TRADE_PERMIT_ACTIVE`、`TRADE_PERMIT_NO_SEASON`、`ITEM_TRUCE_ACTIVE`、`ITEM_TRUCE_COOLDOWN`、`ITEM_TRUCE_INCOMING`、`ITEM_TRUCE_DURABILITY`、`ARTISAN_ORDER_TARGET_INVALID`、`ARTISAN_ORDER_TARGET_NOT_ACTIVE`、`ARTISAN_ORDER_DAILY_LIMIT`（处置建议见第 4 节）
 
-**Agent 提示**：只在玩家明确要用时调用。幕僚令每张多挂 1 个 Agent 连接（前 3 张兼提升请求额度），仅在本赛季有效、新赛季清空，调用前请确认本赛季剩余时间。免战牌仅保护指定单城免受玩家攻击 / 侦察 / 进攻计谋（不防 NPC 与势力），触发全账号 24 小时冷却；使用前请确认 cityId 无来袭玩家部队、分城城防已满 100。
+**Agent 提示**：只在玩家明确要用时调用。幕僚令每张多挂 1 个 Agent 连接（前 3 张兼提升请求额度），仅在本赛季有效、新赛季清空，调用前请确认本赛季剩余时间。免战牌仅保护指定单城免受玩家攻击 / 侦察 / 进攻计谋（不防 NPC 与势力），触发全账号 24 小时冷却；使用前请确认 cityId 无来袭玩家部队、分城城防已满 100。能工巧匠令只对四种资源建筑与官府的在建任务生效（无等级门槛，新建 / 升级均可），每张缩短 30 分钟实际剩余施工时间、连续升级顺延，每账号每游戏日最多成功 10 张（先看 artisanOrderDaily.remaining）；排队中 / 已完成 / 城墙等目标不要调用。
 
 **示例**
 
@@ -20437,6 +20526,58 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
     "agentSlotUntil": "2027-01-17T04:01:30.671Z",
     "agentSlotCount": 7,
     "agentConnLimit": 10
+  }
+}
+```
+
+**使用 1 张能工巧匠令加速在建农田（剩余 50 分钟 → 20 分钟）**
+
+请求：
+
+```json
+{
+  "op": 159,
+  "seq": 70,
+  "data": {
+    "itemId": "artisan_order",
+    "buildId": "b1c2d3e4-0000-4000-8000-000000000010"
+  }
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 159,
+  "seq": 70,
+  "ok": true,
+  "data": {
+    "itemId": "artisan_order",
+    "count": 1,
+    "paidCount": 0,
+    "buildId": "b1c2d3e4-0000-4000-8000-000000000010",
+    "cityId": "1a2b3c4d-0000-4000-8000-000000000001",
+    "build": {
+      "id": "b1c2d3e4-0000-4000-8000-000000000010",
+      "cityId": "c8a1f1de-3b2a-4c5d-8e9f-0a1b2c3d4e5f",
+      "kind": "farm",
+      "status": "building",
+      "level": 1,
+      "toLevel": null,
+      "initiator": "agent",
+      "startedAt": "2026-09-25T08:00:00.000Z",
+      "dueAt": "2026-10-03T12:20:00.000Z",
+      "completedAt": null
+    },
+    "completedLevels": [],
+    "activatedBuilds": [],
+    "artisanOrderDaily": {
+      "used": 1,
+      "limit": 10,
+      "remaining": 9,
+      "resetAt": "2026-10-04T16:00:00.000Z"
+    }
   }
 }
 ```
@@ -23691,7 +23832,7 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| reason | 'account_renamed' \| 'items_changed' \| 'ingot_changed' | 触发本次推送的状态变化。items_changed（v90，AISLG-222）：道具背包或礼金余额变化，data 另带 items（每种道具的总数）、paidCounts（v108：每种道具里元宝买的张数）、gift（礼金余额）与 ingot（元宝余额）。ingot_changed（v108，AISLG-251）：元宝余额变化（充值入账 / 退款回收），data 另带 ingot（变化后的余额）。 |
+| reason | 'account_renamed' \| 'items_changed' \| 'ingot_changed' | 触发本次推送的状态变化。items_changed（v90，AISLG-222）：道具背包或礼金余额变化，data 另带 items（每种道具的总数）、paidCounts（v108：每种道具里元宝买的张数）、gift（礼金余额）、ingot（元宝余额）与 artisanOrderDaily（v170 AISLG-363：能工巧匠令每日额度 { used, limit, remaining, resetAt }）。ingot_changed（v108，AISLG-251）：元宝余额变化（充值入账 / 退款回收），data 另带 ingot（变化后的余额）。 |
 | username | string | 账号的新昵称（即新 username）；reason = items_changed / ingot_changed 时无此字段。 |
 
 **Agent 提示**：收到 account_renamed 后，本地缓存的 username 已过期：后续展示（聊天、地图归属、排行榜）与对外称呼一律用新昵称。
@@ -24639,10 +24780,13 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 | `INSUFFICIENT_ITEM` | （v90，AISLG-222）道具数量不足，消耗被拒；响应附 itemId 与 count（当前数量）。不扣、不写事件，其他数据不变。 | 先用 GET_ITEMS 确认数量；不够时用 BUY_ITEM 用礼金买，或等获得途径（任务 / 活动）发放。 |
 | `ITEM_STACK_FULL` | （v90，AISLG-222）购买后会超过该道具的堆叠上限，购买被拒；响应附 stackMax、have（当前数量）、canBuy（还能买几张，已满为 0）。礼金与道具都不变。 | 把购买数量降到 canBuy 以内；已满时先用掉道具再买。 |
 | `ITEM_PRICE_CHANGED` | （v90，AISLG-222）BUY_ITEM 的 expectedPrice 与当前单价不一致（道具调价过）；响应附 price（当前单价）。不扣礼金、不加道具。 | 用 GET_ITEMS 刷新目录，把新单价告诉玩家，让玩家重新确认后带新单价重发；不要自动用新价重试。 |
-| `ITEM_NOT_USABLE` | （v126，AISLG-291；v158 AISLG-342；v168 AISLG-349）USE_ITEM 的 itemId 不是可直接使用的道具（目前支持 advisor_order、truce_card 与 trade_permit；迁城令等由各自玩法协议消耗）。不消耗、不改数据。 | 仅对 advisor_order、truce_card 或 trade_permit 调用 USE_ITEM；迁城令用 MOVE_CITY。 |
+| `ITEM_NOT_USABLE` | （v126，AISLG-291；v158 AISLG-342；v168 AISLG-349；v170 AISLG-363）USE_ITEM 的 itemId 不是可直接使用的道具（目前支持 advisor_order、truce_card、trade_permit 与 artisan_order；迁城令等由各自玩法协议消耗）。不消耗、不改数据。 | 仅对 advisor_order、truce_card、trade_permit 或 artisan_order 调用 USE_ITEM；迁城令用 MOVE_CITY。 |
 | `ADVISOR_ORDER_MAX_DURATION` | （v126 AISLG-291；v163 AISLG-344 改义）幕僚令额外条数已满（总数上限 10 条），或当前无进行中赛季 / 本赛季已结束，使用被拒；响应附 reason（slot_full / season_ended）、seasonEndsAt、remainSeconds、agentSlotUntil、agentSlotCount 与 agentConnLimit。不消耗、不改动。 | 额外连接已满时本赛季无需再使用；若已到赛季末请等待新赛季开启。不要反复重试。 |
 | `TRADE_PERMIT_ACTIVE` | （v168，AISLG-349）本赛季通商令已生效，不可叠加，使用被拒；响应附 reason（already_active）、seasonEndsAt、remainSeconds 与 tradePermitUntil。不消耗、不改动。 | 本赛季已享通商令加成，无需重复使用；下赛季换季后方可再次使用。 |
 | `TRADE_PERMIT_NO_SEASON` | （v168，AISLG-349）当前无进行中赛季或本赛季已结束，无法使用通商令；响应附 reason（season_ended）、seasonEndsAt、remainSeconds 与 tradePermitUntil。不消耗、不改动。 | 等待新赛季开启后再使用通商令。 |
+| `ARTISAN_ORDER_TARGET_INVALID` | （v170，AISLG-363）能工巧匠令目标无效：建造条目不存在、不属于本账号、与传入的 cityId 不匹配，或建筑类型不是农田 / 伐木场 / 采石场 / 铁矿 / 官府（城墙等不可用）；响应附 buildId 与 reason。不消耗、不改动。 | 用 GET_STATE / GET_CITIES_STATE 确认自己主城 / 分城的 city.queue 中 status=building 的条目，并只选四种资源建筑或官府。 |
+| `ARTISAN_ORDER_TARGET_NOT_ACTIVE` | （v170，AISLG-363）能工巧匠令目标不是在施工的任务：仅排队（queued）、已完成 / 已取消，或已到 due_at 正等 Worker 自然结算；响应附 buildId 与 reason（queued / completed / cancelled / due）。不消耗、不改动。 | 只对 status=building 且 dueAt 尚未到达的条目使用；已到期或排队中的任务不要重试。 |
+| `ARTISAN_ORDER_DAILY_LIMIT` | （v170，AISLG-363）本账号本游戏日已成功使用 10 张能工巧匠令，再使用被拒；响应附 itemId、limit、used、remaining 与 resetAt。不扣道具、不消耗次数。 | 等 resetAt（下一个游戏日）额度恢复后再用，或先用别的加速手段；不要重复重试。 |
 | `CODE_INVALID` | （v109，AISLG-253）兑换码无效：码不存在、输入规范化后不是 16 位（或含字符集外的字符）、所属批次已停用（运营停用后未兑换的码立即失效）。什么都不发，也算一次失败（影响每小时的失败次数限制）。 | 核对玩家给的码（不区分大小写，空格与横线可以带）；确实是这个码就说明它无效或这一批已停用，让运营确认。不要猜码重试。 |
 | `CODE_EXPIRED` | （v109，AISLG-253）兑换码所属批次已过期（过期后兑换返回本码）；什么都不发，也算一次失败。 | 告诉玩家这批福利已过期；不要重复尝试。 |
 | `CODE_USED` | （v109，AISLG-253）一次性码已经被兑换过（每个一次性码只能被一个账号兑换一次，兑换后作废）；什么都不发，也算一次失败。 | 告诉玩家这个码已被使用；让发码的人换一个没用过的码。 |
@@ -26268,7 +26412,7 @@ LOGOUT 吊销本连接登录所用的令牌，服务端随即关闭连接（clos
 - 只加不改：已发布的协议号、字段与错误码只新增、不删除、不改变类型与语义。
 - 新增字段不视为破坏兼容：消费方应容忍请求与响应中出现文档未列出的字段。
 - 必须破坏语义时启用新的协议号承载新行为，旧协议号保留原语义直至正式公告下线。
-- 协议版本随对外协议内容的每次变化递增；当前为 169。
+- 协议版本随对外协议内容的每次变化递增；当前为 170。
 - Agent 可在启动时请求 `GET /agent-api.json`，比对 `version` 字段确认所用文档与所连服务一致；更省事的做法是每次 LOGIN 带 `docVersion`，看响应的 `protocolVersion` / `docNotice`（v32）。
 - 增量变更：`GET /agent-api/changes/{since}`（也接受 `?since=`）返回 `{ version, since, changes: [{ version, summary }] }`，列出 since 之后每个版本的一句话摘要；since 非法返回 HTTP 400。
 

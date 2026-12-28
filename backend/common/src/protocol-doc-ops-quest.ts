@@ -9,13 +9,14 @@ import { exampleCity } from './protocol-doc-shared';
 const QUEST_STATE_EXAMPLE = {
   day: '2026-10-13',
   daily: [
-    { id: 'login', title: '每日登录', desc: '今日登录游戏', done: true, claimed: false, reward: { gold: 500, wood: 0, food: 0, stone: 0, iron: 0 } },
-    { id: 'build', title: '大兴土木', desc: '完成 1 次建造或升级', done: true, claimed: false, reward: { gold: 1500, wood: 1500, food: 0, stone: 0, iron: 0 } },
-    { id: 'recruit', title: '招兵买马', desc: '征兵 1 次', done: false, claimed: false, reward: { gold: 0, wood: 0, food: 2000, stone: 0, iron: 0 } },
-    { id: 'march', title: '出征沙场', desc: '出征 1 次', done: false, claimed: false, reward: { gold: 1500, wood: 0, food: 0, stone: 0, iron: 1500 } },
-    { id: 'research', title: '潜心钻研', desc: '研究科技 1 次', done: false, claimed: false, reward: { gold: 0, wood: 1500, food: 0, stone: 1500, iron: 0 } },
-    { id: 'occupy', title: '开疆拓土', desc: '占领 1 块野地', done: false, claimed: false, reward: { gold: 1500, wood: 0, food: 0, stone: 1500, iron: 0 } },
+    { id: 'login', title: '每日登录', desc: '今日登录游戏', done: true, claimed: false, reward: { gold: 500, wood: 0, food: 0, stone: 0, iron: 0 }, itemRewards: [{ itemId: 'artisan_order', count: 1 }] },
+    { id: 'build', title: '大兴土木', desc: '完成 1 次建造或升级', done: true, claimed: false, reward: { gold: 1500, wood: 1500, food: 0, stone: 0, iron: 0 }, itemRewards: [] },
+    { id: 'recruit', title: '招兵买马', desc: '征兵 1 次', done: false, claimed: false, reward: { gold: 0, wood: 0, food: 2000, stone: 0, iron: 0 }, itemRewards: [] },
+    { id: 'march', title: '出征沙场', desc: '出征 1 次', done: false, claimed: false, reward: { gold: 1500, wood: 0, food: 0, stone: 0, iron: 1500 }, itemRewards: [] },
+    { id: 'research', title: '潜心钻研', desc: '研究科技 1 次', done: false, claimed: false, reward: { gold: 0, wood: 1500, food: 0, stone: 1500, iron: 0 }, itemRewards: [] },
+    { id: 'occupy', title: '开疆拓土', desc: '占领 1 块野地', done: false, claimed: false, reward: { gold: 1500, wood: 0, food: 0, stone: 1500, iron: 0 }, itemRewards: [] },
   ],
+  artisanOrderDaily: { used: 0, limit: 10, remaining: 10, resetAt: '2026-10-14T16:00:00.000Z' },
   signin: {
     streak: 3,
     total: 10,
@@ -33,7 +34,7 @@ const QUEST_STATE_EXAMPLE = {
 };
 
 const QUEST_SUMMARY =
-  '任务与签到是本地自建分支新增的日常玩法（AISLG-200）：6 条日常任务按「北京日」（Asia/Shanghai）刷新，完成判定读取当日事件（登录恒完成）；签到每天一次、连续签到 7 天一轮循环。奖励发往主城。';
+  '任务与签到是本地自建分支新增的日常玩法（AISLG-200）：6 条日常任务按「北京日」（Asia/Shanghai）刷新，完成判定读取当日事件（登录恒完成）；签到每天一次、连续签到 7 天一轮循环。奖励发往主城；v170（AISLG-363）起每日登录另奖励 1 张能工巧匠令（artisan_order），响应附道具奖励与能工巧匠令每日使用额度 artisanOrderDaily。';
 
 /** GET_DAILY（op 86，v56）：查询今日任务与签到状态 */
 export const REQUEST_GET_DAILY: RequestOpDoc = {
@@ -44,7 +45,7 @@ export const REQUEST_GET_DAILY: RequestOpDoc = {
   summary: QUEST_SUMMARY,
   requestFields: [],
   dataFields: [
-    { name: 'quest', type: 'object', desc: '任务与签到状态：{ day（今日北京日 YYYY-MM-DD）, daily（6 条任务）, signin（签到状态） }。daily[]：{ id, title, desc, done（今日是否达成）, claimed（是否已领奖）, reward（资源） }；signin：{ streak（连续天数）, total（累计次数）, todaySigned, days[7]（{ day, reward, claimed }） }。' },
+    { name: 'quest', type: 'object', desc: '任务与签到状态：{ day（今日北京日 YYYY-MM-DD）, daily（6 条任务）, signin（签到状态）, artisanOrderDaily（v170，AISLG-363：能工巧匠令每日额度 { used, limit, remaining, resetAt }） }。daily[]：{ id, title, desc, done（今日是否达成）, claimed（是否已领奖）, reward（资源）, itemRewards（v170：道具奖励数组 [{ itemId, count }]，无则空数组；每日登录含 1 张 artisan_order） }；signin：{ streak（连续天数）, total（累计次数）, todaySigned, days[7]（{ day, reward, claimed }） }。' },
   ],
   errors: [],
   examples: [
@@ -68,6 +69,9 @@ export const REQUEST_CLAIM_DAILY: RequestOpDoc = {
   dataFields: [
     { name: 'quest', type: 'object', desc: '领取后的任务与签到状态（结构同 GET_DAILY 的 quest）。' },
     { name: 'granted', type: 'object', desc: '本次发放的资源（{ gold, wood, food, stone, iron }）。' },
+    { name: 'grantedItems', type: 'array', desc: '（v170，仅奖励含道具的任务时返回）本次发放的道具 [{ itemId, requested, granted }]（超出堆叠上限的部分 granted < requested）。' },
+    { name: 'items', type: 'object', desc: '（v170，仅奖励含道具的任务时返回）领取后的背包全量 { [itemId]: count }。' },
+    { name: 'paidCounts', type: 'object', desc: '（v170，仅奖励含道具的任务时返回）每种道具里元宝买的张数。' },
     { name: 'city', type: 'object', desc: '发奖后的主城状态（字段同 GET_STATE）。' },
   ],
   errors: ['INVALID_PARAMS'],
@@ -83,6 +87,9 @@ export const REQUEST_CLAIM_DAILY: RequestOpDoc = {
           data: {
             quest: { ...QUEST_STATE_EXAMPLE, daily: QUEST_STATE_EXAMPLE.daily.map((t) => (t.id === 'login' ? { ...t, claimed: true } : t)) },
             granted: { gold: 500, wood: 0, food: 0, stone: 0, iron: 0 },
+            grantedItems: [{ itemId: 'artisan_order', requested: 1, granted: 1 }],
+            items: { city_order: 0, city_order_adv: 0, advisor_order: 0, truce_card: 0, trade_permit: 0, artisan_order: 1 },
+            paidCounts: { city_order: 0, city_order_adv: 0, advisor_order: 0, truce_card: 0, trade_permit: 0, artisan_order: 0 },
             city: exampleCity(),
           },
         },

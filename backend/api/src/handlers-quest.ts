@@ -3,6 +3,8 @@
 // 奖励发往主城（loadCityState 在无城池作用域时即主城）。
 
 import { claimDaily, loadQuestState, QuestError, signin } from '../../common/src/quest';
+import { loadItems, loadPaidCounts } from '../../common/src/items-db';
+import { pushItemsState } from './handlers-items';
 import { readString, respondError, respondOk } from './frames';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
@@ -35,10 +37,17 @@ export async function handleClaimDaily(
     return;
   }
   try {
-    const { reward } = await claimDaily(ctx.pool, accountId, taskId);
+    const { reward, grantedItems } = await claimDaily(ctx.pool, accountId, taskId);
     const quest = await loadQuestState(ctx.pool, accountId);
     const city = await loadCityState(ctx.pool, accountId);
-    respondOk(ctx.registry, conn, op, seq, { quest, granted: reward, city });
+    const hasItems = grantedItems.length > 0;
+    const extra = hasItems
+      ? { items: await loadItems(ctx.pool, accountId), paidCounts: await loadPaidCounts(ctx.pool, accountId) }
+      : {};
+    respondOk(ctx.registry, conn, op, seq, { quest, granted: reward, ...(hasItems ? { grantedItems, ...extra } : {}), city });
+    if (hasItems) {
+      await pushItemsState(ctx, accountId, conn);
+    }
   } catch (err) {
     if (err instanceof QuestError) {
       respondError(ctx.registry, conn, op, seq, 'INVALID_PARAMS');

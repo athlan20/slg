@@ -8,8 +8,17 @@
 
 import pg from 'pg';
 import type { Resources } from './protocol';
+import { grantItem } from './items-db';
+import type { ItemId } from './items';
+import { loadArtisanOrderDaily } from './artisan-order-db';
+import type { ArtisanOrderDailyView } from './artisan-order';
 
 const RES_KEYS = ['gold', 'wood', 'food', 'stone', 'iron'] as const;
+
+export interface DailyTaskItemReward {
+  itemId: ItemId;
+  count: number;
+}
 
 export interface DailyTaskDef {
   id: string;
@@ -18,11 +27,20 @@ export interface DailyTaskDef {
   /** 完成判定所用事件类型；空串 = 恒完成（登录类） */
   eventType: string;
   reward: Resources;
+  /** 道具奖励（AISLG-363：每日登录免费发 1 张能工巧匠令）；缺省无 */
+  itemRewards?: readonly DailyTaskItemReward[];
 }
 
 /** 日常任务清单（6 条）。eventType 取 events 表既有类型。 */
 export const DAILY_TASKS: readonly DailyTaskDef[] = [
-  { id: 'login', title: '每日登录', desc: '今日登录游戏', eventType: '', reward: { gold: 500, wood: 0, food: 0, stone: 0, iron: 0 } },
+  {
+    id: 'login',
+    title: '每日登录',
+    desc: '今日登录游戏',
+    eventType: '',
+    reward: { gold: 500, wood: 0, food: 0, stone: 0, iron: 0 },
+    itemRewards: [{ itemId: 'artisan_order', count: 1 }],
+  },
   { id: 'build', title: '大兴土木', desc: '完成 1 次建造或升级', eventType: 'build_completed', reward: { gold: 1500, wood: 1500, food: 0, stone: 0, iron: 0 } },
   { id: 'recruit', title: '招兵买马', desc: '征兵 1 次', eventType: 'recruit_started', reward: { gold: 0, wood: 0, food: 2000, stone: 0, iron: 0 } },
   { id: 'march', title: '出征沙场', desc: '出征 1 次', eventType: 'march_started', reward: { gold: 1500, wood: 0, food: 0, stone: 0, iron: 1500 } },
@@ -48,6 +66,8 @@ export interface DailyTaskView {
   done: boolean;
   claimed: boolean;
   reward: Resources;
+  /** 道具奖励（AISLG-363；无则空数组） */
+  itemRewards: DailyTaskItemReward[];
 }
 
 export interface SigninDayView {
@@ -68,6 +88,8 @@ export interface QuestStateView {
   day: string;
   daily: DailyTaskView[];
   signin: SigninView;
+  /** 能工巧匠令每日使用额度与重置时刻（AISLG-363） */
+  artisanOrderDaily: ArtisanOrderDailyView;
 }
 
 /** 任务/签到业务错误（handler 转成 INVALID_PARAMS 或对应错误码） */
@@ -130,14 +152,23 @@ export async function grantRewards(pool: Queryable, accountId: string, reward: R
  * 原子领奖：同一事务内先插入领取记录、再发奖。记录没插进去（已领过，含并发的另一个请求抢先）
  * 就回滚并抛 ALREADY，奖励只会发一次。insertSql 必须以 ON CONFLICT DO NOTHING 结尾。
  */
+export interface GrantedQuestItem {
+  itemId: ItemId;
+  requested: number;
+  granted: number;
+}
+
 export async function claimAtomically(
   pool: pg.Pool,
   accountId: string,
   reward: Resources,
   insertSql: string,
   insertParams: unknown[],
-): Promise<void> {
+  itemRewards: readonly DailyTaskItemReward[] = [],
+  itemReason = 'quest',
+): Promise<GrantedQuestItem[]> {
   const client = await pool.connect();
+  const grantedItems: GrantedQuestItem[] = [];
   try {
     await client.query('BEGIN');
     const inserted = await client.query(insertSql, insertParams);
@@ -146,7 +177,12 @@ export async function claimAtomically(
       throw new QuestError('ALREADY');
     }
     await grantRewards(client, accountId, reward);
+    for (const item of itemRewards) {
+      const granted = await grantItem(client, accountId, item.itemId, item.count, itemReason);
+      grantedItems.push({ itemId: item.itemId, requested: item.count, granted });
+    }
     await client.query('COMMIT');
+    return grantedItems;
   } catch (err) {
     if (!(err instanceof QuestError)) {
       await client.query('ROLLBACK').catch(() => undefined);
@@ -178,6 +214,7 @@ export async function loadQuestState(pool: pg.Pool, accountId: string): Promise<
     done: t.eventType === '' ? true : types.has(t.eventType),
     claimed: claimed.has(t.id),
     reward: t.reward,
+    itemRewards: (t.itemRewards ?? []).map((item) => ({ ...item })),
   }));
 
   const sres = await pool.query(
@@ -197,11 +234,16 @@ export async function loadQuestState(pool: pg.Pool, accountId: string): Promise<
     claimed: i < claimedCount,
   }));
 
-  return { day: today, daily, signin: { streak, total, todaySigned, days } };
+  const artisanOrderDaily = await loadArtisanOrderDaily(pool, accountId);
+  return { day: today, daily, signin: { streak, total, todaySigned, days }, artisanOrderDaily };
 }
 
 /** 领取一条日常任务奖励。已完成且未领取时成功。 */
-export async function claimDaily(pool: pg.Pool, accountId: string, taskId: string): Promise<{ reward: Resources }> {
+export async function claimDaily(
+  pool: pg.Pool,
+  accountId: string,
+  taskId: string,
+): Promise<{ reward: Resources; grantedItems: GrantedQuestItem[] }> {
   const def = DAILY_TASKS.find((t) => t.id === taskId);
   if (!def) {
     throw new QuestError('UNKNOWN_TASK');
@@ -227,14 +269,16 @@ export async function claimDaily(pool: pg.Pool, accountId: string, taskId: strin
   if (!done) {
     throw new QuestError('NOT_DONE');
   }
-  await claimAtomically(
+  const grantedItems = await claimAtomically(
     pool,
     accountId,
     def.reward,
     `INSERT INTO quest_claims (account_id, quest_id, day) VALUES ($1, $2, $3::date) ON CONFLICT DO NOTHING`,
     [accountId, taskId, today],
+    def.itemRewards ?? [],
+    'daily_quest',
   );
-  return { reward: def.reward };
+  return { reward: def.reward, grantedItems };
 }
 
 /** 每日签到。返回本轮（7 天循环内）的档位与奖励。事务内锁住签到行，并发重复签到只有一个成功。 */

@@ -2,8 +2,14 @@
 // op 号与导出在 ./protocol（Op 常量与类型再导出）。
 
 import type { CityView, Resources } from './protocol';
+import type { ArtisanOrderDailyView, ItemCounts, ItemId } from './protocol-items';
 
 /** 一条日常任务：{ id, title, desc, done（今日达成）, claimed（已领奖）, reward } */
+export interface DailyTaskItemReward {
+  itemId: ItemId;
+  count: number;
+}
+
 export interface DailyTaskView {
   id: string;
   title: string;
@@ -11,6 +17,14 @@ export interface DailyTaskView {
   done: boolean;
   claimed: boolean;
   reward: Resources;
+  /** 道具奖励（AISLG-363；无则空数组） */
+  itemRewards?: DailyTaskItemReward[];
+}
+
+export interface GrantedQuestItem {
+  itemId: ItemId;
+  requested: number;
+  granted: number;
 }
 
 /** 签到 7 天循环中的一格 */
@@ -33,6 +47,8 @@ export interface QuestStateView {
   day: string;
   daily: DailyTaskView[];
   signin: SigninView;
+  /** 能工巧匠令每日额度（AISLG-363） */
+  artisanOrderDaily?: ArtisanOrderDailyView;
 }
 
 export interface GetDailyResponseData {
@@ -46,6 +62,9 @@ export interface ClaimDailyRequestData {
 export interface ClaimDailyResponseData {
   quest: QuestStateView;
   granted: Resources;
+  grantedItems?: GrantedQuestItem[];
+  items?: ItemCounts;
+  paidCounts?: ItemCounts;
   city: CityView;
 }
 
