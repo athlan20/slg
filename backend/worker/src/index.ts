@@ -12,7 +12,7 @@ import { startBatchSampling } from './batch-locks';
 // - 完成时按完成前的建筑水平把城池生产结算到到期时刻（产量切分），再翻转状态；
 // - FOR UPDATE SKIP LOCKED，为将来多 Worker 实例预留。
 
-import { MarchSchedule } from './march-schedule';
+import { MarchSchedule, runWorkerTask } from './march-schedule';
 import { diagEnabled } from '../../common/src/diag-log';
 import { startPerfReporter } from '../../common/src/perf-db';
 import { createPool, ensureSchema, readDbConfig } from '../../common/src/db';
@@ -102,7 +102,7 @@ async function main(): Promise<void> {
     }
     try {
       // AISLG-134：换季（到点重置 / 预告）。换季在本 tick 内串行执行；换季完成则结束本 tick
-      if ((await processSeasonTick(pool, Date.now(), maintenancePool)) === 'reset') {
+      if ((await runWorkerTask(schedule, 'season', () => processSeasonTick(pool, Date.now(), maintenancePool))) === 'reset') {
         return;
       }
     } catch (err) {
@@ -111,14 +111,14 @@ async function main(): Promise<void> {
     // AISLG-208：一条合并探针代替逐队列空转。探针失败时取 ALL_DUE 兜底，退回改前的逐步骤自检。
     let due: DueProbe;
     try {
-      due = await probeDueWork(pool, schedule);
+      due = await runWorkerTask(schedule, 'due_probe', () => probeDueWork(pool, schedule));
     } catch (err) {
       console.error('worker due probe failed, falling back to per-step checks:', err instanceof Error ? err.message : err);
       due = ALL_DUE;
     }
     if (due.builds) {
       try {
-        const done = await processDueBuilds(pool);
+        const done = await runWorkerTask(schedule, 'builds', () => processDueBuilds(pool));
         if (done > 0) {
           console.log(`completed ${done} build(s)`);
         }
@@ -128,7 +128,7 @@ async function main(): Promise<void> {
     }
     if (due.recruits) {
       try {
-        const recruitsDone = await processDueRecruits(pool);
+        const recruitsDone = await runWorkerTask(schedule, 'recruits', () => processDueRecruits(pool));
         if (recruitsDone > 0) {
           console.log(`completed ${recruitsDone} recruit(s)`);
         }
@@ -138,7 +138,7 @@ async function main(): Promise<void> {
     }
     if (due.defenseCrafts) {
       try {
-        const defenseDone = await processDueDefenseCrafts(pool);
+        const defenseDone = await runWorkerTask(schedule, 'defense_crafts', () => processDueDefenseCrafts(pool));
         if (defenseDone > 0) {
           console.log(`completed ${defenseDone} defense craft(s)`);
         }
@@ -148,39 +148,39 @@ async function main(): Promise<void> {
     }
     try {
       // v34（AISLG-107）：断粮预警 / 哗变（粮食为 0 且净产量为负时城内驻军逐小时减员）
-      await processStarvation(pool);
+      await runWorkerTask(schedule, 'starvation', () => processStarvation(pool));
     } catch (err) {
       console.error('worker starvation tick failed:', err instanceof Error ? err.message : err);
     }
     try {
       // v108（AISLG-251）：把超过 24 小时仍未支付的充值订单置 expired（内部节流到每分钟一次）
-      await processTopupOrders(pool);
+      await runWorkerTask(schedule, 'topup_orders', () => processTopupOrders(pool));
     } catch (err) {
       console.error('worker topup tick failed:', err instanceof Error ? err.message : err);
     }
     try {
       // v109（AISLG-253）：清理超过 7 天保留期的兑换尝试记录（内部节流到每小时一次）
-      await processRedeemAttempts(pool);
+      await runWorkerTask(schedule, 'redeem_attempts', () => processRedeemAttempts(pool));
     } catch (err) {
       console.error('worker redeem tick failed:', err instanceof Error ? err.message : err);
     }
     try {
       // v85（AISLG-212）：伤兵 / 俘虏 / 逃兵过期清理（读取侧也过滤，这里周期删行兜底）
-      await processTroopPools(pool);
+      await runWorkerTask(schedule, 'troop_pools', () => processTroopPools(pool));
     } catch (err) {
       console.error('worker troop pool tick failed:', err instanceof Error ? err.message : err);
     }
     if (due.reserves) {
       try {
         // v61（AISLG-165）：野地储量到点采空——按预计采空时刻结算归属方城池（采空事件与推送在结算中产生）
-        await processDueReserves(pool);
+        await runWorkerTask(schedule, 'reserves', () => processDueReserves(pool));
       } catch (err) {
         console.error('worker reserve tick failed:', err instanceof Error ? err.message : err);
       }
     }
     try {
       // v171（AISLG-364）：丰收令到点结算（按生效区间分段，到期后不多发；仅处理尚未 finalized 的记录）
-      const harvestDone = await processDueHarvestOrders(pool);
+      const harvestDone = await runWorkerTask(schedule, 'harvest_orders', () => processDueHarvestOrders(pool));
       if (harvestDone > 0) {
         console.log(`settled ${harvestDone} harvest order(s)`);
       }
@@ -190,7 +190,7 @@ async function main(): Promise<void> {
     if (due.facilities) {
       try {
         // v97（AISLG-232）：望楼（野地设施）到点建成 / 升级完成（事件 facility_completed + 推送地块变化）
-        const facilitiesDone = await processDueFacilities(pool);
+        const facilitiesDone = await runWorkerTask(schedule, 'facilities', () => processDueFacilities(pool));
         if (facilitiesDone > 0) {
           console.log(`completed ${facilitiesDone} facility build(s)`);
         }
@@ -200,37 +200,37 @@ async function main(): Promise<void> {
     }
     try {
       // v36（AISLG-114）：武将俸禄——每小时（随缩放）从主城扣，金币不足记欠饷
-      await processHeroSalaries(pool);
+      await runWorkerTask(schedule, 'hero_salaries', () => processHeroSalaries(pool));
     } catch (err) {
       console.error('worker hero salary tick failed:', err instanceof Error ? err.message : err);
     }
     try {
       // v94（AISLG-228）：名将忠诚度——每 24 小时（随缩放）−10，0 下野；囚禁到期未赎回则下野、胜方得结交资格
-      await processHeroLoyalty(pool);
+      await runWorkerTask(schedule, 'hero_loyalty', () => processHeroLoyalty(pool));
     } catch (err) {
       console.error('worker hero loyalty tick failed:', err instanceof Error ? err.message : err);
     }
     try {
       // v54（AISLG-144）：武将历练到点结算——经验到账（离线也结算），升级得自由点数
-      await processHeroTraining(pool);
+      await runWorkerTask(schedule, 'hero_training', () => processHeroTraining(pool));
     } catch (err) {
       console.error('worker hero training tick failed:', err instanceof Error ? err.message : err);
     }
     try {
       // v53（AISLG-145）：竞技场每日奖励——每个竞技日按当时名次给主城发金币
-      await processArenaRewards(pool);
+      await runWorkerTask(schedule, 'arena_rewards', () => processArenaRewards(pool));
     } catch (err) {
       console.error('worker arena reward tick failed:', err instanceof Error ? err.message : err);
     }
     try {
       // v66（AISLG-181）：联盟——回收过期申请 / 邀请，盟主长期不活跃自动转让
-      await processAlliances(pool);
+      await runWorkerTask(schedule, 'alliances', () => processAlliances(pool));
     } catch (err) {
       console.error('worker alliance tick failed:', err instanceof Error ? err.message : err);
     }
     try {
       // v167（AISLG-348）：联盟集结——超时解散退兵 / 同步总攻到达结算
-      const ralliesDone = await processAllianceRallies(pool);
+      const ralliesDone = await runWorkerTask(schedule, 'alliance_rallies', () => processAllianceRallies(pool));
       if (ralliesDone.arrived > 0 || ralliesDone.expired > 0 || ralliesDone.resolved > 0) {
         console.log(`rallies arrived=${ralliesDone.arrived} expired=${ralliesDone.expired} resolved=${ralliesDone.resolved}`);
       }
@@ -239,7 +239,7 @@ async function main(): Promise<void> {
     }
     try {
       // v168（AISLG-350）：联盟资源求助——每 10 秒清理过期未募满的求助单
-      const expiredHelps = await processAllianceHelps(pool);
+      const expiredHelps = await runWorkerTask(schedule, 'alliance_helps', () => processAllianceHelps(pool));
       if (expiredHelps > 0) {
         console.log(`expired ${expiredHelps} alliance help request(s)`);
       }
@@ -248,7 +248,7 @@ async function main(): Promise<void> {
     }
     try {
       // v98（AISLG-238）：本人和 Agent 都 7 天没上线的账号，名下野地全部收回（内部节流到每小时）
-      const reclaimed = await processInactiveTerritories(pool);
+      const reclaimed = await runWorkerTask(schedule, 'inactive_territories', () => processInactiveTerritories(pool));
       if (reclaimed.accounts > 0) {
         console.log(`reclaimed ${reclaimed.tiles} wilderness tile(s) from ${reclaimed.accounts} inactive account(s)`);
       }
@@ -257,13 +257,13 @@ async function main(): Promise<void> {
     }
     try {
       // v79（AISLG-200）：洛阳窗口回满城防 / 预告 / 开始 / 结束播报（内部节流到 5 秒）
-      await processLuoyang(pool);
+      await runWorkerTask(schedule, 'luoyang', () => processLuoyang(pool));
     } catch (err) {
       console.error('worker luoyang tick failed:', err instanceof Error ? err.message : err);
     }
     try {
       // v111（AISLG-259）：名城任期——到期前 24 小时 / 1 小时提醒，到点掉城回 NPC（内部节流到 5 秒）
-      const famous = await processFamousTenure(pool);
+      const famous = await runWorkerTask(schedule, 'famous_tenure', () => processFamousTenure(pool));
       if (famous.expired > 0) {
         console.log(`expired ${famous.expired} famous city tenure(s)`);
       }
@@ -272,7 +272,7 @@ async function main(): Promise<void> {
     }
     try {
       // v78（AISLG-196）：交易所 48 小时过期挂单自动撤单退款（内部节流到 10 秒）
-      const expired = await processMarketOrders(pool);
+      const expired = await runWorkerTask(schedule, 'market_orders', () => processMarketOrders(pool));
       if (expired > 0) {
         console.log(`expired ${expired} market order(s)`);
       }
@@ -281,26 +281,26 @@ async function main(): Promise<void> {
     }
     try {
       // v75（AISLG-198）：剧本战场——日程 / 耗粮 / 积分 / 风向节流到 5 秒；行军按探针每秒结算
-      await processBattlefield(pool, due.battlefieldMovements);
+      await runWorkerTask(schedule, 'battlefield', () => processBattlefield(pool, due.battlefieldMovements));
     } catch (err) {
       console.error('worker battlefield tick failed:', err instanceof Error ? err.message : err);
     }
     try {
       // v29（AISLG-76）：黄巾之乱——起事 / 坐大 / 大营发兵 / 到时限收场
-      await processYellowTurban(pool);
+      await runWorkerTask(schedule, 'yellow_turban', () => processYellowTurban(pool));
     } catch (err) {
       console.error('worker yellow turban tick failed:', err instanceof Error ? err.message : err);
     }
     try {
       // v28（AISLG-78）：移动目标——过期清理、流寇路过玩家野地的掠夺、按活跃玩家数补刷
-      await processMovingTargets(pool);
+      await runWorkerTask(schedule, 'moving_targets', () => processMovingTargets(pool));
     } catch (err) {
       console.error('worker moving target tick failed:', err instanceof Error ? err.message : err);
     }
     if (due.research) {
       try {
         // v27（AISLG-77）：到期的科技研究结算（等级账号共享，生效前按旧等级切分各城产量）
-        const researchDone = await processDueResearch(pool);
+        const researchDone = await runWorkerTask(schedule, 'research', () => processDueResearch(pool));
         if (researchDone > 0) {
           console.log(`completed ${researchDone} research(es)`);
         }
@@ -320,14 +320,14 @@ async function main(): Promise<void> {
     }
     try {
       // v92（AISLG-224）：行军去程结算后的探索写入与探索简报（开关关闭时同样记录，不丢数据）
-      await processFogExploration(pool);
+      await runWorkerTask(schedule, 'fog_exploration', () => processFogExploration(pool));
     } catch (err) {
       console.error('worker fog tick failed:', err instanceof Error ? err.message : err);
     }
     if (due.npcAttacks) {
       try {
         // v23（AISLG-57）：到期的 NPC 袭击到达结算（预警期间增援的部队一并参战）
-        const attacksDone = await processDueNpcAttacks(pool);
+        const attacksDone = await runWorkerTask(schedule, 'npc_attacks', () => processDueNpcAttacks(pool));
         if (attacksDone > 0) {
           console.log(`resolved ${attacksDone} npc attack(s)`);
         }
@@ -339,19 +339,19 @@ async function main(): Promise<void> {
     if (Date.now() - lastStratagemPurge >= STRATAGEM_PURGE_MS) {
       lastStratagemPurge = Date.now();
       try {
-        await purgeExpiredStratagems(pool);
+        await runWorkerTask(schedule, 'stratagem_purge', () => purgeExpiredStratagems(pool));
       } catch (err) {
         console.error('worker stratagem purge failed:', err instanceof Error ? err.message : err);
       }
       try {
-        const expiredTransfers = await expirePendingCityTransfers(pool);
+        const expiredTransfers = await runWorkerTask(schedule, 'city_transfer_expire', () => expirePendingCityTransfers(pool));
         for (const item of expiredTransfers) {
-          await notifyCityTransfer(pool, [item.fromAccountId, item.toAccountId], {
+          await runWorkerTask(schedule, 'city_transfer_notify', () => notifyCityTransfer(pool, [item.fromAccountId, item.toAccountId], {
             reason: 'expired',
             transferId: item.id,
             cityId: item.cityId,
             status: 'expired',
-          });
+          }));
         }
       } catch (err) {
         console.error('worker city transfer expire failed:', err instanceof Error ? err.message : err);
