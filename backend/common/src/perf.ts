@@ -24,6 +24,7 @@ export interface Trace {
   values: Values;
   cities: Set<string>;
   finished?: boolean;
+  internalFailure?: boolean;
 }
 const store = new AsyncLocalStorage<Trace>();
 export function currentTrace() {
@@ -72,6 +73,7 @@ interface Bucket {
   maxima: Values;
   samples: Values[];
   slow: Values[];
+  internal_samples: Values[];
 }
 const rounded = (v: number) => Math.round(v * 100) / 100;
 export class PerfBuffer {
@@ -84,8 +86,14 @@ export class PerfBuffer {
     let b = this.buckets.get(key);
     if (!b) {
       if (this.buckets.size >= 128) return;
-      b = { minute, op, role, outcome, n: 0, sums: {}, maxima: {}, samples: [], slow: [] };
+      b = { minute, op, role, outcome, n: 0, sums: {}, maxima: {}, samples: [], slow: [], internal_samples: [] };
       this.buckets.set(key, b);
+    }
+    // 未走协议分发捕获的异常也要有归因，不能把原始异常写入样本。
+    const internal = (op === 'march' || op === 'scout') && (t.internalFailure || values.error_internal);
+    if (internal && !t.internalFailure) {
+      values.internal_reason_unknown = 1;
+      values.internal_stage_unknown = 1;
     }
     b.n++;
     for (const [k, v] of Object.entries(values)) {
@@ -94,6 +102,11 @@ export class PerfBuffer {
     }
     const index = b.n <= 1024 ? b.n - 1 : Math.floor(Math.random() * b.n);
     if (index < 1024) b.samples[index] = values;
+    // 快速内部错误与慢样本独立限额，按到达顺序保留最近五条。
+    if (internal) {
+      b.internal_samples.push(values);
+      if (b.internal_samples.length > 5) b.internal_samples.shift();
+    }
     if (values.total_ms >= slowMs || values.deadlocks) {
       b.slow.push(values);
       b.slow.sort((x, y) => (y.deadlocks ?? 0) - (x.deadlocks ?? 0) || y.total_ms - x.total_ms);
@@ -115,7 +128,7 @@ export class PerfBuffer {
           p50: p(.50), p95: p(.95), p99: p(.99) };
       }
       rows.push({ minute: b.minute, op: b.op, role: b.role, outcome: b.outcome,
-        n: b.n, metrics, slow });
+        n: b.n, metrics, slow, internal_samples: b.internal_samples });
     }
     return rows;
   }

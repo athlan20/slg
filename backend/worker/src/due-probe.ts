@@ -10,6 +10,7 @@
 // 已结束事件的遗留小队（正常结束会 DELETE，异常残留也不会）不该让探针永远为真。
 
 import type pg from 'pg';
+import { DUE_PROBE_LIMIT, type MarchSchedule } from './march-schedule';
 
 /** 各到期队列当前是否有到期的活；字段名对应 index.ts 里的步骤 */
 export interface DueProbe {
@@ -25,13 +26,17 @@ export interface DueProbe {
   facilities: boolean;
 }
 
-const PROBE_SQL = `
+// 复用 idx_marches_due。诊断开启时只看前一批加一条，满批时区分刚好够和还有积压。
+const marchDue = "SELECT 1 FROM marches WHERE status = 'marching' AND arrive_at <= now()";
+const probeSql = (diagnose: boolean) => `
 SELECT
   EXISTS (SELECT 1 FROM builds            WHERE status = 'building'    AND due_at <= now() LIMIT 1) AS builds,
   EXISTS (SELECT 1 FROM recruits          WHERE status = 'recruiting'  AND due_at <= now() LIMIT 1) AS recruits,
   EXISTS (SELECT 1 FROM defense_crafts    WHERE status = 'crafting'    AND due_at <= now() LIMIT 1) AS defense_crafts,
   EXISTS (SELECT 1 FROM tech_research     WHERE status = 'researching' AND due_at <= now() LIMIT 1) AS research,
-  EXISTS (SELECT 1 FROM marches           WHERE status = 'marching'    AND arrive_at <= now() LIMIT 1) AS marches,
+  ${diagnose
+    ? `(SELECT count(*)::int FROM (${marchDue} LIMIT ${DUE_PROBE_LIMIT}) pending)`
+    : `EXISTS (${marchDue} LIMIT 1)`} AS marches,
   EXISTS (SELECT 1 FROM npc_attacks       WHERE resolved_at IS NULL    AND arrive_at <= now() LIMIT 1) AS npc_attacks,
   EXISTS (SELECT 1 FROM world_tiles
           WHERE owner_city_id IS NOT NULL AND reserve_empty_at IS NOT NULL AND reserve_empty_at <= now() LIMIT 1) AS reserves,
@@ -41,6 +46,9 @@ SELECT
             AND s.event_id = (SELECT id FROM battlefield_events WHERE status = 'active' ORDER BY signup_start DESC LIMIT 1)
           LIMIT 1) AS battlefield_movements
 `;
+
+const PROBE_SQL = probeSql(false);
+const DIAG_PROBE_SQL = probeSql(true);
 
 /** 探针失败时的兜底：全部为真，退回逐步骤自检——宁可多查，不漏结算 */
 export const ALL_DUE: DueProbe = {
@@ -56,18 +64,19 @@ export const ALL_DUE: DueProbe = {
 };
 
 /** 一条查询（pool.query：不开事务、不跨 tick 占连接）读出 8 类到期队列是否有活 */
-export async function probeDueWork(pool: pg.Pool): Promise<DueProbe> {
-  const res = await pool.query(PROBE_SQL);
-  const row = res.rows[0] as Record<string, boolean> | undefined;
+export async function probeDueWork(pool: pg.Pool, schedule?: MarchSchedule): Promise<DueProbe> {
+  const res = await pool.query(schedule ? DIAG_PROBE_SQL : PROBE_SQL);
+  const row = res.rows[0] as Record<string, boolean | number> | undefined;
   if (!row) {
     return ALL_DUE;
   }
+  if (typeof row.marches === 'number') schedule?.recordProbe(row.marches);
   return {
     builds: row.builds === true,
     recruits: row.recruits === true,
     defenseCrafts: row.defense_crafts === true,
     research: row.research === true,
-    marches: row.marches === true,
+    marches: typeof row.marches === 'number' ? row.marches > 0 : row.marches === true,
     npcAttacks: row.npc_attacks === true,
     reserves: row.reserves === true,
     battlefieldMovements: row.battlefield_movements === true,
