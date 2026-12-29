@@ -54,7 +54,7 @@ import { refreshLuoyangHolder } from '../../common/src/luoyang-db';
 import { LEADERBOARD_REFRESH_MS, refreshLeaderboards } from './leaderboard-tick';
 import { processSeasonTick } from './season-tick';
 import { startRetentionTimer } from './retention-tick';
-import { isSeasonResetting, trackWorkerJob } from './season-busy';
+import { drainWorkerJobs, isSeasonResetting, trackWorkerJob } from './season-busy';
 import { startDbProbe, startLoopLagMonitor } from '../../common/src/diag-probe';
 import { ALL_DUE, probeDueWork, type DueProbe } from './due-probe';
 import { purgeExpiredStratagems } from '../../common/src/stratagem-db';
@@ -361,18 +361,18 @@ async function main(): Promise<void> {
 
   // 不重叠：上一轮未结束（如换季进行中）时跳过本轮，各步骤与换季永远串行
   const schedule = diagEnabled() ? new MarchSchedule(TICK_MS) : undefined;
-  let ticking = false;
+  let activeTick: Promise<void> | undefined;
   const runTick = (): Promise<void> => {
-    ticking = true;
     schedule?.beginTick();
-    return tick().finally(() => {
+    activeTick = tick().finally(() => {
       schedule?.endTick();
-      ticking = false;
+      activeTick = undefined;
     });
+    return activeTick;
   };
   const timer = setInterval(() => {
-    schedule?.onTimer(ticking);
-    if (!ticking) {
+    schedule?.onTimer(!!activeTick);
+    if (!activeTick) {
       void runTick();
     }
   }, TICK_MS);
@@ -390,7 +390,7 @@ async function main(): Promise<void> {
 
   // 排行榜快照（v23 AISLG-61）：每 10 分钟整榜重算（数值与玩家页面同源，
   // 查询读快照，不做实时全表统计）；启动时先算一次，榜很快可用
-  void refreshLeaderboards(pool).catch((err) => {
+  void trackWorkerJob(refreshLeaderboards(pool)).catch((err) => {
     console.error('leaderboard refresh failed:', err instanceof Error ? err.message : err);
   });
   const leaderboardTimer = setInterval(() => {
@@ -402,7 +402,10 @@ async function main(): Promise<void> {
     });
   }, LEADERBOARD_REFRESH_MS);
 
+  let shuttingDown = false;
   const shutdown = async (signal: string): Promise<void> => {
+    if (shuttingDown) return;
+    shuttingDown = true;
     clearInterval(leaderboardTimer);
     console.log(`received ${signal}, worker shutting down`);
     clearInterval(timer);
@@ -412,10 +415,11 @@ async function main(): Promise<void> {
     stopFactionTimer();
     stopFactionSiegeTimer();
     stopFactionLairTimer();
-    await stopRetentionTimer();
+    // 停止接收新任务后再等本轮和独立清理收尾，避免下一步借到已关闭的池。
+    await Promise.all([stopRetentionTimer(), activeTick, drainWorkerJobs()]);
     batchSampler.stop();
     await stopPerf();
-    await pool.end();
+    await Promise.all([pool.end(), maintenancePool.end()]);
     process.exit(0);
   };
   process.on('SIGINT', () => void shutdown('SIGINT'));
