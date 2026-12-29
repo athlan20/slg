@@ -385,8 +385,8 @@ async function main(): Promise<void> {
   const stopFactionSiegeTimer = startFactionSiegeTimer(pool);
   // 老巢定时器（v101 AISLG-241）：每天刷新每营战力 + 24 小时没人进攻恢复 1 营（见 faction-lair-tick.ts）
   const stopFactionLairTimer = startFactionLairTimer(pool);
-  // 战报与事件只保留 7 天（AISLG-285）：启动后几分钟首次清理，之后每小时一次（见 retention-tick.ts）
-  const stopRetentionTimer = startRetentionTimer(pool);
+  // AISLG-372：战报与事件保留 7 天，独立连接池分批清理。
+  const stopRetentionTimer = startRetentionTimer();
 
   // 排行榜快照（v23 AISLG-61）：每 10 分钟整榜重算（数值与玩家页面同源，
   // 查询读快照，不做实时全表统计）；启动时先算一次，榜很快可用
@@ -412,7 +412,7 @@ async function main(): Promise<void> {
     stopFactionTimer();
     stopFactionSiegeTimer();
     stopFactionLairTimer();
-    stopRetentionTimer();
+    await stopRetentionTimer();
     batchSampler.stop();
     await stopPerf();
     await pool.end();
