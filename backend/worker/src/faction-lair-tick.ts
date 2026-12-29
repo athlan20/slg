@@ -5,6 +5,7 @@
 // 参照 faction-tick / faction-siege-tick 的链式 setTimeout + season-busy：换季进行中不做（世界即将清空）。
 // faction_enabled 关闭时整个模块不动作，行为与上线前完全一致。
 
+import { checkoutSettlement } from './settlement-client';
 import pg from 'pg';
 import { getFactionEnabled } from '../../common/src/faction-config';
 import { factionBannerOf } from '../../common/src/faction';
@@ -35,7 +36,8 @@ export async function runFactionLairTick(pool: pg.Pool, now: Date = new Date()):
   if (!getFactionEnabled()) {
     return result;
   }
-  const client = await pool.connect();
+  const settlement = await checkoutSettlement(pool, 'faction_lair');
+  const client = settlement.client;
   const pushes: Array<{ key: string; data: Record<string, unknown> }> = [];
   /** v107（AISLG-249）：恢复导致压制档降档时的全服播报（提交后统一 pg_notify） */
   const broadcasts: ServerBroadcastCreated[] = [];
@@ -79,22 +81,22 @@ export async function runFactionLairTick(pool: pg.Pool, now: Date = new Date()):
         });
       }
     }
-    await client.query('COMMIT');
+    await settlement.commit();
     for (const broadcast of broadcasts) {
-      await pool.query('SELECT pg_notify($1, $2)', [
+      await client.query('SELECT pg_notify($1, $2)', [
         NOTIFY_CHANNEL,
         JSON.stringify({ reason: 'server_broadcast', accountId: '', broadcast }),
       ]);
     }
     for (const push of pushes) {
-      await pool.query('SELECT pg_notify($1, $2)', [
+      await client.query('SELECT pg_notify($1, $2)', [
         NOTIFY_CHANNEL,
         JSON.stringify({ reason: 'faction_lair', accountId: '', data: push.data }),
       ]);
     }
     return result;
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => undefined);
+    await settlement.failed(err);
     throw err;
   } finally {
     client.release();

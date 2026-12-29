@@ -3,6 +3,7 @@
 // 1. 待命超时（gathering 且 expires_at <= now()）：自动解散并让各成员真实返程/本城退兵；
 // 2. 第二段到达（marching 且 arrive_at <= now()）：按目标类型分发合并战斗结算。
 
+import { checkoutSettlement } from './settlement-client';
 import type pg from 'pg';
 import { NOTIFY_CHANNEL } from '../../common/src/db';
 import {
@@ -55,7 +56,8 @@ export async function processAllianceRallies(
   }
 
   // 1) 过期待命集结（集合点本城退兵，其余真实返程）
-  const expClient = await pool.connect();
+  const expiry = await checkoutSettlement(pool, 'rally_expire');
+  const expClient = expiry.client;
   const expReturnAccounts = new Set<string>();
   try {
     await expClient.query('BEGIN');
@@ -73,22 +75,23 @@ export async function processAllianceRallies(
       await notifyAllianceRally(expClient, rally.alliance_id, rally.id, 'expired', 'expired');
       expired += 1;
     }
-    await expClient.query('COMMIT');
+    await expiry.commit();
     for (const accountId of expReturnAccounts) {
-      await pool.query('SELECT pg_notify($1, $2)', [
+      await expClient.query('SELECT pg_notify($1, $2)', [
         NOTIFY_CHANNEL,
         JSON.stringify({ reason: 'march_resolved', accountId }),
       ]);
     }
   } catch (err) {
-    await expClient.query('ROLLBACK').catch(() => undefined);
+    await expiry.failed(err);
     throw err;
   } finally {
     expClient.release();
   }
 
   // 2) 到期总攻集结
-  const resClient = await pool.connect();
+  const resolution = await checkoutSettlement(pool, 'rally_resolve');
+  const resClient = resolution.client;
   const notifies: TileNotify[] = [];
   const marchRefreshAccounts = new Set<string>();
   try {
@@ -134,18 +137,18 @@ export async function processAllianceRallies(
       await notifyAllianceRally(resClient, rally.alliance_id, rally.id, 'resolved', 'resolved');
       resolved += 1;
     }
-    await resClient.query('COMMIT');
+    await resolution.commit();
     for (const payload of notifies) {
-      await pool.query('SELECT pg_notify($1, $2)', [NOTIFY_CHANNEL, JSON.stringify(payload)]);
+      await resClient.query('SELECT pg_notify($1, $2)', [NOTIFY_CHANNEL, JSON.stringify(payload)]);
     }
     for (const accountId of marchRefreshAccounts) {
-      await pool.query('SELECT pg_notify($1, $2)', [
+      await resClient.query('SELECT pg_notify($1, $2)', [
         NOTIFY_CHANNEL,
         JSON.stringify({ reason: 'march_resolved', accountId }),
       ]);
     }
   } catch (err) {
-    await resClient.query('ROLLBACK').catch(() => undefined);
+    await resolution.failed(err);
     throw err;
   } finally {
     resClient.release();

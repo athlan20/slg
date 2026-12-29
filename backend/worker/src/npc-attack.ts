@@ -6,6 +6,7 @@
 // 目标失效（召回 / 易主 / 免战期）不战斗，袭击作废。战斗结算复用 battle-tick
 // （野地袭击）与 city-raid（主城袭击）的既有路径，锁序与全栈一致。
 
+import { checkoutSettlement } from './settlement-client';
 import pg from 'pg';
 import { NOTIFY_CHANNEL } from '../../common/src/db';
 import { EventType, type TroopKind } from '../../common/src/protocol';
@@ -178,7 +179,8 @@ async function insertAttack(client: pg.PoolClient, attack: PendingAttack): Promi
  * 返回 1 = 发起一次袭击，0 = 无可袭击目标。
  */
 export async function createNpcAttack(pool: pg.Pool): Promise<number> {
-  const client = await pool.connect();
+  const settlement = await checkoutSettlement(pool, 'npc_launch');
+  const client = settlement.client;
   let warning: { accountId: string; data: Record<string, unknown>; assistIds: string[] } | null = null;
   try {
     await client.query('BEGIN');
@@ -266,10 +268,10 @@ export async function createNpcAttack(pool: pg.Pool): Promise<number> {
         warning = { accountId: attack.accountId, data: created.detail, assistIds: created.assistIds };
       }
     }
-    await client.query('COMMIT');
+    await settlement.commit();
     if (warning) {
       for (const accountId of [warning.accountId, ...warning.assistIds]) {
-        await pool.query('SELECT pg_notify($1, $2)', [
+        await client.query('SELECT pg_notify($1, $2)', [
           NOTIFY_CHANNEL,
           JSON.stringify({ reason: 'npc_warning', accountId, data: warning.data }),
         ]);
@@ -277,7 +279,7 @@ export async function createNpcAttack(pool: pg.Pool): Promise<number> {
     }
     return warning ? 1 : 0;
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => undefined);
+    await settlement.failed(err);
     throw err;
   } finally {
     client.release();
@@ -366,7 +368,8 @@ export function factionBannerOfRow(row: NpcAttackRow): { key: string; name: stri
 
 /** 处理一批到期的 NPC 袭击（Worker tick 调用）；返回结算 / 作废数量 */
 export async function processDueNpcAttacks(pool: pg.Pool): Promise<number> {
-  const client = await pool.connect();
+  const settlement = await checkoutSettlement(pool, 'npc_attacks');
+  const client = settlement.client;
   const notifies: TileNotify[] = [];
   try {
     await client.query('BEGIN');
@@ -387,13 +390,13 @@ export async function processDueNpcAttacks(pool: pg.Pool): Promise<number> {
       await client.query(`UPDATE npc_attacks SET resolved_at = clock_timestamp() WHERE id = $1`, [row.id]);
       resolved += 1;
     }
-    await client.query('COMMIT');
+    await settlement.commit();
     for (const payload of notifies) {
-      await pool.query('SELECT pg_notify($1, $2)', [NOTIFY_CHANNEL, JSON.stringify(payload)]);
+      await client.query('SELECT pg_notify($1, $2)', [NOTIFY_CHANNEL, JSON.stringify(payload)]);
     }
     return resolved;
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => undefined);
+    await settlement.failed(err);
     throw err;
   } finally {
     client.release();
