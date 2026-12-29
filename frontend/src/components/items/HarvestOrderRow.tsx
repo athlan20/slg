@@ -12,13 +12,61 @@ import { HarvestOrderConfirmModal } from './HarvestOrderConfirmModal';
 interface HarvestOrderRowProps {
   session: ItemsSession;
   owned: number;
-  paidKept: number;
   harvestOrder: HarvestOrderStateView | null;
   activeCityId: string | null;
 }
 
-export function HarvestOrderRow({ session, owned, paidKept, harvestOrder, activeCityId }: HarvestOrderRowProps) {
-  const { ITEM_COPY, TERRAIN_LABEL } = useCopy();
+function useTileLabel() {
+  const { TERRAIN_LABEL } = useCopy();
+  return (terrain: string, level: number, x: number, y: number): string => {
+    const terrainLabel = (TERRAIN_LABEL as Record<string, string>)[terrain] ?? terrain;
+    return `${terrainLabel} Lv${level} (${x},${y})`;
+  };
+}
+
+export function HarvestStatus({ harvestOrder }: Pick<HarvestOrderRowProps, 'harvestOrder'>) {
+  const { ITEM_COPY } = useCopy();
+  const labelOfTile = useTileLabel();
+  const tiles = harvestOrder?.targets.tiles ?? [];
+  const remaining = harvestOrder?.dailyRemaining ?? 0;
+  const limit = harvestOrder?.dailyLimit ?? 10;
+  const resetText = harvestOrder?.resetAt ? formatAdvisorUntil(harvestOrder.resetAt) : '';
+  return (
+    <div role="背包商店-丰收令状态">
+      <small role="背包商店-丰收令剩余次数" className="block text-[11.5px] text-accent">
+        {resetText ? ITEM_COPY.harvestRule(remaining, limit, resetText) : ITEM_COPY.harvestRuleShort(remaining, limit)}
+      </small>
+      {harvestOrder && harvestOrder.active.length > 0 ? (
+        <div role="背包商店-丰收令生效列表" className="mt-0.5 flex flex-col gap-0.5">
+          <span className="text-[10.5px] text-faint">{ITEM_COPY.harvestActiveTitle}</span>
+          {harvestOrder.active.map((active) => (
+            <span
+              key={`${active.targetType}:${active.cityId}:${active.x ?? ''}:${active.y ?? ''}`}
+              role="背包商店-丰收令生效对象"
+              className="text-[11px] text-st-online"
+            >
+              {active.targetType === 'city'
+                ? ITEM_COPY.harvestActiveCity(tName(active.cityName), formatAdvisorUntil(active.until))
+                : ITEM_COPY.harvestActiveTile(
+                    labelOfTile(
+                      tiles.find((tile) => tile.x === active.x && tile.y === active.y)?.terrain ?? '',
+                      tiles.find((tile) => tile.x === active.x && tile.y === active.y)?.level ?? 0,
+                      active.x ?? 0,
+                      active.y ?? 0,
+                    ),
+                    formatAdvisorUntil(active.until),
+                  )}
+            </span>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function HarvestOrderRow({ session, owned, harvestOrder, activeCityId }: HarvestOrderRowProps) {
+  const { ITEM_COPY } = useCopy();
+  const labelOfTile = useTileLabel();
   const [mode, setMode] = useState<'city' | 'tile'>('city');
   const [cityChoice, setCityChoice] = useState('');
   const [tileChoice, setTileChoice] = useState('');
@@ -29,7 +77,6 @@ export function HarvestOrderRow({ session, owned, paidKept, harvestOrder, active
   const remaining = harvestOrder?.dailyRemaining ?? 0;
   const limit = harvestOrder?.dailyLimit ?? 10;
   const resetAt = harvestOrder?.resetAt ?? null;
-  const resetText = resetAt ? formatAdvisorUntil(resetAt) : '';
 
   const selectedCityId = cities.some((city) => city.cityId === cityChoice)
     ? cityChoice
@@ -40,10 +87,6 @@ export function HarvestOrderRow({ session, owned, paidKept, harvestOrder, active
   const selectedCity = cities.find((city) => city.cityId === selectedCityId) ?? null;
   const selectedTile = tiles.find((tile) => `${tile.x},${tile.y}` === selectedTileKey) ?? null;
 
-  const labelOfTile = (terrain: string, level: number, x: number, y: number): string => {
-    const terrainLabel = (TERRAIN_LABEL as Record<string, string>)[terrain] ?? terrain;
-    return `${terrainLabel} Lv${level} (${x},${y})`;
-  };
   const tileLabel = selectedTile
     ? labelOfTile(selectedTile.terrain, selectedTile.level, selectedTile.x, selectedTile.y)
     : '';
@@ -68,48 +111,7 @@ export function HarvestOrderRow({ session, owned, paidKept, harvestOrder, active
 
   return (
     <>
-      <div role="背包商店-背包行" className="flex flex-wrap items-center gap-2 rounded border border-line-soft px-2.5 py-1.5">
-        <div className="min-w-0 flex-1 basis-[190px]">
-          <b className="block truncate text-[13px]">{ITEM_COPY.names.harvest_order}</b>
-          <small className="block truncate text-[11.5px] text-dim" title={ITEM_COPY.descs.harvest_order}>
-            {ITEM_COPY.descs.harvest_order}
-          </small>
-          <small role="背包商店-丰收令剩余次数" className="block truncate text-[11.5px] text-accent">
-            {ITEM_COPY.harvestRule(remaining, limit, resetText)}
-          </small>
-          {harvestOrder && harvestOrder.active.length > 0 ? (
-            <div role="背包商店-丰收令生效列表" className="mt-0.5 flex flex-col gap-0.5">
-              <span className="text-[10.5px] text-faint">{ITEM_COPY.harvestActiveTitle}</span>
-              {harvestOrder.active.map((active) => (
-                <span
-                  key={`${active.targetType}:${active.cityId}:${active.x ?? ''}:${active.y ?? ''}`}
-                  role="背包商店-丰收令生效对象"
-                  className="truncate text-[11px] text-st-online"
-                >
-                  {active.targetType === 'city'
-                    ? ITEM_COPY.harvestActiveCity(tName(active.cityName), formatAdvisorUntil(active.until))
-                    : ITEM_COPY.harvestActiveTile(
-                        labelOfTile(
-                          tiles.find((tile) => tile.x === active.x && tile.y === active.y)?.terrain ?? '',
-                          tiles.find((tile) => tile.x === active.x && tile.y === active.y)?.level ?? 0,
-                          active.x ?? 0,
-                          active.y ?? 0,
-                        ),
-                        formatAdvisorUntil(active.until),
-                      )}
-                </span>
-              ))}
-            </div>
-          ) : null}
-        </div>
-        {paidKept > 0 ? (
-          <span role="item-paid-count" className="shrink-0 text-[11.5px] text-accent">
-            {ITEM_COPY.paidKept(paidKept)}
-          </span>
-        ) : null}
-        <span role="背包商店-背包行-数量" className="shrink-0 font-mono text-[13px] tabular-nums">
-          ×{owned}
-        </span>
+      <div role="背包商店-背包行" className="items-actions">
         <div role="背包商店-丰收令目标选择" className="flex w-full shrink-0 flex-wrap items-center gap-1.5">
           <span className="text-[11px] text-faint">{ITEM_COPY.harvestTargetType}</span>
           <button

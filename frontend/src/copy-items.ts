@@ -4,6 +4,7 @@
 export const ITEM_COPY = {
   menu: '背包 / 商店',
   title: '背包与商店',
+  moveHint: '在账号菜单中打开「迁城」使用。',
   tabBag: '背包',
   tabShop: '商店',
   /** 余额条：礼金（换季清零） */

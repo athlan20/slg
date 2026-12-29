@@ -1,26 +1,21 @@
-/** 背包与商店弹窗（v90 AISLG-222；v108 AISLG-251 加元宝余额、双价购买与充值面板；v109 AISLG-253 加兑换码；
- *  AISLG-255 把兑换码并入充值面板，不再单独占一个页签入口）：
- *  账号菜单「背包 / 商店」打开。固定高度不滚动：列表用 PagedList 分页（每页最多 6 种）。顶部余额条放礼金与元宝余额和「充值」入口；
- *  点「充值」时面板替换背包 / 商店列表（充值面板内是 Creem 商品卡、淘宝卡片与兑换码区块）。底部常驻换季说明。role 按功能命名（AGENTS 前端规范）。
- */
-
+/** 背包与商店共用选中项，充值时暂时替换目录。 */
+import './items.css';
 import { useState } from 'react';
 import { useCopy } from '../../i18n/bundle';
 import { tName } from '../../i18n/names';
 import { formatAdvisorUntil } from '../../api/itemText';
-import type { ArtisanOrderDailyView, CityRefView, HarvestOrderStateView, ItemCounts, ItemDefView, ItemId } from '../../api/protocol';
+import type { ArtisanOrderDailyView, CityRefView, HarvestOrderStateView, ItemCounts, ItemId } from '../../api/protocol';
 import type { ItemsSession, ItemsTab } from '../../state/itemsSession';
 import type { RedeemSession } from '../../state/redeemSession';
 import type { SeasonInfo } from '../../state/seasonSession';
 import type { TopupSession } from '../../state/topupSession';
 import type { GiftView } from '../../state/useCityList';
 import { Modal } from '../ui/Modal';
-import { PagedList } from '../ui/PagedList';
 import { AdvisorOrderConfirmModal } from './AdvisorOrderConfirmModal';
 import { TradePermitConfirmModal } from './TradePermitConfirmModal';
 import { ArtisanOrderConfirmModal } from './ArtisanOrderConfirmModal';
 import { ItemShopRow } from './ItemShopRow';
-import { HarvestOrderRow } from './HarvestOrderRow';
+import { HarvestOrderRow, HarvestStatus } from './HarvestOrderRow';
 import { ItemBalanceStrip } from './ItemBalanceStrip';
 import { TopupPanel } from './TopupPanel';
 
@@ -76,6 +71,10 @@ export function ItemsModal({
   const { ITEM_COPY } = useCopy();
   const catalog = session.catalog ?? [];
   const shop = catalog.filter((def) => def.shopPrice !== null || def.ingotPrice !== null);
+  const [selected, select] = useState<ItemId>();
+  const buying = session.tab === 'shop';
+  const list = buying ? shop : catalog;
+  const def = list.find(item => item.id === selected) ?? list[0];
   const ownedOf = (id: ItemId) => counts?.[id] ?? 0;
   const paidOf = (id: ItemId) => paidCounts?.[id] ?? 0;
   const balances = { gift: gift?.balance ?? null, ingot };
@@ -99,9 +98,7 @@ export function ItemsModal({
       role={role}
       aria-pressed={session.tab === value}
       onClick={() => session.setTab(value)}
-      className={`cursor-pointer rounded border px-3 py-1 text-[12.5px] ${
-        session.tab === value ? 'border-accent-dim bg-accent-soft text-accent' : 'border-line bg-panel-2 text-dim hover:text-fg'
-      }`}
+      className="items-tab"
     >
       {label}
     </button>
@@ -125,62 +122,73 @@ export function ItemsModal({
         }}
         fill
       >
-      <ItemBalanceStrip gift={balances.gift} ingot={ingot} topup={topup} />
-      {topup.panelOpen ? (
-        <TopupPanel topup={topup} redeem={redeem} />
-      ) : (
-        <>
-          <div role="背包商店-页签" className="flex shrink-0 items-center gap-1.5">
+      <div role="背包商店-导航" className="items-nav">
+        {!topup.panelOpen && (
+          <div role="背包商店-页签" className="flex">
             {tabButton('bag', '背包商店-页签-背包', ITEM_COPY.tabBag)}
             {tabButton('shop', '背包商店-页签-商店', ITEM_COPY.tabShop)}
           </div>
-          {session.tab === 'bag' ? (
-            <PagedList<ItemDefView>
-              role="背包商店-背包列表"
-              items={catalog}
-              maxPerPage={6}
-              gap={6}
-              gapClass="gap-1.5"
-              keyOf={(def) => def.id}
-              empty={<p className="text-[12px] text-faint">{session.loading ? ITEM_COPY.loading : ''}</p>}
-              renderRow={(def) => {
-                if (def.id === 'harvest_order') {
-                  return (
-                    <HarvestOrderRow
-                      session={session}
-                      owned={ownedOf(def.id)}
-                      paidKept={paidOf(def.id)}
-                      harvestOrder={harvestOrder}
-                      activeCityId={activeCityId}
-                    />
-                  );
-                }
-                return (
-                <div role="背包商店-背包行" className="flex flex-wrap items-center gap-2 rounded border border-line-soft px-2.5 py-1.5">
-                  <div className="min-w-0 flex-1">
-                    <b className="block truncate text-[13px]">{ITEM_COPY.names[def.id]}</b>
-                    <small className="block truncate text-[11.5px] text-dim">{ITEM_COPY.descs[def.id]}</small>
-                    {def.id === 'artisan_order' ? (
-                      <small role="背包商店-背包行-能工巧匠令规则" className="block truncate text-[10.5px] text-faint" title={ITEM_COPY.artisanRule}>
-                        {ITEM_COPY.artisanRule}
-                      </small>
-                    ) : null}
-                    {def.id === 'artisan_order' && artisanOrderDaily ? (
-                      <small role="背包商店-背包行-能工巧匠令次数" className="block truncate text-[10.5px] text-warn">
-                        {ITEM_COPY.artisanRemaining(artisanOrderDaily.used, artisanOrderDaily.limit, artisanRemaining)}
-                      </small>
-                    ) : null}
-                    {def.id === 'truce_card' && truceActive && itemTruceUntil ? (
-                      <small role="背包商店-背包行-免战牌生效" className="block truncate text-[11.5px] text-st-online">
-                        {ITEM_COPY.truceActive(truceActiveCity ? tName(truceActiveCity.name) : (itemTruceCityId ?? ''), formatAdvisorUntil(itemTruceUntil))}
-                      </small>
-                    ) : null}
-                    {def.id === 'truce_card' && truceCooling && itemTruceNextAt ? (
-                      <small role="背包商店-背包行-免战牌冷却" className="block truncate text-[11.5px] text-warn">
-                        {ITEM_COPY.truceCooldown(formatAdvisorUntil(itemTruceNextAt))}
-                      </small>
-                    ) : null}
-                  </div>
+        )}
+        <ItemBalanceStrip gift={balances.gift} ingot={ingot} topup={topup} />
+      </div>
+      {topup.panelOpen ? (
+        <TopupPanel topup={topup} redeem={redeem} />
+      ) : (
+        <div role="背包商店-道具浏览" className="items-layout">
+          <div role={buying ? '背包商店-商店列表' : '背包商店-背包列表'} className="items-list">
+            {list.map(item => (
+              <button key={item.id} type="button" aria-pressed={item.id === def?.id}
+                onClick={() => select(item.id)}>
+                <span>{ITEM_COPY.names[item.id]}</span>
+                <span>{buying
+                  ? item.shopPrice !== null ? ITEM_COPY.price(item.shopPrice) : ITEM_COPY.priceIngot(item.ingotPrice!)
+                  : `× ${ownedOf(item.id)}`}</span>
+              </button>
+            ))}
+          </div>
+          {def ? (
+            <section role="背包商店-道具详情" key={session.tab + def.id} className="items-detail">
+              <header role="背包商店-道具标题">
+                <h4>{ITEM_COPY.names[def.id]}</h4>
+                <span role={buying ? '背包商店-商店行-已有' : '背包商店-背包行-数量'}>
+                  {ITEM_COPY.owned(ownedOf(def.id))}
+                </span>
+              </header>
+              <div role="背包商店-道具说明" className="items-description">
+                <p>{ITEM_COPY.descs[def.id]}</p>
+                {paidOf(def.id) > 0 && <small role="item-paid-count">{ITEM_COPY.paidKept(paidOf(def.id))}</small>}
+                {def.id === 'artisan_order' && artisanOrderDaily && (
+                  <small role="背包商店-能工巧匠令次数" className="text-warn">
+                    {ITEM_COPY.artisanRemaining(artisanOrderDaily.used, artisanOrderDaily.limit, artisanRemaining)}
+                  </small>
+                )}
+                {def.id === 'harvest_order' && buying && (
+                  <small role="背包商店-商店丰收令规则">{harvestOrder?.resetAt
+                    ? ITEM_COPY.harvestRule(harvestOrder.dailyRemaining, harvestOrder.dailyLimit, formatAdvisorUntil(harvestOrder.resetAt))
+                    : ITEM_COPY.harvestRuleShort(harvestOrder?.dailyRemaining ?? 0, harvestOrder?.dailyLimit ?? 10)}</small>
+                )}
+                {def.id === 'harvest_order' && !buying && <HarvestStatus harvestOrder={harvestOrder} />}
+              </div>
+              {buying ? (
+                <ItemShopRow def={def} owned={ownedOf(def.id)} balances={balances} busy={session.busy}
+                  onBuy={(id, count, price, currency) => void session.buy(id, count, price, currency)} />
+              ) : def.id === 'harvest_order' ? (
+                <HarvestOrderRow session={session} owned={ownedOf(def.id)} harvestOrder={harvestOrder} activeCityId={activeCityId} />
+              ) : (
+                <div role="背包商店-背包行" className="items-actions">
+                  {(def.id === 'city_order' || def.id === 'city_order_adv') && (
+                    <p className="text-dim">{ITEM_COPY.moveHint}</p>
+                  )}
+                  {def.id === 'truce_card' && truceActive && itemTruceUntil ? (
+                    <small role="背包商店-背包行-免战牌生效" className="block text-[11.5px] text-st-online">
+                      {ITEM_COPY.truceActive(truceActiveCity ? tName(truceActiveCity.name) : (itemTruceCityId ?? ''), formatAdvisorUntil(itemTruceUntil))}
+                    </small>
+                  ) : null}
+                  {def.id === 'truce_card' && truceCooling && itemTruceNextAt ? (
+                    <small role="背包商店-背包行-免战牌冷却" className="block text-[11.5px] text-warn">
+                      {ITEM_COPY.truceCooldown(formatAdvisorUntil(itemTruceNextAt))}
+                    </small>
+                  ) : null}
                   {def.id === 'advisor_order' && agentSlotUntil && new Date(agentSlotUntil).getTime() > Date.now() ? (
                     <span role="背包商店-背包行-幕僚令生效" className="shrink-0 text-[11.5px] text-st-online">
                       {ITEM_COPY.advisorActive(agentSlotCount, agentConnLimit, formatAdvisorUntil(agentSlotUntil))}
@@ -191,14 +199,6 @@ export function ItemsModal({
                       {ITEM_COPY.tradePermitActive(formatAdvisorUntil(tradePermitUntil))}
                     </span>
                   ) : null}
-                  {paidOf(def.id) > 0 ? (
-                    <span role="item-paid-count" className="shrink-0 text-[11.5px] text-accent">
-                      {ITEM_COPY.paidKept(paidOf(def.id))}
-                    </span>
-                  ) : null}
-                  <span role="背包商店-背包行-数量" className="shrink-0 font-mono text-[13px] tabular-nums">
-                    ×{ownedOf(def.id)}
-                  </span>
                   {def.id === 'advisor_order' ? (
                     <button
                       type="button"
@@ -233,7 +233,7 @@ export function ItemsModal({
                     </button>
                   ) : null}
                   {def.id === 'truce_card' ? (
-                    <div className="flex shrink-0 items-center gap-1.5">
+                    <div role="背包商店-免战牌操作" className="items-truce">
                       {cities.length > 0 ? (
                         <select
                           role="背包商店-免战牌选城"
@@ -274,43 +274,10 @@ export function ItemsModal({
                     </div>
                   ) : null}
                 </div>
-                );
-              }}
-            />
-          ) : (
-            <PagedList<ItemDefView>
-              role="背包商店-商店列表"
-              items={shop}
-              maxPerPage={6}
-              gap={6}
-              gapClass="gap-1.5"
-              keyOf={(def) => def.id}
-              empty={<p className="text-[12px] text-faint">{session.loading ? ITEM_COPY.loading : ITEM_COPY.shopEmpty}</p>}
-              renderRow={(def) => (
-                <div key={def.id} className="flex flex-col gap-0.5">
-                  <ItemShopRow
-                    def={def}
-                    owned={ownedOf(def.id)}
-                    paidKept={paidOf(def.id)}
-                    balances={balances}
-                    busy={session.busy}
-                    artisanDaily={artisanOrderDaily}
-                    onBuy={(itemId, count, price, currency) => void session.buy(itemId, count, price, currency)}
-                  />
-                  {def.id === 'harvest_order' ? (
-                    <p role="背包商店-商店丰收令规则" className="px-2.5 text-[11px] leading-relaxed text-dim">
-                      {ITEM_COPY.harvestRule(
-                        harvestOrder?.dailyRemaining ?? 0,
-                        harvestOrder?.dailyLimit ?? 10,
-                        harvestOrder?.resetAt ? formatAdvisorUntil(harvestOrder.resetAt) : '',
-                      )}
-                    </p>
-                  ) : null}
-                </div>
               )}
-            />
-          )}
-        </>
+            </section>
+          ) : <p className="text-dim">{session.loading ? ITEM_COPY.loading : buying ? ITEM_COPY.shopEmpty : ''}</p>}
+        </div>
       )}
       {session.error ? (
         <p role="背包商店-错误" className="shrink-0 text-[12px] text-st-error">
@@ -322,7 +289,7 @@ export function ItemsModal({
           {session.notice}
         </p>
       ) : null}
-      <p role="背包商店-换季提示" className="shrink-0 text-[11.5px] text-faint">
+      <p role="背包商店-换季提示" className="shrink-0 text-[11.5px] text-dim">
         {ITEM_COPY.seasonNote}
       </p>
       </Modal>
