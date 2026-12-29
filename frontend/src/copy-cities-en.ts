@@ -9,7 +9,9 @@ export const CITY_COPY_EN = {
     title: 'Cities',
     ordinaryTag: 'Regular branch',
     fixedTag: 'Fixed City',
-    ordinaryMeta: (count: number, limit: number) => `Regular branches ${count}/${limit}`,
+    ordinaryMeta: (count: number, limit: number) => `Branches ${count}/${limit}`,
+    holdingMeta: (shared: number, sharedLimit: number, total: number, totalLimit: number) =>
+      `Branches ${shared}/${sharedLimit} · Total ${total}/${totalLimit}`,
     levelTag: (level: number) => `Lv.${level}`,
     mainTag: 'Main City',
     tabTitle: (name: string, level: number, x: number | null, y: number | null) =>
@@ -19,7 +21,7 @@ export const CITY_COPY_EN = {
   },
   /** 出征任务：占领固定城（变分城） */
   worldMap: {
-    occupyOrdinaryHint: (min: number) => `Capture an NPC regular city: main government ≥ Lv${min}, origin government ≥ target city level. Uses one regular branch slot.`,
+    occupyOrdinaryHint: (min: number) => `Capture an NPC regular city: main government ≥ Lv${min}, origin government ≥ target city level. Shares the 60-branch cap with fixed cities; branches + wilderness total ≤ 500.`,
     attackHintNpc:
       'Plunder: on victory, surviving troops carry off the stockpile by load (gold included; stockpiles do not ' +
       'regenerate) without changing ownership. Scouting first is recommended',
@@ -105,7 +107,8 @@ export const CITY_COPY_EN = {
     promoted: (actor: string, name: string) => `${actor} was promoted to ${name}`,
   },
   errors: {
-    ordinaryFull: 'Regular branch slots are full. Free a slot first.',
+    ordinaryFull: 'Branch cap reached (60 shared between regular branches and fixed cities). Release one first.',
+    totalFull: 'Total cap reached (500 non-main cities + all owned wilderness tiles). Discard a branch or recall a tile first.',
     discardCooldown: 'The recapture cooldown for this discarded city has not ended.',
     governmentTooLow:
       'Occupying an NPC city requires the Main City Government Hall at the specified level (see the occupy hint)',

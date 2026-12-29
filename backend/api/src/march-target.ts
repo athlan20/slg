@@ -10,13 +10,13 @@ import {
   type TroopKind,
 } from '../../common/src/protocol';
 import { isEmptyArmy } from '../../common/src/battle';
-import { inPlunderCooldown, territoryLimit } from '../../common/src/plunder';
+import { inPlunderCooldown } from '../../common/src/plunder';
 import type { NpcCitySnapshot } from '../../common/src/world';
 import type { TileRow } from '../../common/src/world-db';
 import { checkOccupyNpcCity, checkOccupyPlayerBranch, npcCityOccupyKind, type OccupyCityDenial } from '../../common/src/branch-city';
 import { famousStage } from '../../common/src/famous-city';
 import { isLuoyangName, luoyangWindowOpen, nextLuoyangOpen } from '../../common/src/luoyang';
-import { loadBranchStanding, loadDiscardCooldownActive } from '../../common/src/branch-city-db';
+import { checkWildernessOccupyCap, loadBranchStanding, loadDiscardCooldownActive } from '../../common/src/branch-city-db';
 import { loadFamousTenureState } from '../../common/src/famous-tenure-db';
 import { loadFixedCityAt, loadFixedCityByCityId } from '../../common/src/fixed-city-db';
 import { parseCargo } from '../../common/src/transport';
@@ -115,7 +115,7 @@ export interface MarchTargetVerdict {
   reason?:
     | 'MOVING_TARGET_GONE'
     | 'TARGET_NOT_ATTACKABLE' | 'INVALID_PARAMS' | 'TASK_INVALID_FOR_TARGET' | 'WILD_HERO_UNOCCUPIABLE'
-    | 'PLUNDER_COOLDOWN' | 'TERRITORY_LIMIT'
+    | 'PLUNDER_COOLDOWN' | 'TERRITORY_LIMIT' | 'TERRITORY_TOTAL_LIMIT'
     | OccupyCityDenial | 'OUTER_NOT_CLEARED' | 'NOBILITY_TOO_LOW' | 'LUOYANG_CLOSED' | 'ASSIST_NOT_ALLY' | 'ASSIST_LIMIT'
     | 'NEWBIE_PROTECTED' | 'TARGET_IN_TRUCE' | 'SELF_TRUCE_ACTIVE' | 'TILE_PROTECTED'
     | 'ALLY_NOT_ATTACKABLE' | 'FACTION_LAIR_TARGET';
@@ -205,13 +205,9 @@ export async function resolveMarchTarget(
     }
     if (!tile.owner_city_id) {
       if (task === 'occupy') {
-        const ownedRes = await client.query(
-          `SELECT count(*)::int AS n FROM world_tiles WHERE owner_city_id = $1 AND kind = 'wilderness'`,
-          [fromCityId],
-        );
-        const owned = (ownedRes.rows[0] as { n: number }).n;
-        if (owned >= territoryLimit(governmentLevel)) {
-          return { purpose: null, reason: 'TERRITORY_LIMIT' };
+        const cap = await checkWildernessOccupyCap(client, accountId, fromCityId, governmentLevel, false);
+        if (cap.denial) {
+          return { purpose: null, reason: cap.denial };
         }
         return { purpose: 'occupy' };
       }
@@ -239,6 +235,10 @@ export async function resolveMarchTarget(
     const denial = await wildernessDenial(client, accountId, tile, dbNow);
     if (denial) {
       return denial;
+    }
+    const cap = await checkWildernessOccupyCap(client, accountId, fromCityId, governmentLevel, false);
+    if (cap.denial) {
+      return { purpose: null, reason: cap.denial };
     }
     const ownerRes = await client.query(
       `SELECT c.account_id FROM cities c WHERE c.id = $1`,
@@ -278,7 +278,8 @@ export async function resolveMarchTarget(
         mainGovernment: standing.mainGovernment,
         fromGovernment: governmentLevel,
         occupiable,
-        ordinaryCount: occupyKind === 'ordinary' ? standing.ordinaryCount : undefined,
+        sharedBranchCount: occupyKind === 'ordinary' || occupyKind === 'fixed' ? standing.sharedBranchCount : undefined,
+        totalHoldingCount: standing.totalHoldingCount,
         targetLevel: tile.level,
         discardCooldown: await loadDiscardCooldownActive(client, accountId, tile.x, tile.y),
         now: dbNow,
@@ -349,17 +350,18 @@ export async function resolveMarchTarget(
     if ((mainRes.rows[0] as { id: string } | undefined)?.id === city.id) {
       return { purpose: null, reason: 'TASK_INVALID_FOR_TARGET' };
     }
-    // 玩家分城（AISLG-369）：不比较出发城与目标城官府等级，也不要求主城官府 ≥ 3；
-    // 普通分城仍受 5 座名额限制，固定城与存量旧名城独立（固定城不走旧名城限制，
-    // 旧名城仍受「每账号最多 1 座」与「到期封禁 48 小时」限制）。
+    // 玩家分城（AISLG-369 / AISLG-370）：不比较出发城与目标城官府等级，也不要求主城官府 ≥ 3；
+    // 普通分城与固定城共用 60 座上限，所有非主城占领受 500 合计上限约束；旧名城仍核每账号 1 座与到期封禁。
     const standing = await loadBranchStanding(client, accountId);
     const fixed = (await loadFixedCityByCityId(client, city.id)) !== null;
+    const isSharedBranch = fixed || city.famous_name === null;
     const famousTenure =
       !fixed && city.famous_name !== null
         ? await loadFamousTenureState(client, accountId, city.famous_name, dbNow)
         : undefined;
     const denial = checkOccupyPlayerBranch({
-      ordinaryCount: !fixed && city.famous_name === null ? standing.ordinaryCount : undefined,
+      sharedBranchCount: isSharedBranch ? standing.sharedBranchCount : undefined,
+      totalHoldingCount: standing.totalHoldingCount,
       famous: famousTenure,
       now: dbNow,
     });

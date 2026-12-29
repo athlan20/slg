@@ -149,22 +149,34 @@ describe('固定城（需 TEST_DATABASE_URL）', { skip: dbUrl ? false : '未设
     assert.equal((await loadFixedCityByCityId(pool, mainA))?.id, undefined, '主城不是固定城');
   });
 
-  test('GET_STATE 带出 fixedCities 与 branch.limit = -1；网页与 Agent 同口径', async () => {
+  test('GET_STATE 带出 fixedCities 与 branch（60 共用上限 / 500 合计上限）；网页与 Agent 同口径', async () => {
     const player = await callAs(accountA, 'fixed-a', Op.GET_STATE);
     assert.equal(player.ok, true, JSON.stringify(player));
     const data = player.data as {
       fixedCities?: Array<Record<string, unknown>>;
       cities?: Array<{ id?: string; kind?: string; fixedCityId?: number | null }>;
-      branch?: { limit?: number; ordinaryCount?: number; ordinaryLimit?: number; ordinaryDenial?: string | null };
+      branch?: {
+        limit?: number; ordinaryCount?: number; ordinaryLimit?: number;
+        fixedCount?: number; sharedCount?: number; sharedLimit?: number;
+        wildernessCount?: number; totalCount?: number; totalLimit?: number;
+        holdingDenial?: string | null; ordinaryDenial?: string | null;
+      };
     };
     assert.ok(Array.isArray(data.fixedCities), 'GET_STATE 带 fixedCities');
     const xiangyang = data.fixedCities?.find((row) => row.id === 33);
     assert.equal(xiangyang?.ownerId, accountA);
     assert.equal(xiangyang?.mine, true);
     assert.equal(data.fixedCities?.find((row) => row.id === 11)?.ownerId, null);
-    assert.equal(data.branch?.limit, -1, '总分城数量无上限');
-    assert.equal(data.branch?.ordinaryCount, 0, '主城与固定城不计入普通分城名额');
-    assert.equal(data.branch?.ordinaryLimit, 5);
+    assert.equal(data.branch?.limit, 60, '分城共用上限 60 座');
+    assert.equal(data.branch?.ordinaryCount, 0, '主城与固定城不计入普通分城');
+    assert.equal(data.branch?.ordinaryLimit, 60);
+    assert.equal(data.branch?.fixedCount, 1);
+    assert.equal(data.branch?.sharedCount, 1);
+    assert.equal(data.branch?.sharedLimit, 60);
+    assert.equal(data.branch?.wildernessCount, 0);
+    assert.equal(data.branch?.totalCount, 1);
+    assert.equal(data.branch?.totalLimit, 500);
+    assert.equal(data.branch?.holdingDenial, null);
     assert.equal(data.branch?.ordinaryDenial, null);
     assert.equal(data.cities?.find((row) => row.id === mainA)?.kind, 'main');
     assert.equal(data.cities?.find((row) => row.id === fixedCityA)?.kind, 'fixed');

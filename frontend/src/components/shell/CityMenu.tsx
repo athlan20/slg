@@ -54,9 +54,15 @@ export function CityMenu({ cityList, onChoose, onLocate, className, style }: Cit
       style={style}
       className={`flex flex-col overflow-hidden rounded-md border border-line bg-panel-2 p-1 shadow-2xl ${className}`}
     >
-      {branch?.ordinaryCount !== undefined && branch.ordinaryLimit !== undefined && (
-        <p role="城池下拉-普通分城名额" className="px-2 py-1 text-xs text-dim">{CITY_COPY.switcher.ordinaryMeta(branch.ordinaryCount, branch.ordinaryLimit)}</p>
-      )}
+      {branch?.sharedCount !== undefined && branch.sharedLimit !== undefined && branch.totalCount !== undefined && branch.totalLimit !== undefined ? (
+        <p role="城池下拉-分城野地名额" className="px-2 py-1 text-xs text-dim">
+          {CITY_COPY.switcher.holdingMeta(branch.sharedCount, branch.sharedLimit, branch.totalCount, branch.totalLimit)}
+        </p>
+      ) : branch?.ordinaryCount !== undefined && branch.ordinaryLimit !== undefined ? (
+        <p role="城池下拉-分城野地名额" className="px-2 py-1 text-xs text-dim">
+          {CITY_COPY.switcher.ordinaryMeta(branch.ordinaryCount, branch.ordinaryLimit)}
+        </p>
+      ) : null}
       {cities.length > 1 && (
         <div role="城池下拉-搜索" className="mb-1 flex shrink-0 items-center gap-2 border-b border-line px-1 pb-1">
           <input

@@ -159,9 +159,10 @@ export function TargetHeader({ world, city, x, y, detail, origin, branch, fixed,
 
       {/* 固定城池（AISLG-316）：等级 / 当前城主 / 本人持有数（如 11/50），直接从 GET_STATE 的列表取 */}
       {fixed ? <FixedCityNote fixed={fixed} own={fixedOwn} holding={fixedHolding} /> : null}
-      {detail?.cityOccupy?.kind === 'ordinary' && branch?.ordinaryCount !== undefined && branch.ordinaryLimit !== undefined ? (
-        <p role="选中详情-普通分城名额" className="text-[11.5px] text-dim">
-          {CITY_COPY.switcher.ordinaryMeta(branch.ordinaryCount, branch.ordinaryLimit)}
+      {branch?.sharedCount !== undefined && branch.sharedLimit !== undefined && branch.totalCount !== undefined && branch.totalLimit !== undefined &&
+      (detail?.cityOccupy?.kind === 'ordinary' || detail?.cityOccupy?.kind === 'fixed' || detail?.cityOccupy?.kind === 'legacy' || detail?.kind === 'wilderness') ? (
+        <p role="选中详情-分城野地名额" className="text-[11.5px] text-dim">
+          {CITY_COPY.switcher.holdingMeta(branch.sharedCount, branch.sharedLimit, branch.totalCount, branch.totalLimit)}
         </p>
       ) : null}
       {detail === null ? (

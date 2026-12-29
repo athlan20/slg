@@ -106,8 +106,9 @@ export async function resolveRallyVsNpcCity(
       const occupiable = occupyKind === 'fixed' || occupyKind === 'ordinary';
       const creatorGov = (await loadBuildingLevels(client, setup.leadMember.from_city_id)).government;
       const nobilityOk = famous === undefined || (await loadNobilityIndex(client, rally.creator_id)) >= FAMOUS_CITY_NOBILITY_INDEX;
-      const standing = await loadBranchStandingForOccupy(client, rally.creator_id, occupyKind === 'ordinary');
+      const standing = await loadBranchStandingForOccupy(client, rally.creator_id, true);
       const famousTenure = famous !== undefined ? await loadFamousTenureState(client, rally.creator_id, famous.name, now) : undefined;
+      const isSharedBranch = occupyKind === 'ordinary' || occupyKind === 'fixed';
       const denial = !occupiable
         ? 'NPC_CITY_NOT_OCCUPIABLE'
         : !nobilityOk
@@ -116,7 +117,8 @@ export async function resolveRallyVsNpcCity(
               mainGovernment: standing.mainGovernment,
               fromGovernment: Math.max(creatorGov, standing.mainGovernment),
               occupiable,
-              ordinaryCount: occupyKind === 'ordinary' ? standing.ordinaryCount : undefined,
+              sharedBranchCount: isSharedBranch ? standing.sharedBranchCount : undefined,
+              totalHoldingCount: standing.totalHoldingCount,
               targetLevel: tile.level,
               discardCooldown: await loadDiscardCooldownActive(client, rally.creator_id, tile.x, tile.y),
               famous: famousTenure,

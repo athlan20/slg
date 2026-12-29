@@ -41,17 +41,21 @@ export function cityOccupyView(
   } else if (standing) {
     if (npc) {
       // 无主 NPC 城（含固定城）：预览账号与目标城门槛；出发城等级由前端 / MARCH 复核
+      const isSharedBranch = kind === 'ordinary' || kind === 'fixed';
       denial = checkOccupyNpcCity({
         mainGovernment: standing.mainGovernment,
         fromGovernment: targetGovernment,
         targetLevel: targetGovernment,
-        ordinaryCount: kind === 'ordinary' ? standing.ordinaryCount : undefined,
+        sharedBranchCount: isSharedBranch ? standing.sharedBranchCount : undefined,
+        totalHoldingCount: standing.totalHoldingCount,
         discardCooldown: row.discard_cooldown,
       });
     } else {
-      // 玩家分城（含固定城 / 存量旧名城）：不比较官府等级，只保留普通名额与旧名城资格
+      // 玩家分城（含固定城 / 存量旧名城）：不比较官府等级，保留 60 分城共用名额、500 合计上限与旧名城资格
+      const isSharedBranch = kind === 'ordinary' || kind === 'fixed';
       denial = checkOccupyPlayerBranch({
-        ordinaryCount: kind === 'ordinary' ? standing.ordinaryCount : undefined,
+        sharedBranchCount: isSharedBranch ? standing.sharedBranchCount : undefined,
+        totalHoldingCount: standing.totalHoldingCount,
         famous:
           kind === 'legacy'
             ? { famousOwned: standing.famousCount, bannedUntil: row.requester_ban_until ?? null }

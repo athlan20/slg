@@ -209,6 +209,7 @@ export async function respondCityTransferTx(
     toAccountId: transfer.to_account_id,
     requireAllianceId: transfer.alliance_id,
     now,
+    lockHoldingCap: true,
   });
   if (!check.ok) {
     return check;

@@ -41,6 +41,8 @@ function baseInput(overrides: Partial<CityTransferEligibilityInput> = {}): CityT
     toJoinedAt: LONG_AGO,
     cityCooldownUntil: null,
     targetMainGovernment: 5,
+    targetSharedBranchCount: 0,
+    targetTotalHoldingCount: 0,
     durability: 100,
     hasIncomingEnemy: false,
     hasActiveNpcAttack: false,
@@ -87,6 +89,9 @@ test('纯规则：单城冷却、接收方官府等级、城防 100、敌情/围
   );
   assert.equal(checkCityTransferEligibility(baseInput({ targetMainGovernment: 2 }))?.code, 'TRANSFER_TARGET_GOV_LOW');
   assert.equal(checkCityTransferEligibility(baseInput({ targetMainGovernment: 3 })), null);
+  assert.equal(checkCityTransferEligibility(baseInput({ targetSharedBranchCount: 59, targetTotalHoldingCount: 499 })), null);
+  assert.equal(checkCityTransferEligibility(baseInput({ targetSharedBranchCount: 60, targetTotalHoldingCount: 499 }))?.code, 'BRANCH_LIMIT');
+  assert.equal(checkCityTransferEligibility(baseInput({ targetSharedBranchCount: 59, targetTotalHoldingCount: 500 }))?.code, 'TERRITORY_TOTAL_LIMIT');
   assert.equal(checkCityTransferEligibility(baseInput({ durability: 99 }))?.code, 'TRANSFER_DURABILITY_LOW');
   assert.equal(checkCityTransferEligibility(baseInput({ hasIncomingEnemy: true }))?.code, 'TRANSFER_UNDER_ATTACK');
   assert.equal(checkCityTransferEligibility(baseInput({ hasActiveNpcAttack: true }))?.code, 'TRANSFER_UNDER_ATTACK');

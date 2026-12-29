@@ -164,6 +164,8 @@ export const EXTRA_STATE_EN = {
   },
   denial: {
     TERRITORY_LIMIT: 'Government occupation limit reached',
+    TERRITORY_TOTAL_LIMIT: 'Combined branch + wilderness limit (500) reached',
+    BRANCH_LIMIT: 'Branch limit (60 shared) reached',
     GOVERNMENT_TOO_LOW: 'Main city government below level 3 (NPC city occupation)',
     TARGET_LEVEL_TOO_HIGH: 'Target NPC city level is higher than the origin city government level (player branches have no level limit)',
   } as Record<string, string>,

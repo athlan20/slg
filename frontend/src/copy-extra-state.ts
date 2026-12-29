@@ -184,7 +184,9 @@ export const EXTRA_STATE = {
   },
   /** api/mapping.ts：占领未成功的原因（battle_won 事件 detail.denial） */
   denial: {
-    TERRITORY_LIMIT: '已达官府占领上限',
+    TERRITORY_LIMIT: '已达单城官府野地上限',
+    TERRITORY_TOTAL_LIMIT: '已达分城与野地合计 500 上限',
+    BRANCH_LIMIT: '已达 60 座分城上限（普通与固定共用）',
     GOVERNMENT_TOO_LOW: '主城官府不足 3 级（占领 NPC 城）',
     TARGET_LEVEL_TOO_HIGH: '目标 NPC 城等级高于出发城官府等级（玩家分城不受等级限制）',
   } as Record<string, string>,

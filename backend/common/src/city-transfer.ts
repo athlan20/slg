@@ -3,7 +3,7 @@
 // 申请有效期 24h、单城冷却 48h 随 time_scale 缩放；同盟 24h 关系时长按现实时间计（与联盟协议一致）。
 
 import type { ErrorCode } from './protocol';
-import { BRANCH_MIN_GOVERNMENT } from './branch-city';
+import { BRANCH_AND_WILD_LIMIT, BRANCH_CITY_LIMIT, BRANCH_MIN_GOVERNMENT } from './branch-city';
 import { DURABILITY_MAX, activeAt } from './protection';
 import { scaledMs } from './time-scale';
 import {
@@ -24,6 +24,10 @@ export interface CityTransferEligibilityInput {
   toJoinedAt: Date | null;
   cityCooldownUntil: Date | null;
   targetMainGovernment: number;
+  /** 接收方当前普通分城 + 固定城数（AISLG-370：上限 60） */
+  targetSharedBranchCount: number;
+  /** 接收方当前除主城外城池 + 全部城所属野地数（AISLG-370：上限 500） */
+  targetTotalHoldingCount: number;
   durability: number;
   hasIncomingEnemy: boolean;
   hasActiveNpcAttack: boolean;
@@ -91,6 +95,18 @@ export function checkCityTransferEligibility(input: CityTransferEligibilityInput
     return {
       code: 'TRANSFER_TARGET_GOV_LOW',
       data: { required: BRANCH_MIN_GOVERNMENT, actual: input.targetMainGovernment },
+    };
+  }
+  if (input.targetSharedBranchCount >= BRANCH_CITY_LIMIT) {
+    return {
+      code: 'BRANCH_LIMIT',
+      data: { count: input.targetSharedBranchCount, limit: BRANCH_CITY_LIMIT },
+    };
+  }
+  if (input.targetTotalHoldingCount >= BRANCH_AND_WILD_LIMIT) {
+    return {
+      code: 'TERRITORY_TOTAL_LIMIT',
+      data: { count: input.targetTotalHoldingCount, limit: BRANCH_AND_WILD_LIMIT },
     };
   }
   if (input.durability < DURABILITY_MAX) {

@@ -94,7 +94,7 @@ export const REQUEST_DISCARD_CITY: RequestOpDoc = {
   title: '放弃分城',
   preAuth: false,
   summary:
-    '主动放弃一座分城（v57，AISLG-153）：分城转回 NPC 城池；主城不可放弃。城内资源、驻军、建筑与建造 / 征兵 / 研究队列作废（不返还），城守武将解除任命、武将本身保留；名下野地转为无主；地块回到同级 NPC 城池（固定城原地恢复为固定 NPC 城，编号 / 名字 / 坐标不变；旧名城恢复为未攻破的名城）。v143（AISLG-316）起总分城数量无上限（branch.limit = -1）；v158（AISLG-341）起普通分城同时持有上限为 5，放弃普通分城可腾出 1 个普通分城名额（主城、固定城、旧名城不计入）。放弃后本账号冷却 = 放弃时的官府等级 天（按时间缩放，占位），冷却内不能再占回该城（占领时返回 DISCARD_COOLDOWN）。发起前须满足：该城没有部队在外（行军 / 返程 / 运输 / 侦察）、该城与其名下野地没有正在途中的行军、没有未结的 NPC 来袭、名下野地无驻军（先用 RECALL_MARCH 召回）。放弃不可撤销，必须显式携带 confirm=true 防误触。',
+    '主动放弃一座分城（v57，AISLG-153）：分城转回 NPC 城池；主城不可放弃。城内资源、驻军、建筑与建造 / 征兵 / 研究队列作废（不返还），城守武将解除任命、武将本身保留；名下野地转为无主；地块回到同级 NPC 城池（固定城原地恢复为固定 NPC 城，编号 / 名字 / 坐标不变；旧名城恢复为未攻破的名城）。v173（AISLG-370）起普通分城与固定城共用 60 座分城上限（取消普通 5 座限制），除主城外的城池加全部城所属野地合计最多 500；放弃分城会释放 1 个分城名额（普通/固定城）并减少合计占用数（含该城所属野地）。放弃后本账号冷却 = 放弃时的官府等级 天（按时间缩放，占位），冷却内不能再占回该城（占领时返回 DISCARD_COOLDOWN）。发起前须满足：该城没有部队在外（行军 / 返程 / 运输 / 侦察）、该城与其名下野地没有正在途中的行军、没有未结的 NPC 来袭、名下野地无驻军（先用 RECALL_MARCH 召回）。放弃不可撤销，必须显式携带 confirm=true 防误触。',
   requestFields: [
     { name: 'cityId', type: 'string', desc: '必填。要放弃的分城 UUID（GET_STATE 的 cities[].id，且 isMain 为 false）。缺失返回 INVALID_PARAMS；主城返回 DISCARD_MAIN_CITY。' },
     { name: 'confirm', type: 'boolean', desc: '必填，必须为 true；缺失或不为 true 返回 INVALID_PARAMS。' },
@@ -127,7 +127,7 @@ export const REQUEST_DISCARD_CITY: RequestOpDoc = {
     },
   ],
   agentNote:
-    '放弃前先 GET_STATE：确认目标 cities[] 中 isMain 为 false，并确认没有在途行军。放弃成功后 GET_STATE 的 cities / branch（count 减一）与 fixedCities（该城 ownerId 变回 null，mine 变 false）即时反映；同账号其他在线连接收到 PUSH_CITY_STATE（reason=city_discarded）推送，事件流新增 city_discarded。总分城数量无上限，放弃普通分城会释放 1 个普通分城名额（ordinaryCount 减一，上限 5）；冷却结束前不能占回刚放弃的这一座。',
+    '放弃前先 GET_STATE：确认目标 cities[] 中 isMain 为 false，并确认没有在途行军。放弃成功后 GET_STATE 的 cities / branch（count / totalCount 减一，普通或固定城另使 sharedCount 减一）与 fixedCities（该城 ownerId 变回 null，mine 变 false）即时反映；同账号其他在线连接收到 PUSH_CITY_STATE（reason=city_discarded）推送，事件流新增 city_discarded。冷却结束前不能占回刚放弃的这一座。',
 };
 
 export const REQUEST_SET_CAPITAL: RequestOpDoc = {
@@ -145,7 +145,7 @@ export const REQUEST_SET_CAPITAL: RequestOpDoc = {
     { name: 'capitalId', type: 'string', desc: '新主城（即请求的 cityId）。' },
     { name: 'formerCapitalId', type: 'string', desc: '原主城（已变为分城）。' },
     { name: 'cooldownUntil', type: 'string', desc: 'ISO 8601：下次可再次设为主城的时刻；之前返回 CAPITAL_SWAP_COOLDOWN。' },
-    { name: 'branchLimit', type: 'number', desc: 'v143（AISLG-316）起分城数量无上限：恒为 -1（无限）。' },
+    { name: 'branchLimit', type: 'number', desc: 'v173（AISLG-370）起普通分城与固定城共用分城上限：恒为 60。' },
   ],
   errors: [
     'INVALID_PARAMS',
@@ -157,7 +157,7 @@ export const REQUEST_SET_CAPITAL: RequestOpDoc = {
   ],
   examples: [
     {
-      caption: '设为主城成功（原主城 CITY_ID 变为分城，新主城 0b7e5c1a-… 官府 6 级；分城数量无上限，branchLimit 为 -1）',
+      caption: '设为主城成功（原主城 CITY_ID 变为分城，新主城 0b7e5c1a-… 官府 6 级；v173 起 branchLimit 为 60）',
       request: { op: Op.SET_CAPITAL, seq: 1, data: { cityId: '0b7e5c1a-3d2f-4e8a-9c61-2f4a8d9e1b07', confirm: true } },
       responses: [
         {
@@ -168,7 +168,7 @@ export const REQUEST_SET_CAPITAL: RequestOpDoc = {
             capitalId: '0b7e5c1a-3d2f-4e8a-9c61-2f4a8d9e1b07',
             formerCapitalId: CITY_ID,
             cooldownUntil: '2026-10-29T08:00:00.000Z',
-            branchLimit: -1,
+            branchLimit: 60,
           },
         },
       ],

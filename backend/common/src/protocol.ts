@@ -494,13 +494,15 @@ export const ErrorCode = {
   TASK_INVALID_FOR_TARGET: 'TASK_INVALID_FOR_TARGET',
   /** 在野名将所在的野地不能被占领（v104，AISLG-245）：打下来只给结交资格，地块保持无主，免得挡住别人拿资格 */
   WILD_HERO_UNOCCUPIABLE: 'WILD_HERO_UNOCCUPIABLE',
-  /** 占领野地数已达官府等级上限（v16：上限 = 官府等级；到达结算同样复核） */
+  /** 占领野地数已达官府等级上限（v16：单城上限 = 官府等级；到达结算同样复核） */
   TERRITORY_LIMIT: 'TERRITORY_LIMIT',
+  /** 分城与野地合计已达上限 500（v173，AISLG-370：除主城外城池 + 全部城所属野地；到达结算与固定城转让同样复核） */
+  TERRITORY_TOTAL_LIMIT: 'TERRITORY_TOTAL_LIMIT',
   /** 占领无主 NPC 城需要主城官府 ≥ 3 级（v24，AISLG-58）；玩家分城不受此限制（AISLG-369） */
   GOVERNMENT_TOO_LOW: 'GOVERNMENT_TOO_LOW',
   /** 普通随机 NPC 城不能再转分城（v143，AISLG-316）：只能掠夺，固定城与旧名城仍可占领 */
   NPC_CITY_NOT_OCCUPIABLE: 'NPC_CITY_NOT_OCCUPIABLE',
-  /** 分城数已达上限（v24，AISLG-58；v57 由 ÷3 放宽；v143 AISLG-316 起取消上限，保留错误码仅作兼容，不再返回） */
+  /** 分城数已达上限（v173，AISLG-370：普通分城与固定城共用 60 座，取消普通 5 座限制；不含主城与存量旧名城） */
   BRANCH_LIMIT: 'BRANCH_LIMIT',
   /** 目标无主 NPC 城等级高于出发城的官府等级（v24，AISLG-58）；玩家分城不比较官府等级（AISLG-369） */
   TARGET_LEVEL_TOO_HIGH: 'TARGET_LEVEL_TOO_HIGH',

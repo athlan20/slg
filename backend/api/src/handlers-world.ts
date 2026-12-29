@@ -63,7 +63,7 @@ import { cityDispatchBlockedSeconds } from './stratagem-target';
 /** 出征目标校验拒绝时，仅本城状态相关限制才需要附带城池快照（AISLG-323）：
  *  目标冷却 / 保护 / 不可攻类拒绝跳过二次 loadCityState，避免高频空打放大写池拥堵。 */
 const CITY_STATE_TARGET_REJECTS = new Set([
-  'TERRITORY_LIMIT',
+  'TERRITORY_LIMIT', 'TERRITORY_TOTAL_LIMIT',
   'GOVERNMENT_TOO_LOW',
   'BRANCH_LIMIT',
   'TARGET_LEVEL_TOO_HIGH',
