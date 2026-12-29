@@ -23,7 +23,7 @@ import { splitBattleCasualties } from '../../common/src/battle-casualties';
 import { recordPoolTroops } from '../../common/src/troop-pools-db';
 import { combatTechBonus } from '../../common/src/tech';
 import { loadTechLevels } from '../../common/src/tech-db';
-import { territoryLimit } from '../../common/src/plunder';
+import { checkWildernessOccupyCap } from '../../common/src/branch-city-db';
 import { TILE_CAPTURE_PROTECTION_MS, activeAt, inNewbieProtection } from '../../common/src/protection';
 import { scaledMs } from '../../common/src/time-scale';
 import { recordWinStreak } from '../../common/src/server-broadcast';
@@ -299,13 +299,8 @@ async function takeOverTile(
 ): Promise<void> {
   const now = await dbNow(client);
   const ownerCityId = tile.owner_city_id as string;
-  const limit = territoryLimit(await governmentLevel(client, march.from_city_id));
-  const ownedRes = await client.query(
-    `SELECT count(*)::int AS n FROM world_tiles WHERE owner_city_id = $1 AND kind = 'wilderness'`,
-    [march.from_city_id],
-  );
-  const owned = (ownedRes.rows[0] as { n: number }).n;
-  const withinLimit = owned < limit;
+  const cap = await checkWildernessOccupyCap(client, march.account_id, march.from_city_id, await governmentLevel(client, march.from_city_id), true);
+  const withinLimit = cap.denial === null;
 
   // 守方失地（名额满时同样失守——攻方抢不下但守方守不住）
   await clearTileOccupation(client, tile.x, tile.y);
@@ -335,9 +330,10 @@ async function takeOverTile(
       survivors: info.survivors ?? survivors,
       ...(info.losses ? { losses: info.losses } : {}),
       occupied: false,
-      denial: 'TERRITORY_LIMIT',
-      territory: owned,
-      limit,
+      denial: cap.denial ?? 'TERRITORY_LIMIT',
+      territory: cap.owned,
+      limit: cap.denial === 'TERRITORY_TOTAL_LIMIT' ? cap.totalLimit : cap.limit,
+      totalHoldingCount: cap.totalHoldingCount,
       ...(info.rounds !== undefined ? { rounds: info.rounds } : {}),
       ...(info.endReason ? { endReason: info.endReason } : {}),
       attackerPower: info.attackerPower,

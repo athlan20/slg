@@ -200,7 +200,7 @@ describe('AISLG-369 玩家分城占领取消官府等级限制（需 TEST_DATABA
     lv19.mainId = await makeCity(lv19.id, '攻方19主城', 19);
     lowFull = { id: await makeAccount('occ-lowfull'), mainId: '' };
     lowFull.mainId = await makeCity(lowFull.id, '低主城满名额', 2);
-    for (let i = 0; i < 5; i += 1) {
+    for (let i = 0; i < 60; i += 1) {
       await makeCity(lowFull.id, `满名额分城${i + 1}`, 1);
     }
     legacyOwner = { id: await makeAccount('occ-legacy-owner'), mainId: '' };
@@ -265,9 +265,9 @@ describe('AISLG-369 玩家分城占领取消官府等级限制（需 TEST_DATABA
       const fullDetail = await preview(lowFull, ordX, ordY);
       assert.equal(fullDetail?.cityOccupy?.kind, 'ordinary');
       assert.equal(fullDetail?.cityOccupy?.denial, 'BRANCH_LIMIT');
-      // 名额已满仍可打玩家固定城（固定城不占普通名额、无等级门槛）
-      assert.equal((await resolveAs(lowFull.id, lowFull.mainId, FIXED.x, FIXED.y)).purpose, 'occupy');
-      assert.equal((await rally(lowFull, FIXED.x, FIXED.y, 2)).ok, true);
+      // AISLG-370：固定城与普通分城共用 60 座上限，满额后同样拒绝为 BRANCH_LIMIT
+      assert.equal((await resolveAs(lowFull.id, lowFull.mainId, FIXED.x, FIXED.y)).reason, 'BRANCH_LIMIT');
+      assert.equal(await rally(lowFull, FIXED.x, FIXED.y, 2).then((r) => (!r.ok ? r.code : null)), 'BRANCH_LIMIT');
 
       // 存量旧名城：低级可占；已有一名前 1 座名城 / 封禁中保留原有拒绝
       const legX = (await pool.query(`SELECT x FROM cities WHERE id = $1`, [legacyCityId])).rows[0].x;

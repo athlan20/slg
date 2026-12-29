@@ -117,7 +117,7 @@ export const REQUEST_ALLIANCE_RALLY_CREATE: RequestOpDoc = {
   errors: [
     'INVALID_PARAMS', 'ALLIANCE_NOT_IN', 'RALLY_FORBIDDEN', 'RALLY_LIMIT', 'RALLY_TARGET_INVALID',
     'ALLY_NOT_ATTACKABLE', 'NEWBIE_PROTECTED', 'TARGET_IN_TRUCE', 'SELF_TRUCE_ACTIVE', 'LUOYANG_CLOSED',
-    'PLUNDER_COOLDOWN', 'NPC_CITY_NOT_OCCUPIABLE', 'GOVERNMENT_TOO_LOW', 'BRANCH_LIMIT',
+    'PLUNDER_COOLDOWN', 'NPC_CITY_NOT_OCCUPIABLE', 'GOVERNMENT_TOO_LOW', 'BRANCH_LIMIT', 'TERRITORY_TOTAL_LIMIT',
     'TARGET_LEVEL_TOO_HIGH', 'NOBILITY_TOO_LOW', 'FAMOUS_BANNED', 'DISCARD_COOLDOWN',
     'CITY_AMBUSHED', 'DEPLOY_LIMIT', 'INSUFFICIENT_TROOPS',
   ],
@@ -221,7 +221,7 @@ export const REQUEST_ALLIANCE_RALLY_LAUNCH: RequestOpDoc = {
   title: '确认发起同步总攻（v167，AISLG-348）',
   preAuth: false,
   summary:
-    '仅盟主 / 副盟主可确认发车。要求至少有 1 支已到位（status=arrived）的队伍（若全在赶往集合点途中则返回 RALLY_NO_ARRIVED_MEMBERS）。允许提前发车：尚在 marching_to_rally 的队伍会自动移出并按已走时长原地折返。已到位队伍合并从集合点出发前往目标，按合并编队最慢兵种速度与发起人行军科技统一计算 arriveAt；发车瞬间向守方与协防方推送带 rally 标记的 PUSH_ATTACK_WARNING（进攻方城池为集合点）。',
+    '仅盟主 / 副盟主可确认发车。要求至少有 1 支已到位（status=arrived）的队伍（若全在赶往集合点途中则返回 RALLY_NO_ARRIVED_MEMBERS）。允许提前发车：尚在 marching_to_rally 的队伍会自动移出并按已走时长原地折返。已到位队伍合并从集合点出发前往目标，按合并编队最慢兵种速度与发起人行军科技统一计算 arriveAt；发车与到达结算时对 task=occupy 复核发起人分城上限 60（BRANCH_LIMIT）与合计上限 500（TERRITORY_TOTAL_LIMIT，AISLG-370）。发车瞬间向守方与协防方推送带 rally 标记的 PUSH_ATTACK_WARNING（进攻方城池为集合点）。',
   requestFields: [{ name: 'rallyId', type: 'string', desc: '必填。集结 UUID。' }],
   dataFields: [
     { name: 'rally', type: 'object', desc: '状态变为 marching 并带 launchedAt / arriveAt 的集结视图。' },
@@ -231,6 +231,8 @@ export const REQUEST_ALLIANCE_RALLY_LAUNCH: RequestOpDoc = {
     'INVALID_PARAMS', 'ALLIANCE_NOT_IN', 'RALLY_FORBIDDEN', 'RALLY_NOT_FOUND', 'RALLY_INVALID_STATUS',
     'RALLY_EMPTY', 'RALLY_NO_ARRIVED_MEMBERS', 'RALLY_TARGET_INVALID', 'ALLY_NOT_ATTACKABLE', 'NEWBIE_PROTECTED',
     'TARGET_IN_TRUCE', 'SELF_TRUCE_ACTIVE', 'LUOYANG_CLOSED', 'PLUNDER_COOLDOWN',
+    'NPC_CITY_NOT_OCCUPIABLE', 'GOVERNMENT_TOO_LOW', 'BRANCH_LIMIT', 'TERRITORY_TOTAL_LIMIT',
+    'TARGET_LEVEL_TOO_HIGH', 'NOBILITY_TOO_LOW', 'FAMOUS_BANNED', 'DISCARD_COOLDOWN',
   ],
   examples: [
     {

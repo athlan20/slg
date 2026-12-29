@@ -416,6 +416,7 @@ export type ErrorCode =
   | 'TASK_INVALID_FOR_TARGET'
   | 'WILD_HERO_UNOCCUPIABLE'
   | 'TERRITORY_LIMIT'
+  | 'TERRITORY_TOTAL_LIMIT'
   | 'GOVERNMENT_TOO_LOW'
   | 'BRANCH_LIMIT'
   /** 特殊 NPC 城不可占领 */

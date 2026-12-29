@@ -33,9 +33,9 @@ import { loadBuildingLevels } from '../../common/src/production';
 import {
   inPlunderCooldown,
   PLUNDERABLE_KEYS,
-  territoryLimit,
   type PlunderableKey,
 } from '../../common/src/plunder';
+import { checkWildernessOccupyCap } from '../../common/src/branch-city-db';
 import { insertServerBroadcast, recordWinStreak } from '../../common/src/server-broadcast';
 import { addTileArmy, type TileRow } from '../../common/src/world-db';
 import { readTileReserve, writeTileReserve } from '../../common/src/wilderness-reserve-db';
@@ -421,14 +421,9 @@ export async function resolveOccupyArrival(
     return;
   }
 
-  // 胜利：到达复核占领上限（官府等级；发起时已初核，期间可能经他块占领 / 增援变化）
-  const limit = territoryLimit(await governmentLevel(client, march.from_city_id));
-  const ownedRes = await client.query(
-    `SELECT count(*)::int AS n FROM world_tiles WHERE owner_city_id = $1 AND kind = 'wilderness'`,
-    [march.from_city_id],
-  );
-  const owned = (ownedRes.rows[0] as { n: number }).n;
-  if (owned >= limit) {
+  // 胜利：顾问锁内复核账号合计 500 上限与单城官府野地上限（AISLG-370）
+  const cap = await checkWildernessOccupyCap(client, march.account_id, march.from_city_id, await governmentLevel(client, march.from_city_id), true);
+  if (cap.denial) {
     // 超限：不改归属，幸存部队返程（事件记录拒绝原因）
     await markMarchArrived(client, march.id);
     const returning = await createReturnMarch(client, march, result.attacker.survivors, settled, march.initiator);
@@ -437,9 +432,10 @@ export async function resolveOccupyArrival(
       survivors: result.attacker.survivors,
       losses: result.attacker.losses,
       occupied: false,
-      denial: 'TERRITORY_LIMIT',
-      territory: owned,
-      limit,
+      denial: cap.denial,
+      territory: cap.owned,
+      limit: cap.denial === 'TERRITORY_TOTAL_LIMIT' ? cap.totalLimit : cap.limit,
+      totalHoldingCount: cap.totalHoldingCount,
       rounds: result.rounds,
       endReason: result.endReason,
       attackerPower: armyPower(troops),

@@ -102,7 +102,8 @@ export async function checkRallyTarget(
         mainGovernment: standing.mainGovernment,
         fromGovernment: Math.max(occupyFromGovernment, standing.mainGovernment),
         occupiable,
-        ordinaryCount: occupyKind === 'ordinary' ? standing.ordinaryCount : undefined,
+        sharedBranchCount: occupyKind === 'ordinary' || occupyKind === 'fixed' ? standing.sharedBranchCount : undefined,
+        totalHoldingCount: standing.totalHoldingCount,
         targetLevel: tile.level,
         discardCooldown: await loadDiscardCooldownActive(client, creatorAccountId, tile.x, tile.y),
         famous: famousTenure,
@@ -222,16 +223,18 @@ export async function checkRallyTarget(
     }
   }
   if (task === 'occupy') {
-    // 玩家分城（AISLG-369）：不比较出发城与目标城官府等级，也不要求主城官府 ≥ 3；
-    // 普通分城仍核 5 座名额，旧名城仍核每账号 1 座与到期封禁。
+    // 玩家分城（AISLG-369 / AISLG-370）：不比较出发城与目标城官府等级，也不要求主城官府 ≥ 3；
+    // 普通分城与固定城共用 60 座上限，所有非主城占领受 500 合计上限约束；旧名城仍核每账号 1 座与到期封禁。
     const standing = await loadBranchStanding(client, creatorAccountId);
     const fixed = (await loadFixedCityByCityId(client, city.id)) !== null;
+    const isSharedBranch = fixed || city.famous_name === null;
     const famousTenure =
       !fixed && city.famous_name !== null
         ? await loadFamousTenureState(client, creatorAccountId, city.famous_name, now)
         : undefined;
     const denial = checkOccupyPlayerBranch({
-      ordinaryCount: !fixed && city.famous_name === null ? standing.ordinaryCount : undefined,
+      sharedBranchCount: isSharedBranch ? standing.sharedBranchCount : undefined,
+      totalHoldingCount: standing.totalHoldingCount,
       famous: famousTenure,
       now,
     });

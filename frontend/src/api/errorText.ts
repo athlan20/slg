@@ -386,6 +386,8 @@ export function marchErrorText(
       return DEFENSE_COPY.deploy.hint;
     case 'TERRITORY_LIMIT':
       return COPY.errors.world.territoryLimit;
+    case 'TERRITORY_TOTAL_LIMIT':
+      return CITY_COPY.errors.totalFull;
     case 'MOVING_TARGET_GONE':
       return EXTRA_STATE.errorText.movingTargetGone;
     case 'HERO_NOT_FOUND':

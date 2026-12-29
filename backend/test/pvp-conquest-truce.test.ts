@@ -180,7 +180,7 @@ describe('玩家攻破分城后的分档免战（AISLG-340 / AISLG-346，需 TES
     // 发起后攻方普通分城名额已满（且主城官府 <3）：归零也不能换主，拒绝为 BRANCH_LIMIT。
     await pool.query("UPDATE city_buildings SET level=1 WHERE city_id=$1 AND kind='government'", [fromCity]);
     const fullBranches: string[] = [];
-    for (let i = 0; i < 5; i += 1) {
+    for (let i = 0; i < 60; i += 1) {
       fullBranches.push((await makeCity(attacker, 1)).id);
     }
     const failed = await attack(denied.x);

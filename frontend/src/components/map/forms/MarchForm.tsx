@@ -91,6 +91,13 @@ export function MarchForm({ ctx, act }: { ctx: TargetCtx; act: MarchAct }) {
             : COPY.worldMap.transferHint;
 
   const occupyPreview = act === 'occupy' ? detail?.cityOccupy : null;
+  const wildTotalFull =
+    act === 'occupy' &&
+    !occupyPreview &&
+    detail?.kind === 'wilderness' &&
+    branch?.totalCount !== undefined &&
+    branch?.totalLimit !== undefined &&
+    branch.totalCount >= branch.totalLimit;
   const denial = occupyPreview
     ? occupyDenial({
         isNpc,
@@ -100,9 +107,12 @@ export function MarchForm({ ctx, act }: { ctx: TargetCtx; act: MarchAct }) {
         originGovernment: city.levels.government ?? 0,
         branch,
       })
-    : null;
+    : wildTotalFull
+      ? 'TERRITORY_TOTAL_LIMIT'
+      : null;
   const occupyBlocked = denial === 'GOVERNMENT_TOO_LOW' ? CITY_COPY.errors.governmentTooLow
     : denial === 'BRANCH_LIMIT' ? CITY_COPY.errors.ordinaryFull
+    : denial === 'TERRITORY_TOTAL_LIMIT' ? CITY_COPY.errors.totalFull
     : denial === 'FAMOUS_LIMIT' ? CITY_COPY.famous.unbannedRow
     : denial === 'FAMOUS_BANNED' ? (detail?.bannedUntil ? CITY_COPY.famous.bannedRow(formatClock(detail.bannedUntil)) : CITY_COPY.famous.unbannedRow)
     : denial === 'DISCARD_COOLDOWN' ? CITY_COPY.errors.discardCooldown

@@ -61,12 +61,13 @@ export const REQUEST_CITY_TRANSFER_CREATE: RequestOpDoc = {
   summary: '玩家与 Agent 通用。选择名下一座固定城与同盟内一名成员发起转让申请（有效期 24 小时，随 time_scale 缩放）。同一座城同时最多一条待处理申请；发起与接收确认时双重校验全部前置条件。',
   requestFields: [
     { name: 'cityId', type: 'string', desc: '必填。待转让的固定城 UUID。' },
-    { name: 'toAccountId', type: 'string', desc: '必填。接收方账号 UUID（须与发起方同盟满 24 小时，主城官府 ≥ 3 级）。' },
+    { name: 'toAccountId', type: 'string', desc: '必填。接收方账号 UUID（须与发起方同盟满 24 小时，主城官府 ≥ 3 级，且接收方普通+固定分城 < 60、非主城+全部所属野地 < 500，AISLG-370）。' },
   ],
   dataFields: [{ name: 'transfer', type: 'object', desc: '新建的转让申请对象。' }],
   errors: [
     'INVALID_PARAMS', 'TRANSFER_NOT_FIXED_CITY', 'TRANSFER_NOT_SAME_ALLIANCE',
     'TRANSFER_ALLY_TOO_SHORT', 'TRANSFER_COOLDOWN', 'TRANSFER_EXISTS', 'TRANSFER_TARGET_GOV_LOW',
+    'BRANCH_LIMIT', 'TERRITORY_TOTAL_LIMIT',
     'TRANSFER_DURABILITY_LOW', 'TRANSFER_UNDER_ATTACK', 'TRANSFER_IN_TRUCE',
   ],
   examples: [
@@ -116,7 +117,8 @@ export const REQUEST_CITY_TRANSFER_RESPOND: RequestOpDoc = {
   errors: [
     'INVALID_PARAMS', 'TRANSFER_NOT_FOUND', 'TRANSFER_EXPIRED', 'TRANSFER_FORBIDDEN',
     'TRANSFER_NOT_FIXED_CITY', 'TRANSFER_NOT_SAME_ALLIANCE', 'TRANSFER_ALLY_TOO_SHORT', 'TRANSFER_COOLDOWN',
-    'TRANSFER_TARGET_GOV_LOW', 'TRANSFER_DURABILITY_LOW', 'TRANSFER_UNDER_ATTACK', 'TRANSFER_IN_TRUCE',
+    'TRANSFER_TARGET_GOV_LOW', 'BRANCH_LIMIT', 'TERRITORY_TOTAL_LIMIT',
+    'TRANSFER_DURABILITY_LOW', 'TRANSFER_UNDER_ATTACK', 'TRANSFER_IN_TRUCE',
   ],
   examples: [
     {

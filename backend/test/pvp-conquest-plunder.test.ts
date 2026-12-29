@@ -219,7 +219,7 @@ describe('占领攻破未换主 50% 阶段性掠夺（AISLG-346，需 TEST_DATAB
     await pool.query('UPDATE cities SET durability=1, durability_settled_at=now() WHERE id=$1', [denied.id]);
     await pool.query("UPDATE city_buildings SET level=1 WHERE city_id=$1 AND kind='government'", [fromCity]);
     const fullBranches: string[] = [];
-    for (let i = 0; i < 5; i += 1) {
+    for (let i = 0; i < 60; i += 1) {
       fullBranches.push((await makeCity(attacker, 1)).id);
     }
     const deniedId = await attack(denied.x, { archer: 50, supply_wagon: 5 }, 'occupy');

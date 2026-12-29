@@ -8,7 +8,7 @@ import pg from 'pg';
 import { EventType, Op, type ErrorCode, type InitiatorRole } from '../../common/src/protocol';
 import { insertEvent } from '../../common/src/events';
 import { loadBuildingLevels } from '../../common/src/production';
-import { BRANCH_LIMIT_UNLIMITED } from '../../common/src/branch-city';
+import { BRANCH_CITY_LIMIT } from '../../common/src/branch-city';
 import { loadFixedCityByCityId } from '../../common/src/fixed-city-db';
 import { DURABILITY_MAX, settleDurability } from '../../common/src/protection';
 import { repairPercent } from '../../common/src/tech';
@@ -170,6 +170,6 @@ async function setCapitalTx(client: pg.PoolClient, accountId: string, targetId: 
     capitalId: targetId,
     formerCapitalId: mainId,
     cooldownUntil: nextCooldown,
-    branchLimit: BRANCH_LIMIT_UNLIMITED,
+    branchLimit: BRANCH_CITY_LIMIT,
   };
 }

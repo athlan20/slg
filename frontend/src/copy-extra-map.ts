@@ -84,7 +84,7 @@ export const EXTRA_MAP = {
     rowHint: (name: string, x: number, y: number) => `${name} (${x},${y})：点击在地图上定位`,
     plunderOnly: '这座特殊 NPC 城只能掠夺',
     occupyHint: (minGovernment: number) =>
-      `占领 NPC 固定城为分城：主城官府 ≥ ${minGovernment} 级、目标城等级 ≤ 出发城官府等级；占领后计入固定城归属`,
+      `占领 NPC 固定城为分城：主城官府 ≥ ${minGovernment} 级、目标城等级 ≤ 出发城官府等级；与普通分城共用 60 座上限，分城+野地合计最多 500`,
     /** 城池等级产能说明（AISLG-339）：对齐 city-economy.ts 四档权重（100% / 80% / 60% / 40%） */
     tierGuide: {
       iconAria: (tier: FixedCityTier) => `查看 ${tier} 级城池产能说明`,

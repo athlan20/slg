@@ -431,21 +431,36 @@ export interface CityRefView {
   nobility: { index: number; name: string };
 }
 
-/** GET_STATE 响应的 branch：分城名额（v24，AISLG-58） */
+/** GET_STATE 响应的 branch：分城与野地名额（v24，AISLG-58；v173 AISLG-370 共用 60 分城 / 500 合计上限） */
 export interface BranchInfoView {
-  /** 现有分城数（不含主城；固定城算作持有者的分城） */
+  /** 现有非主城总数（ordinary + fixed + legacy） */
   count: number;
-  /** 分城上限：AISLG-316 起不再随主城官府等级变化，-1 表示无上限（字段缺省同样按无上限处理） */
+  /** 分城共用上限（v173 AISLG-370 起恒为 60；普通分城与固定城共用） */
   limit: number;
-  /** 普通分城名额（主城、固定城、旧名城不计）。 */
+  /** 普通分城持有数 */
   ordinaryCount?: number;
+  /** 兼容字段（v173 起为 60，不再是旧的 5 座限制） */
   ordinaryLimit?: number;
-  ordinaryDenial?: 'GOVERNMENT_TOO_LOW' | 'BRANCH_LIMIT' | null;
-  /** 占领 NPC 城所需的主城官府最低等级 */
+  /** 固定城持有数（v173 新增） */
+  fixedCount?: number;
+  /** 普通分城 + 固定城共用计数（v173 新增，上限 60） */
+  sharedCount?: number;
+  /** 普通分城 + 固定城共用上限（60，v173 新增） */
+  sharedLimit?: number;
+  /** 账号下全部城（含主城）所属野地总数（v173 新增） */
+  wildernessCount?: number;
+  /** 除主城外城池 + 全部城所属野地合计（v173 新增，上限 500） */
+  totalCount?: number;
+  /** 分城与野地合计上限（500，v173 新增） */
+  totalLimit?: number;
+  /** 账号级资产上限拒绝原因（v173 新增） */
+  holdingDenial?: 'BRANCH_LIMIT' | 'TERRITORY_TOTAL_LIMIT' | null;
+  ordinaryDenial?: 'GOVERNMENT_TOO_LOW' | 'BRANCH_LIMIT' | 'TERRITORY_TOTAL_LIMIT' | null;
+  /** 占领无主 NPC 城所需的主城官府最低等级 */
   minGovernment: number;
-  /** 现有名城数（v111，AISLG-259） */
+  /** 现有旧名城数（v111，AISLG-259） */
   famousCount: number;
-  /** 同时可占名城数上限（v111，AISLG-259：恒为 1） */
+  /** 同时可占旧名城数上限（v111，AISLG-259：恒为 1） */
   famousLimit: number;
 }
 

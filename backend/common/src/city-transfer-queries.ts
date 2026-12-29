@@ -2,7 +2,7 @@
 
 import type pg from 'pg';
 import { NOTIFY_CHANNEL } from './db';
-import { loadBranchStanding } from './branch-city-db';
+import { loadBranchStanding, lockAccountHoldingCap } from './branch-city-db';
 import { loadFixedCityByCityId } from './fixed-city-db';
 import { isLuoyangName } from './luoyang';
 import { DURABILITY_MAX, settleDurability } from './protection';
@@ -138,7 +138,7 @@ export async function loadCityTransferViewById(q: Q, transferId: string): Promis
 /** 加载并校验某座城池对某接收方的全部转让条件（调用方须已持有城市行锁） */
 export async function evaluateTransferEligibility(
   client: pg.PoolClient,
-  args: { cityId: string; fromAccountId: string; toAccountId: string; now: Date; requireAllianceId?: string },
+  args: { cityId: string; fromAccountId: string; toAccountId: string; now: Date; requireAllianceId?: string; lockHoldingCap?: boolean },
 ): Promise<
   | { ok: true; allianceId: string; city: { id: string; name: string; x: number; y: number; famousName: string | null; fixedCityId: number } }
   | { ok: false; denial: CityTransferDenial }
@@ -169,6 +169,9 @@ export async function evaluateTransferEligibility(
   const toMem = membersRes.rows.find((r) => r.account_id === args.toAccountId) ?? null;
   if (args.requireAllianceId && (fromMem?.alliance_id !== args.requireAllianceId || toMem?.alliance_id !== args.requireAllianceId)) {
     return { ok: false, denial: { code: 'TRANSFER_NOT_SAME_ALLIANCE' } };
+  }
+  if (args.lockHoldingCap) {
+    await lockAccountHoldingCap(client, args.toAccountId);
   }
   const standing = await loadBranchStanding(client, args.toAccountId);
   const fromTechs = await loadTechLevels(client, args.fromAccountId);
@@ -211,6 +214,8 @@ export async function evaluateTransferEligibility(
     toJoinedAt: toMem?.joined_at ?? null,
     cityCooldownUntil: city.transfer_cooldown_until,
     targetMainGovernment: standing.mainGovernment,
+    targetSharedBranchCount: standing.sharedBranchCount,
+    targetTotalHoldingCount: standing.totalHoldingCount,
     durability: rawDurability,
     hasIncomingEnemy: (incomingRes.rowCount ?? 0) > 0,
     hasActiveNpcAttack: (npcRes.rowCount ?? 0) > 0,

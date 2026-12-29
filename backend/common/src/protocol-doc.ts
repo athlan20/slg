@@ -292,20 +292,24 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     action: '改用 task=plunder 打守军（打赢即得结交资格）；想占野地请挑没有名将标记（tile.wildFamous 为 false 或无此字段）的野地。',
   },
   TERRITORY_LIMIT: {
-    desc: '该城占领的野地数已达官府等级上限（v16：上限 = 官府等级，MARCH task=occupy 发起时初核，Worker 到达时复核——胜利后超限不改归属、幸存部队返程）。',
-    action: '升级官府提高上限、召回一块野地驻军，或改用 task=plunder（掠夺不受占领上限限制）。',
+    desc: '该城占领的野地数已达单城官府等级上限（v16：单城上限 = 官府等级；v173 AISLG-370 保留单城限制并新增全账号分城 + 野地合计上限 500）。MARCH task=occupy 发起时初核，Worker 到达时在账号顾问锁内复核——胜利后超限不改归属、幸存部队返程。',
+    action: '升级该城官府提高单城上限、召回该城一块野地驻军，或改用 task=plunder（掠夺不受占领上限限制）。',
+  },
+  TERRITORY_TOTAL_LIMIT: {
+    desc: '分城与野地合计已达上限 500（v173，AISLG-370）：除主城外的城池（普通分城 + 固定城 + 存量旧名城）加账号下全部城（含主城）所属野地合计最多 500。不回收已有超限资产；MARCH task=occupy（野地或城池）、集结与固定城联盟转让在发起和到达/接收时均在账号顾问锁内复核。',
+    action: '先用 DISCARD_CITY 放弃分城或用 RECALL_GARRISON 召回任意城池名下的野地，使合计低于 500 后再占领或接收转让；升级官府不能提高此上限。',
   },
   GOVERNMENT_TOO_LOW: {
     desc: '占领无主 NPC 城（MARCH task=occupy 目标为 NPC 城池）需要主城官府 ≥ 3 级（v24，AISLG-58）；AISLG-369 起占领其他玩家分城不要求主城官府等级。',
     action: '先升级主城官府到 3 级；或对该 NPC 城改用 task=plunder 掠夺。',
   },
   NPC_CITY_NOT_OCCUPIABLE: {
-    desc: '特殊 NPC 城（势力城）或已停用新增占领的旧名城不可转为本账号分城（v143 起，v158 AISLG-341 调整范围）：普通随机 NPC 城已恢复占领并计入普通分城名额；本季固定城同样可占且不占普通名额。',
+    desc: '特殊 NPC 城（势力城）或已停用新增占领的旧名城不可转为本账号分城（v143 起，v158 AISLG-341 调整范围）：普通随机 NPC 城可占领并与固定城共用 60 座分城上限（v173，AISLG-370）。',
     action: '想拿资源就改用 task=plunder（或不带 task）；想扩城请占普通随机 NPC 城或 fixedCities 列表里的固定城。',
   },
   BRANCH_LIMIT: {
-    desc: '普通分城同时持有数已达上限（v158，AISLG-341 重新启用；ORDINARY_BRANCH_LIMIT = 5）：主城、固定城与旧名城不计入该名额。MARCH task=occupy 对普通 NPC 城或他人普通分城发起时初核，Worker 到达时在账号顾问锁内复核（NPC 城胜利后返程、事件记 occupied=false 与 denial=BRANCH_LIMIT；他人普通分城照打只降城防值不换主）。',
-    action: '先用 DISCARD_CITY 放弃一座普通分城腾出名额，或改占 fixedCities 列表里的固定城（不占普通分城名额）。',
+    desc: '分城数量已达上限 60 座（v173，AISLG-370）：每账号普通分城与固定城共用 60 座上限（取消普通分城 5 座限制；不含主城与存量旧名城）。不回收已有超限资产；MARCH task=occupy、集结与固定城联盟转让发起时初核，Worker 到达或转让确认时在账号顾问锁内复核（NPC 城胜利后返程、事件记 occupied=false 与 denial=BRANCH_LIMIT；他人分城照打只降城防值不换主）。',
+    action: '先用 DISCARD_CITY 放弃一座普通分城或固定城（使 sharedCount < 60）后再占领或接收固定城转让。',
   },
   TARGET_LEVEL_TOO_HIGH: {
     desc: '目标无主 NPC 城等级高于出发城的官府等级（v24：只能占领不高于出发城官府等级的 NPC 城）。AISLG-369：占领其他玩家分城（含普通分城、固定城与存量旧名城）不比较出发城与目标城官府等级。',

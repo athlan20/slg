@@ -132,8 +132,8 @@ import { handleCreateTopup } from './handlers-topup';
 import { handleMoveCity } from './handlers-move-city';
 import { loadMoveCityView } from '../../common/src/move-city-db';
 import { SEASON_GIFT } from '../../common/src/gift';
-import { loadBranchCities, branchStandingOf } from '../../common/src/branch-city-db';
-import { BRANCH_MIN_GOVERNMENT, BRANCH_LIMIT_UNLIMITED, ORDINARY_BRANCH_LIMIT, ordinaryBranchDenial } from '../../common/src/branch-city';
+import { loadBranchCities, loadWildernessCount, branchStandingOf } from '../../common/src/branch-city-db';
+import { BRANCH_AND_WILD_LIMIT, BRANCH_CITY_LIMIT, BRANCH_MIN_GOVERNMENT, branchHoldingDenial, ordinaryBranchDenial } from '../../common/src/branch-city';
 import { loadFixedCities } from '../../common/src/fixed-city-db';
 import { FAMOUS_CITY_LIMIT } from '../../common/src/famous-tenure';
 import { handleGetSeason, handleGetHallOfFame, respondMaintenance } from './handlers-season';
@@ -829,7 +829,8 @@ async function handleGetState(
   // v12：附带账号全部城池（主城在前；占领 NPC 城池后出现分城），供客户端定位与展示；
   // v24（AISLG-58）：level = 各城官府等级；branch 给出分城名额与占领门槛
   const branchCities = await loadBranchCities(ctx.pool, accountId);
-  const standing = branchStandingOf(branchCities);
+  const wildernessCount = await loadWildernessCount(ctx.pool, accountId);
+  const standing = branchStandingOf(branchCities, wildernessCount);
   const cities = branchCities.map((row, index) => ({
     id: row.id,
     name: row.name,
@@ -844,10 +845,20 @@ async function handleGetState(
   }));
   const branch = {
     count: standing.branchCount,
-    limit: BRANCH_LIMIT_UNLIMITED,
+    limit: BRANCH_CITY_LIMIT,
     ordinaryCount: standing.ordinaryCount,
-    ordinaryLimit: ORDINARY_BRANCH_LIMIT,
-    ordinaryDenial: ordinaryBranchDenial(standing.mainGovernment, standing.ordinaryCount),
+    ordinaryLimit: BRANCH_CITY_LIMIT,
+    fixedCount: standing.fixedCount,
+    sharedCount: standing.sharedBranchCount,
+    sharedLimit: BRANCH_CITY_LIMIT,
+    wildernessCount: standing.wildernessCount,
+    totalCount: standing.totalHoldingCount,
+    totalLimit: BRANCH_AND_WILD_LIMIT,
+    holdingDenial: branchHoldingDenial({
+      sharedBranchCount: standing.sharedBranchCount,
+      totalHoldingCount: standing.totalHoldingCount,
+    }),
+    ordinaryDenial: ordinaryBranchDenial(standing.mainGovernment, standing.sharedBranchCount, standing.totalHoldingCount),
     minGovernment: BRANCH_MIN_GOVERNMENT,
     famousCount: standing.famousCount,
     famousLimit: FAMOUS_CITY_LIMIT,

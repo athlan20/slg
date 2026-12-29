@@ -234,7 +234,7 @@ describe('设为主城的事务规则（需 TEST_DATABASE_URL）', { skip: dbUrl
       assert.equal(res.ok, true, JSON.stringify(res));
       assert.equal(res.data?.capitalId, P);
       assert.equal(res.data?.formerCapitalId, M);
-      assert.equal(res.data?.branchLimit, -1, 'v143 起分城数量无上限');
+      assert.equal(res.data?.branchLimit, 60, 'v173 起分城共用上限 60 座');
       const until = Date.parse(String(res.data?.cooldownUntil));
       assert.ok(Math.abs(until - Date.now() - DAY_MS) < 60_000, '冷却约 24 小时');
 
@@ -361,6 +361,6 @@ describe('设为主城的事务规则（需 TEST_DATABASE_URL）', { skip: dbUrl
     await city({ accountId: D, name: '分城D3', x: 3300, y: 3300, government: 1, durability: 100 });
     const ok = (await setCapital(D, D1)).res;
     assert.equal(ok.ok, true, JSON.stringify(ok));
-    assert.equal(ok.data?.branchLimit, -1);
+    assert.equal(ok.data?.branchLimit, 60);
   });
 });

@@ -200,14 +200,15 @@ export async function resolveRallyVsPlayerBranch(
       const after = Math.max(0, before - damage);
 
       const fixed = (await loadFixedCityByCityId(client, city.id)) !== null;
-      const ordinary = !fixed && city.famous_name === null;
-      const standing = await loadBranchStandingForOccupy(client, rally.creator_id, ordinary);
+      const isSharedBranch = fixed || city.famous_name === null;
+      const standing = await loadBranchStandingForOccupy(client, rally.creator_id, true);
       const famousTenure = !fixed && city.famous_name
         ? await loadFamousTenureState(client, rally.creator_id, city.famous_name, now)
         : undefined;
-      // AISLG-369：玩家分城不比较官府等级、不要求主城官府 ≥ 3，只复核普通名额与旧名城资格
+      // AISLG-369 / AISLG-370：玩家分城不比较官府等级、不要求主城官府 ≥ 3，顾问锁内复核 60 分城共用上限、500 合计上限与旧名城资格
       denial = checkOccupyPlayerBranch({
-        ordinaryCount: ordinary ? standing.ordinaryCount : undefined,
+        sharedBranchCount: isSharedBranch ? standing.sharedBranchCount : undefined,
+        totalHoldingCount: standing.totalHoldingCount,
         famous: famousTenure,
         now,
       });

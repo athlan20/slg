@@ -168,12 +168,13 @@ export async function resolveNpcOccupyArrival(
     famous !== undefined && (await loadNobilityIndex(client, march.account_id)) < FAMOUS_CITY_NOBILITY_INDEX
       ? 'NOBILITY_TOO_LOW'
       : null;
-  const standing = await loadBranchStandingForOccupy(client, march.account_id, occupyKind === 'ordinary');
+  const standing = await loadBranchStandingForOccupy(client, march.account_id, true);
   const fromLevels = await loadBuildingLevels(client, march.from_city_id);
   // v111（AISLG-259）：旧名城另核「每账号最多 1 座」与「到期封禁 48 小时」（发起后可能已占 / 刚被封）
   const famousTenure =
     famous !== undefined ? await loadFamousTenureState(client, march.account_id, famous.name, new Date()) : undefined;
-  // 目标可能在出征后变化；普通名额在锁内复核，固定城不受限制。
+  // 目标可能在出征后变化；顾问锁内复核 60 分城共用名额与 500 合计上限。
+  const isSharedBranch = occupyKind === 'ordinary' || occupyKind === 'fixed';
   const denial =
     (!occupiable ? 'NPC_CITY_NOT_OCCUPIABLE' : null) ??
     nobilityDenial ??
@@ -181,7 +182,8 @@ export async function resolveNpcOccupyArrival(
       mainGovernment: standing.mainGovernment,
       fromGovernment: fromLevels.government,
       occupiable,
-      ordinaryCount: occupyKind === 'ordinary' ? standing.ordinaryCount : undefined,
+      sharedBranchCount: isSharedBranch ? standing.sharedBranchCount : undefined,
+      totalHoldingCount: standing.totalHoldingCount,
       targetLevel: tile.level,
       discardCooldown: await loadDiscardCooldownActive(client, march.account_id, tile.x, tile.y),
       famous: famousTenure,
@@ -194,7 +196,11 @@ export async function resolveNpcOccupyArrival(
       occupied: false,
       denial,
       branchCount: standing.branchCount,
+      sharedBranchCount: standing.sharedBranchCount,
       ordinaryCount: standing.ordinaryCount,
+      fixedCount: standing.fixedCount,
+      wildernessCount: standing.wildernessCount,
+      totalHoldingCount: standing.totalHoldingCount,
       mainGovernment: standing.mainGovernment,
       returning,
     });
