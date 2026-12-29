@@ -9,7 +9,7 @@ export const REDEEM_COPY = {
   placeholder: '输入兑换码',
   submit: '兑换',
   /** 兑换按钮左边的淘宝购买入口（AISLG-255）：只在中文界面且配了 PUBLIC_TAOBAO_URL 时显示 */
-  buy: '购买',
+  buy: '淘宝购买',
   submitting: '正在兑换…',
   /** 区块里的一行小字：码从哪来、怎么输（没有淘宝入口的环境用这一句） */
   hint: '从店铺或活动获得的券号；不区分大小写，可以带横线。',

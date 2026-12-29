@@ -10,7 +10,7 @@ export const TOPUP_COPY = {
   productName: (ingot: number) => `${ingot} 元宝`,
   productPrice: 'US$1.99',
   productNote: '一次性付款，不是订阅',
-  buy: '购买',
+  buy: '美刀购买',
   buying: '正在创建订单…',
   /** 购买时先开的空白窗口里显示的一行字（结账地址到达后再跳转） */
   redirecting: '正在跳转到付款页面…',
