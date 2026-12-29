@@ -6,6 +6,7 @@
 // - 到点结束按胜负（讨董按进度）与个人军功发奖，幸存部队回主城。
 // 据点战斗与行军到达在 battlefield-move.ts，公共生命周期函数在 battlefield-event.ts。
 
+import { checkoutSettlement } from './settlement-client';
 import pg from 'pg';
 import { NOTIFY_CHANNEL } from '../../common/src/db';
 import { EventType, TROOP_KINDS } from '../../common/src/protocol';
@@ -232,7 +233,8 @@ export async function processBattlefieldScores(pool: pg.Pool): Promise<void> {
 
 /** 第四步：赤壁风向到点切换（每 6 小时交替），切换前 30 分钟预告一次 */
 export async function processBattlefieldWind(pool: pg.Pool): Promise<void> {
-  const client = await pool.connect();
+  const settlement = await checkoutSettlement(pool, 'wind');
+  const client = settlement.client;
   const broadcasts: ServerBroadcastCreated[] = [];
   let noticedEventId: string | null = null;
   try {
@@ -254,8 +256,8 @@ export async function processBattlefieldWind(pool: pg.Pool): Promise<void> {
         `UPDATE battlefield_events SET wind = $2, wind_next_at = $3, wind_notice_at = NULL WHERE id = $1`,
         [event.id, advanced.wind, advanced.nextAt],
       );
-      await client.query('COMMIT');
-      await notifyBattlefield(pool, 'wind', event.id);
+      await settlement.commit();
+      await notifyBattlefield(client, 'wind', event.id);
       return;
     }
     // 预告：距离下次切换不足 30 分钟且还没预告过，抢占标记后写「活动」播报（提交后广播）
@@ -269,9 +271,9 @@ export async function processBattlefieldWind(pool: pg.Pool): Promise<void> {
         noticedEventId = event.id;
       }
     }
-    await client.query('COMMIT');
+    await settlement.commit();
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => undefined);
+    await settlement.failed(err);
     throw err;
   } finally {
     client.release();

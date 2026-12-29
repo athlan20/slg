@@ -6,6 +6,7 @@
 //   生产结算到到期时刻（锁序：研究行 → 各城按 id 升序），之后的懒结算按新等级走；
 // - 完成事件与状态同一事务落库，pg_notify 在提交后发出（漏发时客户端按需查询兜底）。
 
+import { checkoutSettlement } from './settlement-client';
 import pg from 'pg';
 import { NOTIFY_CHANNEL } from '../../common/src/db';
 import { EventType, type InitiatorRole } from '../../common/src/protocol';
@@ -17,7 +18,8 @@ const BATCH_LIMIT = 50;
 
 /** 处理一批到期研究；返回完成数量。单条失败抛出，整批回滚，下个周期重试。 */
 export async function processDueResearch(pool: pg.Pool): Promise<number> {
-  const client = await pool.connect();
+  const settlement = await checkoutSettlement(pool, 'research');
+  const client = settlement.client;
   try {
     await client.query('BEGIN');
     const due = await client.query(
@@ -60,9 +62,9 @@ export async function processDueResearch(pool: pg.Pool): Promise<number> {
       });
       done.push({ row: upd.rows[0] as TechResearchRow, level: row.level });
     }
-    await client.query('COMMIT');
+    await settlement.commit();
     for (const { row, level } of done) {
-      await pool.query('SELECT pg_notify($1, $2)', [
+      await client.query('SELECT pg_notify($1, $2)', [
         NOTIFY_CHANNEL,
         JSON.stringify({
           reason: 'tech_state',
@@ -73,7 +75,7 @@ export async function processDueResearch(pool: pg.Pool): Promise<number> {
     }
     return done.length;
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => undefined);
+    await settlement.failed(err);
     throw err;
   } finally {
     client.release();

@@ -5,6 +5,7 @@
 //    不持黄巾锁——来袭的外键共享锁与出征结算的城池行锁不能和黄巾锁交叉等待）。
 // 营地出征结算在 yt-camp.ts，生命周期函数在 yt-event.ts。
 
+import { checkoutSettlement } from './settlement-client';
 import pg from 'pg';
 import { NOTIFY_CHANNEL } from '../../common/src/db';
 import { YT_RAID_LEVEL, YT_RAID_RADIUS, YT_TIER_INFO, ytCycleMs, ytGrowMs, ytNextTier, ytRaidMs, type YtCampTier } from '../../common/src/yellow-turban';
@@ -48,7 +49,8 @@ async function growCamps(client: pg.PoolClient, n: ReturnType<typeof newYtNotifi
 
 /** 事件推进事务；返回本 tick 的变化数 */
 async function advanceEvent(pool: pg.Pool): Promise<number> {
-  const client = await pool.connect();
+  const settlement = await checkoutSettlement(pool, 'yt_event');
+  const client = settlement.client;
   const n = newYtNotifies();
   let changed = 0;
   try {
@@ -68,11 +70,11 @@ async function advanceEvent(pool: pg.Pool): Promise<number> {
         changed = (await startYtEvent(client, n)) ? 1 : 0;
       }
     }
-    await client.query('COMMIT');
-    await publishYtNotifies(pool, n);
+    await settlement.commit();
+    await publishYtNotifies(client, n);
     return changed;
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => undefined);
+    await settlement.failed(err);
     throw err;
   } finally {
     client.release();
@@ -91,23 +93,24 @@ async function launchRaids(pool: pg.Pool): Promise<number> {
   );
   let launched = 0;
   for (const camp of due.rows as YtCampRow[]) {
-    const client = await pool.connect();
+    const settlement = await checkoutSettlement(pool, 'yt_raids');
+    const client = settlement.client;
     try {
       await client.query('BEGIN');
       const warning = await createNearbyNpcAttack(client, camp.x, camp.y, YT_RAID_RADIUS, YT_RAID_LEVEL);
       await client.query(`UPDATE yt_camps SET next_raid_at = now() + make_interval(secs => $2) WHERE id = $1`, [camp.id, ytRaidMs() / 1000]);
-      await client.query('COMMIT');
+      await settlement.commit();
       if (warning) {
         launched += 1;
         for (const accountId of [warning.accountId, ...warning.assistIds]) {
-          await pool.query('SELECT pg_notify($1, $2)', [
+          await client.query('SELECT pg_notify($1, $2)', [
             NOTIFY_CHANNEL,
             JSON.stringify({ reason: 'npc_warning', accountId, data: warning.data }),
           ]);
         }
       }
     } catch (err) {
-      await client.query('ROLLBACK').catch(() => undefined);
+      await settlement.failed(err);
       throw err;
     } finally {
       client.release();

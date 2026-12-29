@@ -11,6 +11,7 @@
 // 参照 faction-tick / npc-raid-timer 的链式 setTimeout + season-busy：换季进行中不发起（世界即将清空）。
 // faction_enabled 关闭时整个模块不动作，行为与上线前完全一致。
 
+import { checkoutSettlement } from './settlement-client';
 import pg from 'pg';
 import { EventType } from '../../common/src/protocol';
 import { beaconLeadMultiplier, warningIntel } from '../../common/src/building-effects';
@@ -157,7 +158,8 @@ export async function runFactionSiegeTick(pool: pg.Pool, now: Date = new Date())
 
 /** 给一家发起一次围攻（选目标 → 落库 → 预警事件与推送）；没目标返回 false */
 async function startOneSiege(pool: pg.Pool, plan: SiegeStartPlan, now: Date, seasonStart: Date): Promise<boolean> {
-  const client = await pool.connect();
+  const settlement = await checkoutSettlement(pool, 'siege_start');
+  const client = settlement.client;
   try {
     await client.query('BEGIN');
     // v116（AISLG-264）选目标有两条路：先按仇恨挑（不要求在势力范围内），
@@ -187,7 +189,7 @@ async function startOneSiege(pool: pg.Pool, plan: SiegeStartPlan, now: Date, sea
         now,
       }));
     if (!target) {
-      await client.query('COMMIT');
+      await settlement.commit();
       return false;
     }
     const byHatred = !!hatred;
@@ -222,7 +224,7 @@ async function startOneSiege(pool: pg.Pool, plan: SiegeStartPlan, now: Date, sea
     });
     // 还没到这座城的发起时刻，或到达时还在被动免战：这一轮先不发起，下个 tick 再看
     if (!arriveAt || (target.truceUntil && target.truceUntil.getTime() > arriveAt.getTime())) {
-      await client.query('COMMIT');
+      await settlement.commit();
       return false;
     }
     // 预警里给「当前城防值」：按惰性回涨口径算到预警时刻（免战期内不回涨、维修科技加成照吃）
@@ -266,14 +268,14 @@ async function startOneSiege(pool: pg.Pool, plan: SiegeStartPlan, now: Date, sea
       byHatred,
     };
     const recipients = await insertWarningEvents(client, target.cityId, target.accountId, detail);
-    await client.query('COMMIT');
+    await settlement.commit();
     for (const accountId of recipients) {
       const payload = { reason: 'faction_siege', accountId, data: { reason: 'warning', ...detail } };
-      await pool.query('SELECT pg_notify($1, $2)', [NOTIFY_CHANNEL, JSON.stringify(payload)]);
+      await client.query('SELECT pg_notify($1, $2)', [NOTIFY_CHANNEL, JSON.stringify(payload)]);
     }
     return true;
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => undefined);
+    await settlement.failed(err);
     throw err;
   } finally {
     client.release();

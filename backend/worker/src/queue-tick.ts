@@ -2,6 +2,7 @@
 // 设计见 index.ts 文件头：条件守卫（status 仍为 building / recruiting 才写入 completed）、
 // 完成事件与状态同事务落库，pg_notify 在提交之后发出；FOR UPDATE SKIP LOCKED。
 
+import { checkoutSettlement } from './settlement-client';
 import type pg from 'pg';
 import { NOTIFY_CHANNEL } from '../../common/src/db';
 import { EventType, type InitiatorRole } from '../../common/src/protocol';
@@ -53,7 +54,8 @@ export interface RecruitRow {
 
 /** 处理一批到期建造并激活各城队首；返回完成数量。单条失败抛出，整批事务回滚，下个周期重试。 */
 export async function processDueBuilds(pool: pg.Pool): Promise<number> {
-  const client = await pool.connect();
+  const settlement = await checkoutSettlement(pool, 'builds');
+  const client = settlement.client;
   try {
     await client.query('BEGIN');
     const due = await client.query(
@@ -169,10 +171,10 @@ export async function processDueBuilds(pool: pg.Pool): Promise<number> {
       }
     }
 
-    await client.query('COMMIT');
+    await settlement.commit();
     // 提交成功后才通知；漏发由 API 兜底轮询覆盖
     for (const row of [...done, ...advanced]) {
-      await pool.query('SELECT pg_notify($1, $2)', [
+      await client.query('SELECT pg_notify($1, $2)', [
         NOTIFY_CHANNEL,
         JSON.stringify({ reason: 'build_completed', buildId: row.id, accountId: row.account_id }),
       ]);
@@ -180,14 +182,14 @@ export async function processDueBuilds(pool: pg.Pool): Promise<number> {
     // 激活通知单独发送：API 收到后直接推送 build_started；漏发时客户端也会在
     // 完成推送触发的按需查询里拿到最新队列，不依赖本通知
     for (const row of activated) {
-      await pool.query('SELECT pg_notify($1, $2)', [
+      await client.query('SELECT pg_notify($1, $2)', [
         NOTIFY_CHANNEL,
         JSON.stringify({ reason: 'build_started', buildId: row.id, accountId: row.account_id }),
       ]);
     }
     return done.length;
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => undefined);
+    await settlement.failed(err);
     throw err;
   } finally {
     client.release();
@@ -196,7 +198,8 @@ export async function processDueBuilds(pool: pg.Pool): Promise<number> {
 
 /** 处理一批到期征兵并激活各城队首；兵力累加进城内驻军。锁序与建造一致（recruits → cities）。 */
 export async function processDueRecruits(pool: pg.Pool): Promise<number> {
-  const client = await pool.connect();
+  const settlement = await checkoutSettlement(pool, 'recruits');
+  const client = settlement.client;
   try {
     await client.query('BEGIN');
     const due = await client.query(
@@ -269,22 +272,22 @@ export async function processDueRecruits(pool: pg.Pool): Promise<number> {
       }
     }
 
-    await client.query('COMMIT');
+    await settlement.commit();
     for (const row of done) {
-      await pool.query('SELECT pg_notify($1, $2)', [
+      await client.query('SELECT pg_notify($1, $2)', [
         NOTIFY_CHANNEL,
         JSON.stringify({ reason: 'recruit_completed', recruitId: row.id, accountId: row.account_id }),
       ]);
     }
     for (const row of activated) {
-      await pool.query('SELECT pg_notify($1, $2)', [
+      await client.query('SELECT pg_notify($1, $2)', [
         NOTIFY_CHANNEL,
         JSON.stringify({ reason: 'recruit_started', recruitId: row.id, accountId: row.account_id }),
       ]);
     }
     return done.length;
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => undefined);
+    await settlement.failed(err);
     throw err;
   } finally {
     client.release();
@@ -297,7 +300,8 @@ export async function processDueRecruits(pool: pg.Pool): Promise<number> {
  * 锁序与征兵一致：defense_crafts（SKIP LOCKED）→ cities。打造不改生产速率，生产结算只为对齐锚点。
  */
 export async function processDueDefenseCrafts(pool: pg.Pool): Promise<number> {
-  const client = await pool.connect();
+  const settlement = await checkoutSettlement(pool, 'defense_crafts');
+  const client = settlement.client;
   try {
     await client.query('BEGIN');
     const due = await client.query(
@@ -363,22 +367,22 @@ export async function processDueDefenseCrafts(pool: pg.Pool): Promise<number> {
       }
     }
 
-    await client.query('COMMIT');
+    await settlement.commit();
     for (const row of done) {
-      await pool.query('SELECT pg_notify($1, $2)', [
+      await client.query('SELECT pg_notify($1, $2)', [
         NOTIFY_CHANNEL,
         JSON.stringify({ reason: 'defense_changed', change: 'craft_completed', craftId: row.id, accountId: row.account_id }),
       ]);
     }
     for (const row of activated) {
-      await pool.query('SELECT pg_notify($1, $2)', [
+      await client.query('SELECT pg_notify($1, $2)', [
         NOTIFY_CHANNEL,
         JSON.stringify({ reason: 'defense_changed', change: 'craft_started', craftId: row.id, accountId: row.account_id }),
       ]);
     }
     return done.length;
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => undefined);
+    await settlement.failed(err);
     throw err;
   } finally {
     client.release();

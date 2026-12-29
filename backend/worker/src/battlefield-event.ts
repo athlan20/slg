@@ -36,7 +36,7 @@ export const BATTLEFIELD_LOCK_ID = 7_500_001;
 
 /** 战场状态推送（提交后调用）：全服广播，客户端收到后重查 GET_BATTLEFIELD */
 export async function notifyBattlefield(
-  pool: pg.Pool,
+  pool: pg.Pool | pg.PoolClient,
   reason: 'signup' | 'started' | 'stronghold' | 'finished' | 'wind',
   eventId: string,
   strongholdId?: string,

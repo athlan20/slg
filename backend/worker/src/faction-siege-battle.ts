@@ -7,6 +7,7 @@
 // - 目标失效（已进入免战 / 新手保护 / 城已易主 / 迁走 / 变成主城 / 已成名城）：作废不战斗。
 // 锁序沿用全栈：cities → world_tiles。faction_enabled 关闭时整模块不动作。
 
+import { checkoutSettlement } from './settlement-client';
 import type pg from 'pg';
 import { NOTIFY_CHANNEL } from '../../common/src/db';
 import { EventType } from '../../common/src/protocol';
@@ -46,7 +47,8 @@ export async function resolveDueFactionSieges(
   if (!getFactionEnabled()) {
     return 0;
   }
-  const client = await pool.connect();
+  const settlement = await checkoutSettlement(pool, 'siege_battle');
+  const client = settlement.client;
   const notifies: TileNotify[] = [];
   const pushes: Array<{ accountId: string; data: Record<string, unknown> }> = [];
   try {
@@ -55,19 +57,19 @@ export async function resolveDueFactionSieges(
     for (const siege of due) {
       await resolveOneSiege(client, siege, args, notifies, pushes);
     }
-    await client.query('COMMIT');
+    await settlement.commit();
     for (const payload of notifies) {
-      await pool.query('SELECT pg_notify($1, $2)', [NOTIFY_CHANNEL, JSON.stringify(payload)]);
+      await client.query('SELECT pg_notify($1, $2)', [NOTIFY_CHANNEL, JSON.stringify(payload)]);
     }
     for (const push of pushes) {
-      await pool.query('SELECT pg_notify($1, $2)', [
+      await client.query('SELECT pg_notify($1, $2)', [
         NOTIFY_CHANNEL,
         JSON.stringify({ reason: 'faction_siege', accountId: push.accountId, data: push.data }),
       ]);
     }
     return due.length;
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => undefined);
+    await settlement.failed(err);
     throw err;
   } finally {
     client.release();
