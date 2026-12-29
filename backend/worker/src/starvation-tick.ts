@@ -10,6 +10,9 @@
 // 在外部队不强制召回；它们的耗粮已在 loadArmyFoodUsePerHour 里按 ×2 计入。
 
 import pg from 'pg';
+import { diagLogThrottled } from '../../common/src/diag-log';
+import { StarvationQueue, type StarvationCandidate } from './starvation-queue';
+export { STARVATION_TICK_MS } from './starvation-queue';
 import { NOTIFY_CHANNEL } from '../../common/src/db';
 import { EventType, TROOP_KINDS, type TroopKind } from '../../common/src/protocol';
 import { insertEvent } from '../../common/src/events';
@@ -29,15 +32,14 @@ import {
 import { recordPoolTroops } from '../../common/src/troop-pools-db';
 import { settleOwnerCity } from './tick-shared';
 
-/** 扫描最小间隔（毫秒，真实时间）与单次扫描城池上限 */
-export const STARVATION_TICK_MS = 10_000;
-const SWEEP_LIMIT = 500;
 /** Worker 停机后一次最多补发的哗变次数 */
 const MUTINY_CATCHUP_MAX = 24;
 
-let lastRunMs = 0;
-/** 城池 → 下次复查时刻（真实毫秒，仅本进程内存；重启后全部城重新评估一遍） */
-const nextCheckAt = new Map<string, number>();
+let queue = new StarvationQueue();
+
+export function resetStarvationQueue() {
+  queue = new StarvationQueue();
+}
 
 interface Notice {
   accountId: string;
@@ -198,62 +200,55 @@ async function evaluateCity(client: pg.PoolClient, cityId: string): Promise<Eval
   return done(next);
 }
 
-/** 单 tick 入口：节流到 STARVATION_TICK_MS；返回本次发出的通知数 */
-export async function processStarvation(pool: pg.Pool, nowMs: number = Date.now()): Promise<number> {
-  if (nowMs - lastRunMs < STARVATION_TICK_MS) {
-    return 0;
+// 事务提交后仍使用原连接发通知。预警标志和哗变时刻以数据库为准。
+async function checkCity(pool: pg.Pool, cityId: string): Promise<Evaluation> {
+  const client = await pool.connect();
+  let committed = false;
+  try {
+    await client.query('BEGIN');
+    await client.query("SET LOCAL lock_timeout = '100ms'");
+    const evaluation = await evaluateCity(client, cityId);
+    await client.query('COMMIT');
+    committed = true;
+    for (const notice of evaluation.notices) {
+      await client.query('SELECT pg_notify($1, $2)', [
+        NOTIFY_CHANNEL,
+        JSON.stringify({ reason: 'starvation', accountId: notice.accountId, data: notice.data }),
+      ]);
+    }
+    return evaluation;
+  } catch (err) {
+    if (!committed) await client.query('ROLLBACK').catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
   }
-  lastRunMs = nowMs;
-  // 候选只取 id（廉价）；是否到复查时刻在内存里判，没到点的城整城跳过，不开事务、不锁城、不结算。
-  // 不再 LIMIT：以前按 id 截 500 会让靠后的城永远扫不到；改为每轮最多评估 SWEEP_LIMIT 座到点的城。
-  const candidates = await pool.query(
-    `SELECT c.id FROM cities c
+}
+
+/** 每轮都可推进已有队列，只有候选查询按 10 秒节流。 */
+export async function processStarvation(pool: pg.Pool, nowMs: number = Date.now()): Promise<number> {
+  const start = performance.now();
+  const elapsed = () => performance.now() - start;
+  if (queue.needsRefresh(nowMs)) {
+    const candidates = await pool.query<StarvationCandidate>(
+      `SELECT c.id, c.mutiny_next_at, c.starve_warned_at, (c.food <= 0) AS empty FROM cities c
      WHERE c.mutiny_next_at IS NOT NULL OR c.starve_warned_at IS NOT NULL
         OR EXISTS (SELECT 1 FROM city_army a WHERE a.city_id = c.id AND a.count > 0)
         OR EXISTS (SELECT 1 FROM marches m WHERE m.from_city_id = c.id AND m.status = 'marching')
         OR EXISTS (SELECT 1 FROM world_tiles t WHERE t.owner_city_id = c.id AND t.kind = 'wilderness')
         OR EXISTS (SELECT 1 FROM city_assist ca WHERE ca.from_city_id = c.id)
      ORDER BY c.id`,
-  );
-  const live = new Set<string>();
+    );
+    queue.refresh(candidates.rows, nowMs);
+  }
   let sent = 0;
-  let evaluated = 0;
-  for (const row of candidates.rows as Array<{ id: string }>) {
-    live.add(row.id);
-    if (evaluated >= SWEEP_LIMIT || (nextCheckAt.get(row.id) ?? 0) > nowMs) {
-      continue;
-    }
-    evaluated += 1;
-    const client = await pool.connect();
-    let notices: Notice[] = [];
-    try {
-      await client.query('BEGIN');
-      const evaluation = await evaluateCity(client, row.id);
-      notices = evaluation.notices;
-      await client.query('COMMIT');
-      if (evaluation.nextCheckMs === null) {
-        nextCheckAt.delete(row.id);
-      } else {
-        nextCheckAt.set(row.id, evaluation.nextCheckMs);
-      }
-    } catch (err) {
-      await client.query('ROLLBACK').catch(() => undefined);
-      throw err;
-    } finally {
-      client.release();
-    }
-    for (const notice of notices) {
-      await pool.query('SELECT pg_notify($1, $2)', [
-        NOTIFY_CHANNEL,
-        JSON.stringify({ reason: 'starvation', accountId: notice.accountId, data: notice.data }),
-      ]);
-      sent += 1;
-    }
-  }
-  for (const id of nextCheckAt.keys()) {
-    if (!live.has(id)) {
-      nextCheckAt.delete(id);
-    }
-  }
+  const stats = await queue.runSlice(nowMs, async id => {
+    const result = await checkCity(pool, id);
+    sent += result.notices.length;
+    return result.nextCheckMs;
+  }, elapsed);
+  diagLogThrottled('starvation-slice', 10000, 'starvation',
+    `candidates=${queue.size} checked=${stats.checked} pending=${stats.pending}` +
+    ` oldest_wait_ms=${stats.oldestWait} elapsed_ms=${Math.round(elapsed())}`);
   return sent;
 }

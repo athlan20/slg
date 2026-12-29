@@ -31,7 +31,7 @@ import { factionConfigStale, refreshFactionEnabled } from '../../common/src/fact
 import { processDueResearch } from './tech-tick';
 import { processMovingTargets } from './moving-tick';
 import { processYellowTurban } from './yt-tick';
-import { processStarvation } from './starvation-tick';
+import { processStarvation, resetStarvationQueue } from './starvation-tick';
 import { processTroopPools } from './troop-pool-tick';
 import { processDueReserves } from './reserve-tick';
 import { processDueHarvestOrders } from './harvest-tick';
@@ -103,6 +103,7 @@ async function main(): Promise<void> {
     try {
       // AISLG-134：换季（到点重置 / 预告）。换季在本 tick 内串行执行；换季完成则结束本 tick
       if ((await runWorkerTask(schedule, 'season', () => processSeasonTick(pool, Date.now(), maintenancePool))) === 'reset') {
+        resetStarvationQueue();
         return;
       }
     } catch (err) {
