@@ -4,6 +4,7 @@ import { ITEM_COPY } from './copy-items';
 export const ITEM_COPY_EN = {
   menu: 'Bag / Shop',
   title: 'Bag and shop',
+  moveHint: 'Open Move City in the account menu to use this order.',
   tabBag: 'Bag',
   tabShop: 'Shop',
   balanceGift: (balance: number) => `Gift ${balance} (reset each season)`,

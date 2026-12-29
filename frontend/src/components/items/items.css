@@ -1,0 +1,136 @@
+[role="背包商店-面板"]:has(.items-layout) {
+  max-width: 740px;
+  height: min(600px, 100dvh - 24px);
+}
+.items-nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap-reverse;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.items-nav > [role="背包商店-余额条"] { flex: 1 1 auto; padding-block: 5px; justify-content: end; }
+.items-nav button[role="topup-entry-button"] { margin-left: 0; }
+.items-tab {
+  cursor: pointer;
+  padding: 10px 20px;
+  color: var(--text-dim);
+  border-bottom: 2px solid transparent;
+  font-size: 14px;
+}
+.items-tab[aria-pressed=true] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.items-layout {
+  display: grid;
+  grid-template-columns: 35% minmax(0,1fr);
+  grid-template-rows: minmax(0,1fr);
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+  margin-block: 6px;
+  font-size: 13px;
+}
+.items-list, .items-description { overflow: auto; overscroll-behavior: contain; }
+.items-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 10px 14px;
+  min-height: 48px;
+  width: 100%;
+  text-align: start;
+  cursor: pointer;
+  border-bottom: 1px solid var(--line-soft);
+}
+.items-list button span:last-child { color: var(--text-dim); font-size: 12px; font-variant-numeric: tabular-nums; }
+.items-list button:hover { background: var(--panel-2); }
+.items-list button[aria-pressed=true] {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 var(--accent);
+  border-radius: 4px;
+  color: var(--accent);
+}
+.items-list button[aria-pressed=true] span { color: inherit; font-weight: 600; }
+.items-detail {
+  container-type: size;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  gap: 10px;
+}
+.items-detail > header, .items-actions { flex: none; }
+.items-detail header, .items-truce {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.items-detail h4 { font-size: 19px; font-weight: 600; }
+.items-detail header span { color: var(--accent); }
+.items-description { flex: 1; min-height: 0; line-height: 1.65; }
+.items-description small { display: block; margin-top: 8px; font-size: 12px; }
+.items-description [role="item-paid-count"] { color: var(--text-dim); }
+.items-actions {
+  margin-top: auto;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 10px;
+}
+.items-actions select, .items-actions button { min-height: 34px; font-size: 13px; }
+.items-actions select { background: var(--panel); flex: 1; max-width: 100%; }
+.items-actions button { cursor: pointer; min-width: 34px; }
+.items-actions button:enabled:hover { border-color: var(--accent); }
+.items-actions [role=item-currency-choice] button, .items-truce button { flex: 1; }
+.items-actions > button, .items-truce button, .items-actions [role="背包商店-丰收令使用"] {
+  border-radius: 5px;
+  font-weight: 600;
+  min-height: 38px;
+  font-size: 14px;
+}
+.items-actions button.bg-accent-soft:enabled:not([aria-pressed]) { background: var(--accent); color: var(--panel); }
+.items-actions > button:enabled:hover, .items-truce button:enabled:hover { filter: brightness(1.1); }
+@media (max-width: 620px) {
+  [role="背包商店-面板"]:has(.items-layout) { height: min(720px, 100dvh - 24px); }
+  .items-nav { gap: 0; }
+  .items-nav > [role="背包商店-余额条"] { justify-content: space-between; gap: 4px; }
+  .items-nav > [role="背包商店-页签"] { width: 100%; }
+  .items-tab { flex: 1; padding-block: 7px; }
+  .items-layout { grid-template-columns: 100%; grid-template-rows: min(32%, 152px) minmax(0,1fr); gap: 10px; }
+  .items-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-content: start; }
+  .items-list button { padding: 6px; min-height: 38px; font-size: 12px; }
+  .items-list button span:last-child { font-size: 11px; }
+  .items-detail { padding: 12px; gap: 10px; }
+  .items-detail h4 { font-size: 17px; }
+}
+@media (max-width: 620px) and (max-height: 700px) {
+  .items-layout { grid-template-rows: 76px minmax(0,1fr); }
+  .items-actions { gap: 6px; padding-top: 8px; }
+}
+/* 短屏优先保留可阅读的说明区域，付款选项本身已标明币种。 */
+@container (max-height: 285px) {
+  [role="背包商店-商店行"] > span:first-child { display: none; }
+  .items-actions { gap: 5px; padding-top: 5px; }
+}
+@container (max-height: 245px) and (min-width: 320px) {
+  [role="背包商店-商店行"] { grid-template-columns: 1fr 1fr; }
+  [role="背包商店-商店行"] > button, [role="背包商店-商店行-原因"] { grid-column: 1 / -1; }
+}
+@media (max-width: 620px) and (max-height: 610px) {
+  .items-layout { grid-template-rows: 40px minmax(0,1fr); margin-block: 0; }
+  .items-detail { padding: 8px; gap: 5px; }
+}
+@media (max-height: 540px) {
+  .items-detail { padding: 8px; gap: 5px; }
+  .items-layout { margin-block: 0; }
+  .items-tab { padding-block: 4px; }
+}
+@media (max-height: 360px), (max-width: 620px) and (max-height: 540px) {
+  [role="背包商店-面板"] > div:last-child:has(.items-layout) { overflow: auto; }
+  .items-layout { min-height: 300px; }
+}
