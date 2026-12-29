@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import pg from 'pg';
+import { runRetention } from '../worker/src/retention-tick';
+import { setSeasonResetting } from '../worker/src/season-busy';
 import { ensureSchema } from '../common/src/db';
 import { pruneExpiredReportsAndEvents } from '../common/src/retention-db';
 import { createTempDatabase, type TempDatabase } from './season-test-db';
@@ -94,5 +96,65 @@ describe('战报与事件保留期清理（需 TEST_DATABASE_URL）', { skip: db
     const r = await pruneExpiredReportsAndEvents(pool);
     assert.deepEqual(r, { battleReports: 0, events: 0, truncated: false });
     assert.equal(await count('battle_reports'), 2);
+  });
+  test('ID 与时间乱序，刚好七天的记录保留，短批正常收尾', async () => {
+    await clear();
+    await seed(1, 1);
+    await seed(8, 1);
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query("INSERT INTO events(account_id,type,created_at) VALUES($1,'boundary',now()-interval '7 days')", [accountId]);
+      const r = await pruneExpiredReportsAndEvents(client, { pauseMs: 0 });
+      assert.deepEqual(r, { battleReports: 1, events: 1, truncated: false });
+      assert.equal((await client.query('SELECT * FROM events')).rowCount, 2);
+      assert.equal((await client.query('SELECT * FROM battle_reports')).rowCount, 1);
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
+  });
+
+  test('预算耗尽和中途停止不领下一批，续跑两表轮流推进', async () => {
+    await clear();
+    await seed(8, 3);
+    const batches: string[] = [];
+    const empty = await pruneExpiredReportsAndEvents(pool, { budgetMs: 0 });
+    assert.deepEqual(empty, { battleReports: 0, events: 0, truncated: true });
+    const r = await pruneExpiredReportsAndEvents(pool, {
+      batchRows: 1, pauseMs: 0, shouldStop: () => batches.length === 3,
+      onBatch: table => batches.push(table),
+    });
+    assert.deepEqual(batches, ['battle_reports', 'events', 'battle_reports']);
+    assert.deepEqual(r, { battleReports: 2, events: 1, truncated: true });
+    assert.deepEqual(await pruneExpiredReportsAndEvents(pool, { pauseMs: 0 }),
+      { battleReports: 1, events: 2, truncated: false });
+  });
+
+  test('普通池被占用时专用池可工作，换季和停机不启动清理，单表超时后仍可续跑', async () => {
+    await clear();
+    await seed(8, 1);
+    const held = await Promise.all([pool.connect(), pool.connect()]);
+    const isolated = new pg.Pool({ connectionString: tmp!.url, max: 1 });
+    try {
+      setSeasonResetting(true);
+      assert.equal(await runRetention(isolated, () => false), undefined);
+      setSeasonResetting(false);
+      assert.equal(await runRetention(isolated, () => true), undefined);
+      assert.equal(isolated.totalCount, 0);
+      await held[0].query('BEGIN');
+      await held[0].query('LOCK TABLE battle_reports IN ACCESS EXCLUSIVE MODE');
+      const first = await runRetention(isolated, () => false);
+      assert.deepEqual(first, { battleReports: 0, events: 1, truncated: true });
+      await held[0].query('ROLLBACK');
+      assert.deepEqual(await runRetention(isolated, () => false),
+        { battleReports: 1, events: 0, truncated: false });
+      assert.equal(isolated.idleCount, 1);
+    } finally {
+      setSeasonResetting(false);
+      held[0].release(true);
+      held[1].release();
+      await isolated.end();
+    }
   });
 });
