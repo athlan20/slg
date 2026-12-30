@@ -303,7 +303,7 @@ async function dispatchOp(
       await handleGetFactions(ctx, conn, op, seq);
       break;
     case Op.GET_MAP_OVERVIEW:
-      await handleGetMapOverview(ctx, conn, op, seq);
+      await handleGetMapOverview(ctx, conn, op, seq, data);
       break;
     case Op.GET_ANNOUNCEMENTS:
     case Op.GET_ANNOUNCEMENT:

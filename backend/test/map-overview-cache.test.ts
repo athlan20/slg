@@ -200,4 +200,108 @@ describe('小地图底表缓存与 singleflight', () => {
     assert.equal(mock.baseQueries, 1, '三个不同请求者共享同一次底表查询');
     assert.equal(mock.allianceQueries, 2, '匿名请求不查联盟表，已登录请求各查一次');
   });
+
+  test('includeNpc=false 只裁剪 side=npc，缺省 / true 保持完整；非布尔参数直接 INVALID_PARAMS 不回源', async () => {
+    const mock = makeMockPool({ baseRows: SAMPLE_ROWS });
+    type Frame = {
+      op?: number;
+      ok?: boolean;
+      seq?: number;
+      data?: { cities: Array<[number, number, string]> };
+      error?: { code: string; message?: string };
+    };
+    const sent: Frame[] = [];
+    const registry = {
+      send: (_conn: ConnInfo, frame: Frame) => sent.push(frame),
+    } as unknown as ConnectionRegistry;
+    const ctx = { pool: mock.pool, registry } as unknown as HandlerContext;
+    const conn = { accountId: 'a-me', role: 'player' as InitiatorRole } as unknown as ConnInfo;
+
+    const call = async (data?: Record<string, unknown>) => {
+      sent.length = 0;
+      await handleGetMapOverview(ctx, conn, Op.GET_MAP_OVERVIEW, 7, data);
+      return sent[0];
+    };
+    const sideMap = (frame: Frame) =>
+      new Map((frame.data?.cities ?? []).map(([x, y, side]) => [`${x},${y}`, side]));
+
+    const trimmed = await call({ includeNpc: false });
+    assert.equal(trimmed.ok, true);
+    assert.deepEqual(trimmed.data?.cities, [
+      [10, 10, 'own'],
+      [20, 10, 'enemy'],
+      [30, 10, 'enemy'],
+      [40, 10, 'enemy'],
+      [50, 10, 'enemy'],
+      [80, 10, 'famous'],
+    ]);
+    const trimmedSides = sideMap(trimmed);
+    assert.equal(trimmedSides.has('70,10'), false);
+    assert.equal(trimmedSides.get('80,10'), 'famous');
+    assert.equal(trimmedSides.get('10,10'), 'own');
+    assert.equal(trimmedSides.get('50,10'), 'enemy');
+    assert.equal(sideMap(await call()).get('70,10'), 'npc');
+    assert.equal(sideMap(await call({ includeNpc: true })).get('70,10'), 'npc');
+    assert.equal(sideMap(await call({ includeNpc: false })).has('70,10'), false);
+    assert.equal(mock.baseQueries, 1, '缺省 / true / false 共用同一份未裁剪底表缓存');
+    assert.equal(mock.allianceQueries, 4, '参数合法时每次都按请求者做轻量联盟查询');
+
+    const beforeInvalid = { base: mock.baseQueries, alliance: mock.allianceQueries };
+    for (const bad of ['false', 0, 1, null, {}, []]) {
+      const frame = await call({ includeNpc: bad });
+      assert.equal(frame.ok, false);
+      assert.equal(frame.op, Op.GET_MAP_OVERVIEW);
+      assert.equal(frame.seq, 7);
+      assert.equal(frame.error?.code, 'INVALID_PARAMS');
+    }
+    assert.equal(mock.baseQueries, beforeInvalid.base, '非法参数在校验阶段就被拒绝，不查询底表');
+    assert.equal(mock.allianceQueries, beforeInvalid.alliance, '非法参数不查询联盟关系');
+  });
+
+  test('不同账号与不同 includeNpc 并发请求共享一次底表回源，结果互不污染且不修改共享缓存', async () => {
+    const mock = makeMockPool({
+      baseRows: SAMPLE_ROWS,
+      delayMs: 25,
+      alliances: {
+        'a-me': [],
+        'a-ally': [{ my_alliance_id: 'al-1', other_alliance_id: 'al-2', relation: 'friendly' }],
+      },
+    });
+    type Frame = { data?: { cities: Array<[number, number, string]> } };
+    const ctxFor = (sent: Frame[]) =>
+      ({
+        pool: mock.pool,
+        registry: {
+          send: (_conn: ConnInfo, frame: Frame) => sent.push(frame),
+        } as unknown as ConnectionRegistry,
+      }) as unknown as HandlerContext;
+    const request = async (accountId: string | null, data?: Record<string, unknown>) => {
+      const sent: Frame[] = [];
+      const conn = { accountId, role: 'player' as InitiatorRole } as unknown as ConnInfo;
+      await handleGetMapOverview(ctxFor(sent), conn, Op.GET_MAP_OVERVIEW, 9, data);
+      return new Map((sent[0].data?.cities ?? []).map(([x, y, side]) => [`${x},${y}`, side]));
+    };
+
+    const [meFull, meTrimmed, allyFull, allyTrimmed, anonTrimmed] = await Promise.all([
+      request('a-me'),
+      request('a-me', { includeNpc: false }),
+      request('a-ally'),
+      request('a-ally', { includeNpc: false }),
+      request(null, { includeNpc: false }),
+    ]);
+    assert.equal(mock.baseQueries, 1, '五种并发请求仅回源一次');
+    assert.equal(meFull.get('70,10'), 'npc');
+    assert.equal(meTrimmed.has('70,10'), false);
+    assert.equal(meTrimmed.get('80,10'), 'famous');
+    assert.equal(meFull.get('10,10'), 'own');
+    assert.equal(allyFull.get('10,10'), 'ally');
+    assert.equal(allyTrimmed.get('10,10'), 'ally');
+    assert.equal(allyTrimmed.has('70,10'), false);
+    assert.equal(anonTrimmed.has('70,10'), false);
+    assert.equal(anonTrimmed.get('10,10'), 'enemy');
+
+    const again = await request('a-me');
+    assert.equal(again.get('70,10'), 'npc', '裁剪请求不得修改共享底表缓存');
+    assert.equal(mock.baseQueries, 1);
+  });
 });

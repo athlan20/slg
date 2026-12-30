@@ -948,6 +948,7 @@ export type {
   VisibleMarchRelation,
   VisibleMarchView,
   GetVisibleMarchesResponseData,
+  MapOverviewRequestData,
   MapOverviewResponseData,
   MapOverviewSide,
   MarchRequestData,

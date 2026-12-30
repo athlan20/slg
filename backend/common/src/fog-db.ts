@@ -409,11 +409,21 @@ export async function loadSeenWindow(
   return mapSeenRows(res.rows as Array<Record<string, unknown>>);
 }
 
-/** 小地图总览专用：仅加载账号见过的城池快照（city / npc_city），在 SQL 层剔除不展示的 wilderness 行 */
-export async function loadSeenCities(q: Queryable, accountId: string): Promise<Map<string, SeenRow>> {
+/** 小地图总览专用：仅加载账号见过的城池快照（city / npc_city），在 SQL 层剔除不展示的 wilderness 行。
+ *  v174（AISLG-384）includeNpc=false 时再在 SQL 层跳过普通 NPC 城快照（名城格仍保留，仍按 side=famous 展示）。 */
+export async function loadSeenCities(
+  q: Queryable,
+  accountId: string,
+  includeNpc = true,
+): Promise<Map<string, SeenRow>> {
+  const cityFilter = includeNpc
+    ? `kind IN ('city', 'npc_city')`
+    : `(kind = 'city' OR (kind = 'npc_city' AND EXISTS (
+         SELECT 1 FROM famous_cities fc WHERE fc.x = fog_seen.x AND fc.y = fog_seen.y
+       )))`;
   const res = await q.query(
     `SELECT x, y, kind, level, owner_account_id, owner_username, owner_city_id, owner_city_name, wild_famous, facility_level, seen_at
-     FROM fog_seen WHERE account_id = $1 AND kind IN ('city', 'npc_city')`,
+     FROM fog_seen WHERE account_id = $1 AND ${cityFilter}`,
     [accountId],
   );
   return mapSeenRows(res.rows as Array<Record<string, unknown>>);

@@ -7,9 +7,7 @@ import type { ApiClient } from '../api/client';
 import { Op, type MapOverviewResponseData } from '../api/protocol';
 import { PERSISTED_TOGGLE_KEYS } from './persistedToggle';
 import { defaultOpenForScreen, usePersistedToggle } from './usePersistedToggle';
-
-/** 展开时的刷新间隔（毫秒）：城池变化（占领 / 被占）不要求秒级 */
-const OVERVIEW_REFETCH_MS = 30_000;
+import { MAP_OVERVIEW_REQUEST, OVERVIEW_REFETCH_MS, mapOverviewPolling } from './mapOverviewPolicy';
 
 export interface MapOverviewSession {
   /** 最近一次拉取的全图城池点位；未展开过或离线为 null */
@@ -31,7 +29,7 @@ export function useMapOverview(deps: { clientRef: { current: ApiClient | null };
       return;
     }
     try {
-      const res = await client.request(Op.GET_MAP_OVERVIEW, {});
+      const res = await client.request(Op.GET_MAP_OVERVIEW, MAP_OVERVIEW_REQUEST);
       if (res.ok && Array.isArray(res.data?.cities)) {
         setOverview(res.data as unknown as MapOverviewResponseData);
       }
@@ -41,11 +39,12 @@ export function useMapOverview(deps: { clientRef: { current: ApiClient | null };
   }, [clientRef]);
 
   useEffect(() => {
-    if (!connected) {
+    const polling = mapOverviewPolling(connected, open);
+    if (polling === 'clear') {
       setOverview(null);
       return undefined;
     }
-    if (!open) {
+    if (polling === 'idle') {
       return undefined;
     }
     void fetchOverview();

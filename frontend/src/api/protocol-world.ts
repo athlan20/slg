@@ -524,6 +524,12 @@ export interface HeroSiteView {
   claimed: boolean;
 }
 
+/** GET_MAP_OVERVIEW（op 95）请求载荷（v174，AISLG-384）：缺省 / true 返回全部点位，false 时仅省略 side=npc 的普通 NPC 城 */
+export interface MapOverviewRequestData {
+  /** 是否返回普通 NPC 城点位（side=npc）；缺省 true 兼容旧客户端与 Agent */
+  includeNpc?: boolean;
+}
+
 /** GET_MAP_OVERVIEW 响应（v58，AISLG-160）：城池点位 [x, y, side]，按 y 行 x 列排序；野地不返回 */
 export interface MapOverviewResponseData {
   size: number;
