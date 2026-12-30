@@ -45,7 +45,11 @@ import { registerLinuxdoCallbackRoute } from './linuxdo-callback';
 import { createMappService } from './mapp';
 import { registerPayWebhookRoute } from './pay-creem-webhook';
 import { createPaymentService } from '../../common/src/payments';
-import { requestLogSerializer } from './request-log';
+import {
+  httpRequestLogEnabled,
+  registerAbnormalRequestLogging,
+  requestLogSerializer,
+} from './request-log';
 import { startDbProbe, startLoopLagMonitor } from '../../common/src/diag-probe';
 import { registerAgentApiRoutes } from './agent-api-routes';
 import { registerAuthConfigRoute } from './auth-config-routes';
@@ -217,11 +221,16 @@ async function main(): Promise<void> {
   const notifier = new CompletionNotifier(pool, registry);
   await notifier.start();
 
-  // 请求日志对 /auth/github/callback 的查询串脱敏（code / state 替换为 [redacted]，见 request-log.ts）
+  // 请求日志对敏感查询串脱敏（见 request-log.ts）；默认关闭逐条常规访问日志，仅记录异常与慢请求
+  const enableHttpReqLog = httpRequestLogEnabled();
   const app = fastify({
     logger: { level: process.env.LOG_LEVEL || 'info', serializers: { req: requestLogSerializer } },
+    disableRequestLogging: !enableHttpReqLog,
     trustProxy: TRUST_PROXY,
   });
+  if (!enableHttpReqLog) {
+    registerAbnormalRequestLogging(app);
+  }
   // 跨域：生产站点（slg.example.cn）与 API 网关不同源，HTTP 路由放开跨域读
   // （来源策略见 cors.ts；WebSocket /ws 不受同源策略约束）
   await registerCors(app);
