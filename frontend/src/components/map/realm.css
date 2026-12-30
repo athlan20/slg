@@ -128,3 +128,12 @@
   .realm *, .realm *::before, .realm-flash { animation: none !important; }
   .realm-fall, .realm-city[data-new=true]::before { display: none; }
 }
+.realm-capital {
+  position: absolute; transform: translate(-50%, -50%); z-index: 3;
+  pointer-events: none; font: 18px/1 system-ui, sans-serif; color: #dc1818;
+  -webkit-text-stroke: 2px #fff3cf; paint-order: stroke fill;
+  filter: drop-shadow(0 1px 1px #5a200a88);
+}
+.realm-capital-key { white-space: nowrap; }
+.realm-capital-key b { color: #ff5145; font: 16px/1 system-ui, sans-serif; }
+.realm > footer { flex-wrap: wrap; }

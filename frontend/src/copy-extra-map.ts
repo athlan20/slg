@@ -51,6 +51,7 @@ export const EXTRA_MAP = {
   /** 固定城池（AISLG-316）：50 座全服共用的城；旗色与旗上字表示城主，无主显示 NPC */
   fixedCity: {
     realm: {
+      capital: '我的主城',
       title: '天下大势',
       map: '势力地图',
       list: '城池列表',
