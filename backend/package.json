@@ -9,6 +9,9 @@
     "node": ">=20"
   },
   "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
+    "start:api": "node --env-file=.env dist/api/src/index.js",
+    "start:worker": "node --env-file=.env dist/worker/src/index.js",
     "api": "tsx --env-file=.env api/src/index.ts",
     "worker": "tsx --env-file=.env worker/src/index.ts",
     "typecheck": "tsc --noEmit",
