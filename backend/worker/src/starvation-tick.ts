@@ -13,6 +13,7 @@ import pg from 'pg';
 import { diagLogThrottled } from '../../common/src/diag-log';
 import { StarvationQueue, type StarvationCandidate } from './starvation-queue';
 export { STARVATION_TICK_MS } from './starvation-queue';
+import { classifyStarvationError, starvationRetries, type StarvationWindow } from './starvation-retry';
 import { NOTIFY_CHANNEL } from '../../common/src/db';
 import { EventType, TROOP_KINDS, type TroopKind } from '../../common/src/protocol';
 import { insertEvent } from '../../common/src/events';
@@ -37,8 +38,10 @@ const MUTINY_CATCHUP_MAX = 24;
 
 let queue = new StarvationQueue();
 
+/** 换季或测试重置：同时清空分片队列与失败重试状态（AISLG-376） */
 export function resetStarvationQueue() {
   queue = new StarvationQueue();
+  starvationRetries.reset();
 }
 
 interface Notice {
@@ -225,8 +228,22 @@ async function checkCity(pool: pg.Pool, cityId: string): Promise<Evaluation> {
   }
 }
 
+/** 每轮 processStarvation 的返回：本轮分片统计 + 当前指标窗口快照（AISLG-376） */
+export interface StarvationTickResult {
+  /** 本轮发出的通知数（预警 + 哗变） */
+  sent: number;
+  /** 本轮实际检查的城数 */
+  checked: number;
+  /** 本轮到期却未被领取的城数 */
+  pending: number;
+  /** 本轮未被领取候选中最老的已等待毫秒数 */
+  oldestWaitMs: number;
+  /** 自上次窗口重置以来的失败 / 重试指标 */
+  window: StarvationWindow;
+}
+
 /** 每轮都可推进已有队列，只有候选查询按 10 秒节流。 */
-export async function processStarvation(pool: pg.Pool, nowMs: number = Date.now()): Promise<number> {
+export async function processStarvation(pool: pg.Pool, nowMs: number = Date.now()): Promise<StarvationTickResult> {
   const start = performance.now();
   const elapsed = () => performance.now() - start;
   if (queue.needsRefresh(nowMs)) {
@@ -242,13 +259,23 @@ export async function processStarvation(pool: pg.Pool, nowMs: number = Date.now(
     queue.refresh(candidates.rows, nowMs);
   }
   let sent = 0;
+  // AISLG-376：单城失败不再抛出中断本轮分片——按 SQLSTATE 归因后延后重试（有界），
+  // 同轮其余城市照常领取，避免单座坏城饿死其他城；成功且带失败史则记一次重试成功。
   const stats = await queue.runSlice(nowMs, async id => {
-    const result = await checkCity(pool, id);
-    sent += result.notices.length;
-    return result.nextCheckMs;
+    starvationRetries.trackChecked(nowMs);
+    try {
+      const result = await checkCity(pool, id);
+      sent += result.notices.length;
+      starvationRetries.onSuccess(id);
+      return result.nextCheckMs;
+    } catch (err) {
+      return starvationRetries.onFailure(id, classifyStarvationError(err), nowMs, err).retryAtMs;
+    }
   }, elapsed);
+  starvationRetries.trackOldestPending(stats.oldestWait);
+  const window = starvationRetries.windowReport(nowMs);
   diagLogThrottled('starvation-slice', 10000, 'starvation',
     `candidates=${queue.size} checked=${stats.checked} pending=${stats.pending}` +
     ` oldest_wait_ms=${stats.oldestWait} elapsed_ms=${Math.round(elapsed())}`);
-  return sent;
+  return { sent, checked: stats.checked, pending: stats.pending, oldestWaitMs: stats.oldestWait, window };
 }
