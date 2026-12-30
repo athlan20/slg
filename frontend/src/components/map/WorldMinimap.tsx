@@ -4,13 +4,13 @@
  *  数据与展开状态来自 mapOverview 会话切片，这里只负责绘制与换算。
  */
 
-import { useEffect, useRef, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react';
+import { useEffect, useRef, type MouseEvent as ReactMouseEvent } from 'react';
 import type { MapOverviewResponseData, MapOverviewSide, WorldMapResponseData } from '../../api/protocol';
 import { useCopy } from '../../i18n/bundle';
 import type { MapOverviewSession } from '../../state/mapOverview';
+import { MINIMAP_SIZE_PX, minimapPanTarget, minimapViewBoxStyle } from './minimapGeometry';
 
-/** 小图边长（CSS 像素，世界为正方形） */
-export const MINIMAP_SIZE_PX = 160;
+export { MINIMAP_SIZE_PX };
 
 interface WorldMinimapProps {
   overview: MapOverviewSession;
@@ -89,16 +89,6 @@ function drawDots(canvas: HTMLCanvasElement, data: MapOverviewResponseData, dpr:
   }
 }
 
-/** 视野框的像素位置：最小 10px，并夹在小地图内（视野贴边时不外溢，否则会撑出画布容器的滚动高度） */
-function viewBoxStyle(win: { x: number; y: number; w: number; h: number }, worldSize: number): CSSProperties {
-  const scale = MINIMAP_SIZE_PX / worldSize;
-  const width = Math.min(MINIMAP_SIZE_PX, Math.max(10, win.w * scale));
-  const height = Math.min(MINIMAP_SIZE_PX, Math.max(10, win.h * scale));
-  const left = Math.min(Math.max(0, win.x * scale), MINIMAP_SIZE_PX - width);
-  const top = Math.min(Math.max(0, win.y * scale), MINIMAP_SIZE_PX - height);
-  return { left, top, width, height };
-}
-
 export function WorldMinimap({ overview, win, onPanTo }: WorldMinimapProps) {
   const copy = useCopy();
   const { COPY, MAPUI_COPY } = copy;
@@ -124,10 +114,11 @@ export function WorldMinimap({ overview, win, onPanTo }: WorldMinimapProps) {
       return;
     }
     const rect = event.currentTarget.getBoundingClientRect();
-    const tileX = ((event.clientX - rect.left) / rect.width) * worldSize;
-    const tileY = ((event.clientY - rect.top) / rect.height) * worldSize;
     // 让点击的格子落在主地图视野的中央；越界由 worldSession 与服务端钳制
-    onPanTo(Math.floor(tileX - win.w / 2), Math.floor(tileY - win.h / 2));
+    const target = minimapPanTarget(event.clientX - rect.left, event.clientY - rect.top, rect.width, rect.height, worldSize, win);
+    if (target) {
+      onPanTo(target.x, target.y);
+    }
   };
 
   const legend: Array<{ key: MapOverviewSide; label: string; swatch: string }> = [
@@ -169,7 +160,7 @@ export function WorldMinimap({ overview, win, onPanTo }: WorldMinimapProps) {
               <div
                 role="世界地图视图-小地图-视野框"
                 className="pointer-events-none absolute border border-fg bg-fg/10 shadow-[0_0_0_1px_rgba(0,0,0,0.5)]"
-                style={viewBoxStyle(win, worldSize)}
+                style={minimapViewBoxStyle(win, worldSize)}
               />
             ) : null}
           </div>

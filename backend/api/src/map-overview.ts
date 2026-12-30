@@ -9,10 +9,11 @@ import { withFogRequest } from './fog-view';
 import { type OverviewRow } from './fog-overview';
 import { fogOverviewWithSites } from './fog-site-overview';
 import { WORLD_SIZE } from '../../common/src/world';
-import { respondOk } from './frames';
+import { respondError, respondOk } from './frames';
 import { readPoolOf } from './pool-config';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
+import { parseMapOverviewRequest } from './map-overview-request';
 
 /** 全图城池基础底表进程内缓存有效期（毫秒）：允许 5–10 秒内归属最终一致，换季时立即清空 */
 export const MAP_OVERVIEW_CACHE_TTL_MS = 8_000;
@@ -116,16 +117,25 @@ async function loadRequesterAlliances(pool: pg.Pool, accountId: string | null): 
   return { myAllianceId, relations };
 }
 
+function isOrdinaryNpcRow(row: BaseOverviewRow): boolean {
+  return row.kind === 'npc_city' && !row.famous;
+}
+
 /** 将底表行按请求账号的联盟关系拼装为 OverviewRow（保持与原 SQL 的 owner_is_ally / owner_relation 口径一致） */
 function materializeOverviewRows(
   base: readonly BaseOverviewRow[],
   accountId: string | null,
   alliance: RequesterAllianceState,
+  skipOrdinaryNpc = false,
 ): OverviewRow[] {
   const { myAllianceId, relations } = alliance;
-  const rows = new Array<OverviewRow>(base.length);
+  const rows: OverviewRow[] = [];
   for (let i = 0; i < base.length; i += 1) {
     const b = base[i];
+    // 未开迷雾且要求省略普通 NPC 城时，在拼装归属关系前直接跳过（不改共享底表缓存）
+    if (skipOrdinaryNpc && isOrdinaryNpcRow(b)) {
+      continue;
+    }
     const ownerAccount = b.owner_account_id;
     const isOwn = accountId !== null && ownerAccount === accountId;
     const sameAlliance = myAllianceId !== null && b.owner_alliance_id !== null && myAllianceId === b.owner_alliance_id;
@@ -140,7 +150,7 @@ function materializeOverviewRows(
     } else {
       ownerRelation = 'enemy';
     }
-    rows[i] = {
+    rows.push({
       x: b.x,
       y: b.y,
       kind: b.kind,
@@ -149,7 +159,7 @@ function materializeOverviewRows(
       owner_account_id: ownerAccount,
       owner_is_ally: ownerIsAlly,
       owner_relation: ownerRelation,
-    };
+    });
   }
   return rows;
 }
@@ -159,18 +169,28 @@ export async function handleGetMapOverview(
   conn: ConnInfo,
   op: number,
   seq: number | undefined,
+  data?: Record<string, unknown>,
 ): Promise<void> {
+  const parsed = parseMapOverviewRequest(data);
+  if (!parsed.ok) {
+    respondError(ctx.registry, conn, op, seq, 'INVALID_PARAMS');
+    return;
+  }
+  const { includeNpc } = parsed;
   const accountId = (conn.accountId as string | null) ?? null;
   const pool = readPoolOf(ctx);
   const [base, alliance] = await Promise.all([
     loadMapOverviewBase(pool),
     loadRequesterAlliances(pool, accountId),
   ]);
-  const rows = materializeOverviewRows(base, accountId, alliance);
+  const fogPath = accountId !== null && getFogEnabled();
+  // 迷雾开启时必须保留普通 NPC 行参与实时视野判定，避免漏出同格的历史玩家城快照；
+  // 未开迷雾且 includeNpc=false 时可在拼装前直接跳过普通 NPC 行。
+  const rows = materializeOverviewRows(base, accountId, alliance, !fogPath && !includeNpc);
   // v92（AISLG-224）：开启战争迷雾时按探索状态裁剪（同时维护探索位图）；关闭时与原来完全一致
-  if (accountId !== null && getFogEnabled()) {
-    const fog = await withFogRequest(pool, accountId, (req) =>
-      req.enabled ? fogOverviewWithSites(req, rows) : Promise.resolve(null),
+  if (fogPath) {
+    const fog = await withFogRequest(pool, accountId as string, (req) =>
+      req.enabled ? fogOverviewWithSites(req, rows, { includeNpc }) : Promise.resolve(null),
     );
     if (fog) {
       respondOk(ctx.registry, conn, op, seq, {
@@ -186,7 +206,7 @@ export async function handleGetMapOverview(
   const cities: Array<[number, number, MapOverviewSide]> = [];
   for (const row of rows) {
     const side = overviewSide(row, accountId);
-    if (side) {
+    if (side && (includeNpc || side !== 'npc')) {
       cities.push([row.x, row.y, side]);
     }
   }

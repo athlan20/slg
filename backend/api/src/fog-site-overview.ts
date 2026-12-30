@@ -7,9 +7,13 @@ import { fogOverview, type OverviewRow } from './fog-overview';
 import type { FogRequest } from './fog-view';
 
 /** 城池点位（fogOverview）+ 遗迹 / 名将处所点位，合并后统一按坐标排序一次 */
-export async function fogOverviewWithSites(req: FogRequest, rows: readonly OverviewRow[]) {
+export async function fogOverviewWithSites(
+  req: FogRequest,
+  rows: readonly OverviewRow[],
+  opts: { includeNpc?: boolean } = {},
+) {
   const vision = req.vision ?? createVisionIndex(req.sources);
-  const base = await fogOverview(req, rows, { sort: false, vision });
+  const base = await fogOverview(req, rows, { sort: false, vision, includeNpc: opts.includeNpc });
   const known = (x: number, y: number): boolean => isCellExplored(req.bits, x, y) || vision.has(x, y);
   const cities = base.cities;
   for (const relic of await allUnclaimedRelics(req.client)) {

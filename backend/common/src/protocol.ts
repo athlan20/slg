@@ -1194,6 +1194,7 @@ export type {
   MarchView,
   WorldMapRequestData,
   WorldMapResponseData,
+  MapOverviewRequestData,
   MapOverviewResponseData,
   MapOverviewSide,
   GetTileRequestData,

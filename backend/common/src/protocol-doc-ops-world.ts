@@ -181,10 +181,12 @@ export const REQUEST_GET_WORLD_MAP: RequestOpDoc = {
 export const REQUEST_GET_MAP_OVERVIEW: RequestOpDoc = {
   kind: 'request',
   name: 'GET_MAP_OVERVIEW',
-  title: '查询世界小地图总览（v58）',
+  title: '查询世界小地图总览（v58；v174 新增可选 includeNpc）',
   preAuth: false,
-  summary: `返回全图的城池点位，供小地图一次看全局（AISLG-160）。无请求参数。只含城池（不含野地、黄巾营地与行军）：本方主城 / 分城（side=own）、同联盟盟友的城池（ally，v67 AISLG-182）、他方非盟友的玩家城池（enemy）、NPC 城池（npc）、未被占领的名城（famous，名城被占领后按玩家城池口径归属）。点位为 [x, y, side] 的紧凑元组，按 y 行 x 列排序；城池约万级，整包较大，客户端宜按需拉取（如小地图展开时）并保持低频刷新（几十秒一次）。归属按请求账号区分本方 / 他方，地图数据全服公开，不做侦察门控。 迷雾开启时（v92）：实时视野内的城与战力榜前 20 名的主城始终显示；已探索的城按上次看到的归属显示；未探索的城不显示，8 座名城未探索时在锚点显示 side = famous_rumor（大致方位，不是真实坐标）。响应多出 exploredChunks（10,000 位 base64，1250 字节，区块下标 floor(y/10)*100+floor(x/10)，第 i 位在字节 i>>3、掩码 1<<(i&7)）与 exploredPercent（探索进度 %）。关闭时响应与之前完全一致（无这两个字段，全图城池）。`,
-  requestFields: [],
+  summary: `返回全图的城池点位，供小地图一次看全局（AISLG-160）。可选请求参数 includeNpc（v174，AISLG-384）。只含城池（不含野地、黄巾营地与行军）：本方主城 / 分城（side=own）、同联盟盟友的城池（ally，v67 AISLG-182）、他方非盟友的玩家城池（enemy）、NPC 城池（npc）、未被占领的名城（famous，名城被占领后按玩家城池口径归属）。点位为 [x, y, side] 的紧凑元组，按 y 行 x 列排序；城池约万级，整包较大，客户端宜按需拉取（如小地图展开时）并保持低频刷新（几十秒一次）。归属按请求账号区分本方 / 他方，地图数据全服公开，不做侦察门控。 迷雾开启时（v92）：实时视野内的城与战力榜前 20 名的主城始终显示；已探索的城按上次看到的归属显示；未探索的城不显示，8 座名城未探索时在锚点显示 side = famous_rumor（大致方位，不是真实坐标）。响应多出 exploredChunks（10,000 位 base64，1250 字节，区块下标 floor(y/10)*100+floor(x/10)，第 i 位在字节 i>>3、掩码 1<<(i&7)）与 exploredPercent（探索进度 %）。关闭时响应与之前完全一致（无这两个字段，全图城池）。v174（AISLG-384）：可选 includeNpc（缺省 / true 兼容旧客户端与 Agent；false 仅省略最终归属 side=npc 的普通 NPC 城点位，名城 / 玩家城 / 友盟 / 遗迹 / 名将处所 / 迷雾历史快照与探索位图 / 进度均保留），网页小地图显式传 false；非布尔值返回 INVALID_PARAMS。`,
+  requestFields: [
+    { name: 'includeNpc', type: 'boolean', desc: '可选（v174，AISLG-384）。是否返回普通 NPC 城点位（side=npc）：缺省 / true 返回全部结果，false 仅在最终输出时省略普通 NPC 城（不改变名城、玩家城、遗迹 / 名将处所、迷雾快照与探索位图 / 进度）；非布尔值返回 INVALID_PARAMS。' },
+  ],
   dataFields: [
     { name: 'size', type: 'number', desc: `世界边长（世界为 size×size 方格，当前 ${WORLD_SIZE}）。` },
     { name: 'at', type: 'string', desc: '统计时刻（ISO 8601）。' },
@@ -192,10 +194,10 @@ export const REQUEST_GET_MAP_OVERVIEW: RequestOpDoc = {
     { name: 'exploredPercent', type: 'number', desc: '迷雾开启时才有（v92）：已探索区块占全图的百分比，保留 1 位小数。' },
     { name: 'cities', type: 'array', desc: "城池点位 [x, y, side] 数组；side 取 'own' | 'ally' | 'friendly' | 'hostile' | 'enemy' | 'npc' | 'famous'（ally 为 v67 同联盟盟友；friendly / hostile 为 v77 友盟 / 敌对联盟成员）。" },
   ],
-  errors: [],
+  errors: ['INVALID_PARAMS'],
   examples: [
     {
-      caption: '全图城池点位（本方主城、一座他方城池、一座 NPC 城池、一座未被占领的名城）',
+      caption: '全图城池点位（旧客户端 / 缺省 includeNpc：本方主城、一座他方城池、一座 NPC 城池、一座未被占领的名城）',
       request: { op: Op.GET_MAP_OVERVIEW, seq: 40 },
       responses: [
         {
@@ -212,6 +214,38 @@ export const REQUEST_GET_MAP_OVERVIEW: RequestOpDoc = {
               [512, 640, 'famous'],
             ],
           },
+        },
+      ],
+    },
+    {
+      caption: 'includeNpc=false（网页小地图）：仅省略 side=npc 的普通 NPC 城，名城与他方城保留',
+      request: { op: Op.GET_MAP_OVERVIEW, seq: 41, data: { includeNpc: false } },
+      responses: [
+        {
+          op: Op.GET_MAP_OVERVIEW,
+          seq: 41,
+          ok: true,
+          data: {
+            size: WORLD_SIZE,
+            at: STARTED_AT,
+            cities: [
+              [10, 14, 'own'],
+              [120, 88, 'enemy'],
+              [512, 640, 'famous'],
+            ],
+          },
+        },
+      ],
+    },
+    {
+      caption: 'includeNpc 非布尔值（失败响应无 data）',
+      request: { op: Op.GET_MAP_OVERVIEW, seq: 42, data: { includeNpc: 'no' } },
+      responses: [
+        {
+          op: Op.GET_MAP_OVERVIEW,
+          seq: 42,
+          ok: false,
+          error: { code: 'INVALID_PARAMS', message: '请求参数缺失或格式不正确' },
         },
       ],
     },

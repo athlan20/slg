@@ -35,6 +35,8 @@ export interface FogOverviewOptions {
   sort?: boolean;
   /** 可选复用已构建的视野空间索引 */
   vision?: VisionIndex;
+  /** 是否返回普通 NPC 城点位（side=npc，v174 AISLG-384）；缺省 true，false 仅在最终输出时省略 */
+  includeNpc?: boolean;
 }
 
 /** 战力榜前 N 名的主城（最新一份榜单快照；分城不算） */
@@ -83,7 +85,8 @@ export async function fogOverview(
   rows: readonly OverviewRow[],
   opts: FogOverviewOptions = {},
 ): Promise<FogOverview> {
-  const seen = await loadSeenCities(req.client, req.accountId);
+  const includeNpc = opts.includeNpc !== false;
+  const seen = await loadSeenCities(req.client, req.accountId, includeNpc);
   const seenOwners: string[] = [];
   for (const row of seen.values()) {
     if (row.kind === 'city' && row.ownerAccountId !== null) {
@@ -115,7 +118,10 @@ export async function fogOverview(
     if (live(row.x, row.y, row) || (row.owner_city_id !== null && hqCityIds.has(row.owner_city_id))) {
       const side = liveSide(row, req.accountId);
       if (side) {
-        points.push([row.x, row.y, side]);
+        if (includeNpc || side !== 'npc') {
+          points.push([row.x, row.y, side]);
+        }
+        // 即使普通 NPC 城被裁剪也要登记已实时看到，避免同格历史快照（如玩家城变 NPC 前的旧归属）漏出来
         emitted.add(key || `${row.x},${row.y}`);
       }
     }
@@ -132,7 +138,10 @@ export async function fogOverview(
       continue;
     }
     if (snapshot.kind === 'npc_city') {
-      points.push([snapshot.x, snapshot.y, famousRegistered.has(key) ? 'famous' : 'npc']);
+      const side = famousRegistered.has(key) ? 'famous' : 'npc';
+      if (includeNpc || side !== 'npc') {
+        points.push([snapshot.x, snapshot.y, side]);
+      }
     } else if (snapshot.kind === 'city' && snapshot.ownerAccountId) {
       const rel = relations.get(snapshot.ownerAccountId);
       points.push([snapshot.x, snapshot.y, RELATION_SIDE[rel?.relation ?? 'neutral'] ?? 'enemy']);
