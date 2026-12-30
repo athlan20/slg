@@ -365,7 +365,7 @@ export async function ensureFogState(
 }
 
 /** 把视野来源并入位图（原地修改），返回新变为已探索的区块 */
-function mergeSources(bits: Uint8Array, sources: readonly VisionSource[]): number[] {
+export function mergeSources(bits: Uint8Array, sources: readonly VisionSource[]): number[] {
   const merged: number[] = [];
   for (const source of sources) {
     merged.push(...markSquare(bits, source.x, source.y, source.radius));

@@ -52,8 +52,11 @@ function tileSelect(detail: boolean) {
   LEFT JOIN alliance_members am_o ON am_o.account_id = c.account_id
   LEFT JOIN alliance_relations r ON r.a_id = LEAST(am_me.alliance_id, am_o.alliance_id)
     AND r.b_id = GREATEST(am_me.alliance_id, am_o.alliance_id)
-  LEFT JOIN (SELECT account_id, MIN(created_at) AS first_created FROM cities GROUP BY account_id) om
-    ON om.account_id = c.account_id
+  LEFT JOIN LATERAL (
+    SELECT MIN(c2.created_at) AS first_created
+    FROM cities c2
+    WHERE c2.account_id = c.account_id
+  ) om ON c.account_id IS NOT NULL
   LEFT JOIN scout_intel si ON si.account_id = $1 AND si.x = wt.x AND si.y = wt.y
   LEFT JOIN yt_camps yc ON yc.x = wt.x AND yc.y = wt.y AND yc.status = 'active'
   LEFT JOIN wilderness_facilities wf ON wf.x = wt.x AND wf.y = wt.y
