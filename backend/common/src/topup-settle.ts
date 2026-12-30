@@ -17,6 +17,7 @@ import { insertEvent } from './events';
 import { topupProduct } from './ingot';
 import { recordWebhookEvent, topupOrderFromRow, type RawOrderRow, type TopupOrder } from './topup-db';
 import { resolveTopupOrderId } from './topup-lookup';
+import { resolveThemeOrder, settleThemeOrder } from './theme-purchase';
 import type { PaymentEvent, PaymentProvider } from './payments/types';
 
 type CheckoutEvent = Extract<PaymentEvent, { kind: 'checkout_completed' }>;
@@ -36,6 +37,7 @@ export type SettleOutcome =
       balance: number;
     }
   /** 不处理（订单不存在 / 已入账 / 商品不匹配等），路由照旧回 200，避免渠道重试 */
+  | { status: 'theme_changed'; orderId: string; accountId: string; owned: boolean }
   | { status: 'ignored'; orderId: string | null; reason: string };
 
 /** 一次回调的处理结果：duplicate = 同一个事件 id 之前已经处理过（直接回 200） */
@@ -267,7 +269,8 @@ export async function handlePaymentEvent(
 ): Promise<PaymentEventResult> {
   return inTransaction(pool, async (client) => {
     // 先找订单（只读 id），去重表里记的是解析出的订单 id（找不到记 null）
-    const orderId = await resolveTopupOrderId(client, provider.provider, event);
+    const themeOrder = event.kind === 'ignored' ? undefined : await resolveThemeOrder(client, provider.provider, event);
+    const orderId = themeOrder?.id ?? await resolveTopupOrderId(client, provider.provider, event);
     if (event.kind !== 'ignored' && event.eventId) {
       const fresh = await recordWebhookEvent(client, {
         provider: provider.provider,
@@ -278,6 +281,15 @@ export async function handlePaymentEvent(
       if (!fresh) {
         return { duplicate: true, outcome: { status: 'ignored', orderId, reason: 'duplicate' } };
       }
+    }
+    if (themeOrder && event.kind !== 'ignored') {
+      const { changed, owned } = await settleThemeOrder(client, themeOrder, event);
+      return {
+        duplicate: false,
+        outcome: changed
+          ? { status: 'theme_changed', orderId: themeOrder.id, accountId: themeOrder.account_id, owned }
+          : { status: 'ignored', orderId: themeOrder.id, reason: 'theme_order_unchanged' },
+      };
     }
     const outcome = await settleEventInTx(client, event, provider, orderId);
     return { duplicate: false, outcome };

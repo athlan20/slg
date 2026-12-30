@@ -11,7 +11,7 @@
 import type pg from 'pg';
 import type { PaymentEvent } from './payments/types';
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** 回调里可用来找单的 id（checkout_completed 没有渠道结账会话 id 字段，记为 null） */
 export interface OrderLookupKeys {

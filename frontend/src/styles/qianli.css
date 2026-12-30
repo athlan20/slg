@@ -1,0 +1,308 @@
+/* Decoration is scoped to the entitled theme. Values stay on the shared game tokens. */
+[data-theme='qianli-jiangshan'],
+.qianli-preview {
+  --bg: #081e22;
+  --panel: #103035;
+  --panel-2: #183e41;
+  --line: #9a8051;
+  --line-soft: #68705c;
+  --text: #f4edd8;
+  --text-dim: #d8d4bf;
+  --text-faint: #b1bcb0;
+  --accent: #f6dea0;
+  --accent-dim: #70bea7;
+  --accent-soft: #255951;
+  --warn: #ffc776;
+  --gold: #efd18c;
+  --gold-dim: #825832;
+  --champion: #ffe299;
+  --st-online: #78e0b3;
+  --st-offline: #9aaea6;
+  --st-error: #ffc0a4;
+  --t-plain: #203a35;
+  --t-forest: #173b31;
+  --t-grass: #303e28;
+  --t-hill: #403e30;
+  --t-desert: #4c3c2c;
+  --t-lake: #163745;
+  --t-marsh: #233441;
+  --t-gold: #514627;
+  --qianli-rule: #b69760;
+  --qianli-title: 'Songti SC', 'Noto Serif CJK SC', 'Noto Serif SC', Georgia, serif;
+  --qianli-progress-track: #112c30;
+  --qianli-silk: url('../assets/qianli/silk.webp');
+}
+
+.qianli-art {
+  display: none;
+}
+
+:is([data-theme='qianli-jiangshan'], .qianli-preview) .qianli-art[data-ready] {
+  position: relative;
+  display: block;
+  flex: none;
+  overflow: hidden;
+  aspect-ratio: 1;
+}
+[data-theme='qianli-jiangshan'] .qianli-art[data-ready] + .qianli-art-fallback {
+  display: none;
+}
+.qianli-art img {
+  position: absolute;
+  top: var(--art-top);
+  left: var(--art-left);
+  width: 400%;
+  max-width: none;
+  height: 400%;
+  pointer-events: none;
+}
+.qianli-preview {
+  min-height: 112px;
+  display: flex;
+  align-items: flex-end;
+  border-color: var(--qianli-rule);
+  background: var(--panel);
+}
+.qianli-preview-tile {
+  min-width: 78px;
+  color: var(--text);
+  border-color: var(--qianli-rule);
+  background: #123539ed;
+  font-family: var(--qianli-title);
+}
+.qianli-preview .qianli-art--building { width: 43px; }
+.qianli-art--nav { width: 21px; }
+.qianli-art--resource { width: min(3vw, 33px); }
+.qianli-art--queue { width: 34px; }
+.qianli-art--building { width: 54px; }
+[data-theme='qianli-jiangshan'] .qianli-art--detail[data-ready] {
+  width: 100%;
+  aspect-ratio: 19 / 7;
+  border-block: 1px solid var(--qianli-rule);
+  border-radius: 4px;
+}
+
+[data-theme='qianli-jiangshan'] :is(.game-card, .game-dialog, [role='导航-侧栏'], [role='账号菜单'], .nav-foot) {
+  background-image: linear-gradient(130deg, #153a3c50, #081e22a6), var(--qianli-silk);
+  box-shadow: inset 0 0 0 2px #122c30, inset 0 0 0 3px #bc9d5b31;
+}
+[data-theme='qianli-jiangshan'] :is(.game-card, .game-dialog, [role='导航-侧栏']) {
+  position: relative;
+}
+[data-theme='qianli-jiangshan'] :is(.game-card, .game-dialog, [role='导航-侧栏'])::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to right, #ceaa6f 10px, transparent 10px calc(100% - 10px), #ceaa6f 0) top / 100% 1px no-repeat,
+    linear-gradient(to right, #ceaa6f 10px, transparent 10px calc(100% - 10px), #ceaa6f 0) bottom / 100% 1px no-repeat,
+    linear-gradient(#ceaa6f 10px, transparent 10px calc(100% - 10px), #ceaa6f 0) left / 1px 100% no-repeat,
+    linear-gradient(#ceaa6f 10px, transparent 10px calc(100% - 10px), #ceaa6f 0) right / 1px 100% no-repeat,
+    radial-gradient(circle at 5px 5px, transparent 2px, #be9c61 2.5px 3px, transparent 3.5px) top left / 10px 10px no-repeat,
+    radial-gradient(circle at 5px 5px, transparent 2px, #be9c61 2.5px 3px, transparent 3.5px) top right / 10px 10px no-repeat,
+    radial-gradient(circle at 5px 5px, transparent 2px, #be9c61 2.5px 3px, transparent 3.5px) bottom left / 10px 10px no-repeat,
+    radial-gradient(circle at 5px 5px, transparent 2px, #be9c61 2.5px 3px, transparent 3.5px) bottom right / 10px 10px no-repeat;
+  z-index: 1;
+}
+[data-theme='qianli-jiangshan'] .game-card-heading {
+  background-color: #28504d64;
+  min-height: 29px;
+}
+[data-theme='qianli-jiangshan'] :is(.game-card-heading h2, .game-dialog header h3, .city-group h3, [role='城池页-建筑详情-标题'] h3) {
+  font-family: var(--qianli-title);
+  color: var(--accent);
+}
+[data-theme='qianli-jiangshan'] .game-card-heading h2 {
+  border: 0;
+  padding-left: 0;
+  font-size: 15px;
+}
+[data-theme='qianli-jiangshan'] :is(.game-card-heading h2, .city-group h3, [role='城池页-建筑详情-标题'] h3)::before {
+  content: '❖';
+  color: var(--gold);
+  font-size: 10px;
+  margin-inline-end: 7px;
+  vertical-align: 0.12em;
+}
+[data-theme='qianli-jiangshan'] [role='导航-菜单'] > button b {
+  border-color: transparent;
+  color: var(--gold);
+}
+[data-theme='qianli-jiangshan'] [role='导航-菜单'] > button[aria-current='page'] {
+  outline: 1px solid var(--qianli-rule);
+  outline-offset: -1px;
+  background: linear-gradient(120deg, #19413e, #306b5b);
+  box-shadow: inset 0 0 0 3px #d6b67633;
+}
+[data-theme='qianli-jiangshan'] [role='导航-城池切换'] > span:first-child {
+  background: #8e2f24;
+  color: #ffebba;
+  border-color: #d5a969;
+  font-family: var(--qianli-title);
+}
+[data-theme='qianli-jiangshan'] :is([role='导航-菜单'], [role='导航-城池切换']) {
+  font-family: var(--qianli-title);
+}
+[data-theme='qianli-jiangshan'] .qianli-resource-slot,
+[data-theme='qianli-jiangshan'] .qianli-queue-slot {
+  position: relative;
+}
+[data-theme='qianli-jiangshan'] .qianli-resource-slot:has(.qianli-art[data-ready]) {
+  padding-left: min(4vw, 42px);
+}
+[data-theme='qianli-jiangshan'] .qianli-resource-slot > .qianli-art[data-ready],
+[data-theme='qianli-jiangshan'] .qianli-queue-slot > .qianli-art[data-ready] {
+  position: absolute;
+  left: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+[data-theme='qianli-jiangshan'] .qianli-queue-slot:has(.qianli-art[data-ready]) {
+  padding-left: 45px;
+}
+[data-theme='qianli-jiangshan'] .nav-top .qianli-resource-slot {
+  background: linear-gradient(130deg, #183c3f, #0d2c31);
+}
+[data-theme='qianli-jiangshan'] .nav-top .qianli-resource-slot .bg-line { background-color: var(--qianli-progress-track); }
+[data-theme='qianli-jiangshan'] .nav-top .qianli-resource-slot :is(.font-mono, .tabular-nums) {
+  font-family: inherit;
+}
+[data-theme='qianli-jiangshan'] .city-cell {
+  height: 99px;
+  background-image: linear-gradient(155deg, #24484955, #0e292e77), var(--qianli-silk);
+}
+[data-theme='qianli-jiangshan'] .city-cell[aria-pressed='true'] {
+  border-color: #e9d19b;
+  background-image: radial-gradient(ellipse at center, #316b59, #18433f);
+  box-shadow: inset 0 0 12px #9de5a969, 0 0 7px #81d4a952;
+}
+[data-theme='qianli-jiangshan'] .city-cell-name {
+  font-family: var(--qianli-title);
+  font-size: 14px;
+  color: var(--text);
+  line-height: 1.05;
+}
+[data-theme='qianli-jiangshan'] .city-cell-level,
+[data-theme='qianli-jiangshan'] .city-cell-effect { line-height: 1.1; }
+[data-theme='qianli-jiangshan'] [role^='城池页-建筑详情-消耗-缺口-'] {
+  border-color: #bd7765;
+  background-color: #552c2a;
+  color: var(--st-error);
+}
+[data-theme='qianli-jiangshan'] [role='城池页-建筑详情-建造按钮']:enabled {
+  border-color: #e2bc70;
+  border-radius: 8px 3px;
+  background: linear-gradient(#ae4934, #6b241e);
+  box-shadow: inset 0 0 0 2px #cf9a5359;
+  color: #fff0c3;
+  font-family: var(--qianli-title);
+  font-weight: 600;
+}
+[data-theme='qianli-jiangshan'] [role='城池页-建筑详情-建造按钮']:enabled:hover {
+  background: linear-gradient(#bc5740, #8a3126);
+}
+[data-theme='qianli-jiangshan'] [role='城池页-建筑详情'] {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+[data-theme='qianli-jiangshan'] :is(button, a, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+[data-theme='qianli-jiangshan'] [role='建造队列面板-空位'] {
+  background-color: #193d3f80;
+}
+[data-theme='qianli-jiangshan'] [role='城池页-概况'] .qianli-resource-slot {
+  min-height: 41px;
+}
+[data-theme='qianli-jiangshan'] [role='城池页-概况'] .qianli-resource-slot .qianli-art[data-ready] {
+  width: 27px;
+}
+[data-theme='qianli-jiangshan'] [role='城池页-概况'] .qianli-resource-slot:has(.qianli-art[data-ready]) {
+  padding-left: 36px;
+}
+
+@media (min-width: 1024px) {
+  [data-theme='qianli-jiangshan'] [role='导航-侧栏'] {
+    background-image: url('../assets/qianli/sidebar.webp'), var(--qianli-silk);
+    background-repeat: no-repeat, repeat;
+    background-size: 100% auto, auto;
+    background-position: bottom, top;
+  }
+  [data-theme='qianli-jiangshan'] [role='导航-侧栏底部'] {
+    background: #0b252bd9;
+    border-radius: 5px;
+  }
+}
+@media (min-width: 1240px) and (min-height: 780px) {
+  [data-theme='qianli-jiangshan'] .p-city {
+    grid-template-columns: minmax(0, 1fr) clamp(320px, 24vw, 405px);
+  }
+  [data-theme='qianli-jiangshan'] .city-group-cells {
+    grid-template-columns: repeat(6, minmax(0, 9.4rem));
+  }
+  [data-theme='qianli-jiangshan'] .city-grid { row-gap: 8px; }
+  [data-theme='qianli-jiangshan'] [role='城池页-概况-爵位'] { margin-bottom: 0; }
+  [data-theme='qianli-jiangshan'] [role='城池页-概况'] {
+    background-image: url('../assets/qianli/footland.webp'), var(--qianli-silk);
+    background-repeat: no-repeat, repeat;
+    background-size: 100% 82px, auto;
+    background-position: bottom, top;
+  }
+  [data-theme='qianli-jiangshan'] [role='城池页-建筑详情卡'] {
+    background-image: url('../assets/qianli/detail-land.webp'), var(--qianli-silk);
+    background-size: 100% 139px, auto;
+    background-repeat: no-repeat, repeat;
+    background-position: bottom right, top;
+  }
+}
+@media (max-height: 780px) {
+  [data-theme='qianli-jiangshan'] .city-cell { height: 85px; }
+  .qianli-art--building { width: 39px; }
+}
+@media (max-width: 1023px) {
+  .qianli-art--resource { width: 19px; }
+  [data-theme='qianli-jiangshan'] .qianli-resource-slot:has(.qianli-art[data-ready]) { padding-left: 27px; }
+  [data-theme='qianli-jiangshan'] [role='导航-菜单'] .nav-label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-family: system-ui, sans-serif;
+    font-size: clamp(8px, 2.2vw, 11px);
+  }
+  [data-theme='qianli-jiangshan'] .city-cell { height: 83px; }
+  [data-theme='qianli-jiangshan'] .city-cell-name {
+    font-family: inherit;
+    font-size: 11.5px;
+    line-height: 1.05;
+    white-space: normal;
+    text-align: center;
+  }
+  [data-theme='qianli-jiangshan'] [role='城池页-建筑详情-数据'] > span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  [data-theme='qianli-jiangshan'] [role='城池页-建筑详情-说明'] { display: block; }
+  .qianli-art--building { width: 42px; }
+}
+@media (max-width: 540px) {
+  [data-theme='qianli-jiangshan'] :is(.qianli-queue-slot, [role='城池页-概况'] .qianli-resource-slot):has(.qianli-art[data-ready]) {
+    padding-left: 8px;
+  }
+  [data-theme='qianli-jiangshan'] :is(.qianli-art--queue[data-ready], [role='城池页-概况'] .qianli-art--resource[data-ready]) {
+    display: none;
+  }
+  [data-theme='qianli-jiangshan'] .qianli-queue-slot .build-queue-phase { display: none; }
+  [data-theme='qianli-jiangshan'] .qianli-queue-slot .build-queue-actor { display: none; }
+  [data-theme='qianli-jiangshan'] .qianli-queue-slot .build-queue-time { font-size: 10px; }
+  [data-theme='qianli-jiangshan'] .qianli-queue-slot span:has(> .build-queue-phase) {
+    white-space: normal;
+    line-height: 1.2;
+    font-size: 11px;
+  }
+  [data-theme='qianli-jiangshan'] .qianli-resource-slot :is(.text-faint, .tabular-nums) {
+    font-size: 10.5px;
+    gap: 2px;
+  }
+}

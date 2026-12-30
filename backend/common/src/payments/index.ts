@@ -5,7 +5,7 @@
 // - CREEM_API_BASE：缺省 https://api.creem.io；测试模式 https://test-api.creem.io
 // - PUBLIC_SITE_URL：拼 success_url 用（玩家付完款回游戏的站点），缺省用请求的 Origin 头
 // - PAYMENT_PROVIDER：缺省 creem；只有显式写 fake 才用假渠道（测试用，见 ./fake.ts）
-// 任一必需项缺失 → 返回 null，CREATE_TOPUP 回 TOPUP_UNAVAILABLE、回调路由回 503，其余功能不受影响。
+// 商户凭据缺失则关闭支付。商品独立配置，暂停销售后已有订单的回调仍可结算。
 
 import { TOPUP_PRODUCTS } from '../ingot';
 import { CREEM_DEFAULT_API_BASE, CreemProvider } from './creem';
@@ -33,7 +33,7 @@ function readEnv(env: Env, key: string): string | null {
 }
 
 /**
- * 读支付配置；必需项不全或渠道未知返回 null（= 充值整体不可用）。
+ * 读支付配置；商户凭据不全或渠道未知返回 null。
  * fake 渠道只需要 CREEM_WEBHOOK_SECRET（商品 id 直接用我们自己的），仍然要显式配置才生效。
  */
 export function readPaymentConfig(env: Env = process.env): PaymentConfig | null {
@@ -61,10 +61,10 @@ export function readPaymentConfig(env: Env = process.env): PaymentConfig | null 
   }
   const apiKey = readEnv(env, 'CREEM_API_KEY');
   const productTopup1000 = readEnv(env, 'CREEM_PRODUCT_TOPUP_1000');
-  if (!apiKey || !productTopup1000) {
+  if (!apiKey) {
     return null;
   }
-  productIds.topup_199 = productTopup1000;
+  if (productTopup1000) productIds.topup_199 = productTopup1000;
   return {
     kind: 'creem',
     apiKey,

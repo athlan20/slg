@@ -119,6 +119,7 @@ import type { PaymentService } from '../../common/src/payments';
 import { handleBuyItem, handleGetItems } from './handlers-items';
 import { handleUseItem } from './handlers-use-item';
 import { handleRedeemCode } from './handlers-redeem';
+import { handleThemePurchase } from './handlers-theme-purchase';
 import { handleCreateTopup } from './handlers-topup';
 import { handleMoveCity } from './handlers-move-city';
 import { handleGetSeason, handleGetHallOfFame, respondMaintenance } from './handlers-season';
@@ -589,6 +590,9 @@ async function dispatchOp(
     case Op.GET_ITEMS:
       // v90（AISLG-222）：道具背包 / 目录 / 礼金余额，只读；v108 加元宝价与换季保留数
       await handleGetItems(ctx, conn, op, seq);
+      break;
+    case Op.THEME_PURCHASE:
+      await handleThemePurchase(ctx, conn, op, seq, data);
       break;
     case Op.CREATE_TOPUP:
       // v108（AISLG-251）：发起充值（仅玩家连接；Agent 返回 AGENT_FORBIDDEN）

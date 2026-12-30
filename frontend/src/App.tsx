@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { LeaderboardKind } from './api/protocol';
 import { AppShell } from './components/shell/AppShell';
 import { LoginPanel } from './components/LoginPanel';
+import { ThemePurchaseModal } from './components/ThemePurchaseModal';
 import { ModalHost } from './components/shell/ModalHost';
 import { BattleReportModalProvider } from './state/battleReportModal';
 import { GameContext, type GameState } from './state/GameContext';
@@ -77,6 +78,7 @@ export default function App() {
               {loggedIn ? (
                 <>
                   <AppShell />
+                  {session.theme.open ? <ThemePurchaseModal key={session.account?.accountId} theme={session.theme} /> : null}
                   <ModalHost
                     leaderboardOpen={leaderboardOpen}
                     leaderboardKind={leaderboardKind}

@@ -2,6 +2,7 @@
  *  ≥ 90% 警示色（仓库快满，超出上限的产出作废）。粮的净产量 = 毛产量 − 全军耗粮。
  */
 
+import { QianliResourceIcon } from '../ui/QianliArt';
 import { STORAGE_FULL_WARN_PERCENT, type CityView, type Resources } from '../../api/protocol';
 import { compactNumber } from '../../api/format';
 // role 定位值取静态中文文案源（AISLG-137 约定：role 不随界面语言变）
@@ -32,8 +33,9 @@ export function ResourceStrip({ city }: { city: CityView }) {
             key={key}
             role={`顶栏-资源-${RESOURCE_LABEL_ZH[key]}`}
             title={title}
-            className={`min-w-0 rounded-[5px] border bg-panel-2 px-2 pb-1 pt-0.5 ${warn ? 'border-warn/50' : 'border-line-soft'}`}
+            className={`qianli-resource-slot min-w-0 rounded-[5px] border bg-panel-2 px-2 pb-1 pt-0.5 ${warn ? 'border-warn/50' : 'border-line-soft'}`}
           >
+            <QianliResourceIcon resource={key} />
             <div className="flex items-baseline gap-1.5 whitespace-nowrap">
               <span className="text-[11px] text-faint">{label}</span>
               <span role={`顶栏-资源-${RESOURCE_LABEL_ZH[key]}-存量`} className="font-mono text-[13px] tabular-nums">
@@ -66,8 +68,9 @@ function PopulationCell({ city }: { city: CityView }) {
     <div
       role="顶栏-人口"
       title={COPY.topbar.population(current, cap, growthPerHour)}
-      className="min-w-0 rounded-[5px] border border-line-soft bg-panel-2 px-2 pb-1 pt-0.5"
+      className="qianli-resource-slot min-w-0 rounded-[5px] border border-line-soft bg-panel-2 px-2 pb-1 pt-0.5"
     >
+      <QianliResourceIcon resource="population" />
       <div className="flex items-baseline gap-1.5 whitespace-nowrap">
         <span className="text-[11px] text-faint">{TOP_COPY.popShort}</span>
         <span className="font-mono text-[13px] tabular-nums">{compactNumber(current)}</span>

@@ -7,7 +7,7 @@ import type { TopupProduct } from '../ingot';
 /** 创建结账会话的入参（orderId 是我们的订单 uuid，同时填进渠道的 request_id 与 metadata） */
 export interface CheckoutRequest {
   orderId: string;
-  product: TopupProduct;
+  product?: TopupProduct;
   /** 渠道侧商品 id（只放环境变量，不进仓库） */
   providerProductId: string;
   /** 玩家付完款回游戏的地址 */
@@ -33,6 +33,8 @@ export type PaymentEvent =
       /** 实付金额（分，含税会浮动，只用于退款按比例回收，不用来校验商品） */
       amountPaidCents: number | null;
       providerOrderId: string | null;
+      providerCheckoutId?: string | null;
+      currency?: string | null;
     }
   | {
       kind: 'refund';
@@ -61,10 +63,19 @@ export type PaymentEvent =
     }
   | { kind: 'ignored'; eventId: string | null; eventType: string };
 
+export interface PurchaseQuote {
+  priceMinor: number;
+  currency: string;
+}
+
 export interface PaymentProvider {
   /** 订单行的 provider 列取值 */
   readonly provider: string;
   createCheckout(request: CheckoutRequest): Promise<CheckoutSession>;
+  /** Verify the hosted one-time checkout still matches the player's confirmed quote. */
+  verifyPurchaseProduct?(id: string, quote: PurchaseQuote): Promise<boolean>;
+  /** A terminal, unpaid checkout is the only case where an exposed checkout may be replaced. */
+  checkoutExpired?(id: string): Promise<boolean>;
   /** 验签 + 解析；签名不对返回 null（调用方回 400 且不处理） */
   verifyAndParseWebhook(
     rawBody: Buffer,

@@ -1,6 +1,11 @@
 /** 允许 `import './styles/index.css'` 这类副作用导入；样式由 Rsbuild 处理。 */
 declare module '*.css';
 
+declare module '*.webp' {
+  const url: string;
+  export default url;
+}
+
 /** 构建期常量：是否为微应用版本（普通构建为 false，微应用构建为 true） */
 declare const __MAPP__: boolean;
 

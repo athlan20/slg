@@ -600,3 +600,16 @@ LIMIT 30;
   未观测的阶段缺键，同桶中未执行该阶段的样本按零计。阶段有嵌套，不可相加。
   sum / avg / max 用整桶，p50 / p95 / p99 每桶至多抽 1024 条。跨桶均值按 n 加权，不能平均分位数。
   slow 每桶最多保存 5 条，优先保留死锁，其次按耗时降序保留达到 SLOW_REQ_MS（默认 3000）的样本。
+
+### 千里江山永久皮肤（AISLG-389）
+
+千里江山的权益按账号保存在 `theme_purchases`，跨设备、游戏账号重置及换季保留。
+默认关闭销售。批准价格、币种和渠道后，配置 `QIANLI_PAYMENT_PROVIDER`（与
+`PAYMENT_PROVIDER` 一致）、`QIANLI_PROVIDER_PRODUCT_ID`（渠道的一次性商品，
+与充值商品分开）、`QIANLI_PRICE_MINOR`（币种最小单位正整数）及 `QIANLI_CURRENCY`（ISO 4217）。
+使用 Creem 时需要同一个商户环境的 `CREEM_API_KEY`、`CREEM_WEBHOOK_SECRET` 和一个
+指向游戏站点的 `PUBLIC_SITE_URL`。配置的商品、币种和定价须与 Creem 后台一致，实际税费由结账页显示。
+
+现有 `POST /pay/creem/webhook` 接收付款、退款和拒付事件，浏览器回跳只读取账号状态。
+用户可以继续同一付款会话，渠道确认会话过期后再按新报价购买。全额退款或拒付会撤销对应订单权益。
+关闭销售仍可使用原有权益。模拟渠道仅用于隔离联调，运行 `DATABASE_URL=<专用临时库> npm run test:pay`。

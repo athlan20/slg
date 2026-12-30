@@ -288,6 +288,8 @@ export const Op = {
   ALLIANCE_HELP_DONATE: 178,
   /** 领取当季待领取名将（v172 AISLG-365）：data.heroName；满员返回 FAMOUS_HERO_CAP_REACHED 并保留资格 */
   CLAIM_PENDING_HERO: 179,
+  /** AISLG-389：仅玩家端读取或确认购买账号主题。 */
+  THEME_PURCHASE: 180,
   /** 用一次性登录码换会话令牌（v45）：data.code；OAuth 回跳进页面时使用 */
   OAUTH_REDEEM: 63,
   PUSH_BUILD_STATE: 2000,

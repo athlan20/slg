@@ -327,6 +327,8 @@ export const Op = {
   ALLIANCE_HELP_DONATE: 178,
   /** C→S 领取当季待领取名将（v172，AISLG-365：data.heroName；满员保留资格返回 FAMOUS_HERO_CAP_REACHED） */
   CLAIM_PENDING_HERO: 179,
+  /** AISLG-389：仅玩家端读取或确认购买账号主题。 */
+  THEME_PURCHASE: 180,
   /** C→S 公告列表（v60，AISLG-162：生效中公告，或 history=true 的往期；玩家与 Agent 通用） */
   GET_ANNOUNCEMENTS: 96,
   /** C→S 公告正文（v60，AISLG-162：可见的公告，含往期；玩家与 Agent 通用） */

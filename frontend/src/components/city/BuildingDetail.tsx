@@ -3,6 +3,7 @@
  *  与服务端排队规则一致：1 条在建 + 最多 2 条排队，队满禁用；每种建筑同城唯一，在队中不可重复发起。
  */
 
+import { QianliBuildingDetail } from '../ui/QianliArt';
 import { useState } from 'react';
 import { BUILD_QUEUE_CAPACITY, BUILDING_LEVEL_MAX, type BuildingKind, type CityView, type Resources } from '../../api/protocol';
 import { upgradeChainPreview } from '../../api/chainPlan';
@@ -106,6 +107,7 @@ export function BuildingDetail({
         </button>
       </div>
 
+      <QianliBuildingDetail kind={kind} />
       <p role="城池页-建筑详情-说明" className="line-clamp-2 text-[12px] leading-snug text-dim" title={BUILDING_DESC[kind]}>
         {BUILDING_DESC[kind]}
       </p>

@@ -25,6 +25,14 @@ export class FakeProvider implements PaymentProvider {
     };
   }
 
+  async verifyPurchaseProduct(): Promise<boolean> {
+    return true;
+  }
+
+  async checkoutExpired(): Promise<boolean> {
+    return false;
+  }
+
   verifyAndParseWebhook(rawBody: Buffer, headers: Record<string, string | string[] | undefined>): PaymentEvent | null {
     if (!verifyCreemSignature(rawBody, this.webhookSecret, headers[CREEM_SIGNATURE_HEADER])) {
       return null;

@@ -23,6 +23,7 @@ export const Op = {
   BUY_ITEM: 149,
   CREATE_TOPUP: 155,
   GET_AGENT_TOKEN: 64,
+  THEME_PURCHASE: 180,
   PUSH_ACCOUNT_STATE: 2020,
 } as const;
 
@@ -39,6 +40,8 @@ export interface HarnessOptions {
   apiPort: number;
   /** false = 不配支付渠道（验证 CREATE_TOPUP 回 TOPUP_UNAVAILABLE、回调回 503） */
   paymentsEnabled?: boolean;
+  themeEnabled?: boolean;
+  databaseUrl?: string;
 }
 
 /** 对原始请求体算签名（与 Creem / FakeProvider 同一算法） */
@@ -80,13 +83,12 @@ export async function loadOrderRow(
 
 /** 启动真实 API 进程（假支付渠道）并等 /health 就绪；调用方负责 stop() */
 export async function startHarness(options: HarnessOptions): Promise<Harness> {
-  const databaseUrl = process.env.DATABASE_URL;
+  const databaseUrl = options.databaseUrl ?? process.env.DATABASE_URL;
   assert.ok(databaseUrl, '需要 DATABASE_URL（指向临时库）');
   const paymentsEnabled = options.paymentsEnabled ?? true;
-  const api: ChildProcess = spawn('npx', ['tsx', '--env-file=.env', 'api/src/index.ts'], {
+  const api: ChildProcess = spawn(process.execPath, ['--import', 'tsx', 'api/src/index.ts'], {
     cwd: backendDir,
     env: {
-      ...process.env,
       DATABASE_URL: databaseUrl,
       PORT: String(options.apiPort),
       HOST: '127.0.0.1',
@@ -100,6 +102,12 @@ export async function startHarness(options: HarnessOptions): Promise<Harness> {
             PUBLIC_SITE_URL: 'https://slg.example.test',
           }
         : {}),
+      ...(options.themeEnabled ? {
+        QIANLI_PAYMENT_PROVIDER: 'fake',
+        QIANLI_PROVIDER_PRODUCT_ID: 'test_qianli',
+        QIANLI_PRICE_MINOR: '379',
+        QIANLI_CURRENCY: 'EUR',
+      } : {}),
     },
     stdio: ['ignore', 'inherit', 'inherit'],
   });
