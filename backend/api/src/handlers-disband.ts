@@ -18,6 +18,7 @@ import { loadArmyFoodUsePerHour, productionPerHour } from '../../common/src/prod
 import { territoryDisplayRates } from '../../common/src/wilderness-reserve';
 import { projectStarvation } from '../../common/src/starvation';
 import { respondError, respondOk } from './frames';
+import { readPoolOf } from './pool-config';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
 import { loadCityState, lockCitySnapshot } from './views';
@@ -148,7 +149,7 @@ export async function handleDisbandTroops(
     await client.query('COMMIT');
 
     // 遣散后的城池状态（资源 / 驻军 / 小时耗粮 / 断粮预警都已按新编成现算）
-    const cityState = await loadCityState(ctx.pool, accountId, snap.cityId);
+    const cityState = await loadCityState(readPoolOf(ctx), accountId, snap.cityId);
     respondOk(ctx.registry, conn, op, seq, {
       disbanded,
       refunded,

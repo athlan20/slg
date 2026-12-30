@@ -15,10 +15,11 @@ import { emitReserveDepletions, persistTileReserves } from './wilderness-reserve
 import { FAMOUS_PRODUCTION_BONUS_PERCENT } from './famous-city';
 import type { TechLevels } from './tech';
 import { loadTechLevelsByCity } from './tech-db';
-import { loadCityGuard } from './hero-db';
+import { loadCityGuard, type AccountHeroRow } from './hero-db';
 import { guardProductionPercent } from './hero';
-import { loadCityExpansion } from './city-economy';
+import { loadCityExpansion, type CityExpansion } from './city-economy';
 import { loadHarvestRowsForSettlement } from './harvest-order-db';
+import type { HarvestEffectRow } from './harvest-order';
 import { settleHarvestEconomy, type HarvestSettlementHooks } from './harvest-order-settle';
 import {
   accruePopulation,
@@ -37,7 +38,7 @@ import {
 export * from './production-formulas';
 
 // v14 全军耗粮搬到 army-food.ts，控制本文件行数；再导出保持既有 import 路径不变。
-export { FIELD_TROOP_FOOD_MULTIPLIER, loadArmyFoodSnapshot, loadArmyFoodUsePerHour, type ArmyFoodSnapshot } from './army-food';
+export { FIELD_TROOP_FOOD_MULTIPLIER, computeArmyFoodUsePerHour, loadArmyFoodSnapshot, loadArmyFoodUsePerHour, type ArmyFoodSnapshot } from './army-food';
 
 /** 丰收令分段结算用的 production 计算钩子（避免模块循环依赖；API 批量结算也复用同一份） */
 export const harvestEconomyHooks: HarvestSettlementHooks = {
@@ -140,39 +141,41 @@ export function effectiveLevelSql(levelExpr: string, kindExpr: string, famousExp
   return `(CASE WHEN ${levelExpr} IS NULL THEN NULL ELSE LEAST(${levelExpr}, CASE ${themed} ELSE ${MAX_BUILDING_LEVEL} END) END)`;
 }
 
-/**
- * 把城池生产与人口推进到 now 并落库；返回结算后的资源、余数与人口。
- * 必须在调用方事务内、city 行已锁定的前提下使用；now 通常取数据库时钟（与 settled_at 同源），
- * Worker 完工切分时传建筑的到期时刻（due_at，同样由数据库时钟写入）。
- * v12 起 territory 为野地（占领变化时调用方先按旧归属结算到变化时刻再翻转归属，
- * 与建筑完工的产量切分同构）。
- */
-export async function settleCityProduction(
-  client: pg.PoolClient,
-  city: CityProductionRow,
-  levels: BuildingLevels,
-  now: Date,
-  /** v61（AISLG-165）：城池名下的野地（含储量状态）。占领加成按速率结算；驻军采集按储量推进到 now，
-   *  采空时刻在区间内切分（与建筑完工切分同构），并把推进后的储量与采空事件一并落库 */
-  territory: TerritoryRow[] = [],
-  foodUsePerHour = 0,
-  preloaded?: { techs?: TechLevels },
-): Promise<SettledCity> {
-  // v27：账号科技（农耕 / 储存）影响速率与上限；Worker 完成研究时先用旧等级结算再翻转等级
-  // v36（AISLG-115）：城守产量加成（四资源非金）——结算与视图同口径（loadCityGuard 单点）
-  const techs = preloaded?.techs ?? (await loadTechLevelsByCity(client, city.id));
-  const guard = await loadCityGuard(client, city.id);
-  const bonusPercent = await loadProductionBonusPercent(client, city.id);
-  const guardPercent = guard ? guardProductionPercent(guard.wit) : 0;
-  // AISLG-317：固定分城的非粮 / 人口扩张折扣（主城与存量普通分城的乘数恒为 1）
-  const expansion = await loadCityExpansion(client, city.id);
+/** 结算所需的已加载数据（写路径透传，避免同一事务内重复查库） */
+export interface SettlePreloaded {
+  techs?: TechLevels;
+  guard?: AccountHeroRow | null;
+  bonusPercent?: number;
+  expansion?: CityExpansion;
+  harvestRows?: HarvestEffectRow[];
+}
+
+/** 纯计算城池生产结算结果（供写路径 settleCityProduction 与无锁只读快照共用，确保同口径） */
+export interface CitySettlementComputed {
+  resources: Resources;
+  rems: ProductionRemainders;
+  population: number;
+  populationRem: number;
+  reserves: TerritorySettle;
+}
+
+export function computeCitySettlement(input: {
+  city: CityProductionRow;
+  levels: BuildingLevels;
+  now: Date;
+  territory: TerritoryRow[];
+  foodUsePerHour: number;
+  bonusPercent: number;
+  techs: TechLevels;
+  guardPercent: number;
+  expansionMultiplier: number;
+  harvestRows: HarvestEffectRow[];
+}): CitySettlementComputed {
+  const { city, levels, now, territory, foodUsePerHour, bonusPercent, techs, guardPercent, expansionMultiplier, harvestRows } = input;
+  const elapsedMs = now.getTime() - city.settled_at.getTime();
   // v171（AISLG-364）：有丰收令生效区间时按区间分段结算（未命中时走下方原路径）
-  const harvestRows =
-    now.getTime() > city.settled_at.getTime()
-      ? await loadHarvestRowsForSettlement(client, city.id, city.settled_at, now)
-      : [];
-  if (harvestRows.length > 0) {
-    const settled = settleHarvestEconomy(
+  if (harvestRows.length > 0 && elapsedMs > 0) {
+    return settleHarvestEconomy(
       {
         city,
         levels,
@@ -182,62 +185,26 @@ export async function settleCityProduction(
         bonusPercent,
         techs,
         guardPercent,
-        expansionMultiplier: expansion.multiplier,
+        expansionMultiplier,
         foodUsePerHour,
         harvestRows,
       },
       harvestEconomyHooks,
     );
-    addMetric('reserve_rows', settled.reserves.updates.length);
-    await phase('reserve_ms', () => persistTileReserves(client, settled.reserves.updates));
-    await emitReserveDepletions(client, city.id, settled.reserves);
-    await client.query(
-      `UPDATE cities
-       SET gold = $2, wood = $3, food = $4, stone = $5, iron = $6,
-           gold_rem = $7, food_rem = $8, wood_rem = $9, stone_rem = $10, iron_rem = $11,
-           population = $12, population_rem = $13, settled_at = $14
-       WHERE id = $1`,
-      [
-        city.id,
-        settled.resources.gold,
-        settled.resources.wood,
-        settled.resources.food,
-        settled.resources.stone,
-        settled.resources.iron,
-        settled.rems.gold,
-        settled.rems.food,
-        settled.rems.wood,
-        settled.rems.stone,
-        settled.rems.iron,
-        settled.population,
-        settled.populationRem,
-        now,
-      ],
-    );
-    return {
-      resources: settled.resources,
-      rems: settled.rems,
-      population: settled.population,
-      populationRem: settled.populationRem,
-      reserves: settled.reserves.updates,
-    };
   }
   const rates = productionPerHour(
-    levels, territoryBonusRates(territory), bonusPercent, techs, guardPercent, expansion.multiplier,
+    levels, territoryBonusRates(territory), bonusPercent, techs, guardPercent, expansionMultiplier,
   );
   const caps = storageCaps(levels, techs);
   // 储量推进与采集产出：推进时采集速率已含时间缩放（wilderness-reserve.ts），这里只叠加百分数加成
   const reserves = settleTerritoryReserves(territory, city.settled_at, now);
-  addMetric('reserve_rows', reserves.updates.length);
-  await phase('reserve_ms', () => persistTileReserves(client, reserves.updates));
-  await emitReserveDepletions(client, city.id, reserves);
   const gather: Partial<Record<ProducedResource, number>> = {};
   for (const key of PRODUCED_KEYS) {
     const amount = reserves.gather[key] ?? 0;
     if (amount > 0) {
       const percent = boostPercentOf(key, bonusPercent, techs, guardPercent);
       // AISLG-317：野地采集与野地持续产出同规则——非粮打折、粮食保留
-      gather[key] = ((amount * (100 + percent)) / 100) * expansionRateFactor(key, expansion.multiplier);
+      gather[key] = ((amount * (100 + percent)) / 100) * expansionRateFactor(key, expansionMultiplier);
     }
   }
   const rems: ProductionRemainders = {
@@ -257,7 +224,7 @@ export async function settleCityProduction(
   const { gains, rems: nextRems } = accrueProduction(
     rates,
     rems,
-    now.getTime() - city.settled_at.getTime(),
+    elapsedMs,
     caps,
     current,
     foodUsePerHour,
@@ -274,10 +241,65 @@ export async function settleCityProduction(
   const population = accruePopulation(
     city.population,
     city.population_rem,
-    populationGrowthPerHour(levels.house) * expansion.multiplier,
+    populationGrowthPerHour(levels.house) * expansionMultiplier,
     popCap(levels.house),
-    now.getTime() - city.settled_at.getTime(),
+    elapsedMs,
   );
+  return {
+    resources,
+    rems: nextRems,
+    population: population.current,
+    populationRem: population.rem,
+    reserves,
+  };
+}
+
+/**
+ * 把城池生产与人口推进到 now 并落库；返回结算后的资源、余数与人口。
+ * 必须在调用方事务内、city 行已锁定的前提下使用；now 通常取数据库时钟（与 settled_at 同源），
+ * Worker 完工切分时传建筑的到期时刻（due_at，同样由数据库时钟写入）。
+ * v12 起 territory 为野地（占领变化时调用方先按旧归属结算到变化时刻再翻转归属，
+ * 与建筑完工的产量切分同构）。
+ */
+export async function settleCityProduction(
+  client: pg.PoolClient,
+  city: CityProductionRow,
+  levels: BuildingLevels,
+  now: Date,
+  /** v61（AISLG-165）：城池名下的野地（含储量状态）。占领加成按速率结算；驻军采集按储量推进到 now，
+   *  采空时刻在区间内切分（与建筑完工切分同构），并把推进后的储量与采空事件一并落库 */
+  territory: TerritoryRow[] = [],
+  foodUsePerHour = 0,
+  preloaded?: SettlePreloaded,
+): Promise<SettledCity> {
+  // v27：账号科技（农耕 / 储存）影响速率与上限；Worker 完成研究时先用旧等级结算再翻转等级
+  // v36（AISLG-115）：城守产量加成（四资源非金）——结算与视图同口径（loadCityGuard 单点）
+  const techs = preloaded?.techs ?? (await loadTechLevelsByCity(client, city.id));
+  const guard = preloaded && 'guard' in preloaded ? (preloaded.guard ?? null) : (await loadCityGuard(client, city.id));
+  const bonusPercent = preloaded?.bonusPercent ?? (await loadProductionBonusPercent(client, city.id));
+  const guardPercent = guard ? guardProductionPercent(guard.wit) : 0;
+  // AISLG-317：固定分城的非粮 / 人口扩张折扣（主城与存量普通分城的乘数恒为 1）
+  const expansion = preloaded?.expansion ?? (await loadCityExpansion(client, city.id));
+  const harvestRows = preloaded?.harvestRows ?? (
+    now.getTime() > city.settled_at.getTime()
+      ? await loadHarvestRowsForSettlement(client, city.id, city.settled_at, now)
+      : []
+  );
+  const settled = computeCitySettlement({
+    city,
+    levels,
+    now,
+    territory,
+    foodUsePerHour,
+    bonusPercent,
+    techs,
+    guardPercent,
+    expansionMultiplier: expansion.multiplier,
+    harvestRows,
+  });
+  addMetric('reserve_rows', settled.reserves.updates.length);
+  await phase('reserve_ms', () => persistTileReserves(client, settled.reserves.updates));
+  await emitReserveDepletions(client, city.id, settled.reserves);
   await client.query(
     `UPDATE cities
      SET gold = $2, wood = $3, food = $4, stone = $5, iron = $6,
@@ -286,26 +308,26 @@ export async function settleCityProduction(
      WHERE id = $1`,
     [
       city.id,
-      resources.gold,
-      resources.wood,
-      resources.food,
-      resources.stone,
-      resources.iron,
-      nextRems.gold,
-      nextRems.food,
-      nextRems.wood,
-      nextRems.stone,
-      nextRems.iron,
-      population.current,
-      population.rem,
+      settled.resources.gold,
+      settled.resources.wood,
+      settled.resources.food,
+      settled.resources.stone,
+      settled.resources.iron,
+      settled.rems.gold,
+      settled.rems.food,
+      settled.rems.wood,
+      settled.rems.stone,
+      settled.rems.iron,
+      settled.population,
+      settled.populationRem,
       now,
     ],
   );
   return {
-    resources,
-    rems: nextRems,
-    population: population.current,
-    populationRem: population.rem,
-    reserves: reserves.updates,
+    resources: settled.resources,
+    rems: settled.rems,
+    population: settled.population,
+    populationRem: settled.populationRem,
+    reserves: settled.reserves.updates,
   };
 }

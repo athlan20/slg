@@ -6,6 +6,7 @@ import { claimDaily, loadQuestState, QuestError, signin } from '../../common/src
 import { loadItems, loadPaidCounts } from '../../common/src/items-db';
 import { pushItemsState } from './handlers-items';
 import { readString, respondError, respondOk } from './frames';
+import { readPoolOf } from './pool-config';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
 import { loadCityState } from './views';
@@ -39,7 +40,7 @@ export async function handleClaimDaily(
   try {
     const { reward, grantedItems } = await claimDaily(ctx.pool, accountId, taskId);
     const quest = await loadQuestState(ctx.pool, accountId);
-    const city = await loadCityState(ctx.pool, accountId);
+    const city = await loadCityState(readPoolOf(ctx), accountId);
     const hasItems = grantedItems.length > 0;
     const extra = hasItems
       ? { items: await loadItems(ctx.pool, accountId), paidCounts: await loadPaidCounts(ctx.pool, accountId) }
@@ -80,7 +81,7 @@ export async function handleSignin(
   try {
     const { tier, reward } = await signin(ctx.pool, accountId);
     const { signin: view } = await loadQuestState(ctx.pool, accountId);
-    const city = await loadCityState(ctx.pool, accountId);
+    const city = await loadCityState(readPoolOf(ctx), accountId);
     respondOk(ctx.registry, conn, op, seq, { signin: view, tier, granted: reward, city });
   } catch (err) {
     if (err instanceof QuestError) {

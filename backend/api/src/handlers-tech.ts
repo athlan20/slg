@@ -137,7 +137,7 @@ export async function handleResearchTech(
     const verdict = startResearch(tech, snap.techs, snap.levels.academy, snap.resources, active !== null);
     if (!verdict.ok) {
       await client.query('ROLLBACK');
-      const cityState = await loadCityState(ctx.pool, accountId, snap.cityId);
+      const cityState = await loadCityState(readPoolOf(ctx), accountId, snap.cityId);
       respondError(ctx.registry, conn, op, seq, verdict.code, {
         ...(cityState ? { city: cityState } : {}),
         ...(verdict.academyRequired !== undefined ? { academyRequired: verdict.academyRequired, academyLevel: snap.levels.academy } : {}),

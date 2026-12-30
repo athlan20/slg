@@ -27,39 +27,47 @@ export async function loadIncomingAttack(q: pg.Pool | pg.PoolClient, accountId: 
   return (res.rowCount ?? 0) > 0;
 }
 
-/**
- * GET_STATE 的 capitalSwap 视图：冷却截止（仅未结束时给出）、来袭状态，以及逐分城的不可设原因。
- * 逐城原因只含与城本身有关的判定（名城 / 城防未满 / 分城数超新上限），冷却与来袭是账号级的，单独给出。
- */
-export async function loadCapitalSwapView(q: pg.Pool | pg.PoolClient, accountId: string): Promise<CapitalSwapView> {
-  // 时间取数据库 now()，与其它到期判定同口径
-  const cooldownRes = await q.query(
-    `SELECT (SELECT until FROM capital_swaps WHERE account_id = $1) AS until, now() AS db_now`,
-    [accountId],
-  );
-  const cooldownRow = cooldownRes.rows[0] as { until: Date | null; db_now: Date };
-  const now = cooldownRow.db_now;
-  const cooldownUntil = cooldownRow.until && cooldownRow.until.getTime() > now.getTime() ? cooldownRow.until : null;
+/** 供 GET_STATE 复用的城池行（与 loadBranchCitiesWithDurability 同形） */
+export interface CapitalSwapCityRow {
+  id: string;
+  famous_name: string | null;
+  durability: number | null;
+  durability_settled_at: Date | null;
+  truce_until: Date | null;
+  government: number;
+  fixed: boolean;
+}
 
-  const cityRes = await q.query(
-    `SELECT c.id, c.famous_name, c.durability, c.durability_settled_at, c.truce_until,
-            COALESCE(${effectiveLevelSql('g.level', "'government'", 'c.famous_name')}, 0)::int AS government,
-            EXISTS (SELECT 1 FROM fixed_cities f WHERE f.x = c.x AND f.y = c.y) AS fixed
-     FROM cities c LEFT JOIN city_buildings g ON g.city_id = c.id AND g.kind = 'government'
-     WHERE c.account_id = $1
-     ORDER BY c.created_at`,
+/** 一次查询同时取齐换主城冷却与来袭状态（GET_STATE 复用已查出的城池 / 科技 / 数据库时钟） */
+export async function loadCapitalSwapFlags(
+  q: pg.Pool | pg.PoolClient,
+  accountId: string,
+): Promise<{ until: Date | null; db_now: Date; underAttack: boolean }> {
+  const res = await q.query(
+    `SELECT (SELECT until FROM capital_swaps WHERE account_id = $1) AS until,
+            EXISTS (
+              SELECT 1 FROM marches m
+              JOIN world_tiles wt ON wt.x = m.x AND wt.y = m.y
+              WHERE wt.owner_city_id IN (SELECT id FROM cities WHERE account_id = $1)
+                AND m.status = 'marching'
+                AND m.purpose IN ('plunder', 'occupy')
+                AND m.account_id <> $1
+            ) AS under_attack,
+            now() AS db_now`,
     [accountId],
   );
-  const rows = cityRes.rows as Array<{
-    id: string;
-    famous_name: string | null;
-    durability: number | null;
-    durability_settled_at: Date | null;
-    truce_until: Date | null;
-    government: number;
-    fixed: boolean;
-  }>;
-  const techs = await loadTechLevels(q, accountId);
+  const row = res.rows[0] as { until: Date | null; under_attack: boolean; db_now: Date };
+  return { until: row.until, db_now: row.db_now, underAttack: row.under_attack === true };
+}
+
+/** 由已查出的冷却/来袭/城池/科技组装 capitalSwap 视图（纯函数） */
+export function buildCapitalSwapView(
+  flags: { until: Date | null; db_now: Date; underAttack: boolean },
+  rows: readonly CapitalSwapCityRow[],
+  techs: Parameters<typeof repairPercent>[0],
+  now: Date = flags.db_now,
+): CapitalSwapView {
+  const cooldownUntil = flags.until && flags.until.getTime() > now.getTime() ? flags.until : null;
   const blocked: Record<string, CapitalSwapBlockCode> = {};
   // rows[0] 是主城，不参与；分城逐个判定（冷却 / 来袭为账号级，此处传空）
   for (const row of rows.slice(1)) {
@@ -79,7 +87,27 @@ export async function loadCapitalSwapView(q: pg.Pool | pg.PoolClient, accountId:
   }
   return {
     cooldownUntil: cooldownUntil ? cooldownUntil.toISOString() : null,
-    underAttack: await loadIncomingAttack(q, accountId),
+    underAttack: flags.underAttack,
     blocked,
   };
+}
+
+/**
+ * GET_STATE 的 capitalSwap 视图：冷却截止（仅未结束时给出）、来袭状态，以及逐分城的不可设原因。
+ * 逐城原因只含与城本身有关的判定（名城 / 城防未满 / 分城数超新上限），冷却与来袭是账号级的，单独给出。
+ */
+export async function loadCapitalSwapView(q: pg.Pool | pg.PoolClient, accountId: string): Promise<CapitalSwapView> {
+  const flags = await loadCapitalSwapFlags(q, accountId);
+  const cityRes = await q.query(
+    `SELECT c.id, c.famous_name, c.durability, c.durability_settled_at, c.truce_until,
+            COALESCE(${effectiveLevelSql('g.level', "'government'", 'c.famous_name')}, 0)::int AS government,
+            EXISTS (SELECT 1 FROM fixed_cities f WHERE f.x = c.x AND f.y = c.y) AS fixed
+     FROM cities c LEFT JOIN city_buildings g ON g.city_id = c.id AND g.kind = 'government'
+     WHERE c.account_id = $1
+     ORDER BY c.created_at, c.id`,
+    [accountId],
+  );
+  const rows = cityRes.rows as CapitalSwapCityRow[];
+  const techs = await loadTechLevels(q, accountId);
+  return buildCapitalSwapView(flags, rows, techs, flags.db_now);
 }
