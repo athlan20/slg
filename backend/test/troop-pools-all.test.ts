@@ -297,4 +297,167 @@ describe('GET_TROOP_POOLS 与逐城处理（需 TEST_DATABASE_URL）', { skip: d
     const city = (await allPools()).find((item) => item.cityId === branch1Id);
     assert.equal(city?.captives.troops.archer, 0);
   });
+
+  test('AISLG-379: GET_TROOP_POOLS 仅走 readPool（写池借用=0），SQL 数固定 10 条以内', async () => {
+    await reset();
+    let writeBorrows = 0;
+    let readBorrows = 0;
+    let readQueries = 0;
+    const writePoolProxy = {
+      connect: async () => {
+        writeBorrows += 1;
+        return pool.connect();
+      },
+      query: async (...args: Parameters<pg.Pool['query']>) => {
+        writeBorrows += 1;
+        return (pool.query as (...a: unknown[]) => Promise<unknown>)(...args);
+      },
+    } as unknown as pg.Pool;
+    const readPoolProxy = {
+      connect: async () => {
+        readBorrows += 1;
+        const c = await pool.connect();
+        const origQuery = c.query.bind(c);
+        c.query = ((...args: unknown[]) => {
+          readQueries += 1;
+          return (origQuery as (...a: unknown[]) => Promise<unknown>)(...args);
+        }) as typeof c.query;
+        return c;
+      },
+    } as unknown as pg.Pool;
+    const frames: Array<{ ok?: boolean; error?: unknown; data?: Record<string, unknown> }> = [];
+    const registry = {
+      send: (_conn: ConnInfo, frame: { ok?: boolean; error?: unknown; data?: Record<string, unknown> }) => {
+        frames.push({ ok: frame.ok ?? true, error: frame.error, data: frame.data });
+      },
+      broadcast: () => 0,
+    } as unknown as ConnectionRegistry;
+    const ctx = {
+      pool: writePoolProxy,
+      readPool: readPoolProxy,
+      registry,
+      passwordDisabledHosts: new Set<string>(),
+    } as unknown as HandlerContext;
+    const conn = { accountId, role: 'player' as InitiatorRole } as unknown as ConnInfo;
+    await handleMessage(ctx, conn, JSON.stringify({ op: Op.GET_TROOP_POOLS, seq: 99, data: {} }));
+    assert.equal(frames[0]?.ok, true, JSON.stringify(frames[0]?.error));
+    assert.equal(writeBorrows, 0, 'GET_TROOP_POOLS 不应借用写池');
+    assert.equal(readBorrows, 1, 'GET_TROOP_POOLS 应只借用 1 次读池连接');
+    assert.ok(readQueries <= 10, `批量查询 SQL 次数应 ≤10（实际 ${readQueries}）`);
+  });
+
+  test('AISLG-379: 批量 starveAt 与 GET_STATE 在名城 / 城守 / 野地驻军 / 行军 / 协防 / 集结 / 固定城 / 洛阳之主 / 补给科技下完全一致', async () => {
+    await reset();
+    const mkSpecialAccount = async (label: string) =>
+      (await pool.query(`INSERT INTO accounts (username, password_hash) VALUES ($1, 'x') RETURNING id`, [`${label}-${Date.now()}-${Math.floor(Math.random() * 1e6)}`])).rows[0].id as string;
+    const specialAcc = await mkSpecialAccount('special-starve');
+    const allyAcc = await mkSpecialAccount('special-ally');
+    const allyId = (
+      await pool.query(
+        `INSERT INTO alliances (name, leader_id, luoyang_holder) VALUES ($1, $2, true) RETURNING id`,
+        [`联盟${Date.now() % 100000}`, specialAcc],
+      )
+    ).rows[0].id as string;
+    await pool.query(`INSERT INTO alliance_members (account_id, alliance_id, role) VALUES ($1, $2, 'leader')`, [specialAcc, allyId]);
+    await pool.query(`INSERT INTO account_techs (account_id, tech, level) VALUES ($1, 'farming', 5), ($1, 'supply', 4)`, [specialAcc]);
+
+    const heroId = (
+      await pool.query(
+        `INSERT INTO account_heroes (account_id, name, famous, lead, force, wit, base_lead, base_force, base_wit)
+         VALUES ($1, '张守', false, 60, 60, 80, 60, 60, 80) RETURNING id`,
+        [specialAcc],
+      )
+    ).rows[0].id as string;
+
+    const mkSpecCity = async (
+      owner: string,
+      name: string,
+      x: number,
+      y: number,
+      hoursAgo: number,
+      famousName: string | null = null,
+      guardHeroId: string | null = null,
+    ) => {
+      const id = (
+        await pool.query(
+          `INSERT INTO cities (account_id, name, gold, wood, food, stone, iron, x, y, famous_name, guard_hero_id, created_at)
+           VALUES ($1, $2, 10000, 10000, 300, 10000, 10000, $3, $4, $5, $6, now() - make_interval(hours => $7)) RETURNING id`,
+          [owner, name, x, y, famousName, guardHeroId, hoursAgo],
+        )
+      ).rows[0].id as string;
+      await pool.query(
+        `INSERT INTO world_tiles (x, y, terrain, kind, level, owner_city_id, npc)
+         VALUES ($1, $2, 'plain', 'city', 0, $3, NULL)
+         ON CONFLICT (x, y) DO UPDATE SET kind = EXCLUDED.kind, owner_city_id = EXCLUDED.owner_city_id`,
+        [x, y, id],
+      );
+      return id;
+    };
+
+    const sMain = await mkSpecCity(specialAcc, '洛阳主城', 630, 630, 72, null, heroId);
+    const sFamous = await mkSpecCity(specialAcc, '名城', 631, 631, 48, '洛阳', null);
+    const allyCity = await mkSpecCity(allyAcc, '盟友城', 632, 632, 48, null, null);
+    // 固定城（如表空则插入 1 条测试固定城，同时验证粮食不参与固定城扩张折扣）
+    let fixedRow = (await pool.query(`SELECT id, name, x, y FROM fixed_cities ORDER BY id LIMIT 1`)).rows[0] as
+      | { id: number; name: string; x: number; y: number }
+      | undefined;
+    if (!fixedRow) {
+      fixedRow = (
+        await pool.query(
+          `INSERT INTO fixed_cities (id, name, tier, x, y) VALUES (9001, '测试关城', 'county', 636, 636)
+           ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name RETURNING id, name, x, y`,
+        )
+      ).rows[0] as { id: number; name: string; x: number; y: number };
+    }
+    await pool.query(`DELETE FROM world_tiles WHERE x = $1 AND y = $2`, [fixedRow.x, fixedRow.y]);
+    const sFixed = await mkSpecCity(specialAcc, fixedRow.name, fixedRow.x, fixedRow.y, 24, null, null);
+
+    // 建筑、野地 + 野地驻军、城内驻军、在途行军、协防、集结
+    await pool.query(`INSERT INTO city_buildings (city_id, kind, level) VALUES ($1, 'farm', 3), ($2, 'farm', 2)`, [sMain, sFamous]);
+    await pool.query(
+      `INSERT INTO world_tiles (x, y, terrain, kind, level, owner_city_id, npc)
+       VALUES (633, 633, 'plain', 'wilderness', 3, $1, NULL)
+       ON CONFLICT (x, y) DO UPDATE SET terrain = EXCLUDED.terrain, kind = EXCLUDED.kind, level = EXCLUDED.level, owner_city_id = EXCLUDED.owner_city_id`,
+      [sMain],
+    );
+    await pool.query(`INSERT INTO tile_army (x, y, troop, count) VALUES (633, 633, 'pikeman', 120)`);
+    await pool.query(`INSERT INTO city_army (city_id, troop, count) VALUES ($1, 'swordsman', 80), ($2, 'cavalry', 150), ($3, 'pikeman', 200)`, [sMain, sFamous, sFixed]);
+    await pool.query(
+      `INSERT INTO marches (account_id, from_city_id, purpose, x, y, troops, status, initiator, started_at, arrive_at)
+       VALUES ($1, $2, 'plunder', 634, 634, '{"cavalry": 60}'::jsonb, 'marching', 'player', now(), now() + interval '1 hour')`,
+      [specialAcc, sMain],
+    );
+    await pool.query(
+      `INSERT INTO city_assist (city_id, account_id, from_city_id, troops, initiator)
+       VALUES ($1, $2, $3, '{"archer": 50}'::jsonb, 'player')`,
+      [allyCity, specialAcc, sMain],
+    );
+    const rallyId = (
+      await pool.query(
+        `INSERT INTO alliance_rallies (alliance_id, creator_id, x, y, target_kind, target_name, task, status, expires_at)
+         VALUES ($1, $2, 635, 635, 'wilderness', '野地', 'plunder', 'gathering', now() + interval '30 min') RETURNING id`,
+        [allyId, specialAcc],
+      )
+    ).rows[0].id as string;
+    await pool.query(
+      `INSERT INTO alliance_rally_members (rally_id, account_id, from_city_id, from_x, from_y, troops)
+       VALUES ($1, $2, $3, 631, 631, '{"cavalry": 40}'::jsonb)`,
+      [rallyId, specialAcc, sFamous],
+    );
+
+    const poolCities = await allPools(specialAcc);
+    assert.equal(poolCities.length, 3);
+    for (const item of poolCities) {
+      const { res } = await send(specialAcc, Op.GET_STATE, { cityId: item.cityId });
+      assert.equal(res.ok, true, JSON.stringify(res.error));
+      const state = res.data?.city as { starveAt: string | null };
+      if (state.starveAt === null) {
+        assert.equal(item.starveAt, null, `${item.name} 不应断粮`);
+      } else {
+        assert.ok(item.starveAt !== null, `${item.name} 应断粮`);
+        const diff = Math.abs(Date.parse(item.starveAt as string) - Date.parse(state.starveAt));
+        assert.ok(diff <= 5000, `${item.name} starveAt 应与 GET_STATE 一致（差 ${diff}ms）`);
+      }
+    }
+  });
 });
