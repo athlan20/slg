@@ -32,7 +32,6 @@ import { readPoolOf } from './pool-config';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
 import { insufficientPopulationDetail, insufficientResourcesDetail } from './handlers-city';
-import { readPoolOf } from './pool-config';
 import { loadCityState, lockCitySnapshot } from './views';
 
 type Troops = Partial<Record<TroopKind, number>>;
