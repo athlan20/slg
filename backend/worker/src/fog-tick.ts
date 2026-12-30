@@ -1,41 +1,266 @@
-// Worker 的探索结算（AISLG-224 第二步）：去程结算后把走过的路线写入已探索、生成探索简报。
-// 每个 tick 批量处理 resolved_at 已写、fog_recorded_at 为空的行军（最多 200 条，逐条一个事务）。
-// 返程（purpose = return）不写入，只把它们的 fog_recorded_at 补齐，免得反复扫描。
-// 结算路径分散在多个文件里，这里统一在结算之后补写，不改那些结算代码。
+// Worker 的探索结算（AISLG-224 第二步 / AISLG-374 分片预算与积压监测）：
+// - 返程（purpose = return）不写入探索、不生成简报，仅按条数上限 + SKIP LOCKED 分批补标 fog_recorded_at；
+// - 去程（purpose <> return）按时间预算与条数上限分片领取，逐条独立原子事务 + lock_timeout；
+// - 单条失败进入内存退避表，不阻塞后续健康记录；进程重启后从 DB 自动恢复；
+// - 低开销记录耗时、进度、慢单笔 vs 整批超时、失败分类和最老待处理时长。
 import pg from 'pg';
+import { diagLogThrottled } from '../../common/src/diag-log';
 import { recordMarchExploration, type ExplorationTrip } from '../../common/src/fog-record';
 import { walkedFractionOf } from '../../common/src/fog';
+import {
+  DEFAULT_FOG_OPTIONS,
+  FogBackoffMap,
+  classifyFogError,
+  type FogBacklogSnapshot,
+  type FogErrorKind,
+  type FogSliceResult,
+  type FogStopReason,
+  type FogTickOptions,
+} from './fog-queue';
 
-const BATCH_LIMIT = 200;
+export { DEFAULT_FOG_OPTIONS, FogBackoffMap, classifyFogError } from './fog-queue';
+export type { FogBacklogSnapshot, FogErrorKind, FogSliceResult, FogStopReason, FogTickOptions } from './fog-queue';
 
-/** 处理一批待记录的行军；返回本批真正写入探索的行军数 */
-export async function processFogExploration(pool: pg.Pool): Promise<number> {
-  await pool.query(
-    `UPDATE marches SET fog_recorded_at = now()
-     WHERE purpose = 'return' AND resolved_at IS NOT NULL AND fog_recorded_at IS NULL`,
-  );
-  const pending = await pool.query(
-    `SELECT id FROM marches WHERE resolved_at IS NOT NULL AND fog_recorded_at IS NULL AND purpose <> 'return'
-     ORDER BY resolved_at, id LIMIT $1`,
-    [BATCH_LIMIT],
-  );
-  let recorded = 0;
-  for (const row of pending.rows as Array<{ id: string }>) {
-    try {
-      if (await recordOne(pool, row.id)) {
-        recorded += 1;
-      }
-    } catch (err) {
-      console.error('worker fog record failed:', row.id, err instanceof Error ? err.message : err);
-    }
-  }
-  return recorded;
+const DIAG_LOG_WINDOW_MS = 10_000;
+
+const backoff = new FogBackoffMap();
+let lastBacklog: FogBacklogSnapshot | null = null;
+
+/** 清理进程内退避与积压缓存（换季重置或测试隔离时调用） */
+export function resetFogBackoff(): void {
+  backoff.clear();
+  lastBacklog = null;
 }
 
-async function recordOne(pool: pg.Pool, marchId: string): Promise<boolean> {
+/** 处理一轮迷雾探索分片；返回本轮真正写入探索的去程行军数（保持既有调用签名兼容） */
+export async function processFogExploration(pool: pg.Pool, options?: FogTickOptions): Promise<number> {
+  const result = await processFogExplorationSlice(pool, options);
+  return result.outboundRecorded;
+}
+
+/** 处理一轮迷雾探索分片并返回详细统计 */
+export async function processFogExplorationSlice(pool: pg.Pool, options?: FogTickOptions): Promise<FogSliceResult> {
+  const budgetMs = options?.budgetMs ?? DEFAULT_FOG_OPTIONS.budgetMs;
+  const outboundLimit = options?.outboundLimit ?? DEFAULT_FOG_OPTIONS.outboundLimit;
+  const returnLimit = options?.returnLimit ?? DEFAULT_FOG_OPTIONS.returnLimit;
+  const slowItemMs = options?.slowItemMs ?? DEFAULT_FOG_OPTIONS.slowItemMs;
+  const lockTimeoutMs = options?.lockTimeoutMs ?? DEFAULT_FOG_OPTIONS.lockTimeoutMs;
+  const retryBaseMs = options?.retryBaseMs ?? DEFAULT_FOG_OPTIONS.retryBaseMs;
+  const retryMaxMs = options?.retryMaxMs ?? DEFAULT_FOG_OPTIONS.retryMaxMs;
+  const backlogProbeMs = options?.backlogProbeMs ?? DEFAULT_FOG_OPTIONS.backlogProbeMs;
+  const nowMs = options?.nowMs ?? (() => Date.now());
+  const perfNow = options?.perfNow ?? (() => performance.now());
+
+  const sliceStart = perfNow();
+  const elapsed = () => Math.max(0, perfNow() - sliceStart);
+  const errorCounts: Partial<Record<FogErrorKind, number>> = {};
+
+  let returnBackfilled = 0;
+  let returnMs = 0;
+  if (returnLimit > 0) {
+    const rStart = perfNow();
+    try {
+      returnBackfilled = await backfillReturns(pool, returnLimit, lockTimeoutMs);
+    } catch (err) {
+      const kind = classifyFogError(err);
+      errorCounts[kind] = (errorCounts[kind] ?? 0) + 1;
+      diagLogThrottled('fog-return-err', DIAG_LOG_WINDOW_MS, 'fog',
+        `phase=return_backfill kind=${kind}`, 'error');
+    }
+    returnMs = Math.max(0, perfNow() - rStart);
+  }
+
+  let outboundSelected = 0;
+  let outboundAttempted = 0;
+  let outboundRecorded = 0;
+  let outboundSkipped = 0;
+  let outboundFailed = 0;
+  let slowItems = 0;
+  let maxItemMs = 0;
+  let budgetExceeded = false;
+  let stopReason: FogStopReason = 'idle';
+
+  const deferred = backoff.deferredIds(nowMs());
+
+  if (elapsed() >= budgetMs) {
+    budgetExceeded = true;
+    stopReason = 'budget';
+  } else if (outboundLimit > 0) {
+    const pendingRows = await fetchPendingOutbound(pool, outboundLimit, deferred);
+    outboundSelected = pendingRows.length;
+    for (const row of pendingRows) {
+      if (elapsed() >= budgetMs) {
+        budgetExceeded = true;
+        stopReason = 'budget';
+        break;
+      }
+      outboundAttempted += 1;
+      const itemStart = perfNow();
+      try {
+        const recorded = await recordOne(pool, row.id, lockTimeoutMs);
+        backoff.recordSuccess(row.id);
+        if (recorded) {
+          outboundRecorded += 1;
+        } else {
+          outboundSkipped += 1;
+        }
+      } catch (err) {
+        outboundFailed += 1;
+        const kind = classifyFogError(err);
+        errorCounts[kind] = (errorCounts[kind] ?? 0) + 1;
+        const delayMs = backoff.recordFailure(row.id, nowMs(), retryBaseMs, retryMaxMs);
+        diagLogThrottled('fog-item-err', DIAG_LOG_WINDOW_MS, 'fog',
+          `phase=record_one kind=${kind} march=${row.id} retry_ms=${delayMs}`, 'error');
+      } finally {
+        const itemMs = Math.max(0, perfNow() - itemStart);
+        if (itemMs > maxItemMs) maxItemMs = itemMs;
+        if (itemMs >= slowItemMs) {
+          slowItems += 1;
+          diagLogThrottled('fog-slow-item', DIAG_LOG_WINDOW_MS, 'fog',
+            `kind=slow_single march=${row.id} item_ms=${Math.round(itemMs)} budget_ms=${budgetMs}`, 'warn');
+        }
+      }
+    }
+    if (!budgetExceeded && outboundAttempted >= outboundLimit) {
+      stopReason = 'limit';
+    }
+  }
+
+  const probeNow = nowMs();
+  if (
+    elapsed() < budgetMs &&
+    (!lastBacklog || probeNow - lastBacklog.sampledAtMs >= backlogProbeMs)
+  ) {
+    try {
+      lastBacklog = await probeFogBacklog(pool, probeNow);
+    } catch {
+      // 积压探测只用于观测，失败不影响主流程
+    }
+  }
+
+  const elapsedMs = Math.round(elapsed() * 100) / 100;
+  const result: FogSliceResult = {
+    elapsedMs,
+    budgetMs,
+    budgetExceeded,
+    stopReason,
+    returnBackfilled,
+    returnMs: Math.round(returnMs * 100) / 100,
+    outboundSelected,
+    outboundAttempted,
+    outboundRecorded,
+    outboundSkipped,
+    outboundFailed,
+    slowItems,
+    maxItemMs: Math.round(maxItemMs * 100) / 100,
+    retryDeferred: deferred.length,
+    errorCounts,
+    backlog: lastBacklog,
+  };
+
+  if (budgetExceeded || slowItems > 0 || outboundFailed > 0 || outboundRecorded > 0 || returnBackfilled > 0) {
+    const b = result.backlog;
+    diagLogThrottled(
+      'fog-slice',
+      DIAG_LOG_WINDOW_MS,
+      'fog',
+      `stop=${result.stopReason} budget_hit=${result.budgetExceeded ? 1 : 0}` +
+        ` elapsed_ms=${Math.round(result.elapsedMs)} max_item_ms=${Math.round(result.maxItemMs)}` +
+        ` slow_items=${result.slowItems} return=${result.returnBackfilled}` +
+        ` return_ms=${Math.round(result.returnMs)} attempted=${result.outboundAttempted}` +
+        ` recorded=${result.outboundRecorded} skipped=${result.outboundSkipped}` +
+        ` failed=${result.outboundFailed} deferred=${result.retryDeferred}` +
+        ` pending_outbound=${b?.pendingOutbound ?? -1} pending_return=${b?.pendingReturn ?? -1}` +
+        ` oldest_pending_ms=${b?.oldestPendingMs ?? -1}`,
+      result.budgetExceeded || result.slowItems > 0 ? 'warn' : 'info',
+    );
+  }
+
+  return result;
+}
+
+async function backfillReturns(pool: pg.Pool, limit: number, lockTimeoutMs: number): Promise<number> {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    await client.query(`SET LOCAL lock_timeout = '${Math.max(1, Math.trunc(lockTimeoutMs))}ms'`);
+    const res = await client.query(
+      `WITH picked AS (
+         SELECT id
+         FROM marches
+         WHERE purpose = 'return' AND resolved_at IS NOT NULL AND fog_recorded_at IS NULL
+         ORDER BY resolved_at, id
+         LIMIT $1
+         FOR UPDATE SKIP LOCKED
+       )
+       UPDATE marches m
+       SET fog_recorded_at = now()
+       FROM picked
+       WHERE m.id = picked.id`,
+      [limit],
+    );
+    await client.query('COMMIT');
+    return res.rowCount ?? 0;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+async function fetchPendingOutbound(
+  pool: pg.Pool,
+  limit: number,
+  deferredIds: string[],
+): Promise<Array<{ id: string }>> {
+  if (deferredIds.length === 0) {
+    const res = await pool.query(
+      `SELECT id FROM marches
+       WHERE resolved_at IS NOT NULL AND fog_recorded_at IS NULL AND purpose <> 'return'
+       ORDER BY resolved_at, id LIMIT $1`,
+      [limit],
+    );
+    return res.rows as Array<{ id: string }>;
+  }
+  const res = await pool.query(
+    `SELECT id FROM marches
+     WHERE resolved_at IS NOT NULL AND fog_recorded_at IS NULL AND purpose <> 'return'
+       AND NOT (id = ANY($2::uuid[]))
+     ORDER BY resolved_at, id LIMIT $1`,
+    [limit, deferredIds],
+  );
+  return res.rows as Array<{ id: string }>;
+}
+
+async function probeFogBacklog(pool: pg.Pool, nowMs: number): Promise<FogBacklogSnapshot> {
+  const res = await pool.query(
+    `SELECT
+       count(*) FILTER (WHERE purpose = 'return')::int AS pending_return,
+       count(*) FILTER (WHERE purpose <> 'return')::int AS pending_outbound,
+       min(resolved_at) AS oldest_resolved_at
+     FROM marches
+     WHERE resolved_at IS NOT NULL AND fog_recorded_at IS NULL`,
+  );
+  const row = res.rows[0] as {
+    pending_return: number;
+    pending_outbound: number;
+    oldest_resolved_at: Date | null;
+  };
+  const oldestPendingMs = row.oldest_resolved_at ? Math.max(0, nowMs - row.oldest_resolved_at.getTime()) : 0;
+  return {
+    pendingReturn: row.pending_return ?? 0,
+    pendingOutbound: row.pending_outbound ?? 0,
+    oldestPendingMs,
+    sampledAtMs: nowMs,
+  };
+}
+
+async function recordOne(pool: pg.Pool, marchId: string, lockTimeoutMs: number): Promise<boolean> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(`SET LOCAL lock_timeout = '${Math.max(1, Math.trunc(lockTimeoutMs))}ms'`);
     const res = await client.query(
       `SELECT m.id, m.account_id, m.from_city_id, m.x, m.y, m.troops, m.started_at, m.arrive_at, m.resolved_at,
               c.x AS hx, c.y AS hy

@@ -20,7 +20,7 @@ import { ensureWorld } from '../../common/src/world-db';
 import { getTimeScale, refreshTimeScale, timeScaleStale } from '../../common/src/time-scale';
 import { processDueBuilds, processDueDefenseCrafts, processDueRecruits } from './queue-tick';
 import { processDueMarches } from './world-tick';
-import { processFogExploration } from './fog-tick';
+import { processFogExploration, resetFogBackoff } from './fog-tick';
 import { fogConfigStale, refreshFogEnabled } from '../../common/src/fog-config';
 import { processDueNpcAttacks } from './npc-attack';
 import { startNpcRaidTimer } from './npc-raid-timer';
@@ -104,6 +104,7 @@ async function main(): Promise<void> {
       // AISLG-134：换季（到点重置 / 预告）。换季在本 tick 内串行执行；换季完成则结束本 tick
       if ((await runWorkerTask(schedule, 'season', () => processSeasonTick(pool, Date.now(), maintenancePool))) === 'reset') {
         resetStarvationQueue();
+        resetFogBackoff();
         return;
       }
     } catch (err) {
