@@ -92,6 +92,28 @@ export async function resolveOneSiege(
   if (!cityId) {
     return cancel();
   }
+  // AISLG-375：先按 id 升序预锁目标分城、守方主城（吞城时 troopsEnterCity 会对主城加 FK KEY SHARE）
+  // 以及固定城换主可能涉及的其余固定分城，再锁 world_tiles，保持 global cities(id ASC) → world_tiles 锁序。
+  const prelockRes = await client.query<{ id: string }>(
+    `WITH target AS (
+       SELECT c.id, c.account_id FROM cities c WHERE c.id = $1
+     ), fixed AS (
+       SELECT 1 AS ok FROM fixed_cities f WHERE f.x = $2 AND f.y = $3
+     )
+     SELECT id FROM target
+     UNION SELECT (SELECT c2.id FROM cities c2 WHERE c2.account_id = t.account_id ORDER BY c2.created_at LIMIT 1)
+       FROM target t
+     UNION SELECT c3.id FROM target t JOIN fixed ON true
+       JOIN cities c3 ON c3.account_id = t.account_id
+       JOIN fixed_cities f3 ON (f3.x, f3.y) = (c3.x, c3.y)`,
+    [cityId, siege.x, siege.y],
+  );
+  const prelockIds = prelockRes.rows.map((r) => r.id).filter(Boolean);
+  if (!prelockIds.length) {
+    return cancel();
+  }
+  await client.query(`SELECT id FROM cities WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE`, [prelockIds]);
+
   // 锁序：先锁城池行，再锁地块行
   const cityRes = await client.query(
     `SELECT c.id, c.account_id, c.name, c.x, c.y, c.durability, c.durability_settled_at, c.truce_until,
