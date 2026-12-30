@@ -373,20 +373,9 @@ function mergeSources(bits: Uint8Array, sources: readonly VisionSource[]): numbe
   return merged;
 }
 
-/** 视野窗口内的上次看到快照（按坐标取，归属关系按请求账号现算由调用方处理） */
-export async function loadSeenWindow(
-  q: Queryable,
-  accountId: string,
-  ...area: TileArea
-): Promise<Map<string, SeenRow>> {
-  const filter = tileFilter(area, 2);
-  const res = await q.query(
-    `SELECT x, y, kind, level, owner_account_id, owner_username, owner_city_id, owner_city_name, wild_famous, facility_level, seen_at
-     FROM fog_seen WHERE account_id = $1 AND ${filter.sql}`,
-    [accountId, ...filter.values],
-  );
+function mapSeenRows(rows: Array<Record<string, unknown>>): Map<string, SeenRow> {
   const out = new Map<string, SeenRow>();
-  for (const row of res.rows as Array<Record<string, unknown>>) {
+  for (const row of rows) {
     const seen: SeenRow = {
       x: row.x as number,
       y: row.y as number,
@@ -403,6 +392,31 @@ export async function loadSeenWindow(
     out.set(`${seen.x},${seen.y}`, seen);
   }
   return out;
+}
+
+/** 视野窗口内的上次看到快照（按坐标取，归属关系按请求账号现算由调用方处理） */
+export async function loadSeenWindow(
+  q: Queryable,
+  accountId: string,
+  ...area: TileArea
+): Promise<Map<string, SeenRow>> {
+  const filter = tileFilter(area, 2);
+  const res = await q.query(
+    `SELECT x, y, kind, level, owner_account_id, owner_username, owner_city_id, owner_city_name, wild_famous, facility_level, seen_at
+     FROM fog_seen WHERE account_id = $1 AND ${filter.sql}`,
+    [accountId, ...filter.values],
+  );
+  return mapSeenRows(res.rows as Array<Record<string, unknown>>);
+}
+
+/** 小地图总览专用：仅加载账号见过的城池快照（city / npc_city），在 SQL 层剔除不展示的 wilderness 行 */
+export async function loadSeenCities(q: Queryable, accountId: string): Promise<Map<string, SeenRow>> {
+  const res = await q.query(
+    `SELECT x, y, kind, level, owner_account_id, owner_username, owner_city_id, owner_city_name, wild_famous, facility_level, seen_at
+     FROM fog_seen WHERE account_id = $1 AND kind IN ('city', 'npc_city')`,
+    [accountId],
+  );
+  return mapSeenRows(res.rows as Array<Record<string, unknown>>);
 }
 
 /** 探索位图只读取（不加锁、不初始化）；没有行返回 null */
