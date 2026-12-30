@@ -55,10 +55,17 @@ export function sqlMetric(sql: string, ms: number, error?: unknown): void {
   const trace = currentTrace();
   if (!trace) return;
   if (error) {
-    if ((error as {code?: string} | null)?.code === '40P01') addMetric('deadlocks', 1);
+    const code = (error as { code?: string } | null)?.code;
+    if (code === '40P01') addMetric('deadlocks', 1);
     // AISLG-367：出征/侦察出错时只记录失败语句的固定类别，不写 SQL 原文、参数或异常文本。
     if (trace.op === 'march' || trace.op === 'scout') {
       addMetric('internal_sql_' + classifySql(sql), 1);
+    }
+    // AISLG-375：行军批次出错或死锁时仅记录固定 SQL 类别，不写 SQL 原文、参数或异常文本。
+    if (trace.op === 'march_batch') {
+      const cat = classifySql(sql);
+      addMetric('batch_error_sql_' + cat, 1);
+      if (code === '40P01') addMetric('deadlock_sql_' + cat, 1);
     }
   }
   if (/^\s*COMMIT\b/i.test(sql)) addMetric('commit_ms', ms);
