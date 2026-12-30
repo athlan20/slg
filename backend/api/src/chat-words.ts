@@ -8,13 +8,30 @@
 // 配置了路径却读不到时启动失败，不在没有过滤的状态下开放聊天。
 
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+
+/** 从源码（api/src）或编译产物（dist/api/src）向上定位 backend/ 根目录 */
+function resolveBackendRoot(startDir: string): string {
+  let dir = startDir;
+  while (true) {
+    if (existsSync(join(dir, 'package.json'))) {
+      return dir;
+    }
+    const parent = dirname(dir);
+    if (parent === dir) {
+      return resolve(startDir, '../..');
+    }
+    dir = parent;
+  }
+}
+
+const BACKEND_ROOT = resolveBackendRoot(__dirname);
 
 /** 默认的运营词表位置（不进仓库；部署时把词表放到这里即可，不用配环境变量） */
-export const CHAT_WORDS_LOCAL_PATH = join(__dirname, '../../config/chat-banned-words.txt');
+export const CHAT_WORDS_LOCAL_PATH = join(BACKEND_ROOT, 'config/chat-banned-words.txt');
 
 /** 仓库内示例词表（只有几个测试词，前两处都没有词表时使用） */
-export const CHAT_WORDS_EXAMPLE_PATH = join(__dirname, '../../config/chat-banned-words.example.txt');
+export const CHAT_WORDS_EXAMPLE_PATH = join(BACKEND_ROOT, 'config/chat-banned-words.example.txt');
 
 export interface BannedWordFilter {
   /** 返回把命中的屏蔽词替换成 * 之后的文本（长度按码点保持不变） */
