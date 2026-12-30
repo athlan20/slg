@@ -197,14 +197,8 @@ export async function fetchRawCitiesData(
   );
   const territoryRes = await client.query(
     `SELECT wt.owner_city_id AS city_id, wt.x, wt.y, wt.terrain, wt.level, wt.reserve, wt.reserve_at,
-            COALESCE(ta.total, 0)::int AS garrison
+            COALESCE((SELECT sum(ta.count) FROM tile_army ta WHERE ta.x = wt.x AND ta.y = wt.y), 0)::int AS garrison
      FROM world_tiles wt
-     LEFT JOIN (
-       SELECT ta0.x, ta0.y, sum(ta0.count) AS total
-       FROM tile_army ta0 JOIN world_tiles wt0 ON wt0.x = ta0.x AND wt0.y = ta0.y
-       WHERE wt0.owner_city_id = ANY($1::uuid[])
-       GROUP BY ta0.x, ta0.y
-     ) ta ON ta.x = wt.x AND ta.y = wt.y
      WHERE wt.owner_city_id = ANY($1::uuid[]) AND wt.kind = 'wilderness'
      ORDER BY wt.owner_city_id, wt.y, wt.x`,
     [ids],

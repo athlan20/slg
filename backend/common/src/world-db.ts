@@ -425,13 +425,12 @@ export async function clearTileOccupation(
 /** 某城占领的全部野地（含驻军总数与所属城的特色名；AISLG-338 优先按固定城编号映射，兼容存量旧名城） */
 export async function loadTerritory(q: pg.Pool | pg.PoolClient, cityId: string): Promise<TerritoryRow[]> {
   const res = await q.query(
-    `SELECT wt.x, wt.y, wt.terrain, wt.level, wt.reserve, wt.reserve_at, COALESCE(ta.total, 0)::int AS garrison,
+    `SELECT wt.x, wt.y, wt.terrain, wt.level, wt.reserve, wt.reserve_at,
+            COALESCE((SELECT sum(ta.count) FROM tile_army ta WHERE ta.x = wt.x AND ta.y = wt.y), 0)::int AS garrison,
             c.famous_name, f.id AS fixed_id
      FROM world_tiles wt
      LEFT JOIN cities c ON c.id = wt.owner_city_id
      LEFT JOIN fixed_cities f ON f.x = c.x AND f.y = c.y
-     LEFT JOIN (SELECT x, y, sum(count) AS total FROM tile_army GROUP BY x, y) ta
-       ON ta.x = wt.x AND ta.y = wt.y
      WHERE wt.owner_city_id = $1 AND wt.kind = 'wilderness'
      ORDER BY wt.y, wt.x`,
     [cityId],
