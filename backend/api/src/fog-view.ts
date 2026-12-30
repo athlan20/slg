@@ -34,7 +34,7 @@ import {
   type Coord,
   type SeenRow,
 } from '../../common/src/fog-db';
-import { inAnyVision, isCellExplored, type VisionSource } from '../../common/src/fog';
+import { createVisionIndex, inAnyVision, isCellExplored, type VisionIndex, type VisionSource } from '../../common/src/fog';
 import { applySiteViews } from './fog-site-view';
 import { liveDetail, type ShownTileDetail } from './fog-tile-visibility';
 import { loadTechLevels } from '../../common/src/tech-db';
@@ -46,6 +46,7 @@ export interface FogRequest {
   accountId: string;
   bits: Uint8Array;
   sources: VisionSource[];
+  vision?: VisionIndex;
   enabled: boolean;
   now: Date;
 }
@@ -74,7 +75,7 @@ export async function withFogRequest<T>(
       const scouting = (await loadTechLevels(client, accountId)).scouting ?? 0;
       sources = [...state.sources, ...(await phase('vision_ms', () => marchVisionSources(client, accountId, now, scouting)))];
     }
-    const out = await fn({ client, accountId, bits: state.bits, sources, enabled, now });
+    const out = await fn({ client, accountId, bits: state.bits, sources, vision: enabled ? createVisionIndex(sources) : undefined, enabled, now });
     await client.query('COMMIT');
     return out;
   } catch (err) {
@@ -319,7 +320,7 @@ export function isLiveTile(req: FogRequest, tile: { x: number; y: number; kind: 
   if (tile.kind === 'city' && isFriendlyRelation(tile.owner?.relation)) {
     return true;
   }
-  return inAnyVision(req.sources, tile.x, tile.y);
+  return req.vision ? req.vision.has(tile.x, tile.y) : inAnyVision(req.sources, tile.x, tile.y);
 }
 
 /** GET_WORLD_MAP / PUSH_TILE_STATE 的地块窗口：实时视野原样；已探索改写；未探索剔除（黄巾营地除外）；实时部分刷新快照 */
@@ -491,7 +492,7 @@ export async function loadFogTileDetail(pool: pg.Pool, accountId: string, x: num
     const detail = await loadTileDetail(req.client, x, y, accountId);
     if (!detail) {
       // 没有地块行：未探索的坐标一律按未探索报（不区分是否真有这一格，免得探出格子存在与否）
-      return isCellExplored(req.bits, x, y) || inAnyVision(req.sources, x, y) ? { kind: 'missing' } : { kind: 'unexplored' };
+      return isCellExplored(req.bits, x, y) || (req.vision ? req.vision.has(x, y) : inAnyVision(req.sources, x, y)) ? { kind: 'missing' } : { kind: 'unexplored' };
     }
     const [shown] = await visibleDetails(req, [detail]);
     return shown ? { kind: 'ok', detail: shown.tile } : { kind: 'unexplored' };
