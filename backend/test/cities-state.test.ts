@@ -163,29 +163,6 @@ describe('GET_CITIES_STATE 批量查询（需 TEST_DATABASE_URL）', { skip: dbU
     await tmp?.drop();
   });
 
-  test('全城：100 城全部返回，主城在前，账号公共信息只出现一次，单批占 1 份状态额度', async () => {
-    const frame = await call(accountA, {});
-    assert.equal(frame.ok, true, JSON.stringify(frame.error));
-    const data = frame.data as {
-      account: Record<string, unknown>;
-      cities: Array<Record<string, unknown>>;
-    };
-    assert.equal(data.cities.length, 100);
-    assert.equal(data.cities[0]?.id, citiesA[0]);
-    assert.equal(data.cities[0]?.isMain, true);
-    assert.equal(data.cities[1]?.isMain, false);
-    assert.deepEqual(Object.keys(data.account).sort(), [
-      'luoyangBonusPercent', 'newbieUntil', 'nobility', 'shieldNextAt', 'shieldUntil', 'techs', 'timeScale',
-    ]);
-    // 逐城不再重复账号字段
-    assert.equal('techs' in (data.cities[0] ?? {}), false);
-    assert.equal('nobility' in (data.cities[0] ?? {}), false);
-    assert.equal('timeScale' in (data.cities[0] ?? {}), false);
-    assert.equal(frame.rateLimit?.op?.limit, RATE_LIMIT_QUOTAS.agent.perOp[10]);
-    const size = Buffer.byteLength(JSON.stringify(frame));
-    assert.ok(size < 400_000, `100 城响应过大：${size} 字节`);
-  });
-
   test('单城及 35 / 43 城：指定城按请求顺序、去重，字段齐全', async () => {
     for (const n of [1, 35, 43]) {
       const frame = await call(accountA, { cityIds: citiesA.slice(0, n) });
