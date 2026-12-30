@@ -225,9 +225,12 @@ describe('城池部队池的 FIFO 扣减、过期过滤与清空（需 TEST_DATA
     try {
       await client.query('BEGIN');
       await recordPoolTroops(client, cityId, 'wounded', { pikeman: 10 });
-      // 第二批更晚到期（手动改 expires_at 模拟时间推进，避免真实 sleep）
+      // 把第一批推早 10 小时，使第二批落入不同小时桶（模拟跨小时入账）
+      await client.query(
+        `UPDATE city_troop_pools SET expires_at = expires_at - interval '10 hours' WHERE city_id = $1 AND pool = 'wounded'`,
+        [cityId],
+      );
       await recordPoolTroops(client, cityId, 'wounded', { pikeman: 10 });
-      await client.query(`UPDATE city_troop_pools SET expires_at = now() + interval '10 hours' WHERE id = (SELECT id FROM city_troop_pools WHERE city_id = $1 ORDER BY expires_at, created_at, id DESC LIMIT 1)`, [cityId]);
       await client.query('COMMIT');
 
       let view = await loadCityTroopPools(client, cityId);
@@ -248,6 +251,69 @@ describe('城池部队池的 FIFO 扣减、过期过滤与清空（需 TEST_DATA
       );
       assert.equal(rows.rows.length, 1);
       assert.equal(rows.rows[0].troops.pikeman, 5);
+      await clearCityTroopPools(client, cityId);
+    } finally {
+      client.release();
+    }
+  });
+
+  test('入账按 1 小时整点向上取整合桶：同城同池同桶累加为一行，绝不提前过期且 ≤1 小时正向取整', async () => {
+    const client = await pool.connect();
+    try {
+      await clearCityTroopPools(client, cityId);
+      await client.query('BEGIN');
+      const nowRes = await client.query<{ now: Date }>(`SELECT now() AS now`);
+      const beforeMs = nowRes.rows[0].now.getTime();
+      await recordPoolTroops(client, cityId, 'captive', { militia: 5, pikeman: 2 });
+      await recordPoolTroops(client, cityId, 'captive', { militia: 7, archer: 3 });
+      // 不同池不合并
+      await recordPoolTroops(client, cityId, 'wounded', { militia: 4 });
+      await client.query('COMMIT');
+
+      const capRows = await client.query<{ troops: Partial<ArmyCounts>; expires_at: Date }>(
+        `SELECT troops, expires_at FROM city_troop_pools WHERE city_id = $1 AND pool = 'captive'`,
+        [cityId],
+      );
+      assert.equal(capRows.rows.length, 1, '同城同池同小时桶应合并为 1 行');
+      assert.equal(capRows.rows[0].troops.militia, 12);
+      assert.equal(capRows.rows[0].troops.pikeman, 2);
+      assert.equal(capRows.rows[0].troops.archer, 3);
+
+      const expMs = capRows.rows[0].expires_at.getTime();
+      assert.equal(expMs % 3_600_000, 0, 'expires_at 应按 UTC 整点对齐');
+      const rawExpMs = beforeMs + CAPTIVE_TTL_HOURS * 3_600_000;
+      assert.ok(expMs >= rawExpMs, '合桶绝不能提前过期');
+      assert.ok(expMs - rawExpMs < 3_600_000, `正向取整应 < 1 小时（实际差 ${expMs - rawExpMs}ms）`);
+
+      // 兼容存量重复行：再手工插 2 条同桶重复行 + 1 条零兵种行，聚合与 FIFO 均正常
+      await client.query(
+        `INSERT INTO city_troop_pools (city_id, pool, troops, expires_at) VALUES
+           ($1, 'captive', '{"militia": 8}'::jsonb, $2),
+           ($1, 'captive', '{"militia": 0}'::jsonb, $2)`,
+        [cityId, capRows.rows[0].expires_at],
+      );
+      const view = await loadCityTroopPools(client, cityId);
+      assert.equal(poolCountOf(view.captive, 'militia'), 20);
+      assert.equal(poolCountOf(view.captive, 'pikeman'), 2);
+      assert.equal(poolCountOf(view.captive, 'archer'), 3);
+      assert.equal(view.captive.earliestExpireAt, capRows.rows[0].expires_at.toISOString());
+
+      // 再入账会合并到最早那一行，不新增行
+      await client.query('BEGIN');
+      await recordPoolTroops(client, cityId, 'captive', { militia: 1 });
+      await client.query('COMMIT');
+      const afterCnt = await client.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM city_troop_pools WHERE city_id = $1 AND pool = 'captive'`,
+        [cityId],
+      );
+      assert.equal(afterCnt.rows[0].n, 3, '复用存量最早桶行，不继续膨胀');
+
+      await client.query('BEGIN');
+      await consumePoolTroops(client, cityId, 'captive', { militia: 15 });
+      await client.query('COMMIT');
+      const afterConsume = await loadCityTroopPools(client, cityId);
+      assert.equal(poolCountOf(afterConsume.captive, 'militia'), 6);
+      await clearCityTroopPools(client, cityId);
     } finally {
       client.release();
     }

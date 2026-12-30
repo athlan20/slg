@@ -31,6 +31,7 @@ import { respondError, respondOk } from './frames';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
 import { insufficientPopulationDetail, insufficientResourcesDetail } from './handlers-city';
+import { readPoolOf } from './pool-config';
 import { loadCityState, lockCitySnapshot } from './views';
 
 type Troops = Partial<Record<TroopKind, number>>;
@@ -47,7 +48,7 @@ export async function handleGetTroopPools(
   seq: number | undefined,
 ): Promise<void> {
   const accountId = conn.accountId as string;
-  const client = await ctx.pool.connect();
+  const client = await readPoolOf(ctx).connect();
   try {
     const cities = await loadAccountTroopPoolsView(client, accountId);
     respondOk(ctx.registry, conn, op, seq, { cities } as unknown as Record<string, unknown>);
