@@ -1,5 +1,6 @@
 import { marchStage } from './march-diagnostics';
 import { phase } from '../../common/src/perf';
+import { marchPhase } from './march-phase-timing';
 // 出征 / 侦察专用轻量锁城快照（AISLG-319，AISLG-352 去重查询）：
 // 与 lockCitySnapshot 保持相同锁序（cities FOR UPDATE）与资源懒结算口径，
 // 仅加载出征 / 侦察校验必需的字段（建筑等级、科技、领地、驻军、在外部队数），
@@ -64,11 +65,15 @@ export async function lockCityForMarch(
     move_lock_until: Date | null;
     fixed_id: number | null;
   };
-  const levels = await loadBuildingLevels(client, row.id);
+  // AISLG-377：snapshot_ms 覆盖锁城后的建筑/科技/领地/驻军快照查询（父阶段 city_ms 的子阶段）
+  const { levels, techs, territory, foodSnap } = await marchPhase('snapshot_ms', async () => {
+    const levels = await loadBuildingLevels(client, row.id);
+    const techs = await loadTechLevels(client, accountId);
+    const territory = await loadTerritory(client, row.id);
+    const foodSnap = await loadArmyFoodSnapshot(client, row.id, techs, { hasTerritory: territory.length > 0 });
+    return { levels, techs, territory, foodSnap };
+  });
   const effectName = effectiveFamousEffectName(row.famous_name, row.fixed_id);
-  const techs = await loadTechLevels(client, accountId);
-  const territory = await loadTerritory(client, row.id);
-  const foodSnap = await loadArmyFoodSnapshot(client, row.id, techs, { hasTerritory: territory.length > 0 });
   marchStage('production');
   const settled = await phase('production_ms', () => settleCityProduction(
     client, row, levels, row.db_now, territory, foodSnap.foodUsePerHour, { techs },

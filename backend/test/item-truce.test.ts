@@ -458,11 +458,11 @@ test('stratagemPvpGate 与 resolveMarchTarget：单城道具免战拦截目标�
 test('NPC 与势力目标查询不受道具免战限制，且迷雾下不泄露 TARGET_IN_TRUCE', () => {
   const npcAttack = readFileSync(path.resolve(__dirname, '../worker/src/npc-attack.ts'), 'utf8');
   const factionSiege = readFileSync(path.resolve(__dirname, '../common/src/faction-siege-target-db.ts'), 'utf8');
-  const worldHandler = readFileSync(path.resolve(__dirname, '../api/src/handlers-world.ts'), 'utf8');
+  const marchHandler = readFileSync(path.resolve(__dirname, '../api/src/handlers-march.ts'), 'utf8');
   const battleHandler = readFileSync(path.resolve(__dirname, '../api/src/handlers-battle.ts'), 'utf8');
 
   assert.equal(npcAttack.includes('item_truce_until'), false, 'NPC 袭击不应被道具免战屏蔽');
   assert.equal(factionSiege.includes('item_truce_until'), false, '势力围攻不应被道具免战屏蔽');
-  assert.equal(worldHandler.includes('!target.itemTruceBlocked'), false, 'handleMarch 迷雾下不应绕过 fogDenied 泄露 TARGET_IN_TRUCE');
+  assert.equal(marchHandler.includes('!target.itemTruceBlocked'), false, 'handleMarch 迷雾下不应绕过 fogDenied 泄露 TARGET_IN_TRUCE');
   assert.ok(battleHandler.indexOf('hideTargetDenial') > battleHandler.indexOf('cardTarget'), 'handleScout 应在 hideTargetDenial 之后再对外拒绝道具免战');
 });

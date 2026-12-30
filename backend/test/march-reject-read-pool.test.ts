@@ -7,7 +7,7 @@ import type { HandlerContext } from '../api/src/handlers';
 import { handleGetMovingTargets } from '../api/src/handlers-moving';
 import { handleGetServerBroadcasts } from '../api/src/handlers-server';
 import { handleGetYellowTurban } from '../api/src/handlers-yt';
-import { marchTargetRejectNeedsCityState } from '../api/src/handlers-world';
+import { marchTargetRejectNeedsCityState } from '../api/src/handlers-march';
 
 function makeFakePool(onQuery: () => void): pg.Pool {
   return {
