@@ -13,7 +13,7 @@ import { npcSnapshot } from '../common/src/world';
 import type { ConnInfo, ConnectionRegistry } from '../api/src/connections';
 import type { HandlerContext } from '../api/src/handlers';
 import { runWithCity } from '../api/src/city-scope';
-import { handleMarch } from '../api/src/handlers-world';
+import { handleMarch } from '../api/src/handlers-march';
 import { handleScout } from '../api/src/handlers-battle';
 import { handleEnterBattlefield } from '../api/src/handlers-battlefield-entry';
 import { handleMoveCity } from '../api/src/handlers-move-city';

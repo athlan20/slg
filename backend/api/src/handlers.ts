@@ -69,8 +69,8 @@ import {
   handleGetTile,
   handleGetVisibleMarches,
   handleGetWorldMap,
-  handleMarch,
 } from './handlers-world';
+import { handleMarch } from './handlers-march';
 import { handleRecallGarrison, readRecallTroops } from './handlers-recall';
 import { handleFacilityBuild } from './handlers-facility';
 import { handleGetFactions } from './handlers-faction';
