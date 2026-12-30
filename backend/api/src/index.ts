@@ -105,20 +105,20 @@ async function main(): Promise<void> {
   await refreshTimeScale(pool).catch(() => undefined);
   setInterval(() => {
     if (timeScaleStale()) {
-      void refreshTimeScale(pool).catch(() => undefined);
+      void refreshTimeScale(readPool).catch(() => undefined);
     }
   }, 5_000);
   // v92（AISLG-224）：战争迷雾开关预热；默认关闭，切换 10 秒内生效
   await refreshFogEnabled(pool).catch(() => undefined);
   setInterval(() => {
     if (fogConfigStale()) {
-      void refreshFogEnabled(pool).catch(() => undefined);
+      void refreshFogEnabled(readPool).catch(() => undefined);
     }
   }, 5_000);
   // v99（AISLG-239）：五方势力总开关已在世界生成前预热过；这里只维护定期刷新（切换后随缓存生效）
   setInterval(() => {
     if (factionConfigStale()) {
-      void refreshFactionEnabled(pool).catch(() => undefined);
+      void refreshFactionEnabled(readPool).catch(() => undefined);
     }
   }, 5_000);
   console.log(`slg-api time_scale=${getTimeScale()}`);
