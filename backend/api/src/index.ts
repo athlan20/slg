@@ -53,6 +53,7 @@ import {
 import { startDbProbe, startLoopLagMonitor } from '../../common/src/diag-probe';
 import { registerAgentApiRoutes } from './agent-api-routes';
 import { registerAuthConfigRoute } from './auth-config-routes';
+import { registerStaticRoutes, staticRoutesEnabled } from './static-routes';
 import { ConnectionRegistry, type ConnInfo } from './connections';
 import { CompletionNotifier } from './notify';
 import { logConnClosed } from './conn-diag';
@@ -255,6 +256,9 @@ async function main(): Promise<void> {
   registerLinuxdoCallbackRoute(app, { linuxdo, ctx });
   // 充值回调（v108，AISLG-251）：POST /pay/creem/webhook，验签用原始请求体；此路由不能被 CDN 缓存
   registerPayWebhookRoute(app, { ctx });
+  if (staticRoutesEnabled()) {
+    registerStaticRoutes(app);
+  }
 
   app.get(
     '/ws',
