@@ -12,6 +12,7 @@ import type { ConnectionRegistry, ConnInfo } from '../api/src/connections';
 import { handleMessage, type HandlerContext } from '../api/src/handlers';
 import { handleGetMapOverview } from '../api/src/map-overview';
 import { loadFogTileDetail, loadFogWindow } from '../api/src/fog-view';
+import { resetOwnVisionCache } from '../api/src/fog-vision-cache';
 import { syncSeenTiles } from '../common/src/fog-db';
 import { processDueMarches } from '../worker/src/world-tick';
 
@@ -124,6 +125,7 @@ describe('战争迷雾复核修复（需 TEST_DATABASE_URL）', { skip: dbUrl ? 
 
   beforeEach(async () => {
     setFogEnabledCache(true);
+    resetOwnVisionCache();
     await resetA();
   });
 
@@ -210,6 +212,7 @@ describe('战争迷雾复核修复（需 TEST_DATABASE_URL）', { skip: dbUrl ? 
     await tile(745, 700, { kind: 'wilderness', level: 3, owner: cityA });
     await loadFogWindow(pool, A, 735, 690, 30, 20);
     await pool.query(`UPDATE world_tiles SET owner_city_id = NULL WHERE x = 745 AND y = 700`);
+    resetOwnVisionCache();
     const before = await loadFogTileDetail(pool, A, 745, 700);
     assert.equal(before.kind, 'ok');
     await pool.query(`UPDATE world_tiles SET kind = 'city', owner_city_id = $1, level = 0 WHERE x = 745 AND y = 700`, [cityC]);
@@ -259,6 +262,7 @@ describe('战争迷雾复核修复（需 TEST_DATABASE_URL）', { skip: dbUrl ? 
     await tile(701, 700, { kind: 'wilderness', level: 4 });
     await send(A, Op.GET_TILES, { positions: [explored] });
     await tile(746, 700, { kind: 'city', level: 0, owner: cityC });
+    resetOwnVisionCache();
     const positions = [explored, hidden, live, explored];
     const query = async () => (await send(A, Op.GET_TILES, { positions })).res.data?.tiles;
     const expected = async () => (await Promise.all([explored, hidden, live].map(
@@ -325,6 +329,7 @@ describe('战争迷雾复核修复（需 TEST_DATABASE_URL）', { skip: dbUrl ? 
     await tile(plain.x, plain.y, { kind: 'wilderness' });
     await send(A, Op.GET_TILES, { positions, detail: true });
     await tile(755, 700, { kind: 'wilderness' });
+    resetOwnVisionCache();
     await pool.query(`INSERT INTO scout_intel (account_id,x,y,detail,scouted_at)
       VALUES ($1,756,700,'{"garrison":{"militia":0},"detail":"rough","garrisonTotal":{"min":10,"max":14}}',$2)`, [A, scoutedAt]);
     const { res } = await send(A, Op.GET_TILES, { positions, detail: true });
@@ -354,6 +359,7 @@ describe('战争迷雾复核修复（需 TEST_DATABASE_URL）', { skip: dbUrl ? 
     await tile(unscoutedCity.x, unscoutedCity.y, { kind: 'city', level: 0, owner: cityD });
     await send(A, Op.GET_TILES, { positions, detail: true });
     await tile(775, 700, { kind: 'wilderness' });
+    resetOwnVisionCache();
     await pool.query(
       `INSERT INTO scout_intel (account_id, x, y, detail, scouted_at)
        VALUES ($1, $2, $3, '{"garrison":{"militia":18,"archer":7},"detail":"exact"}'::jsonb, $6),

@@ -22,6 +22,7 @@ import {
 import { ownVisionSources } from '../common/src/fog-db';
 import { facilityVisionRadiusOf } from '../common/src/facility';
 import { loadFogWindow } from '../api/src/fog-view';
+import { resetOwnVisionCache } from '../api/src/fog-vision-cache';
 import { loadCityState } from '../api/src/views';
 
 import {
@@ -258,6 +259,7 @@ describe('丘陵视野的生效范围（需 TEST_DATABASE_URL）', { skip: dbUrl
       assert.equal((await radiiOf(accountA)).get(`${PLAIN.x},${PLAIN.y}`), radius - 2, `平原 ${level} 级视野`);
     }
     // 探针：3 级望楼 + 丘陵 2 = 12 格（正好封顶），12 格内 visible、13 格外不是
+    resetOwnVisionCache();
     setFogEnabledCache(true);
     assert.equal(await fogAt(accountA, HILL_TOWER.x + 12, HILL_TOWER.y, 20), 'visible');
     assert.notEqual(await fogAt(accountA, HILL_TOWER.x + 13, HILL_TOWER.y, 20), 'visible');
@@ -274,6 +276,7 @@ describe('丘陵视野的生效范围（需 TEST_DATABASE_URL）', { skip: dbUrl
     await pool.query(`DELETE FROM wilderness_facilities WHERE x = $1 AND y = $2`, [HILL_TOWER.x, HILL_TOWER.y]);
     await pool.query(`DELETE FROM wilderness_facilities WHERE x = $1 AND y = $2`, [PLAIN.x, PLAIN.y]);
     await pool.query(`UPDATE world_tiles SET owner_city_id = $3 WHERE x = $1 AND y = $2`, [HILL.x, HILL.y, cityB]);
+    resetOwnVisionCache();
 
     const oldOwner = await radiiOf(accountA);
     assert.equal(oldOwner.get(`${HILL.x},${HILL.y}`), undefined, '原主人不再有这块地的视野来源');
