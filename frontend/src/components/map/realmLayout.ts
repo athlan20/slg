@@ -25,9 +25,13 @@ function place(box: Box, used: Box[], width: number, height: number) {
   return box;
 }
 
+export function realmScale(width: number, height: number, zoom: number) {
+  return Math.max(0, Math.min(width - 66*zoom, height - 68*zoom)) / 900;
+}
+
 export function layoutRealm(cities: FixedCityView[], account: string | null, width: number, height: number, zoom: number,
   english: boolean, gains: Map<number, FixedCityView>) {
-  const scale = Math.max(0, Math.min(width - 66*zoom, height - 68*zoom)) / 900;
+  const scale = realmScale(width, height, zoom);
   const used: Box[] = [];
   const compact = Math.min(width, height) < 570;
   const score = (c: FixedCityView) => Number(gains.has(c.id))*10 +

@@ -33,6 +33,7 @@ export const EXTRA_MAP_EN = {
   },
   fixedCity: {
     realm: {
+      capital: 'My capital',
       title: 'Realm',
       map: 'Map',
       list: 'Cities',

@@ -9,7 +9,7 @@ import { mineFixedCityCount, isOwnFixedCity } from '../../state/fixedCities';
 import { useMapJump } from '../chat/useMapJump';
 import { FixedCityPanel } from './FixedCityPanel';
 import { FixedCityTierTip } from './FixedCityTierTip';
-import { layoutRealm } from './realmLayout';
+import { clamp, layoutRealm, realmScale } from './realmLayout';
 import { RealmTower } from './RealmTower';
 import { useRealmCamera } from './useRealmCamera';
 import './realm.css';
@@ -39,7 +39,7 @@ function RealmDialog({ cities, accountId, close }: Props & { close: () => void }
   const [opening, setOpening] = useState(true);
   const [list, setList] = useState(false);
   const [selected, select] = useState<number>();
-  const { captures, acknowledgeCaptures } = useGame().session.cityList;
+  const { captures, acknowledgeCaptures, cities: owned } = useGame().session.cityList;
   const [gains, setGains] = useState(() => captures);
   const { ref, size, camera, change, handlers, dragged, reset } = useRealmCamera();
   const jump = useMapJump();
@@ -48,6 +48,15 @@ function RealmDialog({ cities, accountId, close }: Props & { close: () => void }
   const english = getLang() === 'en';
   const width = size.width*camera.zoom;
   const height = size.height*camera.zoom;
+  const main = owned.find(c => c.isMain);
+  const mx = main?.x;
+  const my = main?.y;
+  const scale = realmScale(width, height, camera.zoom);
+  // 原图以中央 900 格为基准，边缘主城的星标留在图纸内，不参与城楼避让。
+  const capital = mx != null && my != null && width >= 20 && height >= 20 ? {
+    left: width/2 + clamp((mx - 500)*scale, width/2 - 10),
+    top: height/2 + clamp((my - 500)*scale, height/2 - 10),
+  } : null;
   const markers = useMemo(() => width && height
     ? layoutRealm(cities, accountId, width, height, camera.zoom, english, gains) : [],
     [cities, accountId, width, height, camera.zoom, english, gains]);
@@ -95,11 +104,12 @@ function RealmDialog({ cities, accountId, close }: Props & { close: () => void }
       }}>
         <svg className="realm-lines" width={width} height={height} aria-hidden="true">
           <g transform={`translate(${width/2} ${height/2})`}>
-            {markers.map(({ ax, ay, x, y, city }) => Math.hypot(x-ax,y-ay) > 12 &&
-              <g key={city.id}><line x1={ax} y1={ay} x2={x} y2={y} stroke="#593c26" strokeOpacity=".65"/>
-                <circle cx={ax} cy={ay} r="2" fill="#563920"/></g>)}
+            {markers.map(({ ax, ay, x, y, city }) => city.id === selected && Math.hypot(x-ax,y-ay) > 12 &&
+              <g key={city.id}><line x1={ax} y1={ay} x2={x} y2={y} stroke="#8a301c" strokeWidth="1.5" strokeDasharray="4 3"/>
+                <circle cx={ax} cy={ay} r="4" fill="#8a301c" stroke="#fff1bc"/></g>)}
           </g>
         </svg>
+        {capital && <span className="realm-capital" role="img" aria-label={R.capital} style={capital}>★</span>}
         {markers.map(({ x,y,w,h,city,mine,label,index }) => {
           const old = mine ? gains.get(city.id) : undefined;
           const title = F.flagTitle(tName(city.name), owner(city));
@@ -134,6 +144,7 @@ function RealmDialog({ cities, accountId, close }: Props & { close: () => void }
     {!list && gained.length > 0 && <output>{R.gained} · {gained.map(c => tName(c.name)).join('、')}</output>}
     <footer role="天下大势-图例">
       <span>⚑ {F.ownerYou}</span><span>⚑ {R.other}</span><span>⚑ {F.ownerNpc}</span>
+      {!list && capital && <span className="realm-capital-key"><b aria-hidden="true">★</b> {R.capital}</span>}
       <nav role="天下大势-缩放" hidden={list}>
         <button aria-label={R.smaller} onClick={() => change(0.75)}>−</button>
         <button onClick={reset}>{R.fit}</button>
