@@ -217,7 +217,7 @@ export async function handleMessage(ctx: HandlerContext, conn: ConnInfo, raw: st
       const role = conn.role === 'agent' ? 'agent' : 'player';
       const detail = data?.detail === true;
       // AISLG-318：幕僚令（最多计 3 张）提升 Agent 额度；缓存读取，不在这里查库
-      const bonusOrders = role === 'agent' ? agentQuotaOrders(ctx.pool, conn.accountId) : 0;
+      const bonusOrders = role === 'agent' ? agentQuotaOrders(readPoolOf(ctx), conn.accountId) : 0;
       const quota = bonusOrders > 0 ? agentRateLimitQuota(bonusOrders) : undefined;
       decision = rateLimiter.check(conn.accountId, role, op, points?.length, detail, quota);
       recordQuotaDecision(role, op, detail, decision);
@@ -247,7 +247,7 @@ async function routeOp(
   points: ReturnType<typeof tilePositions>,
 ): Promise<void> {
   // v65（AISLG-134）：换季维护态下拒绝游戏类协议（维护态缓存约 2 秒，见 maintenance-gate.ts）
-  if (!MAINTENANCE_EXEMPT_OPS.has(op) && (await maintenanceActive(ctx.pool))) {
+  if (!MAINTENANCE_EXEMPT_OPS.has(op) && (await maintenanceActive(readPoolOf(ctx)))) {
     respondMaintenance(ctx, conn, op, seq);
     return;
   }

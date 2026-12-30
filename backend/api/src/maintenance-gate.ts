@@ -13,30 +13,54 @@ export const MAINTENANCE_RETRY_AFTER_SEC = 30;
 
 let cachedActive = false;
 let cachedAt = 0;
+let generation = 0;
+let inFlight: Promise<boolean> | null = null;
 
 /** 使缓存失效（收到维护态相关通知时调用；下次检查时重新读库） */
 export function invalidateMaintenanceCache(): void {
+  generation += 1;
   cachedAt = 0;
+  inFlight = null;
 }
 
-/** 当前是否处于维护态（带缓存） */
+/** 当前是否处于维护态（带缓存与并发合并） */
 export async function maintenanceActive(pool: pg.Pool): Promise<boolean> {
   if (Date.now() - cachedAt < MAINTENANCE_CACHE_MS) {
     return cachedActive;
   }
-  try {
-    cachedActive = (await getMaintenance(pool)) !== null;
-    cachedAt = Date.now();
-  } catch (err) {
-    console.error('maintenance check failed, allowing request:', err instanceof Error ? err.message : err);
-    cachedAt = Date.now();
-    cachedActive = false;
+  if (inFlight !== null) {
+    return inFlight;
   }
-  return cachedActive;
+  const gen = generation;
+  const entry = (async (): Promise<boolean> => {
+    try {
+      const active = (await getMaintenance(pool)) !== null;
+      if (gen === generation) {
+        cachedActive = active;
+        cachedAt = Date.now();
+      }
+      return active;
+    } catch (err) {
+      console.error('maintenance check failed, allowing request:', err instanceof Error ? err.message : err);
+      if (gen === generation) {
+        cachedActive = false;
+        cachedAt = Date.now();
+      }
+      return false;
+    } finally {
+      if (gen === generation) {
+        inFlight = null;
+      }
+    }
+  })();
+  inFlight = entry;
+  return entry;
 }
 
 /** 测试用：直接设定缓存结果（不读库） */
 export function setMaintenanceCacheForTest(active: boolean): void {
+  generation += 1;
   cachedActive = active;
   cachedAt = Date.now();
+  inFlight = null;
 }
