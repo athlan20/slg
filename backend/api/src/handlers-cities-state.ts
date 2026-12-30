@@ -7,6 +7,7 @@ import type { ConnInfo } from './connections';
 import { Op } from '../../common/src/protocol';
 import type { CitiesStateSelection } from '../../common/src/batch-cities';
 import { respondError, respondOk } from './frames';
+import { readPoolOf } from './pool-config';
 import { loadCitiesState } from './cities-state-load';
 import { toCitiesStateResponse } from './views-cities-state';
 
@@ -16,7 +17,7 @@ export async function handleGetCitiesState(
   seq: number | undefined,
   selection: CitiesStateSelection,
 ): Promise<void> {
-  const result = await loadCitiesState(ctx.pool, conn.accountId as string, selection);
+  const result = await loadCitiesState(readPoolOf(ctx), conn.accountId as string, selection);
   if (result.kind === 'invalid') {
     respondError(ctx.registry, conn, Op.GET_CITIES_STATE, seq, 'INVALID_PARAMS');
     return;

@@ -9,6 +9,7 @@ import { Op, EventType, RESOURCE_KEYS, isTroopKind, type InitiatorRole, type Res
 import { insertEvent } from '../../common/src/events';
 import { RECRUIT_COUNT_MAX, recruitBatchSeconds, startRecruit, type RecruitDeniedCode } from '../../common/src/troops';
 import { readString, respondError, respondOk } from './frames';
+import { readPoolOf } from './pool-config';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
 import { loadCityState, lockCitySnapshot, recruitView, type CitySnapshot, type RecruitRow } from './views';
@@ -28,7 +29,7 @@ async function respondRecruitDenied(
   accountId: string,
   extra?: { shortfall?: unknown; retryAfterSeconds?: number | null },
 ): Promise<void> {
-  const cityState = await loadCityState(ctx.pool, accountId);
+  const cityState = await loadCityState(readPoolOf(ctx), accountId);
   const data = { ...(cityState ? { city: cityState } : {}), ...extra };
   respondError(ctx.registry, conn, op, seq, code, Object.keys(data).length ? data : undefined);
 }
@@ -142,7 +143,7 @@ export async function handleCancelRecruit(
     );
     if (!upd.rowCount) {
       await client.query('ROLLBACK');
-      const cityState = await loadCityState(ctx.pool, accountId);
+      const cityState = await loadCityState(readPoolOf(ctx), accountId);
       respondError(ctx.registry, conn, op, seq, 'RECRUIT_NOT_CANCELLABLE', cityState ? { city: cityState } : undefined);
       return;
     }

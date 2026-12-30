@@ -38,6 +38,7 @@ import { productionPerHour } from '../../common/src/production';
 import { territoryDisplayRates } from '../../common/src/wilderness-reserve';
 import { populationGrowthPerHour } from '../../common/src/rules';
 import { readString, respondError, respondOk } from './frames';
+import { readPoolOf } from './pool-config';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
 import { buildView, loadCityState, lockCitySnapshot, type BuildRow, type CitySnapshot } from './views';
@@ -84,7 +85,7 @@ async function runBuildAction(
       await client.query('ROLLBACK');
       // 失败时附当前状态（含本次读取触发的生产结算），客户端据此自行刷新；
       // v22（AISLG-43）：资源不足附缺口 shortfall 与按当前净产量推导的 retryAfterSeconds
-      const cityState = await loadCityState(ctx.pool, accountId);
+      const cityState = await loadCityState(readPoolOf(ctx), accountId);
       const extra =
         verdict.code === 'INSUFFICIENT_RESOURCES' && verdict.cost
           ? insufficientResourcesDetail(verdict.cost, snap)
@@ -309,7 +310,7 @@ export async function handleExchange(
     }
     if (snap.resources[resource] < amount) {
       await client.query('ROLLBACK');
-      const cityState = await loadCityState(ctx.pool, accountId);
+      const cityState = await loadCityState(readPoolOf(ctx), accountId);
       const shortCost: Resources = { gold: 0, wood: 0, food: 0, stone: 0, iron: 0 };
       shortCost[resource] = amount;
       const extra = insufficientResourcesDetail(shortCost, snap);
@@ -337,7 +338,7 @@ export async function handleExchange(
   } finally {
     client.release();
   }
-  const cityState = await loadCityState(ctx.pool, accountId);
+  const cityState = await loadCityState(readPoolOf(ctx), accountId);
   respondOk(ctx.registry, conn, op, seq, {
     exchange: { resource, amount, gold, rate: EXCHANGE_INPUT_PER_GOLD },
     ...(cityState ? { city: cityState } : {}),
@@ -371,7 +372,7 @@ export async function handleCancelBuild(
     );
     if (!upd.rowCount) {
       await client.query('ROLLBACK');
-      const cityState = await loadCityState(ctx.pool, accountId);
+      const cityState = await loadCityState(readPoolOf(ctx), accountId);
       respondError(ctx.registry, conn, op, seq, 'BUILD_NOT_CANCELLABLE', cityState ? { city: cityState } : undefined);
       return;
     }

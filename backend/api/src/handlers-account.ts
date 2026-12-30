@@ -9,6 +9,7 @@ import { newbieUntilFrom } from '../../common/src/protection';
 import { lockArena } from '../../common/src/arena-db';
 import { cleanupRalliesForAccountReset } from '../../common/src/alliance-rally-db';
 import { readString, respondError, respondOk } from './frames';
+import { readPoolOf } from './pool-config';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
 import { loadCityState, lockCitySnapshot } from './views';
@@ -335,7 +336,7 @@ export async function handleResetAccount(
   }
 
   // 重置后即开号状态（无建筑无产量），直接组装视图返回
-  const city = await loadCityState(ctx.pool, accountId);
+  const city = await loadCityState(readPoolOf(ctx), accountId);
   respondOk(ctx.registry, conn, op, seq, { city });
   ctx.registry.broadcast(
     accountId,

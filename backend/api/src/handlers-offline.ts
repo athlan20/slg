@@ -14,6 +14,7 @@ import {
   type Resources,
 } from '../../common/src/protocol';
 import { loadCityState } from './views';
+import { readPoolOf } from './pool-config';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
 import { respondError, respondOk } from './frames';
@@ -166,7 +167,7 @@ async function buildOfflineDigest(
   }
 
   // 仓库现状：最接近满仓的四资源（金上限固定 100 万，不参与「快满了」提示）
-  const city = await loadCityState(ctx.pool, accountId);
+  const city = await loadCityState(readPoolOf(ctx), accountId);
   if (city) {
     let bestPercent = 0;
     let bestResource: string | null = null;

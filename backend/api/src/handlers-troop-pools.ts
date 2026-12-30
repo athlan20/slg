@@ -28,6 +28,7 @@ import { loadArmyFoodUsePerHour, productionPerHour } from '../../common/src/prod
 import { territoryDisplayRates } from '../../common/src/wilderness-reserve';
 import { projectStarvation } from '../../common/src/starvation';
 import { respondError, respondOk } from './frames';
+import { readPoolOf } from './pool-config';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
 import { insufficientPopulationDetail, insufficientResourcesDetail } from './handlers-city';
@@ -204,7 +205,7 @@ export async function handleRestoreTroops(
     }
     await client.query('COMMIT');
 
-    const cityState = await loadCityState(ctx.pool, accountId, snap.cityId);
+    const cityState = await loadCityState(readPoolOf(ctx), accountId, snap.cityId);
     respondOk(ctx.registry, conn, op, seq, {
       restored: troops,
       cost,
@@ -253,7 +254,7 @@ export async function handleReleaseTroops(
     await consumePoolTroops(client, snap.cityId, pool, troops);
     await client.query('COMMIT');
 
-    const cityState = await loadCityState(ctx.pool, accountId, snap.cityId);
+    const cityState = await loadCityState(readPoolOf(ctx), accountId, snap.cityId);
     respondOk(ctx.registry, conn, op, seq, {
       released: troops,
       ...(cityState ? { city: cityState } : {}),
