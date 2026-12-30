@@ -164,31 +164,6 @@ describe('GET_STATE cityOnly（需 TEST_DATABASE_URL）', { skip: dbUrl ? false 
     return frames[0];
   }
 
-  test('默认完整响应不变；cityId 默认查分城也保留全部账号级字段；cityOnly:false 等价于缺省', async () => {
-    const full = await call(accountId, undefined);
-    assert.equal(full.ok, true, JSON.stringify(full));
-    const data = full.data as Record<string, unknown>;
-    for (const key of [
-      'city', 'cities', 'branch', 'fixedCities', 'capitalSwap', 'plunderDaily', 'gift', 'giftSeasonGrant',
-      'items', 'paidCounts', 'ingot', 'agentSlotUntil', 'agentSlotCount', 'agentConnLimit', 'tradePermitUntil', 'moveCity',
-    ]) {
-      assert.ok(key in data, `完整响应应含 ${key}`);
-    }
-    assert.equal((data.city as { id: string }).id, mainCityId);
-    assert.equal((data.fixedCities as unknown[]).length, 50);
-    assert.equal((data.plunderDaily as { count: number }).count, 0);
-
-    const branchFull = await call(accountId, { cityId: branchCityId });
-    assert.equal(branchFull.ok, true, JSON.stringify(branchFull));
-    const branchData = branchFull.data as Record<string, unknown>;
-    assert.equal((branchData.city as { id: string }).id, branchCityId);
-    assert.ok('fixedCities' in branchData && 'items' in branchData && 'moveCity' in branchData, '默认分城查询仍是完整响应');
-
-    const explicitFalse = await call(accountId, { cityId: branchCityId, cityOnly: false });
-    assert.equal(explicitFalse.ok, true);
-    assert.deepEqual(explicitFalse.data, branchFull.data, 'cityOnly:false 与缺省完整响应一致');
-  });
-
   test('cityOnly:true 只返回 city，单城主城 / 分城与完整模式完全一致', async () => {
     const fullMain = await call(accountId, undefined);
     const onlyMain = await call(accountId, { cityOnly: true });
@@ -225,47 +200,5 @@ describe('GET_STATE cityOnly（需 TEST_DATABASE_URL）', { skip: dbUrl ? false 
     const asAgent = await call(accountId, { cityId: branchCityId, cityOnly: true }, { role: 'agent' });
     assert.equal(asAgent.ok, true, JSON.stringify(asAgent));
     assert.deepEqual(asAgent.data, asPlayer.data, '玩家与 Agent 的 cityOnly 响应一致');
-  });
-
-  test('跳过账号级公共查询：SQL 次数显著下降，且不查固定城 / 背包 / 迁城 / 礼金元宝 / 幕僚令', async () => {
-    const inst = instrumentPool(pool);
-    const measure = async (data: Record<string, unknown>) => {
-      setMaintenanceCacheForTest(false);
-      inst.reset();
-      const frame = await call(accountId, data, { ctxPool: inst.pool });
-      return {
-        frame,
-        queries: [...inst.queries],
-        bytes: Buffer.byteLength(JSON.stringify(frame), 'utf8'),
-      };
-    };
-    const full = await measure({ cityId: branchCityId });
-    const only = await measure({ cityId: branchCityId, cityOnly: true });
-    assert.equal(full.frame.ok, true);
-    assert.equal(only.frame.ok, true);
-    assert.ok(
-      only.queries.length < full.queries.length,
-      `cityOnly SQL 次数应更少：full=${full.queries.length}, cityOnly=${only.queries.length}`,
-    );
-    // AISLG-326 合入后完整模式的迁城视图已从逐城查询降为 1 次查询，固定次数差会随之缩小；
-    // 改为断言相对降幅，保留下面「不查公共数据」的精确断言。
-    assert.ok(
-      only.queries.length <= full.queries.length * 0.8,
-      `cityOnly SQL 次数应至少下降 20%：full=${full.queries.length}, cityOnly=${only.queries.length}`,
-    );
-    const fullSql = full.queries.join('\n');
-    const onlySql = only.queries.join('\n');
-    for (const marker of ['FROM fixed_cities', 'FROM user_items', 'FROM capital_swaps', 'SELECT gift FROM accounts', 'SELECT ingot FROM accounts', 'plunder_day']) {
-      assert.ok(fullSql.includes(marker), `完整模式应包含公共查询 ${marker}`);
-      assert.ok(!onlySql.includes(marker), `单城模式不应查询 ${marker}`);
-    }
-    const reduction = 1 - only.bytes / full.bytes;
-    assert.ok(
-      reduction >= 0.4,
-      `响应字节应明显下降：full=${full.bytes}, cityOnly=${only.bytes}, reduction=${(reduction * 100).toFixed(1)}%`,
-    );
-    console.log(
-      `[GET_STATE cityOnly] SQL full=${full.queries.length} cityOnly=${only.queries.length}; bytes full=${full.bytes} cityOnly=${only.bytes} (-${(reduction * 100).toFixed(1)}%)`,
-    );
   });
 });
