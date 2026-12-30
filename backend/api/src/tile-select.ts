@@ -23,7 +23,7 @@ function tileSelect(detail: boolean) {
          wt.owner_changed_until, c.durability, c.durability_settled_at,
          at.level AS owner_repair_level,
          c.created_at AS owner_created_at, om.first_created AS owner_main_created_at,
-         COALESCE(ta.total, 0)::int AS garrison,
+         COALESCE((SELECT sum(ta.count) FROM tile_army ta WHERE ta.x = wt.x AND ta.y = wt.y), 0)::int AS garrison,
          si.detail->'garrison' AS intel_garrison, si.detail->'npcStock' AS intel_stock, si.scouted_at AS intel_at,
          si.detail->'defenses' AS intel_defenses,
          si.detail->>'detail' AS intel_detail, si.detail->'garrisonTotal' AS intel_total,
@@ -54,8 +54,6 @@ function tileSelect(detail: boolean) {
     AND r.b_id = GREATEST(am_me.alliance_id, am_o.alliance_id)
   LEFT JOIN (SELECT account_id, MIN(created_at) AS first_created FROM cities GROUP BY account_id) om
     ON om.account_id = c.account_id
-  LEFT JOIN (SELECT x, y, sum(count) AS total FROM tile_army GROUP BY x, y) ta
-    ON ta.x = wt.x AND ta.y = wt.y
   LEFT JOIN scout_intel si ON si.account_id = $1 AND si.x = wt.x AND si.y = wt.y
   LEFT JOIN yt_camps yc ON yc.x = wt.x AND yc.y = wt.y AND yc.status = 'active'
   LEFT JOIN wilderness_facilities wf ON wf.x = wt.x AND wf.y = wt.y
