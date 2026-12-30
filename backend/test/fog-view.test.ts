@@ -12,6 +12,7 @@ import type { ConnectionRegistry, ConnInfo } from '../api/src/connections';
 import type { HandlerContext } from '../api/src/handlers';
 import { handleGetMapOverview } from '../api/src/map-overview';
 import { loadFogTileDetail, loadFogWindow } from '../api/src/fog-view';
+import { resetFogVisionCache, resetOwnVisionCache } from '../api/src/fog-vision-cache';
 
 import { createTempDatabase, type TempDatabase } from './season-test-db';
 
@@ -65,6 +66,7 @@ describe('战争迷雾的地图裁剪（需 TEST_DATABASE_URL）', { skip: dbUrl
   }
 
   before(async () => {
+    resetFogVisionCache();
     setTimeScaleCache(1);
     tmp = await createTempDatabase(dbUrl as string, 'fog_view');
     pool = new pg.Pool({ connectionString: tmp.url, max: 6 });
@@ -247,6 +249,7 @@ describe('战争迷雾的地图裁剪（需 TEST_DATABASE_URL）', { skip: dbUrl
     // 通过真实路径探索名城所在区块：在旁边设一块自己的领地（半径 3 覆盖到 520,520 所在区块）
     await tile(521, 521, { kind: 'wilderness', level: 2, owner: cityA });
     await pool.query(`UPDATE world_tiles SET owner_city_id = $1 WHERE x = 521 AND y = 521`, [cityA]);
+    resetOwnVisionCache();
     await windowOf(A, 690, 690, 5, 5);
     const ov = await overview(A);
     const cities = ov.cities as Array<[number, number, string]>;
