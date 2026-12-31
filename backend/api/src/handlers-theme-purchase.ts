@@ -1,4 +1,5 @@
-import { requestThemeCheckout, themePurchaseState } from '../../common/src/theme-purchase';
+import { Op } from '../../common/src/protocol';
+import { purchaseTheme, QIANLI_INGOT_PRICE, themePurchaseState } from '../../common/src/theme-purchase';
 import { respondError, respondOk } from './frames';
 import type { ConnInfo } from './connections';
 import type { HandlerContext } from './handlers';
@@ -12,28 +13,27 @@ export async function handleThemePurchase(
     return;
   }
   if (!data || data.confirm === undefined) {
-    respondOk(ctx.registry, conn, op, seq, await themePurchaseState(ctx.pool, accountId, ctx.payments));
+    respondOk(ctx.registry, conn, op, seq, await themePurchaseState(ctx.pool, accountId));
     return;
   }
-  const { confirm, priceMinor, currency } = data;
-  if (confirm !== true || typeof priceMinor !== 'number' || typeof currency !== 'string') {
+  if (data.confirm !== true || !Number.isInteger(data.expectedPrice)) {
     respondError(ctx.registry, conn, op, seq, 'INVALID_PARAMS');
     return;
   }
-  const site = ctx.payments?.publicSiteUrl ?? conn.origin;
-  let result;
-  try {
-    const url = site ? new URL('/', site) : null;
-    if (url) url.searchParams.set('themePurchase', 'return');
-    result = await requestThemeCheckout(ctx.pool, accountId, ctx.payments, { priceMinor, currency }, url?.href ?? '');
-  } catch (error) {
-    console.error('Theme checkout failed:', error instanceof Error ? error.message : error);
-    respondError(ctx.registry, conn, op, seq, 'TOPUP_UNAVAILABLE');
+  if (data.expectedPrice !== QIANLI_INGOT_PRICE) {
+    respondError(ctx.registry, conn, op, seq, 'ITEM_PRICE_CHANGED');
     return;
   }
-  if (result.error) {
-    respondError(ctx.registry, conn, op, seq, result.error);
+  const result = await purchaseTheme(ctx.pool, accountId);
+  if (!result.ok) {
+    respondError(ctx.registry, conn, op, seq, result.code, { balance: result.balance });
     return;
   }
-  respondOk(ctx.registry, conn, op, seq, result);
+  respondOk(ctx.registry, conn, op, seq, result.state);
+  if (result.purchased) {
+    ctx.registry.broadcast(accountId, {
+      op: Op.PUSH_ACCOUNT_STATE, push: true,
+      data: { reason: 'theme_changed', ingot: result.state.ingot },
+    });
+  }
 }

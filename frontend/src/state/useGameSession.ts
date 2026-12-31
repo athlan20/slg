@@ -822,6 +822,7 @@ export function useGameSession(): GameSession {
         // account_renamed 事件由下方防抖增量查询补进事件流
         const data = frame.data as unknown as AccountStatePushData;
         if (frame.data?.reason === 'theme_changed') {
+          if (typeof frame.data.ingot === 'number') onIngotPush(frame.data.ingot);
           void refreshTheme();
           return;
         }

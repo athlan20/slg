@@ -129,13 +129,13 @@ async function main(): Promise<void> {
   const wxTtl = Number(process.env.WX_TICKET_TTL_SECONDS || 180);
   const wx = createWxService(wechatConfig ? createWechatClient(wechatConfig) : null, Number.isFinite(wxTtl) && wxTtl > 0 ? wxTtl : 180);
   const ctx: HandlerContext = { pool, readPool, registry, wx, passwordDisabledHosts: readPasswordDisabledHosts() };
-  // 充值与付费皮肤共享支付渠道。缺少商户凭据时 CREATE_TOPUP 返回 TOPUP_UNAVAILABLE，
+  // 充值（v108，AISLG-251）：没配 CREEM_* 时整体关闭——CREATE_TOPUP 返回 TOPUP_UNAVAILABLE，
   // 回调路由回 503，其余功能（含礼金买道具）照常
   ctx.payments = createPaymentService();
   console.log(
     ctx.payments
-      ? `slg-api payment adapter enabled (provider=${ctx.payments.provider.provider})`
-      : 'slg-api payment adapter disabled (merchant credentials unavailable)',
+      ? `slg-api topup enabled (provider=${ctx.payments.provider.provider})`
+      : 'slg-api topup disabled (CREEM_API_KEY / CREEM_WEBHOOK_SECRET / CREEM_PRODUCT_TOPUP_1000 not all set)',
   );
   if (ctx.payments?.provider.provider === 'fake') {
     console.warn('slg-api topup uses the FAKE payment provider (PAYMENT_PROVIDER=fake): 只允许测试环境');

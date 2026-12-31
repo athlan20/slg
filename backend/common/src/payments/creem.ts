@@ -8,7 +8,7 @@
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { TopupProduct } from '../ingot';
-import type { CheckoutRequest, CheckoutSession, PaymentEvent, PaymentProvider, PurchaseQuote } from './types';
+import type { CheckoutRequest, CheckoutSession, PaymentEvent, PaymentProvider } from './types';
 
 /** 默认线上地址；测试模式用 https://test-api.creem.io（环境变量 CREEM_API_BASE 覆盖） */
 export const CREEM_DEFAULT_API_BASE = 'https://api.creem.io';
@@ -121,8 +121,6 @@ export function parseCreemEvent(payload: unknown): PaymentEvent | null {
       providerProductId: product ? readString(product.id) : null,
       amountPaidCents: order ? readCents(order.amount_paid) : readCents(object.amount_paid),
       providerOrderId: order ? readString(order.id) ?? readString(order.order_id) : null,
-      providerCheckoutId: readString(object.id),
-      currency: order ? readString(order.currency) : null,
     };
   }
   if (eventType === 'refund.created') {
@@ -185,30 +183,6 @@ export class CreemProvider implements PaymentProvider {
       throw new Error('Creem 创建结账会话的响应缺少 id / checkout_url');
     }
     return { checkoutId, checkoutUrl };
-  }
-
-  private async get(path: string, params: URLSearchParams): Promise<Record<string, unknown> | null> {
-    const response = await fetch(`${this.config.apiBase.replace(/\/+$/, '')}/v1/${path}?${params}`, {
-      headers: { 'x-api-key': this.config.apiKey },
-      signal: AbortSignal.timeout(CREEM_TIMEOUT_MS),
-    });
-    if (!response.ok) throw new Error(`Creem ${path} lookup failed: HTTP ${response.status}`);
-    return asRecord(await response.json());
-  }
-
-  async verifyPurchaseProduct(id: string, quote: PurchaseQuote): Promise<boolean> {
-    const product = await this.get('products', new URLSearchParams({ product_id: id }));
-    return product?.id === id
-      && product.status === 'active'
-      && product.billing_type === 'onetime'
-      && product.pay_what_you_want !== true
-      && product.price === quote.priceMinor
-      && product.currency === quote.currency;
-  }
-
-  async checkoutExpired(id: string): Promise<boolean> {
-    const checkout = await this.get('checkouts', new URLSearchParams({ checkout_id: id }));
-    return checkout?.id === id && checkout.status === 'expired';
   }
 
   verifyAndParseWebhook(rawBody: Buffer, headers: Record<string, string | string[] | undefined>): PaymentEvent | null {

@@ -40,7 +40,6 @@ export interface HarnessOptions {
   apiPort: number;
   /** false = 不配支付渠道（验证 CREATE_TOPUP 回 TOPUP_UNAVAILABLE、回调回 503） */
   paymentsEnabled?: boolean;
-  themeEnabled?: boolean;
   databaseUrl?: string;
 }
 
@@ -102,12 +101,6 @@ export async function startHarness(options: HarnessOptions): Promise<Harness> {
             PUBLIC_SITE_URL: 'https://slg.example.test',
           }
         : {}),
-      ...(options.themeEnabled ? {
-        QIANLI_PAYMENT_PROVIDER: 'fake',
-        QIANLI_PROVIDER_PRODUCT_ID: 'test_qianli',
-        QIANLI_PRICE_MINOR: '379',
-        QIANLI_CURRENCY: 'EUR',
-      } : {}),
     },
     stdio: ['ignore', 'inherit', 'inherit'],
   });

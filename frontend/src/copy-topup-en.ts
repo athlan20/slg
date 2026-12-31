@@ -19,7 +19,7 @@ export const TOPUP_COPY_EN = {
   arrived: (amount: number) => `Ingots received +${amount}`,
   returnPending: 'Payment is being processed. Your ingots will update automatically once they arrive.',
   // 淘宝购买入口已移到兑换码区块（AISLG-255，见 copy-redeem.ts 的 buy）
-  note: 'Ingots can only be spent in the game on convenience items. They cannot be transferred or cashed out.',
+  note: 'Ingots can only be spent in the game on convenience items and themes. They cannot be transferred or cashed out.',
   noteLinks: { prefix: 'See the', terms: 'Terms of Service', pricing: 'Pricing', joiner: ' and ', end: '.' },
   errors: {
     TOPUP_MONTHLY_LIMIT: 'You have reached this month’s top-up limit. Please try again next month.',

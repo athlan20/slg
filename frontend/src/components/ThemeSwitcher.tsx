@@ -41,7 +41,7 @@ export function ThemeSwitcher() {
       >
         <i className="h-2 w-2 rounded-full bg-[#378d7a]" />
         <span className="flex-1">{paidName}</span>
-        {!theme.owned ? <span className="text-[10px] text-dim">{lang === 'zh' ? '查看' : 'View'}</span> : null}
+        {!theme.owned ? <span className="text-[10px] text-dim">{theme.status ? theme.status.price.toLocaleString('en-US') + (lang === 'zh' ? ' 元宝' : ' Ingots') : lang === 'zh' ? '查看' : 'View'}</span> : null}
       </button>
     </div>
   );

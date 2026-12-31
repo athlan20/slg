@@ -11,43 +11,37 @@ const copy = {
     name: QIANLI_THEME.label,
     benefits: '青绿山水全局皮肤。一次购买，账号永久使用，跨设备和跨赛季均可切换。',
     loading: '正在查询账号权益…',
-    locked: '暂未开放购买。',
     own: '已解锁，可以随时启用。',
     use: '启用皮肤',
     current: '正在使用',
     buy: '购买',
-    resume: '继续付款',
-    pending: '尚未收到付款确认。可继续付款，或关闭此窗口稍后回来。',
-    confirm: (price: string) => `确认一次性支付 ${price}，永久解锁千里江山？`,
-    confirmButton: '确认并前往付款',
+    balance: '元宝余额',
+    confirm: (price: string) => `确认消耗 ${price} 永久解锁千里江山？`,
+    confirmButton: '确认购买',
     cancel: '取消',
-    busy: '正在打开付款页…',
-    refresh: '刷新购买状态',
-    offline: '暂时无法打开付款页，请重试。',
-    changed: '结账已过期或售价有变，请重新核对并确认。',
-    wait: '正在准备付款，请稍后重试。',
-    link: '打开付款页',
+    busy: '购买中…',
+    refresh: '刷新余额',
+    offline: '暂时无法确认购买状态，请刷新后重试。',
+    changed: '价格已变化，请重新确认。',
+    insufficient: '元宝不足',
   },
   en: {
     name: QIANLI_THEME.labelEn,
     benefits: 'A landscape theme for the entire game. Buy once and use it on this account across devices and seasons.',
     loading: 'Checking your account…',
-    locked: 'Purchases are currently unavailable.',
     own: 'Unlocked and ready to use.',
     use: 'Apply theme',
     current: 'Theme applied',
     buy: 'Buy',
-    resume: 'Continue to payment',
-    pending: 'Payment is awaiting confirmation. Continue payment or return to this window later.',
-    confirm: (price: string) => `Confirm the one-time payment of ${price} to unlock A Thousand Li for this account?`,
-    confirmButton: 'Confirm and go to payment',
+    balance: 'Ingot balance',
+    confirm: (price: string) => `Spend ${price} to unlock A Thousand Li permanently?`,
+    confirmButton: 'Confirm purchase',
     cancel: 'Cancel',
-    busy: 'Opening checkout…',
-    refresh: 'Refresh purchase status',
-    offline: 'Checkout is temporarily unavailable. Please try again.',
-    changed: 'The checkout expired or the price changed. Review the price and confirm again.',
-    wait: 'Checkout is still being prepared. Try again shortly.',
-    link: 'Open checkout',
+    busy: 'Purchasing…',
+    refresh: 'Refresh balance',
+    offline: 'Could not confirm purchase status. Refresh and try again.',
+    changed: 'The price changed. Review it and confirm again.',
+    insufficient: 'Not enough Ingots',
   },
 };
 
@@ -55,33 +49,19 @@ export function ThemePurchaseModal({ theme }: { theme: ThemeSession }) {
   const lang = useLang();
   const { BUILDING_LABEL } = useCopy();
   const t = copy[lang === 'zh' ? 'zh' : 'en'];
-  const [confirming, setConfirming] = useState(false);
-  const [checkoutLink, setCheckoutLink] = useState<string | null>(null);
+  const [confirmedPrice, setConfirmedPrice] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const quote = theme.status?.quote;
-  const formatter = quote
-    ? new Intl.NumberFormat(lang === 'zh' ? 'zh-CN' : 'en', { style: 'currency', currency: quote.currency, currencyDisplay: 'code' })
-    : null;
-  const price = quote && formatter
-    ? formatter.format(quote.priceMinor / (10 ** (formatter.resolvedOptions().maximumFractionDigits ?? 2)))
-    : null;
+  const status = theme.status;
+  const price = status ? status.price.toLocaleString('en-US') + (lang === 'zh' ? ' 元宝' : ' Ingots') : '';
+  const short = status && status.ingot < status.price;
 
   const pay = async () => {
-    const popup = window.open('about:blank', '_blank');
-    if (popup) popup.opener = null;
+    if (confirmedPrice === null) return;
     setError(null);
-    setCheckoutLink(null);
-    const { url, error: code } = await theme.startCheckout();
-    setConfirming(false);
-    if (url && popup && !popup.closed) {
-      popup.location.replace(url);
-    } else {
-      popup?.close();
-      if (url) setCheckoutLink(url);
-    }
-    if (code) {
-      setError(code === 'ITEM_PRICE_CHANGED' ? t.changed : code === 'TOPUP_TOO_MANY_PENDING' ? t.wait : t.offline);
-    }
+    const code = await theme.purchase(confirmedPrice);
+    setConfirmedPrice(null);
+    if (code) setError(code === 'ITEM_PRICE_CHANGED' ? t.changed :
+      code === 'INSUFFICIENT_INGOT' ? t.insufficient : t.offline);
   };
 
   return (
@@ -100,15 +80,14 @@ export function ThemePurchaseModal({ theme }: { theme: ThemeSession }) {
         </div>
         <p className="text-sm text-dim">{t.benefits}</p>
         <div role="千里江山-购买状态" aria-live="polite" className="text-sm">
-          {!theme.status ? (theme.lookupFailed ? t.offline : t.loading) : theme.owned ? t.own : theme.status.pending || theme.returned ? t.pending : price ?? t.locked}
+          {!theme.status ? (theme.lookupFailed ? t.offline : t.loading) : theme.owned ? t.own : t.balance + ' · ' + theme.status.ingot.toLocaleString('en-US')}
         </div>
         {error && !theme.owned ? <p role="千里江山-购买错误" className="text-sm text-st-error">{error}</p> : null}
-        {checkoutLink && !theme.owned ? <a className="block text-sm text-accent underline" href={checkoutLink} target="_blank" rel="noopener noreferrer">{t.link}</a> : null}
-        {confirming && !theme.owned && price ? (
+        {status && confirmedPrice === status.price && !theme.owned && !short ? (
           <div role="千里江山-付款确认" className="space-y-2 rounded border border-gold/50 bg-panel-2 p-2">
             <p className="text-sm">{t.confirm(price)}</p>
             <div className="flex flex-wrap justify-end gap-2">
-              <button type="button" className="btn px-3 py-1.5" disabled={theme.submitting} onClick={() => setConfirming(false)}>{t.cancel}</button>
+              <button type="button" className="btn px-3 py-1.5" disabled={theme.submitting} onClick={() => setConfirmedPrice(null)}>{t.cancel}</button>
               <button type="button" className="btn px-3 py-1.5" disabled={theme.submitting} onClick={() => void pay()}>
                 {theme.submitting ? t.busy : t.confirmButton}
               </button>
@@ -125,14 +104,14 @@ export function ThemePurchaseModal({ theme }: { theme: ThemeSession }) {
               </button>
             ) : (
               <>
-                {!theme.status || theme.status.pending || theme.returned ? (
-                  <button type="button" className="btn px-3 py-1.5" onClick={() => void theme.refresh()}>{t.refresh}</button>
+                {!status || short || error ? (
+                  <button type="button" className="btn px-3 py-1.5" onClick={() => { setError(null); void theme.refresh(); }}>{t.refresh}</button>
                 ) : null}
-                <button type="button" className="btn px-3 py-1.5" disabled={!price} onClick={() => {
-                  setConfirming(true);
+                <button type="button" className="btn px-3 py-1.5" disabled={!status || !!short || theme.submitting} onClick={() => {
+                  setConfirmedPrice(status?.price ?? null);
                   setError(null);
                 }}>
-                  {theme.status?.pending ? t.resume : t.buy}{price ? ` · ${price}` : ''}
+                  {short ? t.insufficient : t.buy}{price ? ` · ${price}` : ''}
                 </button>
               </>
             )}

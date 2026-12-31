@@ -5,8 +5,7 @@ import { appStorage } from '../storage';
 import { applyTheme, QIANLI_THEME, readStoredTheme, type FreeThemeId, type ThemeId } from '../theme';
 import { track } from '../analytics';
 
-type Quote = { priceMinor: number; currency: string };
-type Status = { owned: boolean; pending: boolean; quote: Quote | null };
+type Status = { owned: boolean; price: number; ingot: number };
 type AccountState = Status & { accountId: string };
 
 const PAID_PREFERENCE_KEY = 'slg-theme-qianli:';
@@ -20,10 +19,6 @@ function readPreference(accountId: string | null): boolean {
   }
 }
 
-function readReturn(): boolean {
-  return new URL(window.location.href).searchParams.get('themePurchase') === 'return';
-}
-
 export function useThemeSession(
   clientRef: RefObject<ApiClient | null>,
   accountId: string | null,
@@ -33,7 +28,6 @@ export function useThemeSession(
   const [state, setState] = useState<AccountState | null>(null);
   const [selected, setSelected] = useState<{ accountId: string; active: boolean } | null>(null);
   const [dialogAccount, setDialogAccount] = useState<string | null>(null);
-  const [returned, setReturned] = useState(readReturn);
   const [submitting, setSubmitting] = useState(false);
   const [failedAccount, setFailedAccount] = useState<string | null>(null);
   const requestId = useRef(0);
@@ -84,22 +78,6 @@ export function useThemeSession(
     return () => window.removeEventListener('focus', refresh);
   }, [accountId, online, refresh]);
 
-  useEffect(() => {
-    if (!accountId || !returned || !readReturn()) return;
-    const url = new URL(window.location.href);
-    for (const key of ['themePurchase', 'checkout_id', 'order_id', 'customer_id', 'subscription_id', 'product_id', 'request_id', 'signature']) {
-      url.searchParams.delete(key);
-    }
-    window.history.replaceState(window.history.state, '', url);
-    setDialogAccount(accountId);
-  }, [accountId, returned]);
-
-  useEffect(() => {
-    if (!open || owned || !online) return;
-    const timer = window.setInterval(refresh, 3500);
-    return () => window.clearInterval(timer);
-  }, [open, owned, online, refresh]);
-
   const choose = (id: ThemeId) => {
     if (id === QIANLI_THEME.id && !owned) return;
     if (id !== theme) track('theme_switch', { to: id });
@@ -113,29 +91,32 @@ export function useThemeSession(
     if (id !== QIANLI_THEME.id) setFreeTheme(id as FreeThemeId);
   };
 
-  const startCheckout = async (): Promise<{ url?: string; error?: string }> => {
+  const purchase = async (expectedPrice: number) => {
     const client = clientRef.current;
-    if (!client?.connected || !status?.quote || !accountId || submitting) return {};
+    if (!client?.connected || !status || !accountId || submitting) return 'OFFLINE';
     setSubmitting(true);
     try {
-      const res = await client.request(Op.THEME_PURCHASE, { confirm: true, ...status.quote });
-      if (accountRef.current !== accountId) return {};
-      void refresh();
-      if (!res.ok) return { error: res.error?.code ?? 'TOPUP_UNAVAILABLE' };
-      const url = res.data?.checkoutUrl;
-      return typeof url === 'string' ? { url } : {};
+      const res = await client.request(Op.THEME_PURCHASE, { confirm: true, expectedPrice });
+      if (accountRef.current !== accountId) return;
+      if (!res.ok) {
+        void refresh();
+        return res.error?.code ?? 'OFFLINE';
+      }
+      requestId.current += 1;
+      setState({ ...(res.data as unknown as Status), accountId });
     } catch {
-      return { error: 'TOPUP_UNAVAILABLE' };
+      void refresh();
+      return 'OFFLINE';
     } finally {
       setSubmitting(false);
     }
   };
 
   return {
-    theme, status, owned, open, returned, submitting, lookupFailed: failedAccount === accountId && accountId !== null,
-    refresh, choose, startCheckout,
+    theme, status, owned, open, submitting, lookupFailed: failedAccount === accountId && accountId !== null,
+    refresh, choose, purchase,
     show: () => { setDialogAccount(accountId); void refresh(); },
-    close: () => { setDialogAccount(null); setReturned(false); },
+    close: () => { setDialogAccount(null); },
   };
 }
 

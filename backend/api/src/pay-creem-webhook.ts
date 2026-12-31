@@ -30,14 +30,6 @@ async function handleEvent(ctx: HandlerContext, event: PaymentEvent): Promise<Re
   if (duplicate) {
     return { ok: true, duplicate: true };
   }
-  if (outcome.status === 'theme_changed') {
-    ctx.registry.broadcast(outcome.accountId, {
-      op: Op.PUSH_ACCOUNT_STATE,
-      push: true,
-      data: { reason: 'theme_changed' },
-    });
-    return { ok: true, status: outcome.owned ? 'theme_granted' : 'theme_reversed', orderId: outcome.orderId };
-  }
   if (outcome.status === 'credited' || outcome.status === 'refunded') {
     // 入账 / 回收成功后给在线的玩家推一次余额变化（复用 PUSH_ACCOUNT_STATE，不新增推送号）
     ctx.registry.broadcast(outcome.accountId, {

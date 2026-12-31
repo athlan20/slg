@@ -95,7 +95,7 @@ export const REQUEST_THEME_PURCHASE: RequestOpDoc = {
   kind: 'request',
   name: 'THEME_PURCHASE',
   title: '查询千里江山权益或确认购买',
-  summary: '仅玩家连接。无参数读取账号拥有状态、未结账状态和售价。传 confirm=true、priceMinor 与 currency 确认报价，返回同一笔未结账会话。权益由支付回调生效。',
+  summary: '仅玩家连接。无参数查询 owned、ingot 与 price。传 confirm=true 和 expectedPrice 确认消耗 2000 元宝永久解锁，重复购买不扣款。',
   preAuth: false,
   requestFields: [],
   dataFields: [],
