@@ -60,6 +60,8 @@ export interface LoginRequestData {
   password: string;
   /** 本次是否以 Agent 身份登录 */
   asAgent: boolean;
+  /** 可选（v179）。false 关闭本条连接的业务推送，默认 true。 */
+  subscribePushes?: boolean;
   /**
    * 会话令牌登录方式（与 password 互斥）：提供 token 时不校验用户名密码，
    * 账号由服务端从会话解析。用于持久保存令牌后的免密自动登录。

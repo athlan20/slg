@@ -189,6 +189,7 @@ export const PROTOCOL_CHANGELOG: readonly ProtocolChange[] = [
   { version: 176, summary: '新增同城批量 PvE 出征协议 BATCH_MARCH（op 180，AISLG-393，只加不改）：单批 1..10 队，仅支持无主野地与无主 NPC 城的 plunder / occupy（传入 cargo、targetId 或其他 task 整批返回 INVALID_PARAMS；非 PvE 目标项返回对应错误码引导走单发 MARCH）。服务端单次锁城、坐标去重按 (x, y) 升序批量加锁 world_tiles、O(1) 批量 SQL 预加载与写库，支持部分成功并返回等长有序 results[]（按需在释放写连接与队列后通过只读池附带一次 city 快照）。限流按请求队数 1:1 扣减 total 总额度（非法参数扣 1 份，限流拒绝零扣费）。' },
   { version: 177, summary: '千里江山网页主题（AISLG-389）：新增永久外观权益与仅网页可用的查询及购买。游戏玩法与 Agent 操作保持原样。' },
   { version: 178, summary: '批量查询协议限流统一收口为严格 1:1 扣费（AISLG-401，玩家与 Agent 统一口径，拒绝零扣费）：GET_TILES（op 160）摘要（detail=false，共用 GET_WORLD_MAP）与详情（detail=true，共用 GET_TILE）均按去重后坐标数 1:1 同时扣减 op 与 total（非法参数各扣 1 份）；GET_CITIES_STATE（op 161，共用 GET_STATE）显式 cityIds 按去重后城数、省略 / null 查全城按账号实际城数（至少 1，2s 短缓存）1:1 同时扣减 op 与 total（城数超单分钟上限时防死锁扣 1 份并返回 INVALID_PARAMS 提示分批传 cityIds）；BATCH_MARCH（op 180）保持按队数 1:1 扣减 total。' },
+  { version: 179, summary: 'LOGIN（AISLG-407）新增可选布尔字段 subscribePushes（默认 true）。显式 false 仅关闭本连接的业务推送；成功及错误响应、WebSocket 心跳和关闭帧、换季 PUSH_SEASON 与扫码登录 PUSH_WX_QR_STATUS 照常。重连时重新声明；可用 GET_STATE 或 GET_EVENTS 的事件 id 补读。角色权限、连接上限和账号限流沿用原规则。' },
 ];
 
 /** 增量变更的 HTTP 路径（与 /agent-api.md 同域名；since 为调用方手上文档的版本号） */
