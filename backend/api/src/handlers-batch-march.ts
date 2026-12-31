@@ -93,10 +93,11 @@ export async function handleBatchMarch(
 
       // 3. O(1) 条 SQL 批量预加载辅助校验数据
       const heroIds = items.map((it) => it.heroId).filter((id): id is string => id !== null);
+      const hasOccupy = items.some((it) => it.task === 'occupy');
       const aux = await phase('aux_ms', () =>
         loadBatchMarchAux(
           client, accountId, snap.cityId, tiles, heroIds, dbNow,
-          snap.techs.scouting ?? 0, snap.moveLock !== null,
+          snap.techs.scouting ?? 0, snap.moveLock !== null, hasOccupy,
         ),
       );
 

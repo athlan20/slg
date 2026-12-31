@@ -18,6 +18,7 @@ export interface SqlTracker {
   readQueries: string[];
   writeCheckouts: number;
   readCheckouts: number;
+  onWriteQuery?: (sql: string, values: unknown[], query: Promise<pg.QueryResult>) => void;
   reset: () => void;
 }
 
@@ -41,7 +42,12 @@ function instrumentPool(pool: pg.Pool, side: 'write' | 'read', tracker: SqlTrack
         const first = qa[0];
         const sql = typeof first === 'string' ? first : (first as { text?: string } | undefined)?.text ?? '';
         (side === 'write' ? tracker.writeQueries : tracker.readQueries).push(sql);
-        return (oq as (...a: unknown[]) => unknown)(...qa);
+        const query = (oq as (...a: unknown[]) => Promise<pg.QueryResult>)(...qa);
+        if (side === 'write' && tracker.onWriteQuery) {
+          const values = typeof first === 'string' ? qa[1] : (first as pg.QueryConfig | undefined)?.values;
+          tracker.onWriteQuery(sql, (values as unknown[] | undefined) ?? [], query);
+        }
+        return query;
       }) as typeof client.query;
       (client as unknown as { release: typeof client.release }).release = ((err?: Error | boolean) => {
         (client as unknown as { query: typeof client.query }).query = oq;

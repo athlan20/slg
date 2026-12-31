@@ -90,17 +90,50 @@ export interface BatchMarchAux {
 }
 
 interface AuxJsonRow {
-  owned_cities: Array<{ id: string; level: number; famous_name: string | null; fixed_city_id: number | null }> | null;
-  wilderness_count: number;
-  city_wild_count: number;
+  owned_cities: Array<{ id: string }>;
   camps: Array<{ x: number; y: number }> | null;
   fixed_tiles: Array<{ x: number; y: number }> | null;
-  discards: Array<{ x: number; y: number }> | null;
   relics: Array<{ x: number; y: number }> | null;
   owner_cities: Array<{ id: string; account_id: string }> | null;
 }
 
-const AUX_SQL = `SELECT
+interface OccupationAuxJsonRow extends AuxJsonRow {
+  owned_cities: Array<{ id: string; level: number; famous_name: string | null; fixed_city_id: number | null }>;
+  wilderness_count: number;
+  city_wild_count: number;
+  discards: Array<{ x: number; y: number }>;
+}
+
+const COMMON_AUX_SQL = `
+  COALESCE((SELECT json_agg(cm) FROM (
+    SELECT yc.x, yc.y
+    FROM yt_camps yc
+    JOIN unnest($2::int[], $3::int[]) AS req(x, y) ON yc.x = req.x AND yc.y = req.y
+    WHERE yc.status = 'active'
+  ) cm), '[]'::json) AS camps,
+  COALESCE((SELECT json_agg(ft) FROM (
+    SELECT fc.x, fc.y
+    FROM fixed_cities fc
+    JOIN unnest($2::int[], $3::int[]) AS req(x, y) ON fc.x = req.x AND fc.y = req.y
+  ) ft), '[]'::json) AS fixed_tiles,
+  COALESCE((SELECT json_agg(fr) FROM (
+    SELECT r.x, r.y
+    FROM fog_relics r
+    JOIN unnest($2::int[], $3::int[]) AS req(x, y) ON r.x = req.x AND r.y = req.y
+    WHERE $4::boolean AND r.claimed_by IS NULL
+  ) fr), '[]'::json) AS relics,
+  COALESCE((SELECT json_agg(ownc) FROM (
+    SELECT id, account_id FROM cities
+    WHERE $4::boolean AND id = ANY($5::uuid[])
+  ) ownc), '[]'::json) AS owner_cities`;
+
+const PLUNDER_AUX_SQL = `SELECT
+  COALESCE((SELECT json_agg(oc) FROM (
+    SELECT id FROM cities WHERE account_id = $1
+  ) oc), '[]'::json) AS owned_cities,
+  ${COMMON_AUX_SQL}`;
+
+const OCCUPATION_AUX_SQL = `SELECT
   COALESCE((SELECT json_agg(oc ORDER BY oc.created_at, oc.id) FROM (
     SELECT c.id, c.created_at,
            COALESCE(${effectiveLevelSql('g.level', "'government'", 'c.famous_name')}, 0)::int AS level,
@@ -114,38 +147,18 @@ const AUX_SQL = `SELECT
    WHERE t.owner_city_id = ANY(ARRAY(SELECT id FROM cities WHERE account_id = $1))
      AND t.kind = 'wilderness') AS wilderness_count,
   (SELECT count(*)::int FROM world_tiles
-   WHERE owner_city_id = $2 AND kind = 'wilderness') AS city_wild_count,
-  COALESCE((SELECT json_agg(cm) FROM (
-    SELECT yc.x, yc.y
-    FROM yt_camps yc
-    JOIN unnest($3::int[], $4::int[]) AS req(x, y) ON yc.x = req.x AND yc.y = req.y
-    WHERE yc.status = 'active'
-  ) cm), '[]'::json) AS camps,
-  COALESCE((SELECT json_agg(ft) FROM (
-    SELECT fc.x, fc.y
-    FROM fixed_cities fc
-    JOIN unnest($3::int[], $4::int[]) AS req(x, y) ON fc.x = req.x AND fc.y = req.y
-  ) ft), '[]'::json) AS fixed_tiles,
+   WHERE owner_city_id = $6 AND kind = 'wilderness') AS city_wild_count,
   COALESCE((SELECT json_agg(cd) FROM (
     SELECT d.x, d.y
     FROM city_discards d
-    JOIN unnest($3::int[], $4::int[]) AS req(x, y) ON d.x = req.x AND d.y = req.y
-    WHERE d.account_id = $1 AND d.until > $5::timestamptz
+    JOIN unnest($2::int[], $3::int[]) AS req(x, y) ON d.x = req.x AND d.y = req.y
+    WHERE d.account_id = $1 AND d.until > $7::timestamptz
   ) cd), '[]'::json) AS discards,
-  COALESCE((SELECT json_agg(fr) FROM (
-    SELECT r.x, r.y
-    FROM fog_relics r
-    JOIN unnest($3::int[], $4::int[]) AS req(x, y) ON r.x = req.x AND r.y = req.y
-    WHERE $6::boolean AND r.claimed_by IS NULL
-  ) fr), '[]'::json) AS relics,
-  COALESCE((SELECT json_agg(ownc) FROM (
-    SELECT id, account_id FROM cities
-    WHERE $6::boolean AND id = ANY($7::uuid[])
-  ) ownc), '[]'::json) AS owner_cities`;
+  ${COMMON_AUX_SQL}`;
 
 /**
  * 一次性批量拉取整批校验所需的全部辅助数据（O(1) 条 SQL）：
- * - 基础集合查询 1 条（城池归属与等级、野地数、黄巾营地、固定城、放弃冷却、未领遗迹、灭亡老巢、他人城主账号）；
+ * - 基础集合查询 1 条，整批含占领时加查城池等级、野地数和放弃冷却；
  * - 若有 heroId：1 条 ORDER BY id FOR UPDATE 锁武将 + 1 条批量核 busy/guarding；
  * - 若迷雾开启：复用 ensureFogState / marchVisionSources / relationsOf。
  */
@@ -158,6 +171,7 @@ export async function loadBatchMarchAux(
   dbNow: Date,
   scoutingLevel: number,
   checkRelics: boolean,
+  hasOccupy = true,
 ): Promise<BatchMarchAux> {
   const fogEnabled = getFogEnabled();
   const coords = [...tiles.values()].map((t) => ({ x: t.x, y: t.y }));
@@ -167,19 +181,13 @@ export async function loadBatchMarchAux(
     ? [...new Set([...tiles.values()].filter((t) => t.kind === 'city' && t.owner_city_id).map((t) => t.owner_city_id as string))]
     : [];
 
-  const res = await client.query<AuxJsonRow>(AUX_SQL, [
-    accountId,
-    fromCityId,
-    xs,
-    ys,
-    dbNow,
-    fogEnabled || checkRelics,
-    ownerCityIds,
-  ]);
-  const row = res.rows[0] ?? ({} as AuxJsonRow);
-
-  const ownedCities = row.owned_cities ?? [];
-  const ownedCityIds = new Set(ownedCities.map((c) => c.id));
+  const params = [accountId, xs, ys, fogEnabled || checkRelics, ownerCityIds];
+  const occupationRow = hasOccupy
+    ? (await client.query<OccupationAuxJsonRow>(OCCUPATION_AUX_SQL, [...params, fromCityId, dbNow])).rows[0]
+    : null;
+  const row = occupationRow ?? (await client.query<AuxJsonRow>(PLUNDER_AUX_SQL, params)).rows[0];
+  const ownedCityIds = new Set(row.owned_cities.map((c) => c.id));
+  const ownedCities = occupationRow?.owned_cities ?? [];
   let mainGovernment = 0;
   let ordinaryCount = 0;
   let fixedCount = 0;
@@ -190,11 +198,11 @@ export async function loadBatchMarchAux(
     else if (kind === 'fixed') fixedCount += 1;
   });
   const branchCount = Math.max(0, ownedCities.length - 1);
-  const wildernessCount = Math.max(0, Number(row.wilderness_count ?? 0));
+  const wildernessCount = Math.max(0, Number(occupationRow?.wilderness_count ?? 0));
 
   const campKeys = new Set((row.camps ?? []).map((c) => tileKey(Number(c.x), Number(c.y))));
   const fixedKeys = new Set((row.fixed_tiles ?? []).map((c) => tileKey(Number(c.x), Number(c.y))));
-  const discardKeys = new Set((row.discards ?? []).map((c) => tileKey(Number(c.x), Number(c.y))));
+  const discardKeys = new Set((occupationRow?.discards ?? []).map((c) => tileKey(Number(c.x), Number(c.y))));
   const relicKeys = new Set((row.relics ?? []).map((c) => tileKey(Number(c.x), Number(c.y))));
 
   const ownerCityAccounts = new Map<string, string>();
@@ -256,7 +264,7 @@ export async function loadBatchMarchAux(
     mainGovernment,
     sharedBranchCount: ordinaryCount + fixedCount,
     totalHoldingCount: branchCount + wildernessCount,
-    cityWildernessCount: Math.max(0, Number(row.city_wild_count ?? 0)),
+    cityWildernessCount: Math.max(0, Number(occupationRow?.city_wild_count ?? 0)),
     campKeys,
     fixedKeys,
     discardKeys,
