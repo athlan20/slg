@@ -17,6 +17,7 @@ import { PAGE_KEYS, type PageKey } from '../../state/usePage';
 import { LanguageSwitcher } from '../LanguageSwitcher';
 import { ThemeSwitcher } from '../ThemeSwitcher';
 import { CityMenu } from './CityMenu';
+import { OfficialSiteLink } from '../../mapp/OfficialSiteLink';
 import { GiftRow } from './GiftRow';
 
 /** 各导航项的角标：count = 数字；hot = 红色（总览的 NPC 来袭） */
@@ -323,6 +324,7 @@ export function Sidebar(props: SidebarProps) {
         {accountOpen ? (
           <div
             role="账号菜单"
+            style={typeof __MAPP__ !== 'undefined' && __MAPP__ ? { maxHeight: 'calc(100dvh - 88px)', overflowY: 'auto' } : undefined}
             className="absolute bottom-[calc(100%+4px)] left-0 z-30 flex w-[220px] flex-col rounded-md border border-line bg-panel-2 p-1 shadow-2xl max-lg:bottom-[calc(100%+8px)] max-lg:left-auto max-lg:right-0"
           >
             <GiftRow gift={cityList.gift} />
@@ -344,6 +346,9 @@ export function Sidebar(props: SidebarProps) {
             <div className="mt-1 border-t border-line-soft">
               <ThemeSwitcher onOpen={() => setAccountOpen(false)} />
             </div>
+            {typeof __MAPP__ !== 'undefined' && __MAPP__ ? (
+              <OfficialSiteLink onOpened={() => setAccountOpen(false)} />
+            ) : null}
           </div>
         ) : null}
       </div>

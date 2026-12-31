@@ -43,6 +43,7 @@ export interface MiniAppSocket {
 
 export interface MiniAppSDK {
   readonly ready: Promise<void>;
+  readonly links: { open(url: string): Promise<null> };
   readonly lifecycle: {
     ready(): Promise<void>;
   };
@@ -80,6 +81,7 @@ export interface MiniAppManifest {
   script: string;
   style: string;
   permissions: string[];
+  links?: string[];
   websockets?: Record<string, { url: string; auth?: string; query?: string[] }>;
   assets?: string[];
   media?: Record<string, { path: string; kind: string; mime: string }>;
