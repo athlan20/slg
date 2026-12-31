@@ -124,17 +124,18 @@ async function buildOfflineDigest(
     mutinyLost: 0,
     storageFull: null,
   };
-  const lastRes = await ctx.pool.query(`SELECT last_online_at FROM accounts WHERE id = $1`, [accountId]);
+  const readPool = readPoolOf(ctx);
+  const lastRes = await readPool.query(`SELECT last_online_at FROM accounts WHERE id = $1`, [accountId]);
   const lastOnline = lastRes.rows[0]?.last_online_at as Date | null | undefined;
   if (!lastOnline) {
     return digest;
   }
   digest.seconds = Math.max(0, Math.floor((Date.now() - lastOnline.getTime()) / 1000));
 
-  const eventsRes = await ctx.pool.query(
+  const eventsRes = await readPool.query(
     `SELECT type, detail FROM events
      WHERE account_id = $1 AND created_at >= $2
-     ORDER BY id ASC
+     ORDER BY created_at DESC
      LIMIT $3`,
     [accountId, lastOnline, DIGEST_EVENT_LIMIT],
   );
@@ -167,7 +168,7 @@ async function buildOfflineDigest(
   }
 
   // 仓库现状：最接近满仓的四资源（金上限固定 100 万，不参与「快满了」提示）
-  const city = await loadCityState(readPoolOf(ctx), accountId);
+  const city = await loadCityState(readPool, accountId);
   if (city) {
     let bestPercent = 0;
     let bestResource: string | null = null;
@@ -197,9 +198,10 @@ export async function handleGetOfflineReport(
   seq: number | undefined,
 ): Promise<void> {
   const accountId = conn.accountId as string;
+  const readPool = readPoolOf(ctx);
   const [offline, agentReport] = await Promise.all([
     buildOfflineDigest(ctx, accountId),
-    loadAgentDailyReport(ctx.pool, accountId),
+    loadAgentDailyReport(readPool, accountId),
   ]);
   respondOk(ctx.registry, conn, op, seq, { offline, agentReport });
 }
