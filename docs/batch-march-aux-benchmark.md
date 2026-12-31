@@ -22,5 +22,5 @@
 在 `backend` 目录配置指向临时集群的 `TEST_DATABASE_URL`，运行下列命令。基线目录从 `0dd522ca` 导出，复制当前的基准脚本和 `test/batch-march-harness.ts` 到各自目录后运行同一命令。`--plans` 会输出捕获的辅助 SQL 和完整 JSON 计划。
 
 ```sh
-./node_modules/.bin/tsx scripts/bench-batch-march-aux.ts --plans
+./node_modules/.bin/tsx test/bench-batch-march-aux.ts --plans
 ```
