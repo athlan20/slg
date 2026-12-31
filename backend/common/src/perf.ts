@@ -17,7 +17,7 @@ export function readSlowReqMs(env: NodeJS.ProcessEnv = process.env): number {
 
 
 type Values = Record<string, number>;
-export type Operation = 'march' | 'scout' | 'tiles_detail' | 'tiles_summary' | 'march_batch';
+export type Operation = 'march' | 'scout' | 'tiles_detail' | 'tiles_summary' | 'march_batch' | 'batch_march';
 export interface Trace {
   op: Operation;
   role: string;

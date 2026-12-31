@@ -87,6 +87,7 @@ export function rateLimitDocText(): string[] {
     `窗口只看最近 ${RATE_LIMIT_WINDOW_MS / 1000} 秒，每放行一次请求记一笔，满 ${RATE_LIMIT_WINDOW_MS / 1000} 秒的那一笔自动失效，到期逐笔释放，不做整窗口重置。`,
     `Agent 基础额度（没有生效中的幕僚令）每分钟：GET_STATE（op 10）${a.perOp[10]} 次、GET_WORLD_MAP（op 30）${a.perOp[30]} 次、GET_TILE（op 31）${a.perOp[31]} 次，全部协议合计 ${a.total} 次。` +
     `GET_CITIES_STATE（op 161，v149）整批与 GET_STATE 共用 op 10 这份状态额度，每批只占 1 份（不按城池数加倍，非法参数同样占 1 份，限流拒绝不扣费），rateLimit.op 显示的是共用额度。` +
+    `BATCH_MARCH（op 180，v176）按请求队数 marches.length 1:1 扣减 total 总额度（派 10 队扣 10 份；非法参数扣 1 份；余额不足触发 RATE_LIMITED 且零扣费，不额外放宽总量上限）。` +
     `每张生效中的幕僚令（advisor_order）再给 Agent 加 GET_STATE ${o.perOp[10]} / GET_WORLD_MAP ${o.perOp[30]} / GET_TILE ${o.perOp[31]} 次、合计 +${o.total} 次，最多计 ${ADVISOR_QUOTA_MAX} 张（第 ${ADVISOR_QUOTA_MAX + 1} 张起只加 Agent 连接名额，不再加请求额度）：` +
     `1 / 2 / 3 张时合计 ${totalAt(1)} / ${totalAt(2)} / ${totalAt(3)} 次。只看账号生效中的幕僚令、与本账号当前实际在线的 Agent 连接数无关；所有 Agent 连接共享同一份账号额度。` +
     `使用成功立即按新额度判定，到期自动回到基础值；额度变化（含重连、加成增减）都不清空窗口里已有的记录。网页每分钟：${p.perOp[10]} / ${p.perOp[30]} / ${p.perOp[31]} 次，合计 ${p.total} 次，不随幕僚令变化。`,

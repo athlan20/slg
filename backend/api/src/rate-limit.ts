@@ -103,11 +103,13 @@ export class RateLimiter {
     // 摘要共用地图队列、整批只占一份（v139，1～32 点同价，玩家与 Agent 相同）；
     // 详情共用单格队列、按去重坐标数逐格扣。无效批次与普通无效请求一样计一份。
     // v149（AISLG-328）：GET_CITIES_STATE 与 GET_STATE 共用状态查询额度，整批只占 1 份（防绕过状态额度）。
+    // v176（AISLG-393）：BATCH_MARCH 按请求队数 1:1 扣减 total 总额度（非法参数扣 1 份，拒绝零扣费）。
     const keyOp = op === Op.GET_TILES
       ? (detail ? Op.GET_TILE : Op.GET_WORLD_MAP)
       : op === Op.GET_CITIES_STATE
         ? Op.GET_STATE
         : op;
+    const totalCost = op === Op.BATCH_MARCH ? Math.max(1, pointCount) : 1;
     const cost = op === Op.GET_TILES && detail ? Math.max(1, pointCount) : 1;
     const opLimit = quota.perOp[keyOp];
     let opList: number[] | undefined;
@@ -122,15 +124,17 @@ export class RateLimiter {
     // 当前余额可能非零但不足整批。需要等到缺少的最后一份过期才能重试。
     const deficit = opList && opLimit !== undefined ? opList.length + cost - opLimit : 0;
     const opExceeded = deficit > 0;
-    // 总量每批只占一份；队列里已多于当前上限（幕僚令到期降额）时要等多出来的那些过期
-    const totalDeficit = bucket.total.length + 1 - quota.total;
+    // 总量每批默认占一份（BATCH_MARCH 按队数 1:1 扣减）；队列里已多于当前上限（幕僚令到期降额）时要等多出来的那些过期
+    const totalDeficit = bucket.total.length + totalCost - quota.total;
     const totalExceeded = totalDeficit > 0;
     let retry = 0;
     if (opExceeded && opList !== undefined) {
-      retry = Math.max(retry, opList[Math.min(deficit, opList.length) - 1] + RATE_LIMIT_WINDOW_MS - now);
+      const opIdx = Math.min(deficit, opList.length) - 1;
+      retry = Math.max(retry, opIdx >= 0 ? opList[opIdx] + RATE_LIMIT_WINDOW_MS - now : RATE_LIMIT_WINDOW_MS);
     }
     if (totalExceeded) {
-      retry = Math.max(retry, bucket.total[Math.min(totalDeficit, bucket.total.length) - 1] + RATE_LIMIT_WINDOW_MS - now);
+      const totalIdx = Math.min(totalDeficit, bucket.total.length) - 1;
+      retry = Math.max(retry, totalIdx >= 0 ? bucket.total[totalIdx] + RATE_LIMIT_WINDOW_MS - now : RATE_LIMIT_WINDOW_MS);
     }
     if (retry > 0) {
       const limitedBy = opExceeded && totalExceeded ? 'both' : opExceeded ? 'op' : 'total';
@@ -141,7 +145,7 @@ export class RateLimiter {
         rateLimit: snapshot(bucket, quota, opLimit, opList, now, limitedBy),
       };
     }
-    bucket.total.push(now);
+    for (let i = 0; i < totalCost; i++) bucket.total.push(now);
     for (let i = 0; i < cost; i++) opList?.push(now);
     return {
       allowed: true,
