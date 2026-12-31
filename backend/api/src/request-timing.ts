@@ -184,7 +184,8 @@ export function instrumentPool<T extends pg.Pool>(pool: T): T {
     const trace = currentTrace();
     if (trace) {
       maxMetric(`${side}_pool_waiting_at_checkout`, pool.waitingCount);
-      if (pool.idleCount === 0 && pool.totalCount >= pool.options.max) {
+      const capacity = pool.options?.max;
+      if (capacity > 0 && pool.idleCount === 0 && pool.totalCount >= capacity) {
         addMetric(`${side}_pool_full_checkouts`, 1);
       }
     }
