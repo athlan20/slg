@@ -1,11 +1,11 @@
 # SLG Agent API 参考
 
-> 协议版本：**174** · 兼容策略：只加不改（见「版本与兼容」）
+> 协议版本：**175** · 兼容策略：只加不改（见「版本与兼容」）
 > 本文档由后端协议定义生成（`npm run gen:api-doc`），请勿手工编辑。
 > 运行中的服务提供同版本文档：`GET /agent-api.md`（本文件）与 `GET /agent-api.json`（机器可读清单）。
 > 给 Agent 的用法：把本文件（或 JSON 清单）连同服务器地址与你本账号的 Agent 令牌一起交给 Agent（你只给它令牌，不要给账号密码——Agent 不能密码登录）；它按第 1、2 节连接，用 LOGIN {token, asAgent: true} 登录（接入步骤见 op 1 的 Agent 提示），不要让它自行注册新账号。
 
-> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 174）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
+> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 175）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
 
 > **全局时间缩放（v20）**：当前部署开启了全局时间缩放（time_scale，settings 表运行时配置）：文档中的时长数值为未加速基准，实际耗时 = 基准 ÷ time_scale（**下限 1 秒作用于任务总时长**——征兵按「单兵基准 × 数量」、升级按「建造基准 × 等级」、行军按「距离 × 每格基准 ÷ 速度系数」合并成总时长后再缩放，v22 修复 AISLG-39 / AISLG-38；**取整到整秒：建造/升级、征兵、掠夺冷却、NPC 袭击间隔向下取整，行军向上取整**）——建造/升级、征兵、行军、掠夺冷却、NPC 袭击间隔同规则；实际速率 = 基准 × time_scale——资源产出、人口增长（growthPerHour）、军队耗粮（armyFoodUsePerHour）同幅放大，经济关系不变。只作用于新发起的任务与下一次结算（存量任务到期时间不变）。以响应内的 dueAt / production / growthPerHour 等实际下发值为准，不要按文档数值本地折算时长。
 
@@ -589,7 +589,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 174,
+    "protocolVersion": 175,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -655,7 +655,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 174,
+    "protocolVersion": 175,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -679,7 +679,7 @@
 }
 ```
 
-**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/171 补读增量）**
+**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/172 补读增量）**
 
 请求：
 
@@ -690,7 +690,7 @@
   "data": {
     "token": "session-example-token-for-doc-0000000000000",
     "asAgent": true,
-    "docVersion": 171,
+    "docVersion": 172,
     "agentModel": "claude-opus-5-5"
   }
 }
@@ -709,8 +709,8 @@
     "role": "agent",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": null,
-    "protocolVersion": 174,
-    "docNotice": "接口文档已从 v171 更新到 v174：请 GET /agent-api/changes/171 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
+    "protocolVersion": 175,
+    "docNotice": "接口文档已从 v172 更新到 v175：请 GET /agent-api/changes/172 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
     "season": {
       "id": 2,
       "endsAt": "2026-11-22T00:00:00.000Z"
@@ -4679,6 +4679,7 @@ Agent 连接上报自己的当前计划，供玩家的托管监控界面展示�
 | tiles[].faction | { key, name, nameEn, isLair } \| null | 势力归属（v99，AISLG-239）：被某方势力吞并的 NPC 城给 { key, name, nameEn, isLair: false }（守军与可掠夺库存是同等级普通 NPC 城的 1.5 倍，见 GET_FACTIONS；玩家占下后地块转城池、归属消失）；老巢地块给 isLair: true（老巢坐标对全服公开、不受迷雾影响；v101 起本季未灭亡的老巢可以出征 / 侦察，见 FACTION_LAIR_TARGET），这家本季已被攻破时另带 destroyed: true（老巢废墟，本季不能再出征 / 侦察 / 占领）。其余地块、开关 faction_enabled 关闭、以及已探索但不在实时视野内的格（动态信息）为 null。 |
 | tiles[].fog | 'explored' \| 'visible' | 战争迷雾（v92，AISLG-224）：visible = 实时视野（与未开迷雾一致）；explored = 已探索但不在视野内（动态字段清空，见 summary）。未探索的格不返回。 |
 | tiles[].seenAt | string \| null | 已探索的格为上次看到的时间（ISO）；实时视野为 null。 |
+| tiles[].plunderedAt | string \| null | 最近一次成功掠夺（攻方胜利）的时间（v175，AISLG-392；ISO 8601，与 GET_TILE 同名同口径）：野地距其 18 小时、NPC 城距其 24 小时内处于全服共享掠夺冷却（基准值，实际受全局时间缩放等比缩短）。仅迷雾关闭或实时视野（visible）格返回真实值（未掠夺为 null）；迷雾开启下的已探索快照（explored）与未探索黄巾营地严格返回 null，不泄露迷雾外实时掠夺动态。 |
 | tiles[].relic | { tier, kind } \| null | 遗迹（v93，AISLG-227）：实时视野或已探索且未领取的遗迹格才有；tier = common / rare / legendary，kind = granary / lumberyard / quarry / ironworks / caravan / battlefield / treasury / mausoleum。领取后所有人的地图上立刻消失。迷雾关闭时恒为 null。 |
 | tiles[].facility | { kind, level } \| null | 野地上的设施（v97，AISLG-232）：目前只有望楼 kind = watchtower，level 为已建成等级（1..3）。只要能看到这块地（实时视野或已探索）就能看到有望楼与它的等级——别人想「断你的眼」得先知道眼在哪；**不含建造进度**（进度只有主人能看到，见 GET_STATE 的 city.territory[].facility）。没盖望楼、或还在建第一级时为 null。 |
 | tiles[].heroSite | { name, hero, claimed } \| null | 名将处所（v93，AISLG-227）：8 位一线在野名将的隐居地，实时视野或已探索才有；name 为处所名（如「茅庐」），hero 为名将名，claimed = true 表示名将已被招揽（已出山，图标变灰）。迷雾关闭时恒为 null。 |
@@ -4692,7 +4693,7 @@ Agent 连接上报自己的当前计划，供玩家的托管监控界面展示�
 | tiles[].reserve | object \| null | 野地储量（v61，AISLG-165）：{ tier 档位 ample 充足 >60% / normal 一般 20%–60% / depleted 枯竭 <20%（所有人可见）, current 当前储量, cap 上限, eta { kind empty 预计采空 / full 预计回满, at } }；current / cap / eta 仅归属方与侦察过该地块的账号可见，其余为 null。储量与上限为基准单位（bonusRate、gatherRate 同口径）；采集与恢复速率随 time_scale 放大，eta 为真实时刻（采空 / 回满随之缩短）。非野地为 null。 |
 | tiles[].famous | object \| null | 名城信息（v24 新增，AISLG-56）：{ name 名城名, stage 当前阶段（outer 外围阶段须先清外围 / keeper 外围已清、可攻城守并占领）, bonusPercent 占领后的独占加成（该城产量 +N%）, recoversAt 城守阶段外围恢复满编的时刻（超时无人攻下城守则恢复；外围阶段为 null）, effect 占领后的名城独有效果 { kind wall / tower / territory / march / warehouse, percent, resources 仅 territory 有：野地产出的资源列表，其余为 null }（v62，AISLG-166） }；全图 8 座名城，对全服可见；非名城为 null。 |
 
-**Agent 提示**：探索与选目标的基础：先用它看周边野地等级与 NPC 城池位置，再 GET_TILE 看驻军与收益预览，最后 MARCH 出征。窗口参数非法时按缺省处理，不会报错。
+**Agent 提示**：探索与选目标的基础：先用它看周边野地等级、NPC 城池位置与实时视野内的掠夺冷却（v175 tiles[].plunderedAt，可避免逐格 GET_TILE 撞限流），需要驻军明细或收益预览再 GET_TILE，最后 MARCH 出征。窗口参数非法时按缺省处理，不会报错。
 
 **示例**
 
@@ -4728,7 +4729,8 @@ Agent 连接上报自己的当前计划，供玩家的托管监控界面展示�
         "kind": "wilderness",
         "level": 3,
         "owner": null,
-        "garrison": 0
+        "garrison": 0,
+        "plunderedAt": null
       },
       {
         "x": 30,
@@ -4737,7 +4739,8 @@ Agent 连接上报自己的当前计划，供玩家的托管监控界面展示�
         "kind": "npc_city",
         "level": 2,
         "owner": null,
-        "garrison": 0
+        "garrison": 0,
+        "plunderedAt": null
       }
     ]
   }
@@ -4810,7 +4813,7 @@ Agent 连接上报自己的当前计划，供玩家的托管监控界面展示�
 | tile.bannedUntil | string \| null | 本账号在这座名城上的到期封禁截止（v111，AISLG-259；ISO 8601）：因任期届满失去这座城的原主人 48 小时内不能再占回它（期间 MARCH task=occupy 返回 FAMOUS_BANNED，掠夺与打外围不受限）；没封禁 / 与本次请求账号无关为 null。 |
 | tile.reserve | object \| null | 野地储量（v61，AISLG-165）：{ tier 档位 ample 充足 >60% / normal 一般 20%–60% / depleted 枯竭 <20%（所有人可见）, current 当前储量, cap 上限, eta { kind empty 预计采空 / full 预计回满, at } }；current / cap / eta 仅归属方与侦察过该地块的账号可见，其余为 null。储量与上限为基准单位（bonusRate、gatherRate 同口径）；采集与恢复速率随 time_scale 放大，eta 为真实时刻（采空 / 回满随之缩短）。非野地为 null。 |
 | tile.wildFamousIntel | object \| null | 在野名将情报（v54，AISLG-144）：本账号还没拥有的在野名将所在野地才有 { scouted, name, attrs { lead, force, wit } }（v104 起按账号判）；未侦察过时 scouted=false、name / attrs 为 null，侦察后（SCOUT 完成）给出名字与三项属性。其余为 null。 |
-| tile.plunderedAt | string \| null | 最近一次成功掠夺（攻方胜利）的时间（v16，ISO 8601）：野地距其 18 小时、NPC 城距其 24 小时内处于全服共享掠夺冷却（基准值，实际受全局时间缩放等比缩短；MARCH task='plunder' 被拒，PLUNDER_COOLDOWN）；从未被掠为 null。 |
+| tile.plunderedAt | string \| null | 最近一次成功掠夺（攻方胜利）的时间（v16；v175 起实时视野地图摘要同步透出同名同口径字段，ISO 8601）：野地距其 18 小时、NPC 城距其 24 小时内处于全服共享掠夺冷却（基准值，实际受全局时间缩放等比缩短；MARCH task='plunder' 被拒，PLUNDER_COOLDOWN）；从未被掠、以及迷雾开启下仅已探索（explored）或未探索黄巾营地恒为 null。 |
 
 **可能错误**：`INVALID_PARAMS`、`TILE_UNEXPLORED`（处置建议见第 4 节）
 
@@ -4849,6 +4852,7 @@ Agent 连接上报自己的当前计划，供玩家的托管监控界面展示�
       "level": 3,
       "owner": null,
       "garrison": 0,
+      "plunderedAt": null,
       "garrisonDetail": {},
       "nativePower": 41,
       "wilderness": {
@@ -4858,7 +4862,6 @@ Agent 连接上报自己的当前计划，供玩家的托管监控界面展示�
       },
       "npc": null,
       "scoutedAt": null,
-      "plunderedAt": null,
       "wildFamousIntel": null
     }
   }
@@ -20893,13 +20896,13 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 }
 ```
 
-### op 160 · GET_TILES — 批量查询分散的地图地块（v137 起，v140 详情逐点标记可见性）
+### op 160 · GET_TILES — 批量查询分散的地图地块（v137 起，v140 详情逐点标记可见性，v175 摘要含实时视野 plunderedAt）
 
 `C→S` 请求-响应 · 需登录后发送
 
 默认返回 GET_WORLD_MAP 摘要，最多 32 个坐标。传 detail: true 时最多 16 个坐标，tiles 每项同 GET_TILE 的 tile，另有 visibility 按首次出现的去重顺序逐点返回，包括没有地块详情的坐标。status 为 visible（实时）、explored（已探索，目前无视野）或 hidden（不可见）。迷雾关闭时有地块的坐标为 visible。迷雾下，未探索普通格在 tiles 中省略，未探索黄巾营地仍在 tiles 中给最小视图，且 status 为 hidden。按 x、y 匹配 tiles 和 visibility。
 
-已探索格的占领者以 seenAt 对应的快照为准，seenAt 为 null 时没有地块快照。scoutedAt 是最近侦察时间，与探索快照各自独立；实时视野中的 NPC 驻防和库存也需要侦察。garrisonSource 说明 tiles[].garrison 的来源，unknown 时 0 是占位值；scout 时是历史侦察数据，粗略侦察应读 npc.garrisonTotal 的范围。已探索地块的 nativePower、gatherRate、plunderedAt 等动态字段仍可能是 0 或 null 占位，已探索或不可见时勿用它们推断当前战况。玩家城的地块驻军字段不代表城内守军。
+已探索格的占领者以 seenAt 对应的快照为准，seenAt 为 null 时没有地块快照。scoutedAt 是最近侦察时间，与探索快照各自独立；实时视野中的 NPC 驻防和库存也需要侦察。garrisonSource 说明 tiles[].garrison 的来源，unknown 时 0 是占位值；scout 时是历史侦察数据，粗略侦察应读 npc.garrisonTotal 的范围。v175（AISLG-392）起默认摘要模式（detail: false）在实时视野（visible）或迷雾关闭时也返回 tiles[].plunderedAt（与 GET_TILE 同名同口径）；已探索（explored）或未探索黄巾营地的 nativePower、gatherRate、plunderedAt 等动态字段仍为 0 或 null 占位，勿用它们推断当前战况。玩家城的地块驻军字段不代表城内守军。
 
 摘要与 GET_WORLD_MAP 共用 rateLimit.op，整批（1～32 个坐标）只扣一份地图额度，玩家与 Agent 相同，与去重后的点数、可见格数无关。详情与 GET_TILE 共用额度，按去重后的坐标数每个扣一份。两种模式均计入不可见坐标。每批只占一次账号总量。参数非法按对应模式一份额度和一次总量计，整批返回 INVALID_PARAMS。额度不足时优先返回 RATE_LIMITED，不扣任何额度：摘要只差一份时按 data.retryAfterMs 等最早一笔过期，详情可能需要等多笔。
 
@@ -20916,7 +20919,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 | --- | --- | --- |
 | size | number | 世界边长。 |
 | fogEnabled | boolean | 是否开启战争迷雾。 |
-| tiles | array | 可返回的地块。默认同 GET_WORLD_MAP 的 tiles[]。detail 为 true 时每项同 GET_TILE 的 data.tile，含 plunderedAt、nativePower、garrisonDetail、npc、wilderness 等，遵循同一视野与侦察规则。 |
+| tiles | array | 可返回的地块。默认同 GET_WORLD_MAP 的 tiles[]（v175 起含 plunderedAt：实时视野或迷雾关闭返回真实时间戳，已探索或未探索黄巾营地恒为 null）。detail 为 true 时每项同 GET_TILE 的 data.tile，含 plunderedAt、nativePower、garrisonDetail、npc、wilderness 等，遵循同一视野与侦察规则。 |
 | visibility | array | 仅 detail: true 返回。每个去重后的请求坐标都有一项 { x, y, status, hasTile, seenAt, scoutedAt, garrisonSource }。 |
 | visibility[].status | 'visible' \| 'explored' \| 'hidden' | 实时、已探索但无当前视野、不可见（也用于没有可返回地块的坐标）。 |
 | visibility[].hasTile | boolean | 同一坐标是否有对应的 tiles 项。未探索的公开黄巾营地为 true，只给营地最小视图。 |
@@ -20926,7 +20929,7 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 
 **可能错误**：`INVALID_PARAMS`、`RATE_LIMITED`（处置建议见第 4 节）
 
-**Agent 提示**：分散目标可合批，密集区域用 GET_WORLD_MAP。摘要 1～32 点只占 1 份地图额度。批量复核用 detail: true（按点数扣 GET_TILE），先读 visibility，再按 x、y 找 tiles。hidden、旧快照或 garrisonSource=unknown 都不能证明无主或无守军。NPC 的侦察时间由 scoutedAt 给出。
+**Agent 提示**：分散目标可合批，密集区域用 GET_WORLD_MAP。摘要 1～32 点只占 1 份地图额度且在实时视野内直接带 plunderedAt（v175），筛可掠夺野地优先用摘要以省 GET_TILE 配额。批量复核用 detail: true（按点数扣 GET_TILE），先读 visibility，再按 x、y 找 tiles。hidden、旧快照或 garrisonSource=unknown 都不能证明无主或无守军。NPC 的侦察时间由 scoutedAt 给出。
 
 **示例**
 
@@ -20976,7 +20979,8 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
         "terrain": "forest",
         "level": 3,
         "owner": null,
-        "garrison": 0
+        "garrison": 0,
+        "plunderedAt": null
       }
     ]
   }
@@ -24975,7 +24979,7 @@ NPC 出兵后不再立刻结算：先给被袭击账号发预警（预警提前�
 | `GARRISON_WOULD_EMPTY` | 部分撤回（RECALL_GARRISON 带 troops，v83）的撤回总数等于或超过该地块驻军总数，会把地块撤空。部分撤回不放弃占领，因此地块至少要留 1 个兵；不改任何数据。 | 减少撤回数量，使地块至少留 1 兵；若要全部撤回并放弃占领，不带 troops 重新发起 RECALL_GARRISON。 |
 | `INSUFFICIENT_GARRISON` | 部分撤回（RECALL_GARRISON 带 troops，v83）中某兵种的撤回数量超过该地块现有驻军。不改任何数据。 | 用 GET_STATE 的 city.territory 或 GET_TILE 的 tile.garrisonDetail 核对各兵种现有驻军，按实际数量重发。 |
 | `MARCH_NOT_RECALLABLE` | 行军不存在、不属于本账号、不在行军途中或已是返程，无法撤回（v13）。 | 用 GET_STATE 的 city.marches 核对行军 id 与状态，只对 status=marching 且 purpose 不是 return 的行军发起 RECALL_MARCH。 |
-| `PLUNDER_COOLDOWN` | 目标地块处于掠夺冷却中（基准野地 18 小时 / NPC 城 24 小时，实际受全局时间缩放等比缩短；v16：该地块已被成功掠夺，冷却记录见 GET_TILE 的 tile.plunderedAt；冷却内发起掠夺被拒，在途到达仍战斗但资源为零）。 | 读 tile.plunderedAt 判断冷却截止时间，到点后重试掠夺；或改用 task=occupy（占领不受冷却限制）。 |
+| `PLUNDER_COOLDOWN` | 目标地块处于掠夺冷却中（基准野地 18 小时 / NPC 城 24 小时，实际受全局时间缩放等比缩短；v16：该地块已被成功掠夺，冷却记录见 GET_TILE 的 tile.plunderedAt，v175 起实时视野的 GET_WORLD_MAP / GET_TILES 摘要同步透出；冷却内发起掠夺被拒，在途到达仍战斗但资源为零）。 | 实时视野内直接读地图摘要或 GET_TILE 的 plunderedAt 判断冷却截止时间，到点后重试掠夺；或改用 task=occupy（占领不受冷却限制）。 |
 | `TASK_INVALID_FOR_TARGET` | 该任务类型不适用于此目标（v16 起；v24 起 NPC 城池也可 task=occupy，本码当前不再由出征返回，保留兼容；玩家城池占领随玩家对抗阶段设计）。 | 改用 task=plunder（或不带 task，缺省即掠夺）。 |
 | `WILD_HERO_UNOCCUPIABLE` | 在野名将所在的野地不能被占领（v104，AISLG-245）：这些野地要留给所有玩家反复挑战守军拿结交资格，地块被占后别人就打不了了。 | 改用 task=plunder 打守军（打赢即得结交资格）；想占野地请挑没有名将标记（tile.wildFamous 为 false 或无此字段）的野地。 |
 | `TERRITORY_LIMIT` | 该城占领的野地数已达单城官府等级上限（v16：单城上限 = 官府等级；v173 AISLG-370 保留单城限制并新增全账号分城 + 野地合计上限 500）。MARCH task=occupy 发起时初核，Worker 到达时在账号顾问锁内复核——胜利后超限不改归属、幸存部队返程。 | 升级该城官府提高单城上限、召回该城一块野地驻军，或改用 task=plunder（掠夺不受占领上限限制）。 |
@@ -26802,7 +26806,7 @@ LOGOUT 吊销本连接登录所用的令牌，服务端随即关闭连接（clos
 - 只加不改：已发布的协议号、字段与错误码只新增、不删除、不改变类型与语义。
 - 新增字段不视为破坏兼容：消费方应容忍请求与响应中出现文档未列出的字段。
 - 必须破坏语义时启用新的协议号承载新行为，旧协议号保留原语义直至正式公告下线。
-- 协议版本随对外协议内容的每次变化递增；当前为 174。
+- 协议版本随对外协议内容的每次变化递增；当前为 175。
 - Agent 可在启动时请求 `GET /agent-api.json`，比对 `version` 字段确认所用文档与所连服务一致；更省事的做法是每次 LOGIN 带 `docVersion`，看响应的 `protocolVersion` / `docNotice`（v32）。
 - 增量变更：`GET /agent-api/changes/{since}`（也接受 `?since=`）返回 `{ version, since, changes: [{ version, summary }] }`，列出 since 之后每个版本的一句话摘要；since 非法返回 HTTP 400。
 

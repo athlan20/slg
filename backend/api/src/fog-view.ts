@@ -257,6 +257,8 @@ export function exploredTileView(
     facility: seen && seen.facilityLevel > 0 ? { kind: 'watchtower', level: seen.facilityLevel } : null,
     // 势力归属（v99，AISLG-239）：动态信息，已探索但不在视野内的格不给（与驻军 / 库存档位同口径）
     faction: null,
+    // 掠夺冷却时间（v175，AISLG-392）：动态信息，已探索快照恒为 null，绝不泄露迷雾外实时掠夺动态
+    plunderedAt: null,
     fog: 'explored',
     seenAt: seen ? seen.seenAt.toISOString() : null,
   };
@@ -285,6 +287,7 @@ export function campOnlyTileView(facts: TileFacts): TileView {
     heroSite: null,
     facility: null,
     faction: null,
+    plunderedAt: null,
     fog: 'explored',
     seenAt: null,
   };

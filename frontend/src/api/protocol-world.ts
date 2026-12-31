@@ -144,6 +144,9 @@ export interface TileView {
   wildFamous: boolean;
   /** 野地储量（v61，AISLG-165）：仅野地有值；数值与预计时刻只对归属方与侦察过的账号给出 */
   reserve: ReserveView | null;
+  /** 最近一次成功掠夺的时间（v16 详情；v175 AISLG-392 实时视野地图摘要同步透出，ISO 8601）：
+   *  野地 18 小时、NPC 城 24 小时冷却；迷雾下 explored 或未探索黄巾营地恒为 null */
+  plunderedAt?: string | null;
   /** 战争迷雾（v92，AISLG-224）：visible 实时视野；explored 已探索（动态字段为 null / 0）。缺省按 visible */
   fog?: 'explored' | 'visible';
   /** 已探索时为上次看到的时间（ISO）；实时视野为 null */

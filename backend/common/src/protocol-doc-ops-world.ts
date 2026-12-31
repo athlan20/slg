@@ -66,6 +66,7 @@ const TILE_WILDERNESS = {
   level: 3,
   owner: null,
   garrison: 0,
+  plunderedAt: null,
 } as const;
 
 const TILE_OWNED = {
@@ -96,6 +97,7 @@ const TILE_NPC_CITY = {
   owner: null,
   // v17 起 NPC 城驻军总数需侦察：未侦察为 0（示例账号未侦察该城）
   garrison: 0,
+  plunderedAt: null,
 } as const;
 
 export const REQUEST_GET_WORLD_MAP: RequestOpDoc = {
@@ -121,6 +123,7 @@ export const REQUEST_GET_WORLD_MAP: RequestOpDoc = {
     { name: 'tiles[].faction', type: '{ key, name, nameEn, isLair } | null', desc: '势力归属（v99，AISLG-239）：被某方势力吞并的 NPC 城给 { key, name, nameEn, isLair: false }（守军与可掠夺库存是同等级普通 NPC 城的 1.5 倍，见 GET_FACTIONS；玩家占下后地块转城池、归属消失）；老巢地块给 isLair: true（老巢坐标对全服公开、不受迷雾影响；v101 起本季未灭亡的老巢可以出征 / 侦察，见 FACTION_LAIR_TARGET），这家本季已被攻破时另带 destroyed: true（老巢废墟，本季不能再出征 / 侦察 / 占领）。其余地块、开关 faction_enabled 关闭、以及已探索但不在实时视野内的格（动态信息）为 null。' },
     { name: 'tiles[].fog', type: "'explored' | 'visible'", desc: '战争迷雾（v92，AISLG-224）：visible = 实时视野（与未开迷雾一致）；explored = 已探索但不在视野内（动态字段清空，见 summary）。未探索的格不返回。' },
     { name: 'tiles[].seenAt', type: 'string | null', desc: '已探索的格为上次看到的时间（ISO）；实时视野为 null。' },
+    { name: 'tiles[].plunderedAt', type: 'string | null', desc: `最近一次成功掠夺（攻方胜利）的时间（v175，AISLG-392；ISO 8601，与 GET_TILE 同名同口径）：野地距其 ${WILDERNESS_PLUNDER_COOLDOWN_HOURS} 小时、NPC 城距其 ${NPC_CITY_PLUNDER_COOLDOWN_HOURS} 小时内处于全服共享掠夺冷却（基准值，实际受全局时间缩放等比缩短）。仅迷雾关闭或实时视野（visible）格返回真实值（未掠夺为 null）；迷雾开启下的已探索快照（explored）与未探索黄巾营地严格返回 null，不泄露迷雾外实时掠夺动态。` },
     { name: 'tiles[].relic', type: '{ tier, kind } | null', desc: '遗迹（v93，AISLG-227）：实时视野或已探索且未领取的遗迹格才有；tier = common / rare / legendary，kind = granary / lumberyard / quarry / ironworks / caravan / battlefield / treasury / mausoleum。领取后所有人的地图上立刻消失。迷雾关闭时恒为 null。' },
     { name: 'tiles[].facility', type: '{ kind, level } | null', desc: '野地上的设施（v97，AISLG-232）：目前只有望楼 kind = watchtower，level 为已建成等级（1..3）。只要能看到这块地（实时视野或已探索）就能看到有望楼与它的等级——别人想「断你的眼」得先知道眼在哪；**不含建造进度**（进度只有主人能看到，见 GET_STATE 的 city.territory[].facility）。没盖望楼、或还在建第一级时为 null。' },
     { name: 'tiles[].heroSite', type: '{ name, hero, claimed } | null', desc: '名将处所（v93，AISLG-227）：8 位一线在野名将的隐居地，实时视野或已探索才有；name 为处所名（如「茅庐」），hero 为名将名，claimed = true 表示名将已被招揽（已出山，图标变灰）。迷雾关闭时恒为 null。' },
@@ -175,7 +178,7 @@ export const REQUEST_GET_WORLD_MAP: RequestOpDoc = {
       ],
     },
   ],
-  agentNote: '探索与选目标的基础：先用它看周边野地等级与 NPC 城池位置，再 GET_TILE 看驻军与收益预览，最后 MARCH 出征。窗口参数非法时按缺省处理，不会报错。',
+  agentNote: '探索与选目标的基础：先用它看周边野地等级、NPC 城池位置与实时视野内的掠夺冷却（v175 tiles[].plunderedAt，可避免逐格 GET_TILE 撞限流），需要驻军明细或收益预览再 GET_TILE，最后 MARCH 出征。窗口参数非法时按缺省处理，不会报错。',
 };
 
 export const REQUEST_GET_MAP_OVERVIEW: RequestOpDoc = {
@@ -279,7 +282,7 @@ export const REQUEST_GET_TILE: RequestOpDoc = {
     { name: 'tile.bannedUntil', type: 'string | null', desc: '本账号在这座名城上的到期封禁截止（v111，AISLG-259；ISO 8601）：因任期届满失去这座城的原主人 48 小时内不能再占回它（期间 MARCH task=occupy 返回 FAMOUS_BANNED，掠夺与打外围不受限）；没封禁 / 与本次请求账号无关为 null。' },
     { name: 'tile.reserve', type: 'object | null', desc: '野地储量（v61，AISLG-165）：{ tier 档位 ample 充足 >60% / normal 一般 20%–60% / depleted 枯竭 <20%（所有人可见）, current 当前储量, cap 上限, eta { kind empty 预计采空 / full 预计回满, at } }；current / cap / eta 仅归属方与侦察过该地块的账号可见，其余为 null。储量与上限为基准单位（bonusRate、gatherRate 同口径）；采集与恢复速率随 time_scale 放大，eta 为真实时刻（采空 / 回满随之缩短）。非野地为 null。' },
     { name: 'tile.wildFamousIntel', type: 'object | null', desc: '在野名将情报（v54，AISLG-144）：本账号还没拥有的在野名将所在野地才有 { scouted, name, attrs { lead, force, wit } }（v104 起按账号判）；未侦察过时 scouted=false、name / attrs 为 null，侦察后（SCOUT 完成）给出名字与三项属性。其余为 null。' },
-    { name: 'tile.plunderedAt', type: 'string | null', desc: `最近一次成功掠夺（攻方胜利）的时间（v16，ISO 8601）：野地距其 ${WILDERNESS_PLUNDER_COOLDOWN_HOURS} 小时、NPC 城距其 ${NPC_CITY_PLUNDER_COOLDOWN_HOURS} 小时内处于全服共享掠夺冷却（基准值，实际受全局时间缩放等比缩短；MARCH task='plunder' 被拒，PLUNDER_COOLDOWN）；从未被掠为 null。` },
+    { name: 'tile.plunderedAt', type: 'string | null', desc: `最近一次成功掠夺（攻方胜利）的时间（v16；v175 起实时视野地图摘要同步透出同名同口径字段，ISO 8601）：野地距其 ${WILDERNESS_PLUNDER_COOLDOWN_HOURS} 小时、NPC 城距其 ${NPC_CITY_PLUNDER_COOLDOWN_HOURS} 小时内处于全服共享掠夺冷却（基准值，实际受全局时间缩放等比缩短；MARCH task='plunder' 被拒，PLUNDER_COOLDOWN）；从未被掠、以及迷雾开启下仅已探索（explored）或未探索黄巾营地恒为 null。` },
   ],
   errors: ['INVALID_PARAMS', 'TILE_UNEXPLORED'],
   examples: [
