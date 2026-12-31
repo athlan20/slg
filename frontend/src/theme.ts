@@ -16,7 +16,7 @@ export type FreeThemeId = (typeof THEMES)[number]['id'];
 export type ThemeId = FreeThemeId | typeof QIANLI_THEME.id;
 
 const STORAGE_KEY = 'slg-city-theme';
-const DEFAULT_THEME: FreeThemeId = 'night';
+const DEFAULT_THEME: FreeThemeId = 'paper';
 
 export function readStoredTheme(): FreeThemeId {
   try {
