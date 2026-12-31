@@ -187,6 +187,7 @@ export const PROTOCOL_CHANGELOG: readonly ProtocolChange[] = [
   { version: 174, summary: 'GET_MAP_OVERVIEW（AISLG-384）新增可选请求字段 includeNpc（boolean，缺省 / true 返回全部点位；显式 false 时省略最终归属 side=npc 的普通 NPC 城点位，其余点位、排序、迷雾探索位图与进度不变）；非布尔值返回 INVALID_PARAMS。网页小地图改为传 false 降低流量，旧客户端与 Agent 缺省行为不变。' },
   { version: 175, summary: '地图摘要补充实时视野掠夺冷却时间（AISLG-392，只加不改）：GET_WORLD_MAP、GET_TILES（detail=false 默认摘要）与 PUSH_TILE_STATE 共用的 TileView 新增 plunderedAt: string | null（与 GET_TILE 同名同口径，零额外 SQL）。迷雾关闭或实时视野（visible）格返回真实 ISO 8601 时间戳（从未掠夺为 null）；迷雾开启下的已探索快照（explored）与未探索黄巾营地严格返回 null，不泄露迷雾外实时掠夺动态。找可掠夺野地可直接用摘要筛选，避免逐格调用 GET_TILE / detail=true 撞限流。' },
   { version: 176, summary: '新增同城批量 PvE 出征协议 BATCH_MARCH（op 180，AISLG-393，只加不改）：单批 1..10 队，仅支持无主野地与无主 NPC 城的 plunder / occupy（传入 cargo、targetId 或其他 task 整批返回 INVALID_PARAMS；非 PvE 目标项返回对应错误码引导走单发 MARCH）。服务端单次锁城、坐标去重按 (x, y) 升序批量加锁 world_tiles、O(1) 批量 SQL 预加载与写库，支持部分成功并返回等长有序 results[]（按需在释放写连接与队列后通过只读池附带一次 city 快照）。限流按请求队数 1:1 扣减 total 总额度（非法参数扣 1 份，限流拒绝零扣费）。' },
+  { version: 177, summary: '千里江山网页主题（AISLG-389）：新增永久外观权益与仅网页可用的查询及购买。游戏玩法与 Agent 操作保持原样。' },
 ];
 
 /** 增量变更的 HTTP 路径（与 /agent-api.md 同域名；since 为调用方手上文档的版本号） */

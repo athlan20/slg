@@ -50,6 +50,19 @@ async function scanLayout(page: Page): Promise<Violation[]> {
       }
       return el.tagName.toLowerCase();
     };
+    // 资源格本身不裁切，但相邻格会盖住越界的数字，不能只检查 overflow。
+    for (const cell of document.querySelectorAll('[role="顶栏-资源"] > div')) {
+      const bounds = cell.getBoundingClientRect();
+      const icon = cell.querySelector('.qianli-art')?.getBoundingClientRect();
+      for (const text of cell.querySelectorAll('div > span:not(.qianli-art)')) {
+        const rect = text.getBoundingClientRect();
+        if (!rect.width) continue;
+        if (rect.left < (icon?.width ? icon.right : bounds.left) - 1 ||
+            rect.right > bounds.right + 1 || text.scrollWidth > text.clientWidth + 1) {
+          out.push({ kind: '顶栏资源文字被遮挡', role: roleOf(text), detail: text.textContent ?? '' });
+        }
+      }
+    }
     const doc = document.documentElement;
     if (doc.scrollHeight > window.innerHeight + 1) {
       out.push({ kind: '页面竖向滚动', role: 'html', detail: `scrollHeight ${doc.scrollHeight} > innerHeight ${window.innerHeight}` });

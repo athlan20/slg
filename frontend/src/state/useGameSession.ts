@@ -96,6 +96,7 @@ import { useHallOfFame, type HallOfFameSession } from './hallOfFame';
 import { useStratagemSession, type StratagemSession } from './stratagemSession';
 import { useItemsSession, type ItemsSession } from './itemsSession';
 import { useTopupSession, type TopupSession } from './topupSession';
+import { useThemeSession, type ThemeSession } from './themeSession';
 import { useRedeemSession, type RedeemSession } from './redeemSession';
 import { takeTopupReturn } from './topupReturn';
 import { useMoveCitySession, type MoveCitySession } from './moveCitySession';
@@ -178,6 +179,7 @@ export interface GameSession {
   items: ItemsSession;
   /** 充值（v108，AISLG-251）：道具弹窗里的充值面板、结账页与到账提示 */
   topup: TopupSession;
+  theme: ThemeSession;
   /** 兑换码（v109 AISLG-253；AISLG-255 并入充值面板）：区块输入、提交与结果 */
   redeem: RedeemSession;
   /** 城池迁移（v91，AISLG-220）：指定坐标迁的选点、预览与执行 */
@@ -593,6 +595,8 @@ export function useGameSession(): GameSession {
     notify: (text) => appendLocalEvent('system', text),
   });
   const { clear: topupClear, onIngotPush } = topup;
+  const theme = useThemeSession(clientRef, account?.accountId ?? null, connection === 'online');
+  const refreshTheme = theme.refresh;
   // 兑换码（v109 AISLG-253，AISLG-255 并入充值面板）：码原样发给服务端，成功后自带全量背包与余额，直接写回 cityList
   const redeem = useRedeemSession(clientRef, { applyItems: applyCityItems });
   const { clear: redeemClear } = redeem;
@@ -817,6 +821,11 @@ export function useGameSession(): GameSession {
         // v52（AISLG-142）：昵称被其他连接 SET_NICKNAME 改掉——按推送更新账号名，
         // account_renamed 事件由下方防抖增量查询补进事件流
         const data = frame.data as unknown as AccountStatePushData;
+        if (frame.data?.reason === 'theme_changed') {
+          if (typeof frame.data.ingot === 'number') onIngotPush(frame.data.ingot);
+          void refreshTheme();
+          return;
+        }
         if (data.reason === 'account_renamed' && typeof data.username === 'string') {
           const renamed = data.username;
           setAccount((prev) => (prev ? { ...prev, username: renamed } : prev));
@@ -874,7 +883,7 @@ export function useGameSession(): GameSession {
       }
       scheduleSync();
     },
-    [scheduleSync, syncAll, applyCityItems, onIngotPush, onMarchPush, onTilePush, onBattleReportPush, onBattleReportCommentPush, onBroadcastPush, onNpcWarningPush, onFactionSiegePush, fetchFactions, onTechPush, onArenaPush, onHeroPush, onMovingPush, onYtPush, onBattlefieldPush, onAnnouncementPush, onSeasonPush, onAlliancePush, onAllianceMarkPush, onCityTransferPush, onAllianceRallyPush, onStratagemPush],
+    [scheduleSync, syncAll, applyCityItems, onIngotPush, refreshTheme, onMarchPush, onTilePush, onBattleReportPush, onBattleReportCommentPush, onBroadcastPush, onNpcWarningPush, onFactionSiegePush, fetchFactions, onTechPush, onArenaPush, onHeroPush, onMovingPush, onYtPush, onBattlefieldPush, onAnnouncementPush, onSeasonPush, onAlliancePush, onAllianceMarkPush, onCityTransferPush, onAllianceRallyPush, onStratagemPush],
   );
 
   const ensureClient = useCallback((): ApiClient => {
@@ -1844,6 +1853,7 @@ export function useGameSession(): GameSession {
     stratagem,
     items,
     topup,
+    theme,
     redeem,
     moveCity,
     craftDefense,

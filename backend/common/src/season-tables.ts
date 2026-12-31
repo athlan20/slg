@@ -29,6 +29,7 @@ export const KEEP_TABLES: readonly string[] = [
   // 充值订单与回调去重（v108，AISLG-251）：跨季保留——退款 / 拒付可能在赛季结束之后才到，
   // 收据与去重记录也不能随换季消失（accounts.ingot 更不会被重置）
   'topup_orders',
+  'theme_purchases',
   'payment_webhook_events',
   // 兑换码（v109，AISLG-253）：批次、码、领取记录与兑换尝试全部跨季保留——兑换记录不能随换季消失
   //（一次性码只被用一次、通用码每个账号只领一次这两条约束靠它们；一次性码不限制同账号兑同批多张，AISLG-256），

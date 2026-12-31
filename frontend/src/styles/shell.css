@@ -10,7 +10,7 @@
   overflow: hidden;
   display: grid;
   grid-template-columns: 176px minmax(0, 1fr);
-  grid-template-rows: 52px minmax(0, 1fr) 40px;
+  grid-template-rows: minmax(52px, auto) minmax(0, 1fr) 40px;
   grid-template-areas: 'side top' 'side work' 'side foot';
 }
 .nav-shell > * {
@@ -19,6 +19,26 @@
 }
 .nav-top {
   grid-area: top;
+}
+/* 桌面六格各保留 124px，加五处 6px 间距。窄桌面让资源条排在状态和按钮后整行换行。 */
+@media (min-width: 1024px) {
+  .top-resources { flex: 1 0 774px; }
+  .nav-top > h1 { margin-right: auto; }
+}
+@media (min-width: 1024px) and (max-width: 1599px) {
+  .top-resources { order: 1; }
+}
+.top-resources { container-type: inline-size; }
+@container (width < 910px) {
+  .top-resources .qianli-resource-slot { padding-inline: 4px; }
+  .top-resources .qianli-resource-slot > div { gap: 2px; }
+  .top-resources .resource-percent { display: none; }
+  [data-theme='qianli-jiangshan'] .top-resources .qianli-resource-slot:has(.qianli-art[data-ready]) { padding-left: 26px; }
+  .top-resources .qianli-art--resource { width: 18px; }
+}
+@container (width < 330px) {
+  .nav-top .top-resources .qianli-art--resource[data-ready] { display: none; }
+  [data-theme='qianli-jiangshan'] .top-resources .qianli-resource-slot:has(.qianli-art[data-ready]) { padding-left: 4px; }
 }
 .nav-work {
   grid-area: work;
@@ -36,7 +56,7 @@
 }
 @media (max-height: 760px) {
   .nav-shell {
-    grid-template-rows: 46px minmax(0, 1fr) 40px;
+    grid-template-rows: minmax(46px, auto) minmax(0, 1fr) 40px;
   }
 }
 @media (max-width: 1023px) {
@@ -275,6 +295,19 @@
     min-height: 0;
     overflow-y: auto;
   }
+}
+
+/* 矮桌面上的双行顶栏：收紧城建卡片留白，保留城池概况的可用高度。 */
+@media (min-width: 1024px) and (max-height: 840px) {
+  .p-city .city-grid { gap: 4px; padding-block: 4px; }
+  .p-city .city-group { display: grid; grid-template-columns: 74px minmax(0, 1fr); align-items: center; gap: 4px; }
+  .p-city .a-stats > .game-card { gap: 3px; padding-block: 5px; }
+  .p-city [role='城池页-概况-爵位'] { margin-bottom: 0; }
+  .p-city .city-grid .city-cell-name { font-size: 12px; }
+}
+@media (min-width: 1024px) and (max-height: 760px) {
+  .p-city .city-grid .city-cell { height: 72px; }
+  .p-city .city-grid .qianli-art--building { width: 35px; }
 }
 
 /* 手机横屏（宽 640–1023、高 < 500）：建筑格用与竖屏相同的紧凑格（66px），不用 92px 大格子；
