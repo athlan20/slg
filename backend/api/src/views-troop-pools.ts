@@ -134,29 +134,38 @@ export async function loadAccountTroopPoolsView(
     [cityIds],
   );
   const territoryRes = await client.query(
-    `SELECT wt.owner_city_id AS city_id, wt.x, wt.y, wt.terrain, wt.level, wt.reserve, wt.reserve_at,
-            COALESCE(ta.total, 0)::int AS garrison
+    `SELECT wt.owner_city_id AS city_id, wt.kind, wt.x, wt.y, wt.terrain, wt.level, wt.reserve, wt.reserve_at
      FROM world_tiles wt
-     LEFT JOIN (
-       SELECT ta0.x, ta0.y, sum(ta0.count) AS total
-       FROM tile_army ta0 JOIN world_tiles wt0 ON wt0.x = ta0.x AND wt0.y = ta0.y
-       WHERE wt0.owner_city_id = ANY($1::uuid[])
-       GROUP BY ta0.x, ta0.y
-     ) ta ON ta.x = wt.x AND ta.y = wt.y
-     WHERE wt.owner_city_id = ANY($1::uuid[]) AND wt.kind = 'wilderness'
+     WHERE wt.owner_city_id = ANY($1::uuid[])
      ORDER BY wt.owner_city_id, wt.y, wt.x`,
     [cityIds],
   );
+  // AISLG-395：复用单次 world_tiles 扫描出的坐标查询 tile_army，内存同时回填驻军总数与城级兵种汇总
+  const tileOwnerByCoord = new Map<string, string>();
+  const tileXs: number[] = [];
+  const tileYs: number[] = [];
+  for (const row of territoryRes.rows as Array<{ city_id: string; x: number; y: number }>) {
+    const key = `${row.x},${row.y}`;
+    if (!tileOwnerByCoord.has(key)) {
+      tileOwnerByCoord.set(key, row.city_id);
+      tileXs.push(row.x);
+      tileYs.push(row.y);
+    }
+  }
   const cityArmyRes = await client.query(
     `SELECT city_id, troop, count FROM city_army WHERE city_id = ANY($1::uuid[])`,
     [cityIds],
   );
-  const tileArmyRes = await client.query(
-    `SELECT wt.owner_city_id AS city_id, ta.troop, ta.count
-     FROM tile_army ta JOIN world_tiles wt ON wt.x = ta.x AND wt.y = ta.y
-     WHERE wt.owner_city_id = ANY($1::uuid[])`,
-    [cityIds],
-  );
+  const tileArmyRows: Array<{ x: number; y: number; troop: TroopKind; count: number }> = tileXs.length === 0
+    ? []
+    : (
+        await client.query(
+          `SELECT ta.x, ta.y, ta.troop, ta.count
+           FROM unnest($1::int[], $2::int[]) AS t(x, y)
+           JOIN tile_army ta ON ta.x = t.x AND ta.y = t.y`,
+          [tileXs, tileYs],
+        )
+      ).rows as Array<{ x: number; y: number; troop: TroopKind; count: number }>;
   const marchRes = await client.query(
     `SELECT from_city_id AS city_id, troops FROM marches
      WHERE from_city_id = ANY($1::uuid[]) AND status = 'marching'`,
@@ -191,17 +200,34 @@ export async function loadAccountTroopPoolsView(
     }
   }
 
+  // 内存归并野地驻军总数与野外部队（野地驻军 + 在途行军 + 协防 + 集结，2 倍耗粮）
+  const garrisonByCoord = new Map<string, number>();
+  const fieldArmyByCity = new Map<string, Partial<Record<TroopKind, number>>>();
+  for (const row of tileArmyRows) {
+    const key = `${row.x},${row.y}`;
+    const count = Number(row.count);
+    garrisonByCoord.set(key, (garrisonByCoord.get(key) ?? 0) + count);
+    const cityId = tileOwnerByCoord.get(key);
+    if (cityId) {
+      addFieldTroops(ensureFieldMap(fieldArmyByCity, cityId), row.troop, count);
+    }
+  }
+
   // 内存归并野地（附加 effectiveFamousEffectName，与 loadTerritory 同口径）
   const territoryByCity = new Map<string, TerritoryRow[]>();
-  for (const row of territoryRes.rows as Array<TerritoryRow & { city_id: string }>) {
-    const { city_id: cityId, ...tile } = row;
-    const item: TerritoryRow = { ...tile, famous_name: effectNameByCity.get(cityId) ?? null };
+  for (const row of territoryRes.rows as Array<Omit<TerritoryRow, 'garrison'> & { city_id: string; kind: string }>) {
+    if (row.kind !== 'wilderness') {
+      continue;
+    }
+    const { city_id: cityId, kind: _kind, ...tile } = row;
+    const garrison = garrisonByCoord.get(`${tile.x},${tile.y}`) ?? 0;
+    const item: TerritoryRow = { ...tile, garrison, famous_name: effectNameByCity.get(cityId) ?? null };
     const bucket = territoryByCity.get(cityId);
     if (bucket) bucket.push(item);
     else territoryByCity.set(cityId, [item]);
   }
 
-  // 内存归并城内驻军（1 倍耗粮）与野外部队（野地驻军 + 在途行军 + 协防 + 集结，2 倍耗粮）
+  // 内存归并城内驻军（1 倍耗粮）
   const emptyArmy = () => Object.fromEntries(TROOP_KINDS.map((kind) => [kind, 0])) as Record<TroopKind, number>;
   const cityArmyByCity = new Map<string, Record<TroopKind, number>>();
   for (const row of cityArmyRes.rows as Array<{ city_id: string; troop: TroopKind; count: number }>) {
@@ -213,11 +239,6 @@ export async function loadAccountTroopPoolsView(
     if (row.troop in army) {
       army[row.troop] = Number(row.count);
     }
-  }
-
-  const fieldArmyByCity = new Map<string, Partial<Record<TroopKind, number>>>();
-  for (const row of tileArmyRes.rows as Array<{ city_id: string; troop: TroopKind; count: number }>) {
-    addFieldTroops(ensureFieldMap(fieldArmyByCity, row.city_id), row.troop, Number(row.count));
   }
   for (const row of marchRes.rows as Array<{ city_id: string; troops: Partial<Record<TroopKind, number>> | null }>) {
     addFieldTroopMap(ensureFieldMap(fieldArmyByCity, row.city_id), row.troops);

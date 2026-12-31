@@ -9,9 +9,15 @@
 
 import pg from 'pg';
 import type { Resources } from './protocol';
-import { claimAtomically, DAILY_TASKS, QuestError, shanghaiDayRange, todayInfo } from './quest';
-import { effectiveLevelSql } from './production';
+import { claimAtomically, QuestError } from './quest';
 import type { ItemId } from './items';
+import {
+  currentWeekStart,
+  loadClaimedOnce,
+  loadClaimedToday,
+  loadQuestCtx,
+  type MetricRequirement,
+} from './quests-queries';
 
 export { QuestError };
 
@@ -277,100 +283,22 @@ export interface ActivityView {
   tiers: ActivityTierView[];
 }
 
-// ────────────────────────── 取数 ──────────────────────────
+// ────────────────────────── 取数与组装 ──────────────────────────
 
-/** 读全量事件计数（按 type）。 */
-async function loadEventCounts(pool: pg.Pool, accountId: string, sinceIso: string | null): Promise<Map<string, number>> {
-  const params: unknown[] = [accountId];
-  let where = 'account_id = $1';
-  if (sinceIso) {
-    params.push(sinceIso);
-    where += ` AND created_at >= $2::timestamptz`;
-  }
-  const q = await pool.query(`SELECT type, count(*)::int AS n FROM events WHERE ${where} GROUP BY type`, params);
-  const map = new Map<string, number>();
-  for (const row of q.rows as { type: string; n: number }[]) {
-    map.set(row.type, row.n);
-  }
-  return map;
+function questMetricReqs(): MetricRequirement[] {
+  return [
+    ...MAIN_QUESTS.map((q) => ({ source: q.source, threshold: q.threshold, windowed: q.windowed })),
+    ...SIDE_QUESTS.map((q) => ({ source: q.source, threshold: q.threshold, windowed: q.windowed })),
+    ...ACHIEVEMENTS.flatMap((a) => a.tiers.map((t) => ({ source: a.source, threshold: t.threshold }))),
+  ];
 }
 
-/** 今日活跃点 = 今日完成的日常任务数 + 今日是否签到。 */
-async function dailyPoints(pool: pg.Pool, accountId: string, today: string): Promise<number> {
-  const range = shanghaiDayRange(today);
-  const ev = await pool.query(
-    `SELECT DISTINCT type FROM events WHERE account_id = $1 AND created_at >= $2::timestamptz AND created_at < $3::timestamptz`,
-    [accountId, range.start, range.end],
-  );
-  const types = new Set(ev.rows.map((r: { type: string }) => r.type));
-  let done = 0;
-  for (const t of DAILY_TASKS) {
-    if (t.eventType === '' || types.has(t.eventType)) {
-      done += 1;
-    }
-  }
-  const si = await pool.query(`SELECT to_char(last_day, 'YYYY-MM-DD') AS last_day FROM signin_state WHERE account_id = $1`, [accountId]);
-  const lastDay = (si.rows[0] as { last_day: string | null } | undefined)?.last_day ?? null;
-  return done + (lastDay === today ? 1 : 0);
-}
-
-async function loadCtx(pool: pg.Pool, accountId: string): Promise<{ ctx: QuestCtx; today: string }> {
-  const { today } = await todayInfo(pool);
-  const eventsAll = await loadEventCounts(pool, accountId, null);
-  const eventsSince = await loadEventCounts(pool, accountId, ACTIVITY_START);
-  const lv = await pool.query(
-    `SELECT cb.kind, ${effectiveLevelSql('cb.level', 'cb.kind', 'c.famous_name')} AS level FROM city_buildings cb
-     JOIN cities c ON c.id = cb.city_id
-     WHERE cb.city_id = (SELECT id FROM cities WHERE account_id = $1 ORDER BY created_at LIMIT 1)`,
-    [accountId],
-  );
-  const levels = new Map<string, number>();
-  for (const row of lv.rows as { kind: string; level: number }[]) {
-    levels.set(row.kind, row.level);
-  }
-  const tech = await pool.query(`SELECT count(*)::int AS n FROM account_techs WHERE account_id = $1 AND level > 0`, [accountId]);
-  const hero = await pool.query(`SELECT count(*)::int AS n FROM account_heroes WHERE account_id = $1`, [accountId]);
-  const si = await pool.query(`SELECT total FROM signin_state WHERE account_id = $1`, [accountId]);
-  const signinTotal = (si.rows[0] as { total: number } | undefined)?.total ?? 0;
-  const points = await dailyPoints(pool, accountId, today);
-  return {
-    today,
-    ctx: {
-      eventsAll,
-      eventsSince,
-      levels,
-      techCount: (tech.rows[0] as { n: number }).n,
-      heroCount: (hero.rows[0] as { n: number }).n,
-      signinTotal,
-      dailyPoints: points,
-    },
-  };
-}
-
-/** 已领取的一次性 quest_id 集合。 */
-async function loadClaimedOnce(pool: pg.Pool, accountId: string): Promise<Set<string>> {
-  const q = await pool.query(`SELECT quest_id FROM quest_claims_once WHERE account_id = $1`, [accountId]);
-  return new Set(q.rows.map((r: { quest_id: string }) => r.quest_id));
-}
-
-/** 今日已领取（按天去重，用于每日活跃）。 */
-async function loadClaimedToday(pool: pg.Pool, accountId: string, today: string): Promise<Set<string>> {
-  const q = await pool.query(`SELECT quest_id FROM quest_claims WHERE account_id = $1 AND day = $2::date`, [accountId, today]);
-  return new Set(q.rows.map((r: { quest_id: string }) => r.quest_id));
-}
-
-// ────────────────────────── 组装状态 ──────────────────────────
-
-/** 当前北京时间自然周的周一（YYYY-MM-DD）；用于每周任务去重 key */
-async function currentWeekStart(pool: pg.Pool): Promise<string> {
-  const res = await pool.query(
-    `SELECT to_char(date_trunc('week', now() AT TIME ZONE 'Asia/Shanghai'), 'YYYY-MM-DD') AS week_start`,
-  );
-  return (res.rows[0] as { week_start: string }).week_start;
+function activityMetricReqs(): MetricRequirement[] {
+  return ACTIVITIES.flatMap((a) => a.tiers.map((t) => ({ source: t.source, threshold: t.threshold, windowed: t.windowed })));
 }
 
 export async function loadQuestsView(pool: pg.Pool, accountId: string): Promise<QuestsView> {
-  const { ctx } = await loadCtx(pool, accountId);
+  const { ctx } = await loadQuestCtx(pool, accountId, ACTIVITY_START, questMetricReqs());
   const claimed = await loadClaimedOnce(pool, accountId);
   const weekStart = await currentWeekStart(pool);
 
@@ -431,7 +359,7 @@ export async function loadQuestsView(pool: pg.Pool, accountId: string): Promise<
 }
 
 export async function loadActivitiesView(pool: pg.Pool, accountId: string): Promise<ActivityView[]> {
-  const { ctx, today } = await loadCtx(pool, accountId);
+  const { ctx, today } = await loadQuestCtx(pool, accountId, ACTIVITY_START, activityMetricReqs());
   const claimedOnce = await loadClaimedOnce(pool, accountId);
   const claimedToday = await loadClaimedToday(pool, accountId, today);
   const now = Date.now();
@@ -466,7 +394,7 @@ export async function claimQuest(
   kind: string,
   id: string,
 ): Promise<{ reward: Resources; items?: Array<{ itemId: ItemId; count: number }> }> {
-  const { ctx } = await loadCtx(pool, accountId);
+  const { ctx } = await loadQuestCtx(pool, accountId, ACTIVITY_START, questMetricReqs());
   const claimed = await loadClaimedOnce(pool, accountId);
   let reward: Resources | null = null;
   let questId = id;
@@ -521,7 +449,7 @@ export async function claimActivity(pool: pg.Pool, accountId: string, id: string
   const def = ACTIVITIES.find((a) => a.tiers.some((t) => t.id === id));
   const tier = def?.tiers.find((t) => t.id === id);
   if (!def || !tier) throw new QuestError('UNKNOWN_TASK');
-  const { ctx, today } = await loadCtx(pool, accountId);
+  const { ctx, today } = await loadQuestCtx(pool, accountId, ACTIVITY_START, [{ source: tier.source, threshold: tier.threshold, windowed: tier.windowed }]);
   const now = Date.now();
   if (!def.daily) {
     const startMs = def.start ? Date.parse(def.start) : null;

@@ -193,15 +193,47 @@ export async function claimAtomically(
   }
 }
 
+/** 从 DAILY_TASKS 动态提取非空事件类型（去重保序），供 EXISTS 单次判定复用。 */
+export function dailyEventTypes(): string[] {
+  return [...new Set(DAILY_TASKS.map((t) => t.eventType).filter((type) => type !== ''))];
+}
+
+/**
+ * 用单条 SQL 的多个 EXISTS (LIMIT 1) 检查当日日常任务相关事件是否存在，
+ * 避免 SELECT DISTINCT type 扫描当日全部无关事件（AISLG-395）。
+ */
+export async function loadDoneDailyEventTypes(
+  pool: pg.Pool,
+  accountId: string,
+  range: { start: string; end: string },
+): Promise<Set<string>> {
+  const eventTypes = dailyEventTypes();
+  if (eventTypes.length === 0) {
+    return new Set();
+  }
+  const selects = eventTypes.map(
+    (_type, idx) =>
+      `EXISTS (SELECT 1 FROM events WHERE account_id = $1 AND type = $${idx + 4} AND created_at >= $2::timestamptz AND created_at < $3::timestamptz LIMIT 1) AS t_${idx}`,
+  );
+  const res = await pool.query(
+    `SELECT ${selects.join(', ')}`,
+    [accountId, range.start, range.end, ...eventTypes],
+  );
+  const row = (res.rows[0] ?? {}) as Record<string, boolean>;
+  const done = new Set<string>();
+  eventTypes.forEach((type, idx) => {
+    if (row[`t_${idx}`]) {
+      done.add(type);
+    }
+  });
+  return done;
+}
+
 /** 读取任务与签到的完整状态（只读）。 */
 export async function loadQuestState(pool: pg.Pool, accountId: string): Promise<QuestStateView> {
   const { today, yesterday } = await todayInfo(pool);
   const range = shanghaiDayRange(today);
-  const typesRes = await pool.query(
-    `SELECT DISTINCT type FROM events WHERE account_id = $1 AND created_at >= $2::timestamptz AND created_at < $3::timestamptz`,
-    [accountId, range.start, range.end],
-  );
-  const types = new Set(typesRes.rows.map((r: { type: string }) => r.type));
+  const types = await loadDoneDailyEventTypes(pool, accountId, range);
   const claimsRes = await pool.query(
     `SELECT quest_id FROM quest_claims WHERE account_id = $1 AND day = $2::date`,
     [accountId, today],

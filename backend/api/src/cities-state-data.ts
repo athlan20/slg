@@ -196,10 +196,9 @@ export async function fetchRawCitiesData(
     [ids],
   );
   const qTerritory = () => client.query(
-    `SELECT wt.owner_city_id AS city_id, wt.x, wt.y, wt.terrain, wt.level, wt.reserve, wt.reserve_at,
-            COALESCE((SELECT sum(ta.count) FROM tile_army ta WHERE ta.x = wt.x AND ta.y = wt.y), 0)::int AS garrison
+    `SELECT wt.owner_city_id AS city_id, wt.kind, wt.x, wt.y, wt.terrain, wt.level, wt.reserve, wt.reserve_at
      FROM world_tiles wt
-     WHERE wt.owner_city_id = ANY($1::uuid[]) AND wt.kind = 'wilderness'
+     WHERE wt.owner_city_id = ANY($1::uuid[])
      ORDER BY wt.owner_city_id, wt.y, wt.x`,
     [ids],
   );
@@ -210,12 +209,6 @@ export async function fetchRawCitiesData(
     [ids],
   );
   const qArmy = () => client.query(`SELECT city_id, troop, count FROM city_army WHERE city_id = ANY($1::uuid[])`, [ids]);
-  const qTileArmy = () => client.query(
-    `SELECT wt.owner_city_id AS city_id, ta.troop, ta.count
-     FROM tile_army ta JOIN world_tiles wt ON wt.x = ta.x AND wt.y = ta.y
-     WHERE wt.owner_city_id = ANY($1::uuid[])`,
-    [ids],
-  );
   const qMarches = () => client.query(
     `SELECT * FROM marches
      WHERE from_city_id = ANY($1::uuid[]) AND status = 'marching'
@@ -245,12 +238,6 @@ export async function fetchRawCitiesData(
      ORDER BY city_id, CASE WHEN status = 'recruiting' THEN 0 ELSE 1 END, started_at, id`,
     [ids],
   );
-  const qBattleMarch = () => client.query(
-    `SELECT DISTINCT wt.owner_city_id AS city_id
-     FROM marches m JOIN world_tiles wt ON wt.x = m.x AND wt.y = m.y
-     WHERE wt.owner_city_id = ANY($1::uuid[]) AND m.status = 'marching'`,
-    [ids],
-  );
   const qBattleNpc = () => client.query(
     `SELECT DISTINCT target_city_id AS city_id
      FROM npc_attacks WHERE target_city_id = ANY($1::uuid[]) AND resolved_at IS NULL`,
@@ -266,22 +253,17 @@ export async function fetchRawCitiesData(
   let territoryRes: pg.QueryResult;
   let guardRes: pg.QueryResult;
   let armyRes: pg.QueryResult;
-  let tileArmyRes: pg.QueryResult;
   let marchRes: pg.QueryResult;
   let assistRes: pg.QueryResult;
   let rallyRes: pg.QueryResult;
   let buildRes: pg.QueryResult;
   let recruitRes: pg.QueryResult;
-  let battleMarchRes: pg.QueryResult;
   let battleNpcRes: pg.QueryResult;
   let harvestByCity: Map<string, HarvestEffectRow[]>;
 
   if (isPool) {
-    [techs, fixed, fixedIdRes, buildingRes, territoryRes, guardRes, armyRes, tileArmyRes] = await Promise.all([
-      qTechs(), qFixed(), qFixedIds(), qBuildings(), qTerritory(), qGuards(), qArmy(), qTileArmy(),
-    ]);
-    [marchRes, assistRes, rallyRes, buildRes, recruitRes, battleMarchRes, battleNpcRes, harvestByCity] = await Promise.all([
-      qMarches(), qAssists(), qRallies(), qBuilds(), qRecruits(), qBattleMarch(), qBattleNpc(), qHarvest(),
+    [techs, fixed, fixedIdRes, buildingRes, territoryRes, guardRes, armyRes] = await Promise.all([
+      qTechs(), qFixed(), qFixedIds(), qBuildings(), qTerritory(), qGuards(), qArmy(),
     ]);
   } else {
     techs = await qTechs();
@@ -291,6 +273,62 @@ export async function fetchRawCitiesData(
     territoryRes = await qTerritory();
     guardRes = await qGuards();
     armyRes = await qArmy();
+  }
+
+  // AISLG-395：复用单次 world_tiles 扫描出的坐标，消除重复扫 world_tiles 与 440 次相关子查询。
+  const tileOwnerByCoord = new Map<string, string>();
+  const tileXs: number[] = [];
+  const tileYs: number[] = [];
+  for (const row of territoryRes.rows as Array<{ city_id: string; x: number; y: number }>) {
+    const key = `${row.x},${row.y}`;
+    if (!tileOwnerByCoord.has(key)) {
+      tileOwnerByCoord.set(key, row.city_id);
+      tileXs.push(row.x);
+      tileYs.push(row.y);
+    }
+  }
+  const battleOwnerByCoord = new Map<string, string>(tileOwnerByCoord);
+  const battleXs: number[] = [...tileXs];
+  const battleYs: number[] = [...tileYs];
+  for (const row of orderedRows) {
+    if (row.x !== null && row.y !== null) {
+      const key = `${row.x},${row.y}`;
+      if (!battleOwnerByCoord.has(key)) {
+        battleOwnerByCoord.set(key, row.id);
+        battleXs.push(row.x);
+        battleYs.push(row.y);
+      }
+    }
+  }
+  const emptyRows = { rows: [] } as unknown as pg.QueryResult;
+  const qTileArmy = () => (tileXs.length === 0
+    ? Promise.resolve(emptyRows)
+    : client.query(
+      `SELECT ta.x, ta.y, ta.troop, ta.count
+       FROM unnest($1::int[], $2::int[]) AS t(x, y)
+       JOIN tile_army ta ON ta.x = t.x AND ta.y = t.y`,
+      [tileXs, tileYs],
+    ));
+  const qBattleMarch = () => (battleXs.length === 0
+    ? Promise.resolve(emptyRows)
+    : client.query(
+      `SELECT m.x, m.y
+       FROM unnest($1::int[], $2::int[]) AS t(x, y)
+       CROSS JOIN LATERAL (
+         SELECT m.x, m.y FROM marches m
+         WHERE m.x = t.x AND m.y = t.y AND m.status = 'marching'
+         LIMIT 1
+       ) m`,
+      [battleXs, battleYs],
+    ));
+
+  let tileArmyRes: pg.QueryResult;
+  let battleMarchRes: pg.QueryResult;
+  if (isPool) {
+    [tileArmyRes, marchRes, assistRes, rallyRes, buildRes, recruitRes, battleMarchRes, battleNpcRes, harvestByCity] = await Promise.all([
+      qTileArmy(), qMarches(), qAssists(), qRallies(), qBuilds(), qRecruits(), qBattleMarch(), qBattleNpc(), qHarvest(),
+    ]);
+  } else {
     tileArmyRes = await qTileArmy();
     marchRes = await qMarches();
     assistRes = await qAssists();
@@ -326,10 +364,28 @@ export async function fetchRawCitiesData(
     }
   }
 
+  const garrisonByCoord = new Map<string, number>();
+  const tileArmyByCity = new Map<string, Partial<Record<TroopKind, number>>>();
+  for (const row of tileArmyRes.rows as Array<{ x: number; y: number; troop: TroopKind; count: number }>) {
+    const key = `${row.x},${row.y}`;
+    const count = Number(row.count);
+    garrisonByCoord.set(key, (garrisonByCoord.get(key) ?? 0) + count);
+    const cityId = tileOwnerByCoord.get(key);
+    if (cityId) {
+      const bucket = tileArmyByCity.get(cityId) ?? {};
+      addTroops(bucket, { [row.troop]: count } as Partial<Record<TroopKind, number>>);
+      tileArmyByCity.set(cityId, bucket);
+    }
+  }
+
   const territoryByCity = new Map<string, TerritoryRow[]>();
-  for (const row of territoryRes.rows as Array<TerritoryRow & { city_id: string }>) {
-    const { city_id: cityId, ...tile } = row;
-    const tileWithFamous: TerritoryRow = { ...tile, famous_name: effectNameByCity.get(cityId) ?? null };
+  for (const row of territoryRes.rows as Array<Omit<TerritoryRow, 'garrison'> & { city_id: string; kind: string }>) {
+    if (row.kind !== 'wilderness') {
+      continue;
+    }
+    const { city_id: cityId, kind: _kind, ...tile } = row;
+    const garrison = garrisonByCoord.get(`${tile.x},${tile.y}`) ?? 0;
+    const tileWithFamous: TerritoryRow = { ...tile, garrison, famous_name: effectNameByCity.get(cityId) ?? null };
     const bucket = territoryByCity.get(cityId);
     if (bucket) bucket.push(tileWithFamous);
     else territoryByCity.set(cityId, [tileWithFamous]);
@@ -349,12 +405,6 @@ export async function fetchRawCitiesData(
       army[row.troop as TroopKind] = Math.max(0, Number(row.count));
     }
   }
-  const tileArmyByCity = new Map<string, Partial<Record<TroopKind, number>>>();
-  for (const row of tileArmyRes.rows as Array<{ city_id: string; troop: TroopKind; count: number }>) {
-    const bucket = tileArmyByCity.get(row.city_id) ?? {};
-    addTroops(bucket, { [row.troop]: Number(row.count) } as Partial<Record<TroopKind, number>>);
-    tileArmyByCity.set(row.city_id, bucket);
-  }
   const marchesByFrom = new Map<string, MarchRow[]>();
   for (const row of marchRes.rows as MarchRow[]) {
     const bucket = marchesByFrom.get(row.from_city_id);
@@ -369,10 +419,16 @@ export async function fetchRawCitiesData(
   );
   const buildsByCity = groupByCity(buildRes.rows as Array<BuildRow & { city_id: string }>);
   const recruitsByCity = groupByCity(recruitRes.rows as Array<RecruitRow & { city_id: string }>);
-  const inBattle = new Set<string>([
-    ...(battleMarchRes.rows as Array<{ city_id: string }>).map((row) => row.city_id),
-    ...(battleNpcRes.rows as Array<{ city_id: string }>).map((row) => row.city_id),
-  ]);
+  const inBattle = new Set<string>();
+  for (const row of battleMarchRes.rows as Array<{ x: number; y: number }>) {
+    const cityId = battleOwnerByCoord.get(`${row.x},${row.y}`);
+    if (cityId) {
+      inBattle.add(cityId);
+    }
+  }
+  for (const row of battleNpcRes.rows as Array<{ city_id: string }>) {
+    inBattle.add(row.city_id);
+  }
 
   return {
     kind: 'ok',
