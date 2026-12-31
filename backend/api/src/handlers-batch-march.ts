@@ -23,7 +23,6 @@ import { loadMarchErrorCity } from './march-error-city';
 import { readPoolOf } from './pool-config';
 import { marchView, type MarchRow } from './views';
 import {
-  batchCellVisibility,
   checkHeroFromPreload,
   loadBatchMarchAux,
   lockTilesOrdered,
@@ -100,7 +99,7 @@ export async function handleBatchMarch(
         ),
       );
 
-      // 4. 内存按提交顺序逐项演算
+      // 4. 按提交顺序逐项演算，只有判定是否盲派时才查询动态视野
       const runningArmy: Record<TroopKind, number> = { ...snap.army };
       const totalDeduct: Partial<Record<TroopKind, number>> = {};
       let runningDeploy = snap.deployCount;
@@ -130,8 +129,8 @@ export async function handleBatchMarch(
           continue;
         }
 
-        const tile = inWorld(item.x, item.y) ? (tiles.get(key) ?? null) : null;
-        const visibility = inWorld(item.x, item.y) ? batchCellVisibility(aux, tile, item.x, item.y) : 'visible';
+        const inBounds = inWorld(item.x, item.y);
+        const tile = inBounds ? (tiles.get(key) ?? null) : null;
         const lockDenied = moveLock !== null && !isMoveLockAllowedForBatch(aux, tile);
         const rawVerdict = lockDenied
           ? null
@@ -140,9 +139,9 @@ export async function handleBatchMarch(
               runningSharedBranch, runningTotalHolding, runningCityWild, dbNow,
             );
         const fogDenied =
-          inWorld(item.x, item.y) &&
+          inBounds && aux.isFogDenied !== undefined &&
           (rawVerdict === null || !rawVerdict.ok) &&
-          (visibility === 'unknown' || (moveLock !== null && visibility === 'explored'));
+          await aux.isFogDenied(tile, item.x, item.y, moveLock !== null);
 
         if (lockDenied && !fogDenied) {
           results[i] = makeBatchItemFail(i, {

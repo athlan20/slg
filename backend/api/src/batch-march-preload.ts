@@ -1,6 +1,6 @@
 // 同城批量出征（BATCH_MARCH，op 180，v176，AISLG-393）的事务内 O(1) 批量预加载与校验辅助。
 // 严格维持全局锁序：cities（由 lockCityForMarch 完成）→ world_tiles(x, y ASC) → account_heroes(id ASC)。
-// 所有查询均为单条集合 SQL，不在循环中发单条 SQL。
+// 所有查询均为集合 SQL；按需求加载的视野数据在同批内复用。
 
 import type pg from 'pg';
 import type { ErrorCode } from '../../common/src/protocol';
@@ -9,8 +9,9 @@ import { effectiveLevelSql } from '../../common/src/production';
 import { ownedCityKind } from '../../common/src/branch-city';
 import { isCaptive, type AccountHeroRow } from '../../common/src/hero-db';
 import { getFogEnabled } from '../../common/src/fog-config';
-import { ensureFogState, marchVisionSources } from '../../common/src/fog-db';
+import { ensureFogState, marchVisionSources, type FogState } from '../../common/src/fog-db';
 import { inAnyVision, isCellExplored, type VisionSource } from '../../common/src/fog';
+import { phase } from '../../common/src/perf';
 import { isFriendlyRelation, relationsOf } from './fog-view';
 
 export interface CoordKey {
@@ -81,12 +82,7 @@ export interface BatchMarchAux {
   heroes: Map<string, AccountHeroRow>;
   heroUsage: Map<string, BatchHeroUsage>;
   fogEnabled: boolean;
-  fogBits: Uint8Array | null;
-  fogSources: VisionSource[];
-  /** 迷雾开启时：目标城池所在账号中属于友盟/同盟的账号集合 */
-  friendlyOwners: Set<string>;
-  /** 迷雾开启时：有主地块所属账号 id 映射（owner_city_id → account_id） */
-  ownerCityAccounts: Map<string, string>;
+  isFogDenied?: (tile: TileRow | null, x: number, y: number, moveLocked: boolean) => Promise<boolean>;
 }
 
 interface AuxJsonRow {
@@ -147,7 +143,7 @@ const AUX_SQL = `SELECT
  * 一次性批量拉取整批校验所需的全部辅助数据（O(1) 条 SQL）：
  * - 基础集合查询 1 条（城池归属与等级、野地数、黄巾营地、固定城、放弃冷却、未领遗迹、灭亡老巢、他人城主账号）；
  * - 若有 heroId：1 条 ORDER BY id FOR UPDATE 锁武将 + 1 条批量核 busy/guarding；
- * - 若迷雾开启：复用 ensureFogState / marchVisionSources / relationsOf。
+ * - 若迷雾开启：在原事务中维护探索记录，友方和行军视野按需读取。
  */
 export async function loadBatchMarchAux(
   client: pg.PoolClient,
@@ -232,24 +228,8 @@ export async function loadBatchMarchAux(
     }
   }
 
-  let fogBits: Uint8Array | null = null;
-  let fogSources: VisionSource[] = [];
-  const friendlyOwners = new Set<string>();
-  if (fogEnabled) {
-    const fogState = await ensureFogState(client, accountId, dbNow);
-    const marchSources = await marchVisionSources(client, accountId, dbNow, scoutingLevel);
-    fogBits = fogState.bits;
-    fogSources = [...fogState.sources, ...marchSources];
-    const ownerAccountIds = [...new Set(ownerCityAccounts.values())];
-    if (ownerAccountIds.length > 0) {
-      const rels = await relationsOf(client, accountId, ownerAccountIds);
-      for (const [oid, rel] of rels) {
-        if (isFriendlyRelation(rel.relation)) {
-          friendlyOwners.add(oid);
-        }
-      }
-    }
-  }
+  // 固定视野可能产生新区块及快照，按原事务提交或回滚，即使整批不需要判定可见性。
+  const fogState = fogEnabled ? await ensureFogState(client, accountId, dbNow) : null;
 
   return {
     ownedCityIds,
@@ -264,33 +244,40 @@ export async function loadBatchMarchAux(
     heroes,
     heroUsage,
     fogEnabled,
-    fogBits,
-    fogSources,
-    friendlyOwners,
-    ownerCityAccounts,
+    isFogDenied: fogState
+      ? createBatchFogCheck(client, accountId, dbNow, scoutingLevel, fogState, ownerCityAccounts)
+      : undefined,
   };
 }
 
-/** 内存判定地块可见性（与 fog-march.ts cellVisibility 同口径）。 */
-export function batchCellVisibility(
-  aux: BatchMarchAux,
-  tile: TileRow | null,
-  x: number,
-  y: number,
-): 'visible' | 'explored' | 'unknown' {
-  if (!aux.fogEnabled || !aux.fogBits) {
-    return 'visible';
-  }
-  if (inAnyVision(aux.fogSources, x, y)) {
-    return 'visible';
-  }
-  if (tile && tile.kind === 'city' && tile.owner_city_id) {
-    const ownerAccountId = aux.ownerCityAccounts.get(tile.owner_city_id);
-    if (ownerAccountId && aux.friendlyOwners.has(ownerAccountId)) {
-      return 'visible';
+/** 仅为已有拒绝结果的目标判定是否改为盲派。 */
+function createBatchFogCheck(
+  client: pg.PoolClient,
+  accountId: string,
+  dbNow: Date,
+  scoutingLevel: number,
+  fogState: FogState,
+  ownerCityAccounts: Map<string, string>,
+): NonNullable<BatchMarchAux['isFogDenied']> {
+  let marchSources: Promise<VisionSource[]> | undefined;
+  let relations: ReturnType<typeof relationsOf> | undefined;
+  return async (tile, x, y, moveLocked) => {
+    // 无迁城锁时，已探索与可见目标都直接返回原有错误。
+    if ((!moveLocked && isCellExplored(fogState.bits, x, y)) || inAnyVision(fogState.sources, x, y)) {
+      return false;
     }
-  }
-  return isCellExplored(aux.fogBits, x, y) ? 'explored' : 'unknown';
+    const ownerAccountId = tile?.kind === 'city' && tile.owner_city_id
+      ? ownerCityAccounts.get(tile.owner_city_id)
+      : undefined;
+    if (ownerAccountId) {
+      relations ??= phase('aux_ms', () => relationsOf(client, accountId, [...new Set(ownerCityAccounts.values())]));
+      if (isFriendlyRelation((await relations).get(ownerAccountId)?.relation)) {
+        return false;
+      }
+    }
+    marchSources ??= phase('aux_ms', () => marchVisionSources(client, accountId, dbNow, scoutingLevel));
+    return !inAnyVision(await marchSources, x, y);
+  };
 }
 
 /** 内存核验随队武将可出征性（与 handlers-hero.ts checkHeroMarchable 同口径）。 */
