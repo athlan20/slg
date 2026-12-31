@@ -61,7 +61,7 @@ test('配额诊断的放行、拒绝原因和等待区间互斥，输出后清�
   const record = (wait: number, limitedBy?: 'op' | 'total' | 'both') => {
     source.record(Op.GET_WORLD_MAP, 'agent-test');
     source.recordQuota('agent', Op.GET_WORLD_MAP, false, {
-      allowed: !limitedBy, opUnits: limitedBy ? 0 : 1, retryAfterMs: wait,
+      allowed: !limitedBy, opUnits: limitedBy ? 0 : 1, totalUnits: limitedBy ? 0 : 1, retryAfterMs: wait,
       rateLimit: {
         windowMs: 60_000, limitedBy,
         total: { limit: 2000, remaining: 0, nextRefillInMs: wait },

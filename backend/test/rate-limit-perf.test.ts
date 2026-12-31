@@ -21,6 +21,7 @@ function limitedDecision(
   return {
     allowed: false,
     opUnits: 0,
+    totalUnits: 0,
     retryAfterMs,
     rateLimit: {
       windowMs: 60_000,
@@ -35,6 +36,7 @@ function allowedDecision(): RateLimitDecision {
   return {
     allowed: true,
     opUnits: 1,
+    totalUnits: 1,
     retryAfterMs: 0,
     rateLimit: {
       windowMs: 60_000,

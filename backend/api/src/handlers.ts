@@ -15,7 +15,8 @@ import { traceRequest } from './request-timing';
 import { metricRole } from './diag-ops';
 import { ensureRateLimitSweeper, rateLimiter, type RateLimitDecision } from './rate-limit';
 import { agentQuotaOrders } from './agent-quota';
-import { agentRateLimitQuota } from '../../common/src/rate-limit-config';
+import { getAccountCityCount } from './city-count-cache';
+import { agentRateLimitQuota, RATE_LIMIT_QUOTAS } from '../../common/src/rate-limit-config';
 import pg from 'pg';
 import {
   Op,
@@ -198,8 +199,11 @@ export async function handleMessage(ctx: HandlerContext, conn: ConnInfo, raw: st
     }
 
     // AISLG-295：按账号限速（登录、登出与登录前协议不计数）；被拒不进入业务处理
+    // AISLG-401（v178）：批量查询统一严格 1:1 扣减 op 与 total，限流判定前先解析参数并复用给 routeOp。
     const points = op === Op.GET_TILES ? tilePositions(data?.positions, data?.detail) : null;
+    const citiesSelection = op === Op.GET_CITIES_STATE ? parseCitiesStateSelection(data) : null;
     const batchMarches = op === Op.BATCH_MARCH ? parseBatchMarchItems(data) : null;
+    let citiesOverLimit: { cityCount: number; limit: number } | undefined;
     let decision: RateLimitDecision | undefined;
     if (conn.accountId && op !== Op.LOGOUT && !PRE_AUTH_OPS.has(op)) {
       ensureRateLimitSweeper();
@@ -208,7 +212,38 @@ export async function handleMessage(ctx: HandlerContext, conn: ConnInfo, raw: st
       // AISLG-318：幕僚令（最多计 3 张）提升 Agent 额度；缓存读取，不在这里查库
       const bonusOrders = role === 'agent' ? agentQuotaOrders(readPoolOf(ctx), conn.accountId) : 0;
       const quota = bonusOrders > 0 ? agentRateLimitQuota(bonusOrders) : undefined;
-      const unitCount = op === Op.BATCH_MARCH ? batchMarches?.length : points?.length;
+      const effectiveQuota = quota ?? RATE_LIMIT_QUOTAS[role];
+      let unitCount: number | undefined;
+      if (op === Op.BATCH_MARCH) {
+        unitCount = batchMarches?.length;
+      } else if (op === Op.GET_TILES) {
+        unitCount = points?.length;
+      } else if (op === Op.GET_CITIES_STATE) {
+        if (!citiesSelection) {
+          unitCount = 1;
+        } else if (citiesSelection.kind === 'ids') {
+          unitCount = citiesSelection.ids.length;
+        } else {
+          let rawCount: number;
+          try {
+            rawCount = await getAccountCityCount(readPoolOf(ctx), conn.accountId);
+          } catch (err) {
+            reportRouteException(op, err);
+            respondError(ctx.registry, conn, op, seq, 'INTERNAL');
+            return;
+          }
+          const cityCount = Math.max(1, rawCount);
+          const stateLimit = effectiveQuota.perOp[Op.GET_STATE] ?? effectiveQuota.total;
+          const maxAllowed = Math.min(stateLimit, effectiveQuota.total);
+          if (cityCount > maxAllowed) {
+            // 防死锁：单次全城查询永远超过当前窗口上限时，只扣 1 份并返回 INVALID_PARAMS 引导分批查。
+            citiesOverLimit = { cityCount, limit: maxAllowed };
+            unitCount = 1;
+          } else {
+            unitCount = cityCount;
+          }
+        }
+      }
       decision = rateLimiter.check(conn.accountId, role, op, unitCount, detail, quota);
       recordQuotaDecision(role, op, detail, decision);
     }
@@ -218,7 +253,7 @@ export async function handleMessage(ctx: HandlerContext, conn: ConnInfo, raw: st
         return;
       }
       try {
-        await routeOp(ctx, conn, op, seq, data, points, batchMarches);
+        await routeOp(ctx, conn, op, seq, data, points, citiesSelection, citiesOverLimit, batchMarches);
       } catch (err) {
         reportRouteException(op, err);
         respondError(ctx.registry, conn, op, seq, 'INTERNAL');
@@ -235,6 +270,8 @@ async function routeOp(
   seq: number | undefined,
   data: Record<string, unknown> | undefined,
   points: ReturnType<typeof tilePositions>,
+  citiesSelection: ReturnType<typeof parseCitiesStateSelection>,
+  citiesOverLimit: { cityCount: number; limit: number } | undefined,
   batchMarches: ReturnType<typeof parseBatchMarchItems>,
 ): Promise<void> {
   // v65（AISLG-134）：换季维护态下拒绝游戏类协议（维护态缓存约 2 秒，见 maintenance-gate.ts）
@@ -243,14 +280,25 @@ async function routeOp(
     return;
   }
   if (op === Op.GET_TILES) return handleGetTiles(ctx, conn, seq, points, data?.detail === true);
-  // v149（AISLG-328）：多城经营状态批量查询；参数校验失败与普通无效请求一样占 1 份状态额度
+  // v149（AISLG-328）/ v178（AISLG-401）：多城经营状态批量查询；复用限流前已解析的 selection
   if (op === Op.GET_CITIES_STATE) {
-    const selection = parseCitiesStateSelection(data);
-    if (!selection) {
+    if (!citiesSelection) {
       respondError(ctx.registry, conn, op, seq, 'INVALID_PARAMS');
       return;
     }
-    return handleGetCitiesState(ctx, conn, seq, selection);
+    if (citiesOverLimit) {
+      respondError(
+        ctx.registry,
+        conn,
+        op,
+        seq,
+        'INVALID_PARAMS',
+        citiesOverLimit,
+        `当前账号共 ${citiesOverLimit.cityCount} 座城池，超过单分钟查询上限（${citiesOverLimit.limit}），请分批传入 cityIds 查询`,
+      );
+      return;
+    }
+    return handleGetCitiesState(ctx, conn, seq, citiesSelection);
   }
   // v24（AISLG-58）：城池类协议可选带 cityId（缺省 = 主城）；归属校验失败按参数错误拒绝
   let cityId: string | undefined;

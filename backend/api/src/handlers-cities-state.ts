@@ -1,6 +1,6 @@
 // GET_CITIES_STATE（op 161，v149，AISLG-328）：账号内多城经营状态批量查询。
 // 参数校验在分发层（parseCitiesStateSelection）完成；这里只负责调用批量读取与响应 / 错误映射。
-// 限流在 handleMessage 按 GET_STATE（op 10）共用额度计 1 份（非法参数同样计 1 份，限流拒绝不扣费）。
+// 限流（v178，AISLG-401）在 handleMessage 按 GET_STATE（op 10）与 total 严格 1:1 计费（非法参数与超上限防死锁扣 1 份，限流拒绝不扣费）。
 
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
