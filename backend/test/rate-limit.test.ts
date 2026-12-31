@@ -236,3 +236,18 @@ test('共享与隔离：同账号 op 共享总量、op 各自独立，角色与�
   assert.equal(otherAccount.total.remaining, 1999);
   assert.equal(otherAccount.op?.remaining, 199);
 });
+
+test('canAfford 只读预判：不建桶、不扣费，准确反映 op 与 total 余额', () => {
+  const { rl, t } = make();
+  assert.equal(rl.canAfford('fresh', 'agent', STATE, 1), true);
+  assert.equal(rl.size(), 0, '未命中桶时 canAfford 不应创建新条目');
+
+  const limit = RATE_LIMIT_QUOTAS.agent.perOp[STATE];
+  for (let i = 0; i < limit; i += 1) {
+    rl.check('a1', 'agent', STATE);
+  }
+  assert.equal(rl.canAfford('a1', 'agent', STATE, 1), false);
+  assert.equal(rl.canAfford('a1', 'agent', 161, 1), false, 'GET_CITIES_STATE 共用 op 10 额度');
+  t.now += RATE_LIMIT_WINDOW_MS;
+  assert.equal(rl.canAfford('a1', 'agent', 161, 1), true);
+});

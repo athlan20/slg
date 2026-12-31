@@ -1,8 +1,8 @@
 import type { Coord } from './fog-db';
 import { inWorld } from './world';
 
-// 额度口径（v139）：摘要整批只占 1 份 GET_WORLD_MAP 共用额度，与点数无关；
-// 详情按去重后的坐标数逐格占 GET_TILE 额度，所以上限仍是 16。
+// 额度口径（v178，AISLG-401）：摘要与详情均严格 1:1 扣减对应单项额度与 total 总额度；
+// 摘要上限 32（共用 GET_WORLD_MAP 额度），详情上限 16（共用 GET_TILE 额度）。
 export const MAX_DETAIL_POSITIONS = 16;
 export const MAX_TILE_POSITIONS = 32;
 

@@ -16,6 +16,8 @@ export interface RateLimitDecision {
   allowed: boolean;
   /** 实际计入单项额度的份数；拒绝或没有单项额度时为 0 */
   opUnits: number;
+  /** 实际计入总量的份数；拒绝时为 0 */
+  totalUnits: number;
   /** 被拒时：满足本次请求所需的等待时间（向上取整到 100ms） */
   retryAfterMs: number;
   /** 本次判定后的窗口快照；被拒时不扣减计数 */
@@ -76,10 +78,51 @@ function snapshot(
   return info;
 }
 
+function calcCost(op: number, pointCount: number, detail: boolean): { keyOp: number; cost: number; totalCost: number } {
+  // v178（AISLG-401）：全部批量协议限流统一收口为严格 1:1 扣费（同时作用于 op 与 total，拒绝零扣费）：
+  // - GET_TILES 摘要共用 GET_WORLD_MAP 队列，详情共用 GET_TILE 队列，两者 op 与 total 均按去重坐标数 1:1 扣减（非法参数扣 1 份）；
+  // - GET_CITIES_STATE 共用 GET_STATE 队列，op 与 total 均按查询城池数 1:1 扣减（非法参数与超上限防死锁扣 1 份）；
+  // - BATCH_MARCH 按请求队数 1:1 扣减 total 总额度（非法参数扣 1 份）。
+  const isBatchOp = op === Op.GET_TILES || op === Op.GET_CITIES_STATE || op === Op.BATCH_MARCH;
+  const units = isBatchOp ? Math.max(1, pointCount) : 1;
+  const keyOp = op === Op.GET_TILES
+    ? (detail ? Op.GET_TILE : Op.GET_WORLD_MAP)
+    : op === Op.GET_CITIES_STATE
+      ? Op.GET_STATE
+      : op;
+  const cost = op === Op.GET_TILES || op === Op.GET_CITIES_STATE ? units : 1;
+  return { keyOp, cost, totalCost: units };
+}
+
 export class RateLimiter {
   private buckets = new Map<string, Bucket>();
 
   constructor(private readonly now: () => number = Date.now) {}
+
+  /** 只读预判当前是否至少能放行指定份数（不扣费、不建新桶）；用于在查库校验归属前短路零余额请求。 */
+  canAfford(
+    accountId: string,
+    role: RateLimitRole,
+    op: number,
+    pointCount = 1,
+    detail = false,
+    quota: RateLimitQuota = RATE_LIMIT_QUOTAS[role],
+  ): boolean {
+    const { keyOp, cost, totalCost } = calcCost(op, pointCount, detail);
+    const opLimit = quota.perOp[keyOp];
+    const bucket = this.buckets.get(`${accountId}:${role}`);
+    if (!bucket) {
+      return (opLimit === undefined || cost <= opLimit) && totalCost <= quota.total;
+    }
+    const cutoff = this.now() - RATE_LIMIT_WINDOW_MS;
+    prune(bucket.total, cutoff);
+    const opList = opLimit !== undefined ? bucket.ops.get(keyOp) : undefined;
+    if (opList) {
+      prune(opList, cutoff);
+    }
+    const opOk = opLimit === undefined || (opList?.length ?? 0) + cost <= opLimit;
+    return opOk && bucket.total.length + totalCost <= quota.total;
+  }
 
   /** 判断并（放行时）计数一次请求。被拒的请求不计入窗口。quota 缺省取该角色的基础配额 */
   check(
@@ -100,17 +143,7 @@ export class RateLimiter {
     }
     bucket.lastSeen = now;
     prune(bucket.total, cutoff);
-    // 摘要共用地图队列、整批只占一份（v139，1～32 点同价，玩家与 Agent 相同）；
-    // 详情共用单格队列、按去重坐标数逐格扣。无效批次与普通无效请求一样计一份。
-    // v149（AISLG-328）：GET_CITIES_STATE 与 GET_STATE 共用状态查询额度，整批只占 1 份（防绕过状态额度）。
-    // v176（AISLG-393）：BATCH_MARCH 按请求队数 1:1 扣减 total 总额度（非法参数扣 1 份，拒绝零扣费）。
-    const keyOp = op === Op.GET_TILES
-      ? (detail ? Op.GET_TILE : Op.GET_WORLD_MAP)
-      : op === Op.GET_CITIES_STATE
-        ? Op.GET_STATE
-        : op;
-    const totalCost = op === Op.BATCH_MARCH ? Math.max(1, pointCount) : 1;
-    const cost = op === Op.GET_TILES && detail ? Math.max(1, pointCount) : 1;
+    const { keyOp, cost, totalCost } = calcCost(op, pointCount, detail);
     const opLimit = quota.perOp[keyOp];
     let opList: number[] | undefined;
     if (opLimit !== undefined) {
@@ -124,7 +157,7 @@ export class RateLimiter {
     // 当前余额可能非零但不足整批。需要等到缺少的最后一份过期才能重试。
     const deficit = opList && opLimit !== undefined ? opList.length + cost - opLimit : 0;
     const opExceeded = deficit > 0;
-    // 总量每批默认占一份（BATCH_MARCH 按队数 1:1 扣减）；队列里已多于当前上限（幕僚令到期降额）时要等多出来的那些过期
+    // 批量协议 total 同样按 1:1 扣减；队列里已多于当前上限（幕僚令到期降额）时要等多出来的那些过期
     const totalDeficit = bucket.total.length + totalCost - quota.total;
     const totalExceeded = totalDeficit > 0;
     let retry = 0;
@@ -141,6 +174,7 @@ export class RateLimiter {
       return {
         allowed: false,
         opUnits: 0,
+        totalUnits: 0,
         retryAfterMs: ceil100(retry),
         rateLimit: snapshot(bucket, quota, opLimit, opList, now, limitedBy),
       };
@@ -150,6 +184,7 @@ export class RateLimiter {
     return {
       allowed: true,
       opUnits: opList ? cost : 0,
+      totalUnits: totalCost,
       retryAfterMs: 0,
       rateLimit: snapshot(bucket, quota, opLimit, opList, now),
     };

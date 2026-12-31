@@ -1290,4 +1290,5 @@
 /** v175（AISLG-392，只加不改）：地图摘要 TileView（GET_WORLD_MAP / GET_TILES 默认摘要 / PUSH_TILE_STATE）新增 plunderedAt: string | null（与 GET_TILE 同名同口径，零额外 SQL）。迷雾关闭或实时视野（visible）格返回真实 ISO 时间戳（未掠夺为 null）；迷雾开启下的已探索快照（explored）与未探索黄巾营地严格返回 null，不泄露迷雾外实时掠夺动态。 */
 /** v176（AISLG-393，只加不改）：新增同城批量 PvE 出征协议 BATCH_MARCH（op 180）：单批 1..10 队，首批仅支持无主野地与无主 NPC 城的 plunder/occupy（拒绝 cargo/targetId/非 plunder|occupy 的 task）；复用同城队列与 1 次 lockCityForMarch，坐标去重按 (x, y) 升序批量加锁 world_tiles，辅助数据 O(1) SQL 预加载，内存逐项演算并批量写库；支持部分成功（results[] 与请求一一对应，失败项按需在释放写连接与队列后附带一次只读 city 快照）；限流按请求队数 1:1 扣减 total 总额度（非法参数扣 1 份，限流拒绝零扣费）。 */
 /** v177（AISLG-389）：网页查询或购买永久主题（THEME_PURCHASE，op 181，仅玩家连接）。PUSH_ACCOUNT_STATE reason=theme_changed 通知重新查询。 */
-export const PROTOCOL_VERSION = 177;
+/** v178（AISLG-401）：所有批量查询协议限流统一收口为严格 1:1 扣费（同时作用于 op 单项额度与 total 总额度，玩家与 Agent 统一口径，拒绝零扣费）：GET_TILES（op 160）摘要（detail=false，共用 GET_WORLD_MAP op 30）与详情（detail=true，共用 GET_TILE op 31）均按去重后坐标数 Math.max(1, pointCount) 1:1 同时扣减 op 与 total（非法参数各扣 1 份）；GET_CITIES_STATE（op 161，共用 GET_STATE op 10）显式 cityIds 按去重后城数、省略 / null 查全城按账号实际城数（至少 1，2s 短缓存）1:1 同时扣减 op 与 total（若城数超当前窗口 GET_STATE 或 total 上限，防死锁扣 1 份并返回 INVALID_PARAMS 引导分批传 cityIds）；BATCH_MARCH（op 180）保持按队数 1:1 扣减 total。 */
+export const PROTOCOL_VERSION = 178;

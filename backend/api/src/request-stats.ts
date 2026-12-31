@@ -28,7 +28,7 @@ function quotaGroup(op: number, detail: boolean): QuotaGroup {
 }
 
 function emptyQuotaCounts() {
-  return { allowed: 0, opUnits: 0, op: 0, total: 0, both: 0, waitLe1s: 0, waitLe10s: 0, waitGt10s: 0, maxMs: 0 };
+  return { allowed: 0, totalUnits: 0, opUnits: 0, op: 0, total: 0, both: 0, waitLe1s: 0, waitLe10s: 0, waitGt10s: 0, maxMs: 0 };
 }
 
 export class RequestStats {
@@ -48,6 +48,7 @@ export class RequestStats {
     const { limitedBy } = decision.rateLimit;
     if (!limitedBy) {
       counts.allowed++;
+      counts.totalUnits += decision.totalUnits;
       counts.opUnits += decision.opUnits;
       return;
     }
@@ -66,7 +67,7 @@ export class RequestStats {
       const reasons = `op_only=${m.op} total_only=${m.total} both=${m.both} ` +
         `wait_le_1s=${m.waitLe1s} wait_1_to_10s=${m.waitLe10s} wait_gt_10s=${m.waitGt10s} max_ms=${m.maxMs}`;
       rows.push(`${key} allowed=${m.allowed} rejected=${m.op + m.total + m.both} ` +
-        `total_units=${m.allowed} op_units=${m.opUnits} ${reasons}`);
+        `total_units=${m.totalUnits} op_units=${m.opUnits} ${reasons}`);
       if (key === 'role=agent group=map_window') agentMap = `allowed=${m.allowed} ${reasons}`;
     }
     this.quota.clear();

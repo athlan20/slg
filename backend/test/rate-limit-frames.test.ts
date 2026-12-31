@@ -96,7 +96,7 @@ test('Agent 地图统计排除网页、其他操作、登录前请求和关闭�
   assert.match(quotaLines[2], /role=agent group=tile_detail allowed=1 /);
 });
 
-test('配额诊断按五组记录实际扣费，批量按一个请求计，拒绝零扣费', async () => {
+test('配额诊断按五组记录实际扣费，批量按 1:1 计费，拒绝零扣费', async () => {
   let frame: ResponseFrame | undefined;
   const ctx = {
     pool: {},
@@ -131,9 +131,9 @@ test('配额诊断按五组记录实际扣费，批量按一个请求计，拒�
   const quota = lines.filter(line => line.includes('ratelimit'));
   assert.equal(quota.length, 5);
   assert.match(quota[0], /group=map_window allowed=1 rejected=0 total_units=1 op_units=1 /);
-  assert.match(quota[1], /group=batch_summary allowed=1 rejected=0 total_units=1 op_units=1 /);
+  assert.match(quota[1], /group=batch_summary allowed=1 rejected=0 total_units=32 op_units=32 /);
   assert.match(quota[2], /group=tile_detail allowed=1 rejected=0 total_units=1 op_units=1 /);
-  assert.match(quota[3], /group=batch_detail allowed=2 rejected=1 total_units=2 op_units=3 op_only=1 total_only=0 both=0 /);
+  assert.match(quota[3], /group=batch_detail allowed=2 rejected=1 total_units=3 op_units=3 op_only=1 total_only=0 both=0 /);
   assert.match(quota[4], /group=other allowed=2 rejected=0 total_units=2 op_units=1 /);
   assert.doesNotMatch(quota.join('\n'), /quota-groups-private/);
 });
