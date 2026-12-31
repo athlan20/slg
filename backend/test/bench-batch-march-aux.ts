@@ -1,9 +1,9 @@
-// AISLG-403: TEST_DATABASE_URL=postgresql://... ./node_modules/.bin/tsx scripts/bench-batch-march-aux.ts [--plans]
+// AISLG-403: TEST_DATABASE_URL=postgresql://... ./node_modules/.bin/tsx test/bench-batch-march-aux.ts [--plans]
 import assert from 'node:assert/strict';
 import { Op } from '../common/src/protocol';
 import { buffer } from '../common/src/perf';
 import type { BatchMarchResponseData } from '../common/src/batch-march';
-import { createBatchMarchHarness, seedAccountCity, seedWildernessRange, type BatchMarchHarness } from '../test/batch-march-harness';
+import { createBatchMarchHarness, seedAccountCity, seedWildernessRange, type BatchMarchHarness } from './batch-march-harness';
 
 const WARMUP = 20;
 const SAMPLES = 80;
