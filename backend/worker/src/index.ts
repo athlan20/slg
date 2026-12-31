@@ -16,11 +16,12 @@ import { MarchSchedule, runWorkerTask } from './march-schedule';
 import { diagEnabled } from '../../common/src/diag-log';
 import { startPerfReporter } from '../../common/src/perf-db';
 import { createPool, ensureSchema, readDbConfig } from '../../common/src/db';
+import { readWorkerPoolMax } from './pool-config';
 import { ensureWorld } from '../../common/src/world-db';
 import { getTimeScale, refreshTimeScale, timeScaleStale } from '../../common/src/time-scale';
 import { processDueBuilds, processDueDefenseCrafts, processDueRecruits } from './queue-tick';
 import { processDueMarches } from './world-tick';
-import { processFogExploration } from './fog-tick';
+import { processFogExploration, resetFogBackoff } from './fog-tick';
 import { fogConfigStale, refreshFogEnabled } from '../../common/src/fog-config';
 import { processDueNpcAttacks } from './npc-attack';
 import { startNpcRaidTimer } from './npc-raid-timer';
@@ -68,7 +69,8 @@ let lastStratagemPurge = 0;
 async function main(): Promise<void> {
   const { host, port, database } = readDbConfig();
   console.log(`slg-worker connecting to PostgreSQL ${host}:${port}/${database} ...`);
-  const pool = createPool('slg-worker', 2);
+  const workerPoolMax = readWorkerPoolMax();
+  const pool = createPool('slg-worker', workerPoolMax);
   // 启动迁移、世界生成与换季（整图重灌）跑长语句，走维护池（超时放宽）；其余 tick 仍用 pool
   const maintenancePool = createPool('slg-worker-maint', 2, { maintenance: true });
   await ensureSchema(maintenancePool);
@@ -82,10 +84,10 @@ async function main(): Promise<void> {
   await refreshLuoyangHolder(maintenancePool).catch(() => undefined);
   // v20：全局时间缩放从 settings 预热（AISLG-38），此后定期刷新（切换无需重启）
   await refreshTimeScale(pool).catch(() => undefined);
-  console.log(`slg-worker started, tick=${TICK_MS}ms, time_scale=${getTimeScale()}`);
+  console.log(`slg-worker started, tick=${TICK_MS}ms, time_scale=${getTimeScale()}, pool_max=${workerPoolMax}`);
   // 诊断（AISLG-173）：数据库链路探针（独立连接，不占池位）与事件循环卡顿监测；DIAG_LOG=0 时整体关闭
-  const stopProbe = startDbProbe('slg-worker');
-  const stopLoopLag = startLoopLagMonitor('slg-worker');
+  const stopProbe = startDbProbe('slg-worker', { perfRole: 'worker' });
+  const stopLoopLag = startLoopLagMonitor('slg-worker', 'worker');
 
   const tick = async (): Promise<void> => {
     // 全局时间缩放缓存过期则后台刷新（失败保旧值，下个 tick 再试）
@@ -104,6 +106,7 @@ async function main(): Promise<void> {
       // AISLG-134：换季（到点重置 / 预告）。换季在本 tick 内串行执行；换季完成则结束本 tick
       if ((await runWorkerTask(schedule, 'season', () => processSeasonTick(pool, Date.now(), maintenancePool))) === 'reset') {
         resetStarvationQueue();
+        resetFogBackoff();
         return;
       }
     } catch (err) {

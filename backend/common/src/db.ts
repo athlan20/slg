@@ -30,6 +30,7 @@ import { migrateIngotColumns } from './ingot-schema';
 import { migrateAgentSlotColumn } from './advisor-schema';
 import { migrateTradePermitColumn } from './trade-permit-schema';
 import { TOPUP_SCHEMA_SQL } from './topup-schema';
+import { THEME_PURCHASE_SCHEMA_SQL } from './theme-purchase-schema';
 import { FOG_SCHEMA_SQL } from './fog-schema';
 import { FACILITY_SCHEMA_SQL } from './facility-schema';
 import { FACTION_SCHEMA_SQL } from './faction-schema';
@@ -524,6 +525,8 @@ ALTER TABLE marches ADD COLUMN IF NOT EXISTS cargo jsonb;
 -- 截击）为 NULL。
 ALTER TABLE marches ADD COLUMN IF NOT EXISTS ambush_at timestamptz;
 CREATE INDEX IF NOT EXISTS idx_marches_due ON marches (arrive_at) WHERE status = 'marching';
+-- AISLG-395：按坐标查在途行军（城池/野地受袭、免战卡入站检查等），避免扫描全服 idx_marches_due
+CREATE INDEX IF NOT EXISTS idx_marches_marching_xy ON marches (x, y) WHERE status = 'marching';
 CREATE INDEX IF NOT EXISTS idx_marches_resolved ON marches (resolved_at) WHERE resolved_at IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_marches_city ON marches (from_city_id, status);
 -- AISLG-352：按账号查在途行军（迷雾实时视野 marchVisionSources 等），避免扫描全服 idx_marches_due
@@ -952,7 +955,7 @@ export async function ensureSchema(pool: pg.Pool): Promise<void> {
   try {
     await client.query(`SELECT pg_advisory_lock(${SCHEMA_LOCK_ID})`);
     const statements = splitSqlStatements(
-      SCHEMA_SQL + ALLIANCE_SCHEMA_SQL + CHAT_SCHEMA_SQL + ARENA_SCHEMA_SQL + HERO_SCHEMA_SQL + STAR_TOWER_SCHEMA_SQL + ANNOUNCEMENT_SCHEMA_SQL + SEASON_SCHEMA_SQL + BATTLEFIELD_SCHEMA_SQL + NOBILITY_SCHEMA_SQL + MARKET_SCHEMA_SQL + STRATAGEM_SCHEMA_SQL + ITEMS_SCHEMA_SQL + ARTISAN_ORDER_SCHEMA_SQL + HARVEST_ORDER_SCHEMA_SQL + MOVE_CITY_SCHEMA_SQL + FOG_SCHEMA_SQL + FACILITY_SCHEMA_SQL + FACTION_SCHEMA_SQL + TOPUP_SCHEMA_SQL + REDEEM_SCHEMA_SQL + FIXED_CITIES_SCHEMA_SQL + CITY_TRANSFER_SCHEMA_SQL + ALLIANCE_RALLY_SCHEMA_SQL + ALLIANCE_HELP_SCHEMA_SQL,
+      SCHEMA_SQL + ALLIANCE_SCHEMA_SQL + CHAT_SCHEMA_SQL + ARENA_SCHEMA_SQL + HERO_SCHEMA_SQL + STAR_TOWER_SCHEMA_SQL + ANNOUNCEMENT_SCHEMA_SQL + SEASON_SCHEMA_SQL + BATTLEFIELD_SCHEMA_SQL + NOBILITY_SCHEMA_SQL + MARKET_SCHEMA_SQL + STRATAGEM_SCHEMA_SQL + ITEMS_SCHEMA_SQL + ARTISAN_ORDER_SCHEMA_SQL + HARVEST_ORDER_SCHEMA_SQL + MOVE_CITY_SCHEMA_SQL + FOG_SCHEMA_SQL + FACILITY_SCHEMA_SQL + FACTION_SCHEMA_SQL + TOPUP_SCHEMA_SQL + THEME_PURCHASE_SCHEMA_SQL + REDEEM_SCHEMA_SQL + FIXED_CITIES_SCHEMA_SQL + CITY_TRANSFER_SCHEMA_SQL + ALLIANCE_RALLY_SCHEMA_SQL + ALLIANCE_HELP_SCHEMA_SQL,
     );
     for (let attempt = 1; ; attempt += 1) {
       try {

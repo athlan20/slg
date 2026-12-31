@@ -189,7 +189,12 @@ export async function settleOwnerCity(
   client: pg.PoolClient,
   cityId: string,
   target?: Date | null,
-): Promise<{ row: CityProductionRow & { x: number | null; y: number | null } | null; account?: string; armyFoodUsePerHour?: number }> {
+): Promise<{
+  row: CityProductionRow & { x: number | null; y: number | null } | null;
+  account?: string;
+  armyFoodUsePerHour?: number;
+  techs?: Awaited<ReturnType<typeof loadTechLevels>>;
+}> {
   currentTrace()?.cities.add(cityId);
   const res = await client.query(
     `SELECT c.id, c.account_id, c.x, c.y, c.gold, c.wood, c.food, c.stone, c.iron,
@@ -204,16 +209,18 @@ export async function settleOwnerCity(
   const row = res.rows[0] as CityProductionRow & { account_id: string; x: number | null; y: number | null };
   const levels = await loadBuildingLevels(client, cityId);
   const territory = await loadTerritory(client, cityId);
+  // AISLG-394：同一城结算内复用 techs 与野地有无，避免重复查 account_techs 与空野地查 tile_army
+  const techs = await loadTechLevels(client, row.account_id);
   // v14：结算前现查全军耗粮（含行军/野地驻军的 2 倍计），编成变化自然生效
-  const armyFoodUsePerHour = await loadArmyFoodUsePerHour(client, cityId);
+  const armyFoodUsePerHour = await loadArmyFoodUsePerHour(client, cityId, techs, { hasTerritory: territory.length > 0 });
   let settleTo = target ?? null;
   if (!settleTo) {
     const nowRes = await client.query(`SELECT now() AS now`);
     settleTo = nowRes.rows[0].now as Date;
   }
   const anchor = settleTo > row.settled_at ? settleTo : row.settled_at;
-  await phase('production_ms', () => settleCityProduction(client, row, levels, anchor, territory, armyFoodUsePerHour));
-  return { row, account: row.account_id, armyFoodUsePerHour };
+  await phase('production_ms', () => settleCityProduction(client, row, levels, anchor, territory, armyFoodUsePerHour, { techs }));
+  return { row, account: row.account_id, armyFoodUsePerHour, techs };
 }
 
 /** 结算后把战利品直接累加进城池资源（不设储量上限钳制，与取消返还同规则，占位） */
@@ -272,7 +279,7 @@ export async function createReturnMarch(
   client: pg.PoolClient,
   march: MarchRow,
   troops: Partial<Record<TroopKind, number>>,
-  settled: { row: { x: number | null; y: number | null } | null },
+  settled: { row: { x: number | null; y: number | null } | null; techs?: Awaited<ReturnType<typeof loadTechLevels>> },
   initiator: string,
   cargo?: Resources | null,
 ): Promise<string | null> {
@@ -281,8 +288,8 @@ export async function createReturnMarch(
   if (!hasTroops || !coords || coords.x === null || coords.y === null) {
     return null;
   }
-  // v27：返程同样吃行军科技加成（账号级，按返程发起时的等级）
-  const techs = await loadTechLevels(client, march.account_id);
+  // v27：返程同样吃行军科技加成（账号级，按返程发起时的等级；优先复用同事务已加载的 techs）
+  const techs = settled.techs ?? (await loadTechLevels(client, march.account_id));
   // v30（AISLG-83）：自己城池之间的调兵 / 运输（含失效返程）同样吃出发城驿站加成
   const station =
     march.purpose === 'transfer' || march.purpose === 'transport'

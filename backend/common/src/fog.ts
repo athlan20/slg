@@ -184,6 +184,85 @@ export function inAnyVision(sources: readonly VisionSource[], x: number, y: numb
   return false;
 }
 
+/** 空间网格桶边长（格）：16×16 覆盖常见视野半径（0–12），单源只落入少数几个桶 */
+const VISION_BUCKET_SIZE = 16;
+/** 网格每边桶数（64×16 = 1024 >= WORLD_SIZE，越界坐标走 outOfBounds 兜底） */
+const VISION_GRID_SIDE = Math.max(64, Math.ceil(WORLD_SIZE / VISION_BUCKET_SIZE));
+/** 视野源数量不超过阈值时直接线性扫描，避免建桶开销 */
+const VISION_LINEAR_THRESHOLD = 8;
+
+/** 视野空间索引：把 Chebyshev 方块视野源登记到网格桶，单点查询近似 O(1) */
+export interface VisionIndex {
+  has(x: number, y: number): boolean;
+}
+
+/**
+ * 为一组视野源构建空间网格桶索引，判定语义与 inAnyVision 完全等价
+ *（含地图四角、半径 0~12、重叠源、负坐标与超界坐标）。
+ */
+export function createVisionIndex(sources: readonly VisionSource[]): VisionIndex {
+  if (sources.length === 0) {
+    return { has: () => false };
+  }
+  if (sources.length <= VISION_LINEAR_THRESHOLD) {
+    return { has: (x, y) => inAnyVision(sources, x, y) };
+  }
+  const buckets = new Array<VisionSource[] | undefined>(VISION_GRID_SIDE * VISION_GRID_SIDE);
+  let outOfBounds: VisionSource[] | undefined;
+  let unbounded: VisionSource[] | undefined;
+  for (const source of sources) {
+    if (!(source.radius >= 0)) {
+      continue;
+    }
+    const bx0 = Math.floor((source.x - source.radius) / VISION_BUCKET_SIZE);
+    const bx1 = Math.floor((source.x + source.radius) / VISION_BUCKET_SIZE);
+    const by0 = Math.floor((source.y - source.radius) / VISION_BUCKET_SIZE);
+    const by1 = Math.floor((source.y + source.radius) / VISION_BUCKET_SIZE);
+    if (!Number.isFinite(bx0) || !Number.isFinite(bx1) || !Number.isFinite(by0) || !Number.isFinite(by1)) {
+      (unbounded ??= []).push(source);
+      continue;
+    }
+    if (bx0 < 0 || by0 < 0 || bx1 >= VISION_GRID_SIDE || by1 >= VISION_GRID_SIDE) {
+      (outOfBounds ??= []).push(source);
+    }
+    const gx0 = Math.max(0, bx0);
+    const gx1 = Math.min(VISION_GRID_SIDE - 1, bx1);
+    const gy0 = Math.max(0, by0);
+    const gy1 = Math.min(VISION_GRID_SIDE - 1, by1);
+    for (let by = gy0; by <= gy1; by += 1) {
+      const rowOffset = by * VISION_GRID_SIDE;
+      for (let bx = gx0; bx <= gx1; bx += 1) {
+        const index = rowOffset + bx;
+        let bucket = buckets[index];
+        if (!bucket) {
+          bucket = [];
+          buckets[index] = bucket;
+        }
+        bucket.push(source);
+      }
+    }
+  }
+  return {
+    has(x: number, y: number): boolean {
+      const bx = Math.floor(x / VISION_BUCKET_SIZE);
+      const by = Math.floor(y / VISION_BUCKET_SIZE);
+      if (bx >= 0 && bx < VISION_GRID_SIDE && by >= 0 && by < VISION_GRID_SIDE) {
+        const bucket = buckets[by * VISION_GRID_SIDE + bx];
+        if (bucket) {
+          for (let i = 0; i < bucket.length; i += 1) {
+            if (inVisionSource(bucket[i], x, y)) {
+              return true;
+            }
+          }
+        }
+      } else if (outOfBounds && inAnyVision(outOfBounds, x, y)) {
+        return true;
+      }
+      return unbounded ? inAnyVision(unbounded, x, y) : false;
+    },
+  };
+}
+
 /**
  * 两点之间的路线格（Chebyshev 步进，每步两轴各动至多 1 格，首尾都含）。
  * 步数 = 切比雪夫距离，与行军时长口径一致；同一点返回单格。

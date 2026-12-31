@@ -1,7 +1,9 @@
-// 城池部队池（伤兵 / 俘虏 / 逃兵，AISLG-212）的表结构与读写。所有世界地图战斗的
-// 结算出口共用 recordPoolTroops 入账（wounded / captive），断粮兵变共用 deserter 入账；
-// 治疗 / 招降 / 劝回与放弃 / 释放按「最早一批优先」的 FIFO 从池子里扣（先扣快过期的）。
-// 入账、消耗都与征兵 / 遣散同一把城池行锁（lockCitySnapshot 的 FOR UPDATE），同域串行。
+// 城池部队池（伤兵 / 俘虏 / 逃兵，AISLG-212；AISLG-379 治理碎片与读侧聚合）的表结构与读写。
+// 所有世界地图战斗的结算出口共用 recordPoolTroops 入账（wounded / captive），断粮兵变共用
+// deserter 入账；治疗 / 招降 / 劝回与放弃 / 释放按「最早一批优先」的 FIFO 从池子里扣（先扣快过期的）。
+// 入账按 1 小时时间桶向上取整对齐 expires_at 并合并累加 JSONB 各兵种数量（同城同池 72h 至多约 73 行），
+// 在调用方持有的城池行锁（FOR UPDATE）内查桶 UPDATE / INSERT，无需新增唯一索引即可兼容历史重复行。
+// 读取侧在 PostgreSQL 内按 (city_id, pool) 聚合，返回至多 城数 × 3 行（单城 ≤3 行）。
 // 过期（expires_at <= now()）由 Worker 周期清理；读取时也过滤过期行，两边都兜住。
 
 import type pg from 'pg';
@@ -12,6 +14,9 @@ import { CAPTIVE_TTL_HOURS, DESERTER_TTL_HOURS, WOUNDED_TTL_HOURS } from './batt
 export type { TroopPoolKind, TroopPoolView };
 
 export const TROOP_POOL_KINDS: readonly TroopPoolKind[] = ['wounded', 'captive', 'deserter'];
+
+/** 入账合桶粒度（小时）：expires_at 按 UTC 整点向上取整，绝不提前过期，单批正向取整 ≤1 个桶长 */
+export const TROOP_POOL_BUCKET_HOURS = 1;
 
 export function isTroopPoolKind(value: unknown): value is TroopPoolKind {
   return typeof value === 'string' && (TROOP_POOL_KINDS as readonly string[]).includes(value);
@@ -50,8 +55,11 @@ export function normalizePoolTroops(value: unknown): Partial<Record<TroopKind, n
 }
 
 /**
- * 战斗 / 兵变入账：一次一行（一批），过期时刻 = 数据库 now() + 时长 ÷ 时间缩放。
- * 空编队不写行。调用方持有城池行锁（世界地图战斗的结算事务 / 断粮哗变事务）。
+ * 战斗 / 兵变入账（AISLG-379 按 1 小时 UTC 整点桶向上取整合并）：
+ * 过期时刻 = ceil_hour(数据库 now() + 时长 ÷ 时间缩放)，绝不提前过期且正向取整 < 1 小时。
+ * 同城、同池、同桶 expires_at 合并累加 JSONB 各兵种数量（清掉 ≤0 键）；空编队不写行。
+ * 调用方持有城池行锁（cities FOR UPDATE），单条 CTE 先查桶 UPDATE，未命中再 INSERT；
+ * 无需强依赖唯一索引，100% 兼容存量历史重复行。
  */
 export async function recordPoolTroops(
   client: pg.PoolClient,
@@ -65,33 +73,60 @@ export async function recordPoolTroops(
   }
   const ttlMs = scaledMs(poolTtlHours(pool) * 3_600_000);
   await client.query(
-    `INSERT INTO city_troop_pools (city_id, pool, troops, expires_at)
-     VALUES ($1, $2, $3::jsonb, now() + make_interval(secs => $4::double precision / 1000))`,
+    `WITH bucket AS (
+       SELECT CASE
+         WHEN date_trunc('hour', raw AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' = raw THEN raw
+         ELSE (date_trunc('hour', raw AT TIME ZONE 'UTC') + interval '1 hour') AT TIME ZONE 'UTC'
+       END AS expires_at
+       FROM (SELECT now() + make_interval(secs => $4::double precision / 1000) AS raw) r
+     ),
+     target AS (
+       SELECT p.id, p.troops
+       FROM city_troop_pools p
+       JOIN bucket b ON p.expires_at = b.expires_at
+       WHERE p.city_id = $1 AND p.pool = $2
+       ORDER BY p.created_at, p.id
+       LIMIT 1
+     ),
+     merged AS (
+       SELECT
+         t.id,
+         COALESCE(
+           (SELECT jsonb_object_agg(k, v)
+            FROM (
+              SELECT key AS k, sum(val)::bigint AS v
+              FROM (
+                SELECT key, floor(value::numeric)::bigint AS val FROM jsonb_each_text(t.troops)
+                UNION ALL
+                SELECT key, floor(value::numeric)::bigint AS val FROM jsonb_each_text($3::jsonb)
+              ) u
+              GROUP BY key
+              HAVING sum(val) > 0
+            ) agg),
+           '{}'::jsonb
+         ) AS troops
+       FROM target t
+     ),
+     upd AS (
+       UPDATE city_troop_pools p
+       SET troops = m.troops
+       FROM merged m
+       WHERE p.id = m.id
+       RETURNING p.id
+     )
+     INSERT INTO city_troop_pools (city_id, pool, troops, expires_at)
+     SELECT $1, $2, $3::jsonb, b.expires_at
+     FROM bucket b
+     WHERE NOT EXISTS (SELECT 1 FROM upd)`,
     [cityId, pool, JSON.stringify(filtered), ttlMs],
   );
 }
 
-/** 读取一城三个池子的聚合视图（过期行过滤掉，不入账也不报错） */
-export async function loadCityTroopPools(
-  q: pg.Pool | pg.PoolClient,
-  cityId: string,
-): Promise<Record<TroopPoolKind, TroopPoolView>> {
-  const res = await q.query(
-    `SELECT pool, troops, expires_at FROM city_troop_pools
-     WHERE city_id = $1 AND expires_at > now()
-     ORDER BY expires_at, created_at, id`,
-    [cityId],
-  );
-  const out = emptyPoolRecord();
-  mergePoolRows(out, res.rows as PoolRow[]);
-  return out;
-}
-
-interface PoolRow {
+interface AggPoolRow {
   city_id?: string;
   pool: TroopPoolKind;
-  troops: Partial<Record<TroopKind, number>>;
-  expires_at: Date;
+  troops: Record<string, string | number> | null;
+  earliest_expire_at: Date | null;
 }
 
 /** 三个池子的空记录（三池全空的城也有完整结构） */
@@ -103,54 +138,150 @@ export function emptyPoolRecord(): Record<TroopPoolKind, TroopPoolView> {
   };
 }
 
-/** 把查询到的批次行并进聚合视图：troops 按兵种累加，earliestExpireAt 取最早的一批 */
-function mergePoolRows(out: Record<TroopPoolKind, TroopPoolView>, rows: PoolRow[]): void {
-  // 行已按 (expires_at, created_at, id) 排序，第一条即最早过期的一批
-  for (const row of rows) {
-    const view = out[row.pool];
-    if (!view) {
-      continue;
-    }
+/** 把 DB 聚合后的 (pool, troops, earliest_expire_at) 行写入目标记录 */
+function applyAggRow(out: Record<TroopPoolKind, TroopPoolView>, row: AggPoolRow): void {
+  const view = out[row.pool];
+  if (!view) {
+    return;
+  }
+  const troops = row.troops;
+  if (troops) {
     for (const kind of TROOP_KINDS) {
-      view.troops[kind] += Math.max(0, Math.floor(row.troops?.[kind] ?? 0));
+      const raw = troops[kind];
+      if (raw !== undefined) {
+        view.troops[kind] += Math.max(0, Math.floor(Number(raw)));
+      }
     }
-    if (view.earliestExpireAt === null) {
-      view.earliestExpireAt = row.expires_at.toISOString();
-    }
+  }
+  if (row.earliest_expire_at !== null && view.earliestExpireAt === null) {
+    view.earliestExpireAt = row.earliest_expire_at.toISOString();
   }
 }
 
 /**
- * 账号全部城的三个池子（v88，AISLG-218：「全部城池一键处理」的汇总数据源）。
- * **一次查询**拿全账号的池子行（按 city_id 归并），不对每座城循环查询；过期行同样过滤。
- * 返回的 Map 只包含「有池子行的城」——调用方给没有行的城用 emptyPoolRecord() 补空结构。
+ * 读取一城三个池子的聚合视图（AISLG-379：在 PostgreSQL 内按 pool 聚合，至多返回 3 行）。
+ * 显式限定 pool = ANY($2) 以便命中 idx_city_troop_pools_city (city_id, pool, expires_at)。
+ */
+export async function loadCityTroopPools(
+  q: pg.Pool | pg.PoolClient,
+  cityId: string,
+): Promise<Record<TroopPoolKind, TroopPoolView>> {
+  const res = await q.query(
+    `SELECT agg.pool,
+            min(agg.earliest_expire_at) AS earliest_expire_at,
+            COALESCE(
+              jsonb_object_agg(agg.troop, agg.total) FILTER (WHERE agg.troop IS NOT NULL AND agg.total > 0),
+              '{}'::jsonb
+            ) AS troops
+     FROM (
+       SELECT p.pool,
+              kv.key AS troop,
+              sum(floor(kv.value::numeric))::bigint AS total,
+              min(p.expires_at) AS earliest_expire_at
+       FROM city_troop_pools p
+       LEFT JOIN LATERAL jsonb_each_text(p.troops) kv ON true
+       WHERE p.city_id = $1 AND p.pool = ANY($2::text[]) AND p.expires_at > now()
+       GROUP BY p.pool, kv.key
+     ) agg
+     GROUP BY agg.pool`,
+    [cityId, TROOP_POOL_KINDS],
+  );
+  const out = emptyPoolRecord();
+  for (const row of res.rows as AggPoolRow[]) {
+    applyAggRow(out, row);
+  }
+  return out;
+}
+
+/**
+ * 批量读取多座城的三个池子（AISLG-379：在 PostgreSQL 内按 (city_id, pool) 聚合，
+ * 返回至多 城数 × 3 行；显式限定 pool = ANY($2) 命中 idx_city_troop_pools_city）。
+ * 返回的 Map 只包含「有活跃池子行的城」。
+ */
+export async function loadCitiesTroopPools(
+  q: pg.Pool | pg.PoolClient,
+  cityIds: readonly string[],
+): Promise<Map<string, Record<TroopPoolKind, TroopPoolView>>> {
+  const out = new Map<string, Record<TroopPoolKind, TroopPoolView>>();
+  if (cityIds.length === 0) {
+    return out;
+  }
+  const res = await q.query(
+    `SELECT agg.city_id,
+            agg.pool,
+            min(agg.earliest_expire_at) AS earliest_expire_at,
+            COALESCE(
+              jsonb_object_agg(agg.troop, agg.total) FILTER (WHERE agg.troop IS NOT NULL AND agg.total > 0),
+              '{}'::jsonb
+            ) AS troops
+     FROM (
+       SELECT p.city_id,
+              p.pool,
+              kv.key AS troop,
+              sum(floor(kv.value::numeric))::bigint AS total,
+              min(p.expires_at) AS earliest_expire_at
+       FROM city_troop_pools p
+       LEFT JOIN LATERAL jsonb_each_text(p.troops) kv ON true
+       WHERE p.city_id = ANY($1::uuid[]) AND p.pool = ANY($2::text[]) AND p.expires_at > now()
+       GROUP BY p.city_id, p.pool, kv.key
+     ) agg
+     GROUP BY agg.city_id, agg.pool`,
+    [cityIds, TROOP_POOL_KINDS],
+  );
+  for (const row of res.rows as AggPoolRow[]) {
+    const cityId = row.city_id as string;
+    let record = out.get(cityId);
+    if (!record) {
+      record = emptyPoolRecord();
+      out.set(cityId, record);
+    }
+    applyAggRow(record, row);
+  }
+  return out;
+}
+
+/**
+ * 账号全部城的三个池子（v88，AISLG-218；AISLG-379 改为数据库内按 (city_id, pool) 聚合）。
+ * 返回至多 城数 × 3 行（61 城 ≤183 行），不再把明细行拖回 Node.js 排序归并。
+ * 返回的 Map 只包含「有活跃池子行的城」——调用方给没有行的城用 emptyPoolRecord() 补空结构。
  */
 export async function loadAccountTroopPools(
   q: pg.Pool | pg.PoolClient,
   accountId: string,
 ): Promise<Map<string, Record<TroopPoolKind, TroopPoolView>>> {
   const res = await q.query(
-    `SELECT p.city_id, p.pool, p.troops, p.expires_at
-     FROM city_troop_pools p JOIN cities c ON c.id = p.city_id
-     WHERE c.account_id = $1 AND p.expires_at > now()
-     ORDER BY p.city_id, p.expires_at, p.created_at, p.id`,
-    [accountId],
+    `SELECT agg.city_id,
+            agg.pool,
+            min(agg.earliest_expire_at) AS earliest_expire_at,
+            COALESCE(
+              jsonb_object_agg(agg.troop, agg.total) FILTER (WHERE agg.troop IS NOT NULL AND agg.total > 0),
+              '{}'::jsonb
+            ) AS troops
+     FROM (
+       SELECT p.city_id,
+              p.pool,
+              kv.key AS troop,
+              sum(floor(kv.value::numeric))::bigint AS total,
+              min(p.expires_at) AS earliest_expire_at
+       FROM city_troop_pools p
+       LEFT JOIN LATERAL jsonb_each_text(p.troops) kv ON true
+       WHERE p.city_id IN (SELECT id FROM cities WHERE account_id = $1)
+         AND p.pool = ANY($2::text[])
+         AND p.expires_at > now()
+       GROUP BY p.city_id, p.pool, kv.key
+     ) agg
+     GROUP BY agg.city_id, agg.pool`,
+    [accountId, TROOP_POOL_KINDS],
   );
   const out = new Map<string, Record<TroopPoolKind, TroopPoolView>>();
-  const rowsByCity = new Map<string, PoolRow[]>();
-  for (const row of res.rows as PoolRow[]) {
+  for (const row of res.rows as AggPoolRow[]) {
     const cityId = row.city_id as string;
-    const bucket = rowsByCity.get(cityId);
-    if (bucket) {
-      bucket.push(row);
-    } else {
-      rowsByCity.set(cityId, [row]);
+    let record = out.get(cityId);
+    if (!record) {
+      record = emptyPoolRecord();
+      out.set(cityId, record);
     }
-  }
-  for (const [cityId, rows] of rowsByCity) {
-    const record = emptyPoolRecord();
-    mergePoolRows(record, rows);
-    out.set(cityId, record);
+    applyAggRow(record, row);
   }
   return out;
 }

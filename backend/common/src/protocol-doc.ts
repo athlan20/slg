@@ -280,8 +280,8 @@ export const ERROR_DOC: Record<ErrorCode, ErrorDoc> = {
     action: '用 GET_STATE 的 city.marches 核对行军 id 与状态，只对 status=marching 且 purpose 不是 return 的行军发起 RECALL_MARCH。',
   },
   PLUNDER_COOLDOWN: {
-    desc: '目标地块处于掠夺冷却中（基准野地 18 小时 / NPC 城 24 小时，实际受全局时间缩放等比缩短；v16：该地块已被成功掠夺，冷却记录见 GET_TILE 的 tile.plunderedAt；冷却内发起掠夺被拒，在途到达仍战斗但资源为零）。',
-    action: '读 tile.plunderedAt 判断冷却截止时间，到点后重试掠夺；或改用 task=occupy（占领不受冷却限制）。',
+    desc: '目标地块处于掠夺冷却中（基准野地 18 小时 / NPC 城 24 小时，实际受全局时间缩放等比缩短；v16：该地块已被成功掠夺，冷却记录见 GET_TILE 的 tile.plunderedAt，v175 起实时视野的 GET_WORLD_MAP / GET_TILES 摘要同步透出；冷却内发起掠夺被拒，在途到达仍战斗但资源为零）。',
+    action: '实时视野内直接读地图摘要或 GET_TILE 的 plunderedAt 判断冷却截止时间，到点后重试掠夺；或改用 task=occupy（占领不受冷却限制）。',
   },
   TASK_INVALID_FOR_TARGET: {
     desc: '该任务类型不适用于此目标（v16 起；v24 起 NPC 城池也可 task=occupy，本码当前不再由出征返回，保留兼容；玩家城池占领随玩家对抗阶段设计）。',
@@ -1293,6 +1293,8 @@ export const CONNECTION_RULES: string[] = [
   ...rateLimitDocText(),
   'LOGOUT 吊销本连接登录所用的令牌并关闭连接（close code 1000）；使用同一令牌的其他连接在下次登录时会收到 SESSION_INVALID。',
   '服务端不补发断线期间错过的推送。重连后重新 LOGIN，再用 GET_STATE / GET_EVENTS / GET_AGENT_INFO 按需查询现状与历史。',
+  '只发请求的辅助连接可在 LOGIN 传 `subscribePushes: false`（v179，默认 true）。该连接暂停行军、聊天、公告及其他业务推送，仍接收该连接上每次请求的成功或错误响应（含 docNotice）、WebSocket ping / pong 和 close、换季控制 PUSH_SEASON（op 2023）以及扫码登录流程的 PUSH_WX_QR_STATUS（op 2018）。同账号其他连接按各自订阅设置接收推送；重连时重新声明。',
+  '关闭业务推送期间，优先用 GET_STATE / GET_AGENT_INFO 读取当前状态，用 GET_EVENTS 的 sinceId 从上次读到的 events[].id 补读已入库的历史。关闭期间出现推送 eventId 跳号是预期行为；跨连接去重仍用账号内推送 eventId，补读用独立的事件 id。纯推送通知可能没有对应的历史事件。',
   '服务端主动断开的情形：登录超时（close code 4001）、服务端关闭（1001）、单帧超过 64KB（1009）、连接无响应（心跳超时，直接断开，客户端看到的一般是 1006）、玩家重置了 Agent 令牌（4003）、同账号 Agent 超额被顶替（4004）、同账号有新的网页登录（4005）。',
   'Agent 连接上限（v124，AISLG-288）：每个账号同时可挂的 Agent 连接有上限（默认 3 条，服务端可调整；网页 / 玩家连接不计数）。使用道具幕僚令（USE_ITEM，v126；v163 AISLG-344 改版）每张额外 +1 条，有效期固定对齐当前活跃赛季的结束时间、新赛季清空（总数最多 10 条；额外条数与到期时刻见 GET_STATE / GET_ITEMS 的 agentSlotCount / agentSlotUntil；v144 起同一张生效中的幕僚令还提升 Agent 的请求额度，最多计 3 张，数值见上一节「按账号限速」）；换季清空或到期后在线 Agent 超出上限时，服务端 1 分钟内关掉登录最早的那条（同样是 close code 4004）。超出上限的那条 Agent 登录成功时，服务端关掉登录最早的那条 Agent 连接（close code 4004，reason "agent replaced"）。**收到 4004 不要自动重连**——那说明同一个令牌已有更新的 Agent 接管；自动重连会把别的 Agent 顶下去、互相顶替不停。同一账号 10 分钟内顶替满 6 次后进入 10 分钟冷却：冷却期内 Agent 已满时新的 Agent 登录返回 AGENT_CONN_LIMIT（不顶替），收到它同样不要自动重连。网页（玩家）连接（v125，AISLG-289）另算：每个账号同时只保留 1 条，新的网页登录成功时关掉其余网页连接（close code 4005，reason "player replaced"）。登录类型由 LOGIN 的 asAgent 自报，Agent 若声明 asAgent=false 也按网页计、会把玩家的网页顶下线——Agent 请始终用 asAgent=true。',
   '心跳（v123，AISLG-284）：服务端每 30 秒向每条连接发一次 WebSocket 协议层 Ping；收到 Pong 或该连接发来的任意一条消息都算存活，连续约 60 秒既没有 Pong 也没有任何消息的连接会被服务端断开。常见 WebSocket 库（浏览器、Node ws、Python websockets 等）会自动回 Pong，无需额外处理；若你的客户端不会自动回 Pong，请至少每 30 秒发一条请求（如 GET_SEASON）。断开后重连并重新 LOGIN 即可；Agent 仍应自行检测连接静默并断线重连。',

@@ -15,7 +15,7 @@ import type { ConnectionRegistry, ConnInfo } from '../api/src/connections';
 import type { HandlerContext } from '../api/src/handlers';
 import { runWithCity } from '../api/src/city-scope';
 import { handleMoveCity } from '../api/src/handlers-move-city';
-import { handleMarch } from '../api/src/handlers-world';
+import { handleMarch } from '../api/src/handlers-march';
 import { handleScout } from '../api/src/handlers-battle';
 import { createTempDatabase, type TempDatabase } from './season-test-db';
 

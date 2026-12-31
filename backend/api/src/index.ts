@@ -16,9 +16,9 @@ import { factionConfigStale, refreshFactionEnabled } from '../../common/src/fact
 import { registerCors } from './cors';
 import { readApiPoolMax, readApiReadPoolMax } from './pool-config';
 import { startLoopMonitor } from './loop-monitor';
+import { drainRateLimitPerfRows } from './rate-limit-perf';
 import { startRequestStatsReporter } from './request-stats';
-import { activeTimingPids, applyLockWaitSample, instrumentPool } from './request-timing';
-import { startLockWaitSampler } from './lock-wait-sampler';
+import { startRequestDbSampling, instrumentPool } from './request-timing';
 import { handleMessage, handleConnectionClosed, type HandlerContext } from './handlers';
 import { createWxService, sweepWxTickets } from './handlers-wechat';
 import { createWechatClient, readWechatConfig } from './wechat';
@@ -45,10 +45,15 @@ import { registerLinuxdoCallbackRoute } from './linuxdo-callback';
 import { createMappService } from './mapp';
 import { registerPayWebhookRoute } from './pay-creem-webhook';
 import { createPaymentService } from '../../common/src/payments';
-import { requestLogSerializer } from './request-log';
+import {
+  httpRequestLogEnabled,
+  registerAbnormalRequestLogging,
+  requestLogSerializer,
+} from './request-log';
 import { startDbProbe, startLoopLagMonitor } from '../../common/src/diag-probe';
 import { registerAgentApiRoutes } from './agent-api-routes';
 import { registerAuthConfigRoute } from './auth-config-routes';
+import { registerStaticRoutes, staticRoutesEnabled } from './static-routes';
 import { ConnectionRegistry, type ConnInfo } from './connections';
 import { CompletionNotifier } from './notify';
 import { logConnClosed } from './conn-diag';
@@ -97,7 +102,7 @@ async function main(): Promise<void> {
   await refreshFactionEnabled(pool).catch(() => undefined);
   // v12：首次启动生成世界并回填存量城池坐标（幂等；与 Worker 并发由咨询锁串行化）
   await ensureWorld(maintenancePool);
-  const stopPerf = startPerfReporter(maintenancePool);
+  const stopPerf = startPerfReporter(maintenancePool, drainRateLimitPerfRows);
   console.log('slg-api world ready');
   // v51（AISLG-138）：聊天屏蔽词表在启动时读入（配置了 CHAT_BANNED_WORDS_FILE 却读不到则启动失败）
   initBannedWordFilter();
@@ -105,20 +110,20 @@ async function main(): Promise<void> {
   await refreshTimeScale(pool).catch(() => undefined);
   setInterval(() => {
     if (timeScaleStale()) {
-      void refreshTimeScale(pool).catch(() => undefined);
+      void refreshTimeScale(readPool).catch(() => undefined);
     }
   }, 5_000);
   // v92（AISLG-224）：战争迷雾开关预热；默认关闭，切换 10 秒内生效
   await refreshFogEnabled(pool).catch(() => undefined);
   setInterval(() => {
     if (fogConfigStale()) {
-      void refreshFogEnabled(pool).catch(() => undefined);
+      void refreshFogEnabled(readPool).catch(() => undefined);
     }
   }, 5_000);
   // v99（AISLG-239）：五方势力总开关已在世界生成前预热过；这里只维护定期刷新（切换后随缓存生效）
   setInterval(() => {
     if (factionConfigStale()) {
-      void refreshFactionEnabled(pool).catch(() => undefined);
+      void refreshFactionEnabled(readPool).catch(() => undefined);
     }
   }, 5_000);
   console.log(`slg-api time_scale=${getTimeScale()}`);
@@ -217,11 +222,16 @@ async function main(): Promise<void> {
   const notifier = new CompletionNotifier(pool, registry);
   await notifier.start();
 
-  // 请求日志对 /auth/github/callback 的查询串脱敏（code / state 替换为 [redacted]，见 request-log.ts）
+  // 请求日志对敏感查询串脱敏（见 request-log.ts）；默认关闭逐条常规访问日志，仅记录异常与慢请求
+  const enableHttpReqLog = httpRequestLogEnabled();
   const app = fastify({
     logger: { level: process.env.LOG_LEVEL || 'info', serializers: { req: requestLogSerializer } },
+    disableRequestLogging: !enableHttpReqLog,
     trustProxy: TRUST_PROXY,
   });
+  if (!enableHttpReqLog) {
+    registerAbnormalRequestLogging(app);
+  }
   // 跨域：生产站点（slg.example.cn）与 API 网关不同源，HTTP 路由放开跨域读
   // （来源策略见 cors.ts；WebSocket /ws 不受同源策略约束）
   await registerCors(app);
@@ -246,6 +256,9 @@ async function main(): Promise<void> {
   registerLinuxdoCallbackRoute(app, { linuxdo, ctx });
   // 充值回调（v108，AISLG-251）：POST /pay/creem/webhook，验签用原始请求体；此路由不能被 CDN 缓存
   registerPayWebhookRoute(app, { ctx });
+  if (staticRoutesEnabled()) {
+    registerStaticRoutes(app);
+  }
 
   app.get(
     '/ws',
@@ -334,14 +347,10 @@ async function main(): Promise<void> {
   await app.listen({ port: PORT, host: HOST });
   app.log.info(`slg-api listening on ${HOST}:${PORT}`);
   // 诊断（AISLG-173）：数据库链路探针（独立连接，不占池位）与事件循环卡顿监测；DIAG_LOG=0 时整体关闭
-  const stopProbe = startDbProbe('slg-api');
-  const stopLoopLag = startLoopLagMonitor('slg-api');
+  const stopProbe = startDbProbe('slg-api', { perfRole: 'api' });
+  const stopLoopLag = startLoopLagMonitor('slg-api', 'api');
   // AISLG-327：锁等待采样（只查当前借出连接的后端 pid；DIAG_LOG=0 时不建连接不起定时器）
-  const lockSampler = startLockWaitSampler({
-    name: 'slg-api',
-    activePids: activeTimingPids,
-    onSample: applyLockWaitSample,
-  });
+  const lockSampler = startRequestDbSampling({ name: 'slg-api' });
 
   const shutdown = async (signal: string): Promise<void> => {
     app.log.info(`received ${signal}, shutting down`);

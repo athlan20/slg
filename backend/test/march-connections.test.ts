@@ -5,6 +5,7 @@ import { handleMessage, type HandlerContext } from '../api/src/handlers';
 import type { ConnInfo } from '../api/src/connections';
 import { Op } from '../common/src/protocol';
 import { ensureSchema } from '../common/src/db';
+import { setMaintenanceCacheForTest } from '../api/src/maintenance-gate';
 import { createTempDatabase } from './season-test-db';
 
 test('AISLG-355 单写连接回包、独立归属校验及跨城武将锁', { skip: !process.env.TEST_DATABASE_URL }, async () => {
@@ -50,12 +51,15 @@ test('AISLG-355 单写连接回包、独立归属校验及跨城武将锁', { sk
     };
     const march = { x:300,y:301,troops:{militia:1} };
     const scout = { x:301,y:301,count:1,cityId:b };
+    setMaintenanceCacheForTest(false);
     assert.equal((await send(Op.SCOUT,{...scout,cityId:c})).error?.code,'INVALID_PARAMS');
     assert.equal(reads,1);
     await denied(Op.MARCH,{...march,troops:{militia:30}},'INSUFFICIENT_TROOPS',a);
-    assert.equal(reads,1);
+    // AISLG-391：拒绝回查释放写连接后走只读池无锁快照，不再占用写池二次加锁
+    const readsAfterMarchReject = reads;
+    assert.ok(readsAfterMarchReject > 1, 'MARCH 拒绝回查应走独立只读池');
     await denied(Op.SCOUT,{...scout,count:30},'INSUFFICIENT_TROOPS',b);
-    assert.equal(reads,2);
+    assert.ok(reads > readsAfterMarchReject, 'SCOUT 拒绝回查应走独立只读池');
     const transport = {...march,x:301,y:300,task:'transport'};
     await denied(Op.MARCH,{...transport,cargo:{stone:10}},'INSUFFICIENT_RESOURCES',a);
     await denied(Op.MARCH,{...transport,cargo:{stone:1000}},'CARGO_OVER_CAPACITY',a);

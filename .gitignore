@@ -3,6 +3,7 @@
 .workbuddy/
 node_modules/
 dist/
+backend/dist/
 build/
 coverage/
 test-results/
@@ -30,3 +31,6 @@ wechat-minigame
 
 # 旧游戏参考资料（不公开）
 /docs/old-game-items.md
+
+# 皮肤素材 CDN 暂存目录
+/frontend/dist-theme-assets/

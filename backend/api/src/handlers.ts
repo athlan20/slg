@@ -9,13 +9,14 @@ import { tilePositions } from '../../common/src/batch-tiles';
 import { handleGetTiles } from './handlers-tiles';
 import { parseCitiesStateSelection } from '../../common/src/batch-cities';
 import { handleGetCitiesState } from './handlers-cities-state';
-import { parseGetStateMode } from './get-state-request';
+import { handleGetState } from './handlers-state';
 import { recordQuotaDecision, recordRequest } from './request-stats';
 import { traceRequest } from './request-timing';
 import { metricRole } from './diag-ops';
 import { ensureRateLimitSweeper, rateLimiter, type RateLimitDecision } from './rate-limit';
 import { agentQuotaOrders } from './agent-quota';
-import { agentRateLimitQuota } from '../../common/src/rate-limit-config';
+import { getAccountOwnedCityIds } from './city-count-cache';
+import { agentRateLimitQuota, RATE_LIMIT_QUOTAS } from '../../common/src/rate-limit-config';
 import pg from 'pg';
 import {
   Op,
@@ -69,8 +70,10 @@ import {
   handleGetTile,
   handleGetVisibleMarches,
   handleGetWorldMap,
-  handleMarch,
 } from './handlers-world';
+import { handleMarch } from './handlers-march';
+import { parseBatchMarchItems } from '../../common/src/batch-march';
+import { handleBatchMarch } from './handlers-batch-march';
 import { handleRecallGarrison, readRecallTroops } from './handlers-recall';
 import { handleFacilityBuild } from './handlers-facility';
 import { handleGetFactions } from './handlers-faction';
@@ -112,30 +115,16 @@ import { handleClaimActivity, handleClaimQuest, handleGetActivities, handleGetQu
 import { handleGetLeaderboard } from './handlers-leaderboard';
 import { handleAgentDailyReport, handleGetOfflineReport, markPlayerOffline } from './handlers-offline';
 import { touchActive } from '../../common/src/alliance-db';
-import { loadCityState } from './views';
-import { cityTitle } from '../../common/src/nobility';
 import { CITY_SCOPED_OPS, runWithCity } from './city-scope';
 import { handleDiscardCity } from './handlers-discard';
 import { handleSetCapital } from './handlers-capital';
-import { loadCapitalSwapView } from '../../common/src/capital-swap-db';
-import { loadGift } from '../../common/src/gift-db';
-import { loadItems, loadPaidCounts } from '../../common/src/items-db';
-import { loadArtisanOrderDaily } from '../../common/src/artisan-order-db';
-import { loadIngot } from '../../common/src/ingot-db';
-import { loadPlunderDaily } from '../../common/src/plunder-daily-db';
 import type { PaymentService } from '../../common/src/payments';
-import { handleBuyItem, handleGetItems, agentSlotView, tradePermitView } from './handlers-items';
+import { handleBuyItem, handleGetItems } from './handlers-items';
 import { handleUseItem } from './handlers-use-item';
-import { loadHarvestOrderState } from '../../common/src/harvest-order-db';
 import { handleRedeemCode } from './handlers-redeem';
+import { handleThemePurchase } from './handlers-theme-purchase';
 import { handleCreateTopup } from './handlers-topup';
 import { handleMoveCity } from './handlers-move-city';
-import { loadMoveCityView } from '../../common/src/move-city-db';
-import { SEASON_GIFT } from '../../common/src/gift';
-import { loadBranchCities, loadWildernessCount, branchStandingOf } from '../../common/src/branch-city-db';
-import { BRANCH_AND_WILD_LIMIT, BRANCH_CITY_LIMIT, BRANCH_MIN_GOVERNMENT, branchHoldingDenial, ordinaryBranchDenial } from '../../common/src/branch-city';
-import { loadFixedCities } from '../../common/src/fixed-city-db';
-import { FAMOUS_CITY_LIMIT } from '../../common/src/famous-tenure';
 import { handleGetSeason, handleGetHallOfFame, respondMaintenance } from './handlers-season';
 import { maintenanceActive } from './maintenance-gate';
 
@@ -210,16 +199,83 @@ export async function handleMessage(ctx: HandlerContext, conn: ConnInfo, raw: st
     }
 
     // AISLG-295：按账号限速（登录、登出与登录前协议不计数）；被拒不进入业务处理
+    // AISLG-401（v178）：批量查询统一严格 1:1 扣减 op 与 total，限流判定前先解析参数并复用给 routeOp。
     const points = op === Op.GET_TILES ? tilePositions(data?.positions, data?.detail) : null;
+    const citiesSelection = op === Op.GET_CITIES_STATE ? parseCitiesStateSelection(data) : null;
+    const batchMarches = op === Op.BATCH_MARCH ? parseBatchMarchItems(data) : null;
+    let citiesOverLimit: { cityCount: number; limit: number } | undefined;
+    let citiesInvalidOwner = false;
     let decision: RateLimitDecision | undefined;
     if (conn.accountId && op !== Op.LOGOUT && !PRE_AUTH_OPS.has(op)) {
       ensureRateLimitSweeper();
       const role = conn.role === 'agent' ? 'agent' : 'player';
       const detail = data?.detail === true;
       // AISLG-318：幕僚令（最多计 3 张）提升 Agent 额度；缓存读取，不在这里查库
-      const bonusOrders = role === 'agent' ? agentQuotaOrders(ctx.pool, conn.accountId) : 0;
+      const bonusOrders = role === 'agent' ? agentQuotaOrders(readPoolOf(ctx), conn.accountId) : 0;
       const quota = bonusOrders > 0 ? agentRateLimitQuota(bonusOrders) : undefined;
-      decision = rateLimiter.check(conn.accountId, role, op, points?.length, detail, quota);
+      const effectiveQuota = quota ?? RATE_LIMIT_QUOTAS[role];
+      let unitCount: number | undefined;
+      if (op === Op.BATCH_MARCH) {
+        unitCount = batchMarches?.length;
+      } else if (op === Op.GET_TILES) {
+        unitCount = points?.length;
+      } else if (op === Op.GET_CITIES_STATE) {
+        if (!citiesSelection) {
+          unitCount = 1;
+        } else if (citiesSelection.kind === 'ids') {
+          if (!rateLimiter.canAfford(conn.accountId, role, op, 1, detail, quota)) {
+            // 余额不足以支付 1 份时直接短路限流，避免无谓查库
+            unitCount = 1;
+          } else {
+            let ownedIds: ReadonlySet<string>;
+            try {
+              ownedIds = await getAccountOwnedCityIds(readPoolOf(ctx), conn.accountId);
+            } catch (err) {
+              reportRouteException(op, err);
+              respondError(ctx.registry, conn, op, seq, 'INTERNAL');
+              return;
+            }
+            let allOwned = citiesSelection.ids.every((id) => ownedIds.has(id));
+            if (!allOwned) {
+              // 缓存未命中可能是刚新建 / 新占的城池：强制刷新一次，防止误判
+              try {
+                ownedIds = await getAccountOwnedCityIds(readPoolOf(ctx), conn.accountId, { forceRefresh: true });
+              } catch (err) {
+                reportRouteException(op, err);
+                respondError(ctx.registry, conn, op, seq, 'INTERNAL');
+                return;
+              }
+              allOwned = citiesSelection.ids.every((id) => ownedIds.has(id));
+            }
+            if (!allOwned) {
+              citiesInvalidOwner = true;
+              unitCount = 1;
+            } else {
+              unitCount = citiesSelection.ids.length;
+            }
+          }
+        } else {
+          let ownedIds: ReadonlySet<string>;
+          try {
+            ownedIds = await getAccountOwnedCityIds(readPoolOf(ctx), conn.accountId);
+          } catch (err) {
+            reportRouteException(op, err);
+            respondError(ctx.registry, conn, op, seq, 'INTERNAL');
+            return;
+          }
+          const cityCount = Math.max(1, ownedIds.size);
+          const stateLimit = effectiveQuota.perOp[Op.GET_STATE] ?? effectiveQuota.total;
+          const maxAllowed = Math.min(stateLimit, effectiveQuota.total);
+          if (cityCount > maxAllowed) {
+            // 防死锁：单次全城查询永远超过当前窗口上限时，只扣 1 份并返回 INVALID_PARAMS 引导分批查。
+            citiesOverLimit = { cityCount, limit: maxAllowed };
+            unitCount = 1;
+          } else {
+            unitCount = cityCount;
+          }
+        }
+      }
+      decision = rateLimiter.check(conn.accountId, role, op, unitCount, detail, quota);
       recordQuotaDecision(role, op, detail, decision);
     }
     return requestRateLimit.run(decision?.rateLimit, async () => {
@@ -228,7 +284,7 @@ export async function handleMessage(ctx: HandlerContext, conn: ConnInfo, raw: st
         return;
       }
       try {
-        await routeOp(ctx, conn, op, seq, data, points);
+        await routeOp(ctx, conn, op, seq, data, points, citiesSelection, citiesOverLimit, citiesInvalidOwner, batchMarches);
       } catch (err) {
         reportRouteException(op, err);
         respondError(ctx.registry, conn, op, seq, 'INTERNAL');
@@ -245,21 +301,36 @@ async function routeOp(
   seq: number | undefined,
   data: Record<string, unknown> | undefined,
   points: ReturnType<typeof tilePositions>,
+  citiesSelection: ReturnType<typeof parseCitiesStateSelection>,
+  citiesOverLimit: { cityCount: number; limit: number } | undefined,
+  citiesInvalidOwner: boolean,
+  batchMarches: ReturnType<typeof parseBatchMarchItems>,
 ): Promise<void> {
   // v65（AISLG-134）：换季维护态下拒绝游戏类协议（维护态缓存约 2 秒，见 maintenance-gate.ts）
-  if (!MAINTENANCE_EXEMPT_OPS.has(op) && (await maintenanceActive(ctx.pool))) {
+  if (!MAINTENANCE_EXEMPT_OPS.has(op) && (await maintenanceActive(readPoolOf(ctx)))) {
     respondMaintenance(ctx, conn, op, seq);
     return;
   }
   if (op === Op.GET_TILES) return handleGetTiles(ctx, conn, seq, points, data?.detail === true);
-  // v149（AISLG-328）：多城经营状态批量查询；参数校验失败与普通无效请求一样占 1 份状态额度
+  // v149（AISLG-328）/ v178（AISLG-401）：多城经营状态批量查询；复用限流前已解析的 selection
   if (op === Op.GET_CITIES_STATE) {
-    const selection = parseCitiesStateSelection(data);
-    if (!selection) {
+    if (!citiesSelection || citiesInvalidOwner) {
       respondError(ctx.registry, conn, op, seq, 'INVALID_PARAMS');
       return;
     }
-    return handleGetCitiesState(ctx, conn, seq, selection);
+    if (citiesOverLimit) {
+      respondError(
+        ctx.registry,
+        conn,
+        op,
+        seq,
+        'INVALID_PARAMS',
+        citiesOverLimit,
+        `当前账号共 ${citiesOverLimit.cityCount} 座城池，超过单分钟查询上限（${citiesOverLimit.limit}），请分批传入 cityIds 查询`,
+      );
+      return;
+    }
+    return handleGetCitiesState(ctx, conn, seq, citiesSelection);
   }
   // v24（AISLG-58）：城池类协议可选带 cityId（缺省 = 主城）；归属校验失败按参数错误拒绝
   let cityId: string | undefined;
@@ -271,7 +342,7 @@ async function routeOp(
     }
     cityId = owned;
   }
-  await runWithCity(cityId, () => dispatchOp(ctx, conn, op, seq, data));
+  await runWithCity(cityId, () => dispatchOp(ctx, conn, op, seq, data, batchMarches));
 }
 
 /** 校验 cityId 属于该账号（格式非法或非本账号的城返回 null） */
@@ -289,6 +360,7 @@ async function dispatchOp(
   op: number,
   seq: number | undefined,
   data: Record<string, unknown> | undefined,
+  batchMarches?: ReturnType<typeof parseBatchMarchItems>,
 ): Promise<void> {
   switch (op) {
     case Op.LOGIN:
@@ -318,7 +390,7 @@ async function dispatchOp(
       await handleGetFactions(ctx, conn, op, seq);
       break;
     case Op.GET_MAP_OVERVIEW:
-      await handleGetMapOverview(ctx, conn, op, seq);
+      await handleGetMapOverview(ctx, conn, op, seq, data);
       break;
     case Op.GET_ANNOUNCEMENTS:
     case Op.GET_ANNOUNCEMENT:
@@ -382,6 +454,14 @@ async function dispatchOp(
         break;
       }
       await handleMarch(ctx, conn, op, seq, params.x, params.y, params.troops, params.task, params.cargo, params.targetId, params.heroId);
+      break;
+    }
+    case Op.BATCH_MARCH: {
+      if (!batchMarches) {
+        respondError(ctx.registry, conn, op, seq, 'INVALID_PARAMS');
+        break;
+      }
+      await handleBatchMarch(ctx, conn, op, seq, batchMarches);
       break;
     }
     case Op.RECALL_GARRISON: {
@@ -605,6 +685,9 @@ async function dispatchOp(
       // v90（AISLG-222）：道具背包 / 目录 / 礼金余额，只读；v108 加元宝价与换季保留数
       await handleGetItems(ctx, conn, op, seq);
       break;
+    case Op.THEME_PURCHASE:
+      await handleThemePurchase(ctx, conn, op, seq, data);
+      break;
     case Op.CREATE_TOPUP:
       // v108（AISLG-251）：发起充值（仅玩家连接；Agent 返回 AGENT_FORBIDDEN）
       await handleCreateTopup(ctx, conn, op, seq, data);
@@ -800,109 +883,6 @@ async function dispatchOp(
     default:
       respondError(ctx.registry, conn, op, seq, 'UNKNOWN_OP');
   }
-}
-
-async function handleGetState(
-  ctx: HandlerContext,
-  conn: ConnInfo,
-  op: number,
-  seq: number | undefined,
-  data: Record<string, unknown> | undefined,
-): Promise<void> {
-  // v150（AISLG-329）：cityOnly 缺省 = 完整模式；true 时只返回 city，跳过账号级公共查询
-  const mode = parseGetStateMode(data);
-  if (!mode.ok) {
-    respondError(ctx.registry, conn, op, seq, 'INVALID_PARAMS');
-    return;
-  }
-  const accountId = conn.accountId as string;
-  const city = await loadCityState(ctx.pool, accountId);
-  if (!city) {
-    // 登录账号没有城池属于数据异常，注册流程保证每账号一城
-    respondError(ctx.registry, conn, op, seq, 'INTERNAL');
-    return;
-  }
-  if (mode.cityOnly) {
-    respondOk(ctx.registry, conn, op, seq, { city });
-    return;
-  }
-  // v12：附带账号全部城池（主城在前；占领 NPC 城池后出现分城），供客户端定位与展示；
-  // v24（AISLG-58）：level = 各城官府等级；branch 给出分城名额与占领门槛
-  const branchCities = await loadBranchCities(ctx.pool, accountId);
-  const wildernessCount = await loadWildernessCount(ctx.pool, accountId);
-  const standing = branchStandingOf(branchCities, wildernessCount);
-  const cities = branchCities.map((row, index) => ({
-    id: row.id,
-    name: row.name,
-    level: row.level,
-    x: row.x,
-    y: row.y,
-    isMain: index === 0,
-    kind: row.kind,
-    fixedCityId: row.fixed_city_id,
-    title: cityTitle(row.level, index === 0),
-    nobility: city?.nobility ?? { index: 0, name: '平民' },
-  }));
-  const branch = {
-    count: standing.branchCount,
-    limit: BRANCH_CITY_LIMIT,
-    ordinaryCount: standing.ordinaryCount,
-    ordinaryLimit: BRANCH_CITY_LIMIT,
-    fixedCount: standing.fixedCount,
-    sharedCount: standing.sharedBranchCount,
-    sharedLimit: BRANCH_CITY_LIMIT,
-    wildernessCount: standing.wildernessCount,
-    totalCount: standing.totalHoldingCount,
-    totalLimit: BRANCH_AND_WILD_LIMIT,
-    holdingDenial: branchHoldingDenial({
-      sharedBranchCount: standing.sharedBranchCount,
-      totalHoldingCount: standing.totalHoldingCount,
-    }),
-    ordinaryDenial: ordinaryBranchDenial(standing.mainGovernment, standing.sharedBranchCount, standing.totalHoldingCount),
-    minGovernment: BRANCH_MIN_GOVERNMENT,
-    famousCount: standing.famousCount,
-    famousLimit: FAMOUS_CITY_LIMIT,
-  };
-  // v82（AISLG-205）：设为主城的冷却 / 来袭 / 逐城不可设原因，供前端置灰
-  const capitalSwap = await loadCapitalSwapView(ctx.pool, accountId);
-  // v89（AISLG-221）：账号级礼金余额与每季发放额度（前端 / Agent 不写死 1000）
-  const gift = await loadGift(ctx.pool, accountId);
-  // v90（AISLG-222）：道具背包数量（与 GET_ITEMS 的 items 同口径）
-  const items = await loadItems(ctx.pool, accountId);
-  // v108（AISLG-251）：每种道具里元宝买的张数（换季保留）与元宝余额（永久保留、换季不清零）
-  const paidCounts = await loadPaidCounts(ctx.pool, accountId);
-  const ingot = await loadIngot(ctx.pool, accountId);
-  // v126（AISLG-291）：幕僚令生效到的时刻（Agent 连接上限 +1；未生效为 null）
-  const agentSlot = await agentSlotView(ctx, accountId);
-  // v168（AISLG-349）：通商令生效截止时刻（交易所每日成交上限 +50 万×缩放、挂单上限 +5；未生效为 null）
-  const tradePermit = await tradePermitView(ctx, accountId);
-  // v170（AISLG-363）：能工巧匠令每日使用额度（每账号每游戏日 10 张，与其它道具独立）
-  const artisanOrderDaily = await loadArtisanOrderDaily(ctx.pool, accountId);
-  // v91（AISLG-220）：逐城迁城不可迁原因、出限截止时刻与两种令的持有数
-  const moveCity = await loadMoveCityView(ctx.pool, accountId, items);
-  // v118 / v122（AISLG-270 / AISLG-275）：今日掠夺次数（野地与 NPC 城合计）与下一次的收益倍数（超门槛递减）
-  const plunderDaily = await loadPlunderDaily(ctx.pool, accountId, new Date());
-  // v143（AISLG-316）：本季 50 座固定城与当前归属（无主时 ownerId / ownerName 为 null；本人另有 mine）
-  const fixedCities = await loadFixedCities(ctx.pool, accountId);
-  const harvestOrder = await loadHarvestOrderState(ctx.pool, accountId);
-  respondOk(ctx.registry, conn, op, seq, {
-    city,
-    cities,
-    branch,
-    fixedCities,
-    capitalSwap,
-    plunderDaily,
-    gift,
-    giftSeasonGrant: SEASON_GIFT,
-    items,
-    paidCounts,
-    ingot,
-    ...agentSlot,
-    ...tradePermit,
-    artisanOrderDaily,
-    harvestOrder,
-    moveCity,
-  });
 }
 
 async function handleGetEvents(

@@ -13,6 +13,7 @@ import { Op, type InitiatorRole, type TroopKind } from '../common/src/protocol';
 import type { ConnectionRegistry, ConnInfo } from '../api/src/connections';
 import { handleMessage, type HandlerContext } from '../api/src/handlers';
 import { clearMarchSnapshot } from '../api/src/fog-enemy-marches';
+import { resetOwnVisionCache } from '../api/src/fog-vision-cache';
 
 import { createTempDatabase, type TempDatabase } from './season-test-db';
 
@@ -209,8 +210,9 @@ describe('视野内他人部队（需 TEST_DATABASE_URL）', { skip: dbUrl ? fal
 
   beforeEach(async () => {
     setFogEnabledCache(true);
-    // 位置快照有 3 秒 TTL：每个用例前清掉，免得看到上一个用例的行军
+    // 位置快照与固定视野缓存均有 3 秒 TTL：每个用例前清掉，免得看到上一个用例的状态
     clearMarchSnapshot();
+    resetOwnVisionCache();
     await pool.query(`DELETE FROM marches`);
   });
 
@@ -232,6 +234,7 @@ describe('视野内他人部队（需 TEST_DATABASE_URL）', { skip: dbUrl ? fal
   test('2 视野来源：占领野地 3 格、自己的行军部队 3 格、含斥候部队 5 格都能看到别人', async () => {
     // 占领野地 (720,700)：离主城 20 格，靠它的 3 格视野
     await tile(720, 700, cityA);
+    resetOwnVisionCache();
     await enemyAt(722, 700);
     assert.equal((await visible(A, { x: 715, y: 695, w: 20, h: 20 })).length, 1, '占领野地 3 格视野');
 

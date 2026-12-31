@@ -49,6 +49,23 @@ export async function loadPaidCounts(q: Queryable, accountId: string): Promise<R
   return paidCounts;
 }
 
+/** 一次查询同时取齐全部道具总数与元宝购买数（GET_STATE 合并往返用） */
+export async function loadItemsAndPaidCounts(
+  q: Queryable,
+  accountId: string,
+): Promise<{ items: Record<ItemId, number>; paidCounts: Record<ItemId, number> }> {
+  const res = await q.query(`SELECT item_id, count, paid_count FROM user_items WHERE account_id = $1`, [accountId]);
+  const items = emptyItems();
+  const paidCounts = emptyItems();
+  for (const row of res.rows as Array<{ item_id: string; count: number | string; paid_count: number | string }>) {
+    if (isItemId(row.item_id)) {
+      items[row.item_id] = Math.max(0, Number(row.count));
+      paidCounts[row.item_id] = Math.max(0, Number(row.paid_count));
+    }
+  }
+  return { items, paidCounts };
+}
+
 /** 单种道具的当前数量（无行为 0） */
 export async function loadItemCount(q: Queryable, accountId: string, itemId: ItemId): Promise<number> {
   const res = await q.query(`SELECT count FROM user_items WHERE account_id = $1 AND item_id = $2`, [accountId, itemId]);

@@ -1,5 +1,5 @@
 /** 顶栏（docs/frontend-nav-layout.md 第 3 节）：页面标题 · 资源 ×5 + 人口 · 警报胶囊 · 集市 · 榜。
- *  高度 52px（矮屏 46px）；< 1024 换行：第一行标题 + 城池胶囊 + 赛季胶囊，第二行资源 3×2 网格；警报与集市 / 榜按钮收进账号菜单。
+ *  桌面资源栏空间不足时独占一行；< 1024 换行：第一行标题 + 城池胶囊 + 赛季胶囊，第二行资源 3×2 网格；警报与集市 / 榜按钮收进账号菜单。
  *  城池胶囊（AISLG-191）只在 < 1024 显示：「当前城池名 Lv ▾」，点开城池下拉（与侧栏共用 CityMenu）切换城池。
  */
 
@@ -18,6 +18,8 @@ import { CityMenu } from './CityMenu';
 import { ExchangePopover } from './ExchangePopover';
 import { ResourceStrip } from './ResourceStrip';
 import { SeasonPill } from './SeasonPill';
+import { useQianliAssets } from '../../theme-assets/QianliAssets';
+import { ThemeAssetNotice } from '../../theme-assets/ThemeAssetNotice';
 
 interface TopBarProps {
   page: PageKey;
@@ -72,6 +74,7 @@ export function TopBar({
   const copy = useCopy();
   const { COPY, NAV_COPY, TOP_COPY, BATTLEFIELD_COPY, MARKET_COPY } = copy;
   const { exchangeAsk } = useNav();
+  const { assets } = useQianliAssets();
   const [exchangeOpen, setExchangeOpen] = useState(false);
   const [lastAskId, setLastAskId] = useState(exchangeAsk.id);
   const [neededGold, setNeededGold] = useState<number | undefined>();
@@ -86,14 +89,14 @@ export function TopBar({
   return (
     <header
       role="导航-顶栏"
-      className="nav-top flex min-w-0 items-center gap-2 rounded-panel border border-line bg-panel px-2.5 py-1 max-lg:flex-wrap max-lg:gap-x-2 max-lg:gap-y-1.5 max-lg:py-1.5"
+      className="nav-top flex min-w-0 items-center gap-2 rounded-panel border border-line bg-panel px-2.5 py-1 flex-wrap gap-y-1 max-lg:gap-x-2 max-lg:gap-y-1.5 max-lg:py-1.5"
     >
       <h1 role="导航-页面标题" className="mx-1 min-w-14 shrink-0 whitespace-nowrap text-base font-semibold max-lg:w-auto">
         {NAV_COPY.pages[page].label}
       </h1>
       <CityCapsule cityList={cityList} onSelectCity={onSelectCity} switching={switching} />
       {/* 手机上资源条独占一行（max-lg:order-1 排到赛季胶囊之后、basis-full 换行） */}
-      <div className="flex min-w-0 flex-1 max-lg:order-1 max-lg:basis-full">
+      <div className="top-resources flex min-w-0 flex-1 max-lg:order-1 max-lg:basis-full">
         {city ? (
           <ResourceStrip city={city} />
         ) : (
@@ -103,6 +106,7 @@ export function TopBar({
         )}
       </div>
       <SeasonPill info={season} />
+      <ThemeAssetNotice assets={assets} />
       {battlefield ? (
         <button
           type="button"

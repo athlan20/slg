@@ -9,5 +9,5 @@ export const LEGAL_COPY_EN = {
   terms: 'Terms of Service',
   pricing: 'Pricing',
   support: 'Support email',
-  priceNote: 'US$1.99 = 1,000 Ingots, one-time payment, no subscription. The game is free; Ingots only buy convenience items.',
+  priceNote: 'US$1.99 = 1,000 Ingots, one-time payment, no subscription. The game is free; Ingots buy convenience items and themes.',
 } satisfies typeof LEGAL_COPY;

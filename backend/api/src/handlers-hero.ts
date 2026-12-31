@@ -30,6 +30,7 @@ import {
 } from '../../common/src/hero-db';
 import { loadPendingClaimViews } from '../../common/src/hero-pending-db';
 import { respondError, respondOk } from './frames';
+import { readPoolOf } from './pool-config';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
 import { loadCityState, lockCitySnapshot } from './views';
@@ -198,7 +199,7 @@ export async function handleRecruitHero(
     if (snap.resources.gold < cost) {
       await client.query('ROLLBACK');
       // v87（AISLG-217）：招募扣主城金币，失败时也回主城的当前状态（不受请求 cityId 影响）
-      const cityState = await loadCityState(ctx.pool, accountId, snap.cityId);
+      const cityState = await loadCityState(readPoolOf(ctx), accountId, snap.cityId);
       respondError(ctx.registry, conn, op, seq, 'INSUFFICIENT_RESOURCES', cityState ? { city: cityState } : undefined);
       return;
     }

@@ -1,8 +1,11 @@
 /** 侧栏（docs/frontend-nav-layout.md 第 3 节）：顶部城池切换（下拉，列出全部城池）、七个导航项（图标 + 名字 + 角标）、
- *  底部账号按钮（带本人连接状态灯；菜单：城池改名 / 切换账号 / 重置账号 / 皮肤四选一）。
+ *  底部账号按钮（带本人连接状态灯；菜单：城池改名 / 切换账号 / 重置账号 / 主题皮肤）。
  *  1024–1239 收成 60px 图标栏；< 1024 变底部图标栏（集市 / 榜收进账号菜单；城池切换在手机顶栏胶囊，AISLG-191）。
  */
 
+import { QianliNavIcon } from '../ui/QianliArt';
+import { useGame } from '../../state/GameContext';
+import { QIANLI_THEME } from '../../theme';
 import { useEffect, useRef, useState } from 'react';
 // role 定位值取静态中文文案源（AISLG-137 约定：role 不随界面语言变）
 import { NAV_COPY as NAV_COPY_ZH } from '../../copy-ui';
@@ -14,6 +17,7 @@ import { PAGE_KEYS, type PageKey } from '../../state/usePage';
 import { LanguageSwitcher } from '../LanguageSwitcher';
 import { ThemeSwitcher } from '../ThemeSwitcher';
 import { CityMenu } from './CityMenu';
+import { OfficialSiteLink } from '../../mapp/OfficialSiteLink';
 import { GiftRow } from './GiftRow';
 
 /** 各导航项的角标：count = 数字；hot = 红色（总览的 NPC 来袭） */
@@ -71,6 +75,8 @@ function connectionLamp(connection: ConnectionStatus): { lamp: string; label: st
 export function Sidebar(props: SidebarProps) {
   const copy = useCopy();
   const lang = useLang();
+  const { theme } = useGame().session;
+  const compactEnglish = lang === 'en' && theme.theme === QIANLI_THEME.id;
   const { COPY, NAV_COPY, EXTRA_AUTH, CHAT_COPY, ANNOUNCEMENT_COPY, ALLIANCE_COPY, ITEM_COPY, MOVE_CITY_COPY } = copy;
   const { page, onNavigate, badges, cityList, switching, onSelectCity, account, connection, cityLoaded, chatOpen, chatUnread, onToggleChat, announcementUnread, onOpenAnnouncements, allianceBadge, onOpenAlliance } = props;
   const [cityOpen, setCityOpen] = useState(false);
@@ -191,10 +197,10 @@ export function Sidebar(props: SidebarProps) {
                   on ? 'border-accent-dim' : 'border-line'
                 }`}
               >
-                {item.icon}
+                <QianliNavIcon page={key} fallback={item.icon} />
               </b>
               {/* 手机（< 1024）底部导航用短标签（"将星塔" → "将星"），≥ 1240 宽侧栏仍用全称（AISLG-214） */}
-              <span className="nav-label hidden max-lg:inline max-lg:whitespace-nowrap max-lg:tracking-tighter">{item.shortLabel ?? item.label}</span>
+              <span className="nav-label hidden max-lg:inline max-lg:whitespace-nowrap max-lg:tracking-tighter">{compactEnglish && key === 'overview' ? 'Home' : item.shortLabel ?? item.label}</span>
               <span className="nav-label-full max-xl:hidden">{item.label}</span>
               {badge && badge.count > 0 ? (
                 <i
@@ -218,7 +224,7 @@ export function Sidebar(props: SidebarProps) {
           className="relative flex min-w-0 cursor-pointer items-center gap-2.5 rounded-[5px] px-2.5 py-2 text-left text-[13px] text-dim hover:text-fg max-xl:justify-center max-xl:px-0 max-lg:flex-1 max-lg:flex-col max-lg:gap-0.5 max-lg:px-0 max-lg:py-1 max-lg:text-[10.5px]"
         >
           <b className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded border border-line text-[12px] font-semibold">
-            {ANNOUNCEMENT_COPY.launcher.label.slice(0, 1)}
+            <QianliNavIcon page="intel" fallback={ANNOUNCEMENT_COPY.launcher.label.slice(0, 1)} />
           </b>
           <span className="nav-label hidden max-lg:inline max-lg:whitespace-nowrap">{ANNOUNCEMENT_COPY.launcher.label}</span>
           <span className="nav-label-full max-xl:hidden">{ANNOUNCEMENT_COPY.launcher.label}</span>
@@ -240,9 +246,9 @@ export function Sidebar(props: SidebarProps) {
           className="relative flex min-w-0 cursor-pointer items-center gap-2.5 rounded-[5px] px-2.5 py-2 text-left text-[13px] text-dim hover:text-fg max-xl:justify-center max-xl:px-0 max-lg:flex-1 max-lg:flex-col max-lg:gap-0.5 max-lg:px-0 max-lg:py-1 max-lg:text-[10.5px]"
         >
           <b className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded border border-line text-[12px] font-semibold">
-            {ALLIANCE_COPY.launcher.label.slice(0, 1)}
+            <QianliNavIcon page="overview" fallback={ALLIANCE_COPY.launcher.label.slice(0, 1)} />
           </b>
-          <span className="nav-label hidden max-lg:inline max-lg:whitespace-nowrap">{ALLIANCE_COPY.launcher.label}</span>
+          <span className="nav-label hidden max-lg:inline max-lg:whitespace-nowrap">{compactEnglish ? 'Ally' : ALLIANCE_COPY.launcher.label}</span>
           <span className="nav-label-full max-xl:hidden">{ALLIANCE_COPY.launcher.label}</span>
           {allianceBadge > 0 ? (
             <i
@@ -263,7 +269,7 @@ export function Sidebar(props: SidebarProps) {
           className="relative hidden min-w-0 cursor-pointer flex-col items-center gap-0.5 rounded-[5px] px-0 py-1 text-[10.5px] text-dim hover:text-fg max-lg:flex max-lg:flex-1"
         >
           <b className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded border border-line text-[12px] font-semibold">
-            {CHAT_COPY.launcher.label.slice(0, 1)}
+            <QianliNavIcon page="agent" fallback={CHAT_COPY.launcher.label.slice(0, 1)} />
           </b>
           <span className="nav-label max-lg:inline max-lg:whitespace-nowrap">{CHAT_COPY.launcher.label}</span>
           {/* 聊天入口只在 < 1024 出现，不需要全称副本 */}
@@ -318,6 +324,7 @@ export function Sidebar(props: SidebarProps) {
         {accountOpen ? (
           <div
             role="账号菜单"
+            style={typeof __MAPP__ !== 'undefined' && __MAPP__ ? { maxHeight: 'calc(100dvh - 88px)', overflowY: 'auto' } : undefined}
             className="absolute bottom-[calc(100%+4px)] left-0 z-30 flex w-[220px] flex-col rounded-md border border-line bg-panel-2 p-1 shadow-2xl max-lg:bottom-[calc(100%+8px)] max-lg:left-auto max-lg:right-0"
           >
             <GiftRow gift={cityList.gift} />
@@ -337,8 +344,11 @@ export function Sidebar(props: SidebarProps) {
               <LanguageSwitcher />
             </div>
             <div className="mt-1 border-t border-line-soft">
-              <ThemeSwitcher />
+              <ThemeSwitcher onOpen={() => setAccountOpen(false)} />
             </div>
+            {typeof __MAPP__ !== 'undefined' && __MAPP__ ? (
+              <OfficialSiteLink onOpened={() => setAccountOpen(false)} />
+            ) : null}
           </div>
         ) : null}
       </div>

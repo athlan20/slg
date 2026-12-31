@@ -9,6 +9,7 @@ import type { RateLimitRole } from '../../common/src/rate-limit-config';
 import { flushLoopStats } from './loop-monitor';
 import { metricOp } from './diag-ops';
 import { requestTiming } from './request-timing';
+import { rateLimitPerfBuffer } from './rate-limit-perf';
 import type { RateLimitDecision } from './rate-limit';
 
 export const REQUEST_STATS_INTERVAL_MS = 5 * 60_000;
@@ -27,7 +28,7 @@ function quotaGroup(op: number, detail: boolean): QuotaGroup {
 }
 
 function emptyQuotaCounts() {
-  return { allowed: 0, opUnits: 0, op: 0, total: 0, both: 0, waitLe1s: 0, waitLe10s: 0, waitGt10s: 0, maxMs: 0 };
+  return { allowed: 0, totalUnits: 0, opUnits: 0, op: 0, total: 0, both: 0, waitLe1s: 0, waitLe10s: 0, waitGt10s: 0, maxMs: 0 };
 }
 
 export class RequestStats {
@@ -47,6 +48,7 @@ export class RequestStats {
     const { limitedBy } = decision.rateLimit;
     if (!limitedBy) {
       counts.allowed++;
+      counts.totalUnits += decision.totalUnits;
       counts.opUnits += decision.opUnits;
       return;
     }
@@ -65,7 +67,7 @@ export class RequestStats {
       const reasons = `op_only=${m.op} total_only=${m.total} both=${m.both} ` +
         `wait_le_1s=${m.waitLe1s} wait_1_to_10s=${m.waitLe10s} wait_gt_10s=${m.waitGt10s} max_ms=${m.maxMs}`;
       rows.push(`${key} allowed=${m.allowed} rejected=${m.op + m.total + m.both} ` +
-        `total_units=${m.allowed} op_units=${m.opUnits} ${reasons}`);
+        `total_units=${m.totalUnits} op_units=${m.opUnits} ${reasons}`);
       if (key === 'role=agent group=map_window') agentMap = `allowed=${m.allowed} ${reasons}`;
     }
     this.quota.clear();
@@ -109,7 +111,11 @@ export function recordRequest(op: number, accountId: string | null): void {
 }
 
 export function recordQuotaDecision(role: RateLimitRole, op: number, detail: boolean, decision: RateLimitDecision): void {
-  if (diagEnabled()) stats.recordQuota(role, op, detail, decision);
+  if (!diagEnabled()) return;
+  stats.recordQuota(role, op, detail, decision);
+  if (!decision.allowed) {
+    rateLimitPerfBuffer.record(role, op, detail, decision);
+  }
 }
 
 /** 输出一轮统计；返回是否输出过，便于测试 */

@@ -40,11 +40,9 @@ import { canDeployMore } from '../../common/src/building-effects';
 import { checkHeroMarchable } from './handlers-hero';
 import { cannotAttack } from '../../common/src/alliance-db';
 import { isLuoyangName, luoyangWindowOpen, nextLuoyangOpen, decreeMarchSpeedPercent } from '../../common/src/luoyang';
-import { loadActiveDecree } from '../../common/src/luoyang-db';
 import type { TileRow } from '../../common/src/world-db';
 import { isAllyOfCity } from './march-target-guards';
 import { factionLairAttackable, isFactionLairTarget } from '../../common/src/faction-db';
-import { cityDispatchBlockedSeconds } from './stratagem-target';
 
 /** 战报点评正文的长度上限（v23 AISLG-53；占位值随需求「已定」标注可调） */
 const BATTLE_COMMENT_MAX = 200;
@@ -90,6 +88,7 @@ export async function handleScout(
 ): Promise<void> {
   const accountId = conn.accountId as string;
   const role = conn.role as InitiatorRole;
+  let pendingError: { code: ErrorCode; cityId: string } | null = null;
   await runInCityMarchQueue(cityMarchQueueKey(accountId, currentCityId()), async () => {
   marchStage('connect');
   const client = await ctx.pool.connect();
@@ -116,13 +115,12 @@ export async function handleScout(
     if (!canDeployMore(snap.deployCount, snap.levels.parade_ground, snap.levels.government)) {
       // v30（AISLG-80）：侦察同样占一支在外部队
       await client.query('ROLLBACK');
-      const cityState = await loadMarchErrorCity(client, accountId);
-      respondError(ctx.registry, conn, op, seq, 'DEPLOY_LIMIT', cityState ? { city: cityState } : undefined);
+      pendingError = { code: 'DEPLOY_LIMIT', cityId: snap.cityId };
       return;
     }
     // v86（AISLG-211）：中了十面埋伏的城连斥候也派不出去（与 MARCH 同一道拦截）
     const scoutNow = snap.dbNow;
-    const ambushLeft = await cityDispatchBlockedSeconds(client, snap.cityId, scoutNow);
+    const ambushLeft = snap.ambushLeftSeconds;
     if (ambushLeft !== null) {
       await client.query('ROLLBACK');
       respondError(ctx.registry, conn, op, seq, 'CITY_AMBUSHED', { retryAfterSeconds: ambushLeft });
@@ -130,8 +128,7 @@ export async function handleScout(
     }
     if (snap.army.scout < count) {
       await client.query('ROLLBACK');
-      const cityState = await loadMarchErrorCity(client, accountId);
-      respondError(ctx.registry, conn, op, seq, 'INSUFFICIENT_TROOPS', cityState ? { city: cityState } : undefined);
+      pendingError = { code: 'INSUFFICIENT_TROOPS', cityId: snap.cityId };
       return;
     }
     // v36（AISLG-114）：随队武将校验（同一套口径：未重伤 / 欠饷 / 随行、未任城守）
@@ -141,8 +138,7 @@ export async function handleScout(
       const verdict = await phase('hero_ms', () => checkHeroMarchable(client, accountId, heroId));
       if (!verdict.ok) {
         await client.query('ROLLBACK');
-        const cityState = await loadMarchErrorCity(client, accountId);
-        respondError(ctx.registry, conn, op, seq, verdict.code, cityState ? { city: cityState } : undefined);
+        pendingError = { code: verdict.code, cityId: snap.cityId };
         return;
       }
       scoutHero = { id: verdict.hero.id, name: verdict.hero.name };
@@ -162,11 +158,8 @@ export async function handleScout(
          FROM cities c JOIN accounts a ON a.id = c.account_id WHERE c.id = $1`, [tile.owner_city_id],
       )).rows[0] as { account_id: string; until: Date | null } | undefined;
       if (cardTarget && cardTarget.account_id !== accountId) {
-        const own = (await client.query(
-          `SELECT item_truce_until AS until FROM accounts WHERE id = $1 AND item_truce_city_id = $2`, [accountId, snap.cityId],
-        )).rows[0]?.until as Date | null | undefined;
         const targetUntil = tile.kind === 'city' ? activeAt(cardTarget.until, scoutNow) : null;
-        const ownUntil = activeAt(own ?? null, scoutNow);
+        const ownUntil = activeAt(snap.itemTruceUntil, scoutNow);
         const until = targetUntil ?? ownUntil;
         if (until) {
           verdict = {
@@ -192,14 +185,16 @@ export async function handleScout(
     const pvpTarget = verdict.pvpTarget;
     marchStage('army');
     // 扣减城内斥候（与出征同一规则：发起时立即扣减）
-    await client.query(
-      `UPDATE city_army SET count = count - $2, updated_at = now() WHERE city_id = $1 AND troop = 'scout'`,
+    const upd = await client.query(
+      `UPDATE city_army SET count = count - $2, updated_at = now() WHERE city_id = $1 AND troop = 'scout' RETURNING count`,
       [snap.cityId, count],
     );
-    await client.query(`DELETE FROM city_army WHERE city_id = $1 AND troop = 'scout' AND count <= 0`, [snap.cityId]);
+    if (upd.rows.some((r) => Number(r.count) <= 0)) {
+      await client.query(`DELETE FROM city_army WHERE city_id = $1 AND troop = 'scout' AND count <= 0`, [snap.cityId]);
+    }
     const troops = { scout: count };
-    const decree = await loadActiveDecree(client, accountId);
-    const travel = marchTravelSeconds(snap.x, snap.y, x, y, troops, marchingPercent(snap.techs) + decreeMarchSpeedPercent(decree?.kind ?? null, decree?.until ?? null, new Date()));
+    const decree = snap.activeDecree;
+    const travel = marchTravelSeconds(snap.x, snap.y, x, y, troops, marchingPercent(snap.techs) + decreeMarchSpeedPercent(decree?.kind ?? null, decree?.until ?? null, scoutNow));
     marchStage('insert');
     const ins = await client.query(
       `INSERT INTO marches (account_id, from_city_id, x, y, troops, purpose, status, initiator, arrive_at, hero_id, fog_denied, move_locked_pve)
@@ -239,6 +234,12 @@ export async function handleScout(
     client.release();
   }
   });
+  // AISLG-391：写连接与同城队列均已释放后再走只读池无锁回查城池快照
+  if (pendingError) {
+    const err = pendingError as { code: ErrorCode; cityId: string };
+    const cityState = await loadMarchErrorCity(readPoolOf(ctx), accountId, err.cityId);
+    respondError(ctx.registry, conn, op, seq, err.code, cityState ? { city: cityState } : undefined);
+  }
 }
 
 /**

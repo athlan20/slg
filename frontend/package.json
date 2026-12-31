@@ -11,7 +11,8 @@
     "build:mapp": "rsbuild build --config rsbuild.mapp.config.ts",
     "pack:mapp": "node mapp/package.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test src/state/*.test.mjs"
+    "test": "node --experimental-strip-types --test src/state/*.test.mjs",
+    "stage:theme-assets": "node tools/stage-theme-assets.mjs"
   },
   "dependencies": {
     "react": "^19.3.0",

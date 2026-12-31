@@ -30,8 +30,19 @@ export interface ArmyFoodSnapshot {
   deployRallies: number;
 }
 
+/** 纯计算全军小时耗粮（城内 1 倍 + 野外部队 ×FIELD_TROOP_FOOD_MULTIPLIER，含补给科技与时间缩放） */
+export function computeArmyFoodUsePerHour(
+  cityArmy: Partial<Record<TroopKind, number>>,
+  fieldCounts: Partial<Record<TroopKind, number>>,
+  techs?: Partial<TechLevels>,
+): number {
+  const supply = supplyReductionPercent(techs);
+  const gross = armyFoodUsePerHour(cityArmy) + FIELD_TROOP_FOOD_MULTIPLIER * armyFoodUsePerHour(fieldCounts);
+  return scaledRate(gross * (1 - supply / 100));
+}
+
 export async function loadArmyFoodSnapshot(
-  client: pg.PoolClient,
+  client: pg.Pool | pg.PoolClient,
   cityId: string,
   techs?: Partial<TechLevels>,
   opts: { hasTerritory?: boolean } = {},
@@ -113,9 +124,10 @@ export async function loadArmyFoodSnapshot(
 }
 
 export async function loadArmyFoodUsePerHour(
-  client: pg.PoolClient,
+  client: pg.Pool | pg.PoolClient,
   cityId: string,
   techs?: Partial<TechLevels>,
+  opts?: { hasTerritory?: boolean },
 ): Promise<number> {
-  return (await loadArmyFoodSnapshot(client, cityId, techs)).foodUsePerHour;
+  return (await loadArmyFoodSnapshot(client, cityId, techs, opts)).foodUsePerHour;
 }

@@ -33,8 +33,10 @@ export const EXTRA_MAP_EN = {
   },
   fixedCity: {
     realm: {
+      capital: 'My capital',
       title: 'Realm',
-      map: 'Map',
+      owners: 'Cities held by ruler',
+      count: (n: number) => `${n} ${n === 1 ? 'city' : 'cities'}`,
       list: 'Cities',
       fit: 'Fit',
       go: 'Go',
@@ -62,7 +64,7 @@ export const EXTRA_MAP_EN = {
     flagNpc: 'N',
     flagUnknown: '?',
     legend: 'Fixed City (flag colour and letter show the owner)',
-    listHint: 'Click a row to locate the city; flag colour and letter show the current owner',
+    listHint: 'Select a city to locate it',
     rowHint: (name: string, x: number, y: number) => `${name} (${x},${y}): click to locate on the map`,
     plunderOnly: 'This special NPC city can only be plundered',
     occupyHint: (minGovernment: number) =>

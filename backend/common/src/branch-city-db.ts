@@ -52,6 +52,26 @@ export async function loadBranchCities(q: pg.Pool | pg.PoolClient, accountId: st
   return res.rows.map((row, index) => ({ ...row, kind: ownedCityKind(index === 0, row.fixed_city_id, row.famous_name) }));
 }
 
+export interface BranchCityDetailRow extends BranchCityRow {
+  durability: number | null;
+  durability_settled_at: Date | null;
+  truce_until: Date | null;
+}
+
+/** 一次查询同时取齐分城判定、换主城城防检查与丰收令目标城列表（GET_STATE 共享） */
+export async function loadBranchCitiesDetail(q: pg.Pool | pg.PoolClient, accountId: string): Promise<BranchCityDetailRow[]> {
+  const res = await q.query<Omit<BranchCityDetailRow, 'kind'>>(
+    `SELECT c.id, c.name, COALESCE(${effectiveLevelSql('g.level', "'government'", 'c.famous_name')}, 0)::int AS level,
+            c.x, c.y, c.famous_name, f.id AS fixed_city_id,
+            c.durability, c.durability_settled_at, c.truce_until
+     FROM cities c LEFT JOIN city_buildings g ON g.city_id = c.id AND g.kind = 'government'
+     LEFT JOIN fixed_cities f ON f.x = c.x AND f.y = c.y
+     WHERE c.account_id = $1 ORDER BY c.created_at, c.id`,
+    [accountId],
+  );
+  return res.rows.map((row, index) => ({ ...row, kind: ownedCityKind(index === 0, row.fixed_city_id, row.famous_name) }));
+}
+
 export function branchStandingOf(cities: readonly BranchCityRow[], wildernessCount = 0): BranchStanding {
   const branchCount = Math.max(0, cities.length - 1);
   const ordinaryCount = cities.filter((city) => city.kind === 'ordinary').length;
@@ -74,8 +94,8 @@ export async function loadWildernessCount(q: pg.Pool | pg.PoolClient, accountId:
   const res = await q.query<{ n: number }>(
     `SELECT count(*)::int AS n
      FROM world_tiles t
-     JOIN cities c ON c.id = t.owner_city_id
-     WHERE c.account_id = $1 AND t.kind = 'wilderness'`,
+     WHERE t.owner_city_id = ANY(ARRAY(SELECT id FROM cities WHERE account_id = $1))
+       AND t.kind = 'wilderness'`,
     [accountId],
   );
   return Number(res.rows[0]?.n ?? 0);

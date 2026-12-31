@@ -62,10 +62,30 @@ export async function resolveRallyVsPlayerBranch(
   now: Date,
   notifies: TileNotify[],
 ): Promise<string[]> {
+  // AISLG-375：先无锁定位目标城与守方主城并按 id 升序加锁，再锁 world_tiles，
+  // 保持 global cities(id ASC) → world_tiles 锁序，避免与出征 / 行军批次死锁。
+  const peekRes = await client.query<{ id: string; main_id: string | null }>(
+    `SELECT c.id,
+            (SELECT c2.id FROM cities c2 WHERE c2.account_id = c.account_id ORDER BY c2.created_at, c2.id LIMIT 1) AS main_id
+     FROM world_tiles t JOIN cities c ON c.id = t.owner_city_id
+     WHERE t.x = $1 AND t.y = $2 AND t.kind = 'city'`,
+    [rally.x, rally.y],
+  );
+  const peek = peekRes.rows[0];
+  if (!peek) {
+    return abortRallyToReturn(client, rally, members, 'target_gone', now);
+  }
+  const prelockIds = [...new Set([peek.id, ...(peek.main_id ? [peek.main_id] : [])])];
+  await client.query(`SELECT id FROM cities WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE`, [prelockIds]);
+
   const tileRes = await client.query(`SELECT * FROM world_tiles WHERE x = $1 AND y = $2 FOR UPDATE`, [rally.x, rally.y]);
   const tile = tileRes.rows[0] as { kind: string; owner_city_id: string | null } | undefined;
   if (!tile || tile.kind !== 'city' || !tile.owner_city_id) {
     return abortRallyToReturn(client, rally, members, 'target_gone', now);
+  }
+  if (tile.owner_city_id !== peek.id) {
+    // 预锁与地块加锁之间发生易主：不反向补锁新城市，按 owner_changed 返程。
+    return abortRallyToReturn(client, rally, members, 'owner_changed', now);
   }
   const cityRes = await client.query(
     `SELECT c.id, c.name, c.account_id, c.truce_until, c.famous_name,

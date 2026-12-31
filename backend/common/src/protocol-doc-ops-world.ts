@@ -66,6 +66,7 @@ const TILE_WILDERNESS = {
   level: 3,
   owner: null,
   garrison: 0,
+  plunderedAt: null,
 } as const;
 
 const TILE_OWNED = {
@@ -96,6 +97,7 @@ const TILE_NPC_CITY = {
   owner: null,
   // v17 起 NPC 城驻军总数需侦察：未侦察为 0（示例账号未侦察该城）
   garrison: 0,
+  plunderedAt: null,
 } as const;
 
 export const REQUEST_GET_WORLD_MAP: RequestOpDoc = {
@@ -121,6 +123,7 @@ export const REQUEST_GET_WORLD_MAP: RequestOpDoc = {
     { name: 'tiles[].faction', type: '{ key, name, nameEn, isLair } | null', desc: '势力归属（v99，AISLG-239）：被某方势力吞并的 NPC 城给 { key, name, nameEn, isLair: false }（守军与可掠夺库存是同等级普通 NPC 城的 1.5 倍，见 GET_FACTIONS；玩家占下后地块转城池、归属消失）；老巢地块给 isLair: true（老巢坐标对全服公开、不受迷雾影响；v101 起本季未灭亡的老巢可以出征 / 侦察，见 FACTION_LAIR_TARGET），这家本季已被攻破时另带 destroyed: true（老巢废墟，本季不能再出征 / 侦察 / 占领）。其余地块、开关 faction_enabled 关闭、以及已探索但不在实时视野内的格（动态信息）为 null。' },
     { name: 'tiles[].fog', type: "'explored' | 'visible'", desc: '战争迷雾（v92，AISLG-224）：visible = 实时视野（与未开迷雾一致）；explored = 已探索但不在视野内（动态字段清空，见 summary）。未探索的格不返回。' },
     { name: 'tiles[].seenAt', type: 'string | null', desc: '已探索的格为上次看到的时间（ISO）；实时视野为 null。' },
+    { name: 'tiles[].plunderedAt', type: 'string | null', desc: `最近一次成功掠夺（攻方胜利）的时间（v175，AISLG-392；ISO 8601，与 GET_TILE 同名同口径）：野地距其 ${WILDERNESS_PLUNDER_COOLDOWN_HOURS} 小时、NPC 城距其 ${NPC_CITY_PLUNDER_COOLDOWN_HOURS} 小时内处于全服共享掠夺冷却（基准值，实际受全局时间缩放等比缩短）。仅迷雾关闭或实时视野（visible）格返回真实值（未掠夺为 null）；迷雾开启下的已探索快照（explored）与未探索黄巾营地严格返回 null，不泄露迷雾外实时掠夺动态。` },
     { name: 'tiles[].relic', type: '{ tier, kind } | null', desc: '遗迹（v93，AISLG-227）：实时视野或已探索且未领取的遗迹格才有；tier = common / rare / legendary，kind = granary / lumberyard / quarry / ironworks / caravan / battlefield / treasury / mausoleum。领取后所有人的地图上立刻消失。迷雾关闭时恒为 null。' },
     { name: 'tiles[].facility', type: '{ kind, level } | null', desc: '野地上的设施（v97，AISLG-232）：目前只有望楼 kind = watchtower，level 为已建成等级（1..3）。只要能看到这块地（实时视野或已探索）就能看到有望楼与它的等级——别人想「断你的眼」得先知道眼在哪；**不含建造进度**（进度只有主人能看到，见 GET_STATE 的 city.territory[].facility）。没盖望楼、或还在建第一级时为 null。' },
     { name: 'tiles[].heroSite', type: '{ name, hero, claimed } | null', desc: '名将处所（v93，AISLG-227）：8 位一线在野名将的隐居地，实时视野或已探索才有；name 为处所名（如「茅庐」），hero 为名将名，claimed = true 表示名将已被招揽（已出山，图标变灰）。迷雾关闭时恒为 null。' },
@@ -175,16 +178,18 @@ export const REQUEST_GET_WORLD_MAP: RequestOpDoc = {
       ],
     },
   ],
-  agentNote: '探索与选目标的基础：先用它看周边野地等级与 NPC 城池位置，再 GET_TILE 看驻军与收益预览，最后 MARCH 出征。窗口参数非法时按缺省处理，不会报错。',
+  agentNote: '探索与选目标的基础：先用它看周边野地等级、NPC 城池位置与实时视野内的掠夺冷却（v175 tiles[].plunderedAt，可避免逐格 GET_TILE 撞限流），需要驻军明细或收益预览再 GET_TILE，最后 MARCH 出征。窗口参数非法时按缺省处理，不会报错。',
 };
 
 export const REQUEST_GET_MAP_OVERVIEW: RequestOpDoc = {
   kind: 'request',
   name: 'GET_MAP_OVERVIEW',
-  title: '查询世界小地图总览（v58）',
+  title: '查询世界小地图总览（v58；v174 新增可选 includeNpc）',
   preAuth: false,
-  summary: `返回全图的城池点位，供小地图一次看全局（AISLG-160）。无请求参数。只含城池（不含野地、黄巾营地与行军）：本方主城 / 分城（side=own）、同联盟盟友的城池（ally，v67 AISLG-182）、他方非盟友的玩家城池（enemy）、NPC 城池（npc）、未被占领的名城（famous，名城被占领后按玩家城池口径归属）。点位为 [x, y, side] 的紧凑元组，按 y 行 x 列排序；城池约万级，整包较大，客户端宜按需拉取（如小地图展开时）并保持低频刷新（几十秒一次）。归属按请求账号区分本方 / 他方，地图数据全服公开，不做侦察门控。 迷雾开启时（v92）：实时视野内的城与战力榜前 20 名的主城始终显示；已探索的城按上次看到的归属显示；未探索的城不显示，8 座名城未探索时在锚点显示 side = famous_rumor（大致方位，不是真实坐标）。响应多出 exploredChunks（10,000 位 base64，1250 字节，区块下标 floor(y/10)*100+floor(x/10)，第 i 位在字节 i>>3、掩码 1<<(i&7)）与 exploredPercent（探索进度 %）。关闭时响应与之前完全一致（无这两个字段，全图城池）。`,
-  requestFields: [],
+  summary: `返回全图的城池点位，供小地图一次看全局（AISLG-160）。可选请求参数 includeNpc（v174，AISLG-384）。只含城池（不含野地、黄巾营地与行军）：本方主城 / 分城（side=own）、同联盟盟友的城池（ally，v67 AISLG-182）、他方非盟友的玩家城池（enemy）、NPC 城池（npc）、未被占领的名城（famous，名城被占领后按玩家城池口径归属）。点位为 [x, y, side] 的紧凑元组，按 y 行 x 列排序；城池约万级，整包较大，客户端宜按需拉取（如小地图展开时）并保持低频刷新（几十秒一次）。归属按请求账号区分本方 / 他方，地图数据全服公开，不做侦察门控。 迷雾开启时（v92）：实时视野内的城与战力榜前 20 名的主城始终显示；已探索的城按上次看到的归属显示；未探索的城不显示，8 座名城未探索时在锚点显示 side = famous_rumor（大致方位，不是真实坐标）。响应多出 exploredChunks（10,000 位 base64，1250 字节，区块下标 floor(y/10)*100+floor(x/10)，第 i 位在字节 i>>3、掩码 1<<(i&7)）与 exploredPercent（探索进度 %）。关闭时响应与之前完全一致（无这两个字段，全图城池）。v174（AISLG-384）：可选 includeNpc（缺省 / true 兼容旧客户端与 Agent；false 仅省略最终归属 side=npc 的普通 NPC 城点位，名城 / 玩家城 / 友盟 / 遗迹 / 名将处所 / 迷雾历史快照与探索位图 / 进度均保留），网页小地图显式传 false；非布尔值返回 INVALID_PARAMS。`,
+  requestFields: [
+    { name: 'includeNpc', type: 'boolean', desc: '可选（v174，AISLG-384）。是否返回普通 NPC 城点位（side=npc）：缺省 / true 返回全部结果，false 仅在最终输出时省略普通 NPC 城（不改变名城、玩家城、遗迹 / 名将处所、迷雾快照与探索位图 / 进度）；非布尔值返回 INVALID_PARAMS。' },
+  ],
   dataFields: [
     { name: 'size', type: 'number', desc: `世界边长（世界为 size×size 方格，当前 ${WORLD_SIZE}）。` },
     { name: 'at', type: 'string', desc: '统计时刻（ISO 8601）。' },
@@ -192,10 +197,10 @@ export const REQUEST_GET_MAP_OVERVIEW: RequestOpDoc = {
     { name: 'exploredPercent', type: 'number', desc: '迷雾开启时才有（v92）：已探索区块占全图的百分比，保留 1 位小数。' },
     { name: 'cities', type: 'array', desc: "城池点位 [x, y, side] 数组；side 取 'own' | 'ally' | 'friendly' | 'hostile' | 'enemy' | 'npc' | 'famous'（ally 为 v67 同联盟盟友；friendly / hostile 为 v77 友盟 / 敌对联盟成员）。" },
   ],
-  errors: [],
+  errors: ['INVALID_PARAMS'],
   examples: [
     {
-      caption: '全图城池点位（本方主城、一座他方城池、一座 NPC 城池、一座未被占领的名城）',
+      caption: '全图城池点位（旧客户端 / 缺省 includeNpc：本方主城、一座他方城池、一座 NPC 城池、一座未被占领的名城）',
       request: { op: Op.GET_MAP_OVERVIEW, seq: 40 },
       responses: [
         {
@@ -212,6 +217,38 @@ export const REQUEST_GET_MAP_OVERVIEW: RequestOpDoc = {
               [512, 640, 'famous'],
             ],
           },
+        },
+      ],
+    },
+    {
+      caption: 'includeNpc=false（网页小地图）：仅省略 side=npc 的普通 NPC 城，名城与他方城保留',
+      request: { op: Op.GET_MAP_OVERVIEW, seq: 41, data: { includeNpc: false } },
+      responses: [
+        {
+          op: Op.GET_MAP_OVERVIEW,
+          seq: 41,
+          ok: true,
+          data: {
+            size: WORLD_SIZE,
+            at: STARTED_AT,
+            cities: [
+              [10, 14, 'own'],
+              [120, 88, 'enemy'],
+              [512, 640, 'famous'],
+            ],
+          },
+        },
+      ],
+    },
+    {
+      caption: 'includeNpc 非布尔值（失败响应无 data）',
+      request: { op: Op.GET_MAP_OVERVIEW, seq: 42, data: { includeNpc: 'no' } },
+      responses: [
+        {
+          op: Op.GET_MAP_OVERVIEW,
+          seq: 42,
+          ok: false,
+          error: { code: 'INVALID_PARAMS', message: '请求参数缺失或格式不正确' },
         },
       ],
     },
@@ -245,7 +282,7 @@ export const REQUEST_GET_TILE: RequestOpDoc = {
     { name: 'tile.bannedUntil', type: 'string | null', desc: '本账号在这座名城上的到期封禁截止（v111，AISLG-259；ISO 8601）：因任期届满失去这座城的原主人 48 小时内不能再占回它（期间 MARCH task=occupy 返回 FAMOUS_BANNED，掠夺与打外围不受限）；没封禁 / 与本次请求账号无关为 null。' },
     { name: 'tile.reserve', type: 'object | null', desc: '野地储量（v61，AISLG-165）：{ tier 档位 ample 充足 >60% / normal 一般 20%–60% / depleted 枯竭 <20%（所有人可见）, current 当前储量, cap 上限, eta { kind empty 预计采空 / full 预计回满, at } }；current / cap / eta 仅归属方与侦察过该地块的账号可见，其余为 null。储量与上限为基准单位（bonusRate、gatherRate 同口径）；采集与恢复速率随 time_scale 放大，eta 为真实时刻（采空 / 回满随之缩短）。非野地为 null。' },
     { name: 'tile.wildFamousIntel', type: 'object | null', desc: '在野名将情报（v54，AISLG-144）：本账号还没拥有的在野名将所在野地才有 { scouted, name, attrs { lead, force, wit } }（v104 起按账号判）；未侦察过时 scouted=false、name / attrs 为 null，侦察后（SCOUT 完成）给出名字与三项属性。其余为 null。' },
-    { name: 'tile.plunderedAt', type: 'string | null', desc: `最近一次成功掠夺（攻方胜利）的时间（v16，ISO 8601）：野地距其 ${WILDERNESS_PLUNDER_COOLDOWN_HOURS} 小时、NPC 城距其 ${NPC_CITY_PLUNDER_COOLDOWN_HOURS} 小时内处于全服共享掠夺冷却（基准值，实际受全局时间缩放等比缩短；MARCH task='plunder' 被拒，PLUNDER_COOLDOWN）；从未被掠为 null。` },
+    { name: 'tile.plunderedAt', type: 'string | null', desc: `最近一次成功掠夺（攻方胜利）的时间（v16；v175 起实时视野地图摘要同步透出同名同口径字段，ISO 8601）：野地距其 ${WILDERNESS_PLUNDER_COOLDOWN_HOURS} 小时、NPC 城距其 ${NPC_CITY_PLUNDER_COOLDOWN_HOURS} 小时内处于全服共享掠夺冷却（基准值，实际受全局时间缩放等比缩短；MARCH task='plunder' 被拒，PLUNDER_COOLDOWN）；从未被掠、以及迷雾开启下仅已探索（explored）或未探索黄巾营地恒为 null。` },
   ],
   errors: ['INVALID_PARAMS', 'TILE_UNEXPLORED'],
   examples: [

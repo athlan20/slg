@@ -1,6 +1,8 @@
 import { lockMarchBatchCities } from './march-city-locks';
 import { trackBatch } from './batch-locks';
 import type pg from 'pg';
+import { errorCodeOf } from '../../common/src/db-diag';
+import { diagLogThrottled } from '../../common/src/diag-log';
 import { currentTrace, tracePerf, addMetric, maxMetric, phase } from '../../common/src/perf';
 import { toFullArmyCounts } from '../../common/src/battle';
 import type { TileRow } from '../../common/src/world-db';
@@ -12,6 +14,8 @@ import { settleCaravanArrival } from './market-tick';
 import { settleAttackExpansionTargets, settleConquestTargets, settlePvpTarget, settleTransportTarget } from './world-tick-targets';
 import { settleReturn } from './return-settle';
 import { MARCH_BATCH_LIMIT, type MarchSchedule } from './march-schedule';
+
+const LOCK_DIAG_THROTTLE_MS = 10_000;
 
 /** 处理一批到期行军；返回结算数量。单条失败抛出，整批回滚，下个周期重试。 */
 type Arrival = (
@@ -30,15 +34,19 @@ export function runMarchBatch(pool: pg.Pool, resolveArrival: Arrival, schedule?:
 
 async function processBatch(pool: pg.Pool, resolveArrival: Arrival): Promise<number> {
   const batchStart = Date.now();
+  maxMetric('pool_waiting_at_checkout', pool.waitingCount);
+  if (pool.idleCount === 0 && pool.totalCount >= pool.options.max) addMetric('pool_full_checkouts', 1);
   const client = await phase('pool_ms', () => pool.connect());
-  const untrack = trackBatch(client);
+  const batch = trackBatch(client);
   const start = performance.now();
   let committed = false;
   const notifies: TileNotify[] = [];
   const movingNotifies: MovingNotify[] = [];
   const yt = newYtNotifies();
   try {
+    batch.setStage('begin');
     await client.query('BEGIN');
+    batch.setStage('claim');
     const due = await client.query(
       `SELECT * FROM marches
        WHERE status = 'marching' AND arrive_at <= now()
@@ -58,6 +66,7 @@ async function processBatch(pool: pg.Pool, resolveArrival: Arrival): Promise<num
       trace?.cities.add(row.from_city_id);
       if (row.to_city_id) trace?.cities.add(row.to_city_id);
     }
+    batch.setStage('prelock');
     await lockMarchBatchCities(client, due.rows);
     let resolved = 0;
     for (const march of due.rows as MarchRow[]) {
@@ -66,6 +75,7 @@ async function processBatch(pool: pg.Pool, resolveArrival: Arrival): Promise<num
       try {
         const troops = toFullArmyCounts(march.troops ?? {});
         if (march.purpose === 'caravan') {
+          batch.setStage('caravan');
           // v78（AISLG-196）：商队到达直接入账，不战斗、不锁地块
           await settleCaravanArrival(client, march);
           notifies.push({ reason: 'march_resolved', accountId: march.account_id, marchId: march.id });
@@ -73,6 +83,7 @@ async function processBatch(pool: pg.Pool, resolveArrival: Arrival): Promise<num
           continue;
         }
         if (march.purpose === 'return') {
+          batch.setStage('return');
           await settleReturn(client, march, troops);
           notifies.push({ reason: 'march_resolved', accountId: march.account_id, marchId: march.id });
           resolved += 1;
@@ -80,17 +91,21 @@ async function processBatch(pool: pg.Pool, resolveArrival: Arrival): Promise<num
         }
         // 锁序与 API 一致（cities → world_tiles）：先锁出征城并结算生产，再锁目标地块。
         // 若先锁地块再锁城，会与 API 的 MARCH / RECALL（城→地块）构成死锁环。
+        batch.setStage('settle_owner');
         const settled = await settleOwnerCity(client, march.from_city_id, march.arrive_at);
         if (march.purpose === 'transport') {
+          batch.setStage('settle_target');
           // v26：运输目标城先于地块加锁并结算生产（锁序 出发城 → 目标城 → 地块）
           await settleTransportTarget(client, march);
         }
         if (march.purpose === 'plunder' && !march.move_locked_pve && !march.fog_denied) {
+          batch.setStage('settle_target');
           // v38（AISLG-122）：掠夺目标是他人城池时，目标城同样先于地块加锁并结算生产
           // 到到达时刻（守方资源以开战时刻为准；锁序 出发城 → 目标城 → 地块，与运输一致）
           await settlePvpTarget(client, march);
         }
         if (march.purpose === 'occupy' && !march.move_locked_pve && !march.fog_denied) {
+          batch.setStage('settle_target');
           // AISLG-317：目标地块是本季固定城时，占下它会加深攻方的非粮 / 人口折扣——
           // 在地块加锁前先把攻方名下其余固定分城结算到到达时刻（锁序 cities → world_tiles）
           await settleAttackExpansionTargets(client, march);
@@ -98,20 +113,24 @@ async function processBatch(pool: pg.Pool, resolveArrival: Arrival): Promise<num
           // （换主要把野地驻军 / 在外部队收回守方主城；锁序 出发城 → 目标城 → 守方主城 → 地块）
           await settleConquestTargets(client, march);
         }
+        batch.setStage('tile_lock');
         const tileRes = march.purpose === 'intercept' ? null : await client.query(
           `SELECT * FROM world_tiles WHERE x = $1 AND y = $2 FOR UPDATE`, [march.x, march.y],
         );
         const tile = (tileRes?.rows[0] ?? null) as TileRow | null;
+        batch.setStage('resolve');
         await resolveArrival(client, march, troops, tile, settled, notifies, movingNotifies, yt);
         resolved += 1;
       } finally {
         maxMetric('slowest_ms', performance.now() - item);
       }
     }
+    batch.setStage('commit');
     await client.query('COMMIT');
-    untrack();
+    batch.untrack();
     committed = true;
     addMetric('transaction_ms', performance.now() - start);
+    batch.setStage('notify');
     // AISLG-357：COMMIT 后仍持有 client，直接复用。再从池借连接会和其他任务相互等待。
     await phase('notify_ms', async () => {
       for (const payload of notifies) {
@@ -126,6 +145,21 @@ async function processBatch(pool: pg.Pool, resolveArrival: Arrival): Promise<num
     });
     return resolved;
   } catch (err) {
+    const code = errorCodeOf(err);
+    const stage = batch.getStage();
+    if (code === '40P01') {
+      addMetric('deadlock_stage_' + stage, 1);
+      diagLogThrottled(
+        `march-batch-deadlock:${stage}`,
+        LOCK_DIAG_THROTTLE_MS,
+        'march-batch',
+        `deadlock stage=${stage} code=${code} marches=${currentTrace()?.values.marches ?? 0} wait_ms=${currentTrace()?.values.sampled_lock_ms ?? 0}`,
+        'warn',
+      );
+    } else if (code === '55P03') {
+      addMetric('lock_timeouts', 1);
+      addMetric('lock_stage_' + stage, 1);
+    }
     addMetric(committed ? 'notify_errors' : 'transaction_errors', 1);
     if (!committed) {
       await client.query('ROLLBACK').catch(() => undefined);
@@ -133,7 +167,7 @@ async function processBatch(pool: pg.Pool, resolveArrival: Arrival): Promise<num
     }
     throw err;
   } finally {
-    untrack();
+    batch.untrack();
     client.release();
   }
 }

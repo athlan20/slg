@@ -196,6 +196,12 @@ export interface TileView {
    *  玩家占下这座城后地块转城池，归属随之消失；faction_enabled 关闭时恒为 null。
    *  已探索但不在实时视野内的格给 null（势力归属是动态信息，与驻军 / 库存档位同口径）。 */
   faction: FactionTileView | null;
+  /**
+   * 最近一次成功掠夺（攻方胜利）的时间（v16 详情；v175 AISLG-392 起实时视野地图摘要同步透出，ISO 8601）：
+   * 野地距其 18 小时、NPC 城距其 24 小时内处于掠夺冷却（MARCH task='plunder' 被拒；在途到达仍战斗但资源为零）；
+   * 从未被掠、以及迷雾开启下仅已探索（explored）或未探索黄巾营地恒为 null。
+   */
+  plunderedAt: string | null;
   /** 战争迷雾（v92，AISLG-224）：visible = 实时视野（与未开迷雾时一致）；explored = 已探索但不在视野内，
    *  只给上次看到的地形 / 等级 / 占领者，动态字段（驻军、库存 / 储量档位、保护、城防）为 null 或 0；未探索的地块不返回 */
   fog: 'explored' | 'visible';
@@ -239,11 +245,6 @@ export interface TileDetailView extends TileView {
   } | null;
   /** NPC 城池情报快照时间（v13；v23 AISLG-62 起任意侦察过的地块都返回，未侦察为 null） */
   scoutedAt: string | null;
-  /**
-   * 最近一次成功掠夺（攻方胜利）的时间（v16，ISO 8601）：野地距其 18 小时、NPC 城距其 24 小时内该地块处于
-   * 掠夺冷却（MARCH task='plunder' 被拒；在途部队到达仍战斗但资源为零）；从未被掠为 null
-   */
-  plunderedAt: string | null;
   /** 在野名将情报（v54，AISLG-144）：未被获得的在野名将所在野地才有，其余为 null */
   wildFamousIntel: WildFamousDetailView | null;
   /** 城防器械（v73，AISLG-193）：自己的城给精确库存；他人的城只在侦察过时给最近一次
@@ -399,6 +400,12 @@ export interface GetVisibleMarchesResponseData {
 export type MapOverviewSide =
   | 'own' | 'ally' | 'friendly' | 'hostile' | 'enemy' | 'npc' | 'famous' | 'famous_rumor'
   | 'relic' | 'hero_site' | 'hero_site_claimed';
+
+/** GET_MAP_OVERVIEW（op 95）请求载荷（v174，AISLG-384）：缺省 / true 返回全部点位，false 时仅省略 side=npc 的普通 NPC 城 */
+export interface MapOverviewRequestData {
+  /** 是否返回普通 NPC 城点位（side=npc）；缺省 true 兼容旧客户端与 Agent */
+  includeNpc?: boolean;
+}
 
 /** GET_MAP_OVERVIEW（op 95）响应载荷（v58）：全图城池点位，野地不返回 */
 export interface MapOverviewResponseData {

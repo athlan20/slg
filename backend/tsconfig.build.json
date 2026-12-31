@@ -1,0 +1,21 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "./dist",
+    "rootDir": ".",
+    "sourceMap": true
+  },
+  "include": [
+    "api/src/**/*.ts",
+    "worker/src/**/*.ts",
+    "common/src/**/*.ts",
+    "scripts/**/*.ts"
+  ],
+  "exclude": [
+    "test",
+    "scripts/march-priority-eval.ts",
+    "dist",
+    "node_modules"
+  ]
+}

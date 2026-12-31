@@ -21,6 +21,7 @@ import {
 } from '../../common/src/city-defense-db';
 import { activateQueuedDefenseCrafts } from '../../common/src/queue-activate';
 import { respondError, respondOk } from './frames';
+import { readPoolOf } from './pool-config';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
 import { loadCityState, lockCitySnapshot } from './views';
@@ -70,7 +71,7 @@ export async function handleCraftDefense(
     );
     if (!verdict.ok) {
       await client.query('ROLLBACK');
-      const cityState = await loadCityState(ctx.pool, accountId);
+      const cityState = await loadCityState(readPoolOf(ctx), accountId);
       const extra: Record<string, unknown> = {};
       if (verdict.cap !== undefined) extra.cap = verdict.cap;
       if (verdict.stock !== undefined) extra.stock = verdict.stock;
@@ -164,7 +165,7 @@ export async function handleCancelDefenseCraft(
     );
     if (!upd.rowCount) {
       await client.query('ROLLBACK');
-      const cityState = await loadCityState(ctx.pool, accountId);
+      const cityState = await loadCityState(readPoolOf(ctx), accountId);
       respondError(ctx.registry, conn, op, seq, 'DEFENSE_NOT_CANCELLABLE', cityState ? { city: cityState } : undefined);
       return;
     }

@@ -322,11 +322,12 @@ export function respondError(
   seq: number | undefined,
   code: ErrorCodeType,
   data?: Record<string, unknown>,
+  message?: string,
 ): void {
   const frame: ResponseFrame = {
     op,
     ok: false,
-    error: { code, message: ERROR_MESSAGES[code] ?? code },
+    error: { code, message: message ?? ERROR_MESSAGES[code] ?? code },
   };
   if (seq !== undefined) {
     frame.seq = seq;

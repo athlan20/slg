@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './themes.css';
+@import './qianli.css';
 @import './shell.css';
 
 /* 矮屏（高度 ≤ 760）：顶栏压到 46px、资源格去掉进度条等（docs/frontend-nav-layout.md 第 3 节断点） */

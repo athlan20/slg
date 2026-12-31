@@ -3,6 +3,7 @@
 
 import { claimActivity, claimQuest, loadActivitiesView, loadQuestsView, QuestError } from '../../common/src/quests';
 import { readString, respondError, respondOk } from './frames';
+import { readPoolOf } from './pool-config';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
 import { loadCityState } from './views';
@@ -17,7 +18,7 @@ export async function handleGetQuests(
   seq: number | undefined,
 ): Promise<void> {
   const accountId = conn.accountId as string;
-  const quests = await loadQuestsView(ctx.pool, accountId);
+  const quests = await loadQuestsView(readPoolOf(ctx), accountId);
   respondOk(ctx.registry, conn, op, seq, { ...quests });
 }
 
@@ -39,7 +40,7 @@ export async function handleClaimQuest(
   try {
     const { reward, items: grantedItems } = await claimQuest(ctx.pool, accountId, kind, id);
     const quests = await loadQuestsView(ctx.pool, accountId);
-    const city = await loadCityState(ctx.pool, accountId);
+    const city = await loadCityState(readPoolOf(ctx), accountId);
     if (grantedItems && grantedItems.length > 0) {
       const items = await loadItems(ctx.pool, accountId);
       respondOk(ctx.registry, conn, op, seq, { quests, granted: reward, grantedItems, items, city });
@@ -64,7 +65,7 @@ export async function handleGetActivities(
   seq: number | undefined,
 ): Promise<void> {
   const accountId = conn.accountId as string;
-  const activities = await loadActivitiesView(ctx.pool, accountId);
+  const activities = await loadActivitiesView(readPoolOf(ctx), accountId);
   respondOk(ctx.registry, conn, op, seq, { activities });
 }
 
@@ -85,7 +86,7 @@ export async function handleClaimActivity(
   try {
     const { reward } = await claimActivity(ctx.pool, accountId, id);
     const activities = await loadActivitiesView(ctx.pool, accountId);
-    const city = await loadCityState(ctx.pool, accountId);
+    const city = await loadCityState(readPoolOf(ctx), accountId);
     respondOk(ctx.registry, conn, op, seq, { activities, granted: reward, city });
   } catch (err) {
     if (err instanceof QuestError) {

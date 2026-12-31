@@ -6,6 +6,7 @@ import { compactNumber, formatClock, formatDurationText } from '../../api/format
 import { useCopy } from '../../i18n/bundle';
 import type { CityView } from '../../api/protocol';
 import { Card } from '../ui/Card';
+import { QianliResourceIcon } from '../ui/QianliArt';
 import { PagedList } from '../ui/PagedList';
 import { useGame } from '../../state/GameContext';
 import { ChatShareButton } from '../chat/ChatShareButton';
@@ -28,7 +29,7 @@ export function CityStatsCard({ city }: { city: CityView | null }) {
   const shareable = ref !== undefined && ref.x !== null && ref.y !== null;
   // 资源遍历顺序来自文案包的资源键（各语言一致）
   const KEYS = Object.keys(RESOURCE_LABEL) as Array<keyof Resources>;
-  const tiles: Array<{ key: string; label: string; value: string; sub: string; warn?: boolean }> = [];
+  const tiles: Array<{ key: string; icon?: Parameters<typeof QianliResourceIcon>[0]['resource']; label: string; value: string; sub: string; warn?: boolean }> = [];
   if (city) {
     for (const key of KEYS) {
       const cap = city.storage[key];
@@ -36,6 +37,7 @@ export function CityStatsCard({ city }: { city: CityView | null }) {
       const net = Math.round(key === 'food' ? city.production.food - city.armyFoodUsePerHour : city.production[key]);
       tiles.push({
         key,
+        icon: key,
         label: RESOURCE_LABEL[key],
         value: `${compactNumber(city.resources[key])} / ${compactNumber(cap)}`,
         sub: `${net >= 0 ? '+' : ''}${net}/h · ${percent}%`,
@@ -43,9 +45,9 @@ export function CityStatsCard({ city }: { city: CityView | null }) {
       });
     }
     tiles.push(
-      { key: 'pop', label: CITY_PAGE_COPY.statPopulation, value: `${compactNumber(city.population.current)} / ${compactNumber(city.population.cap)}`, sub: `+${city.population.growthPerHour}/h` },
-      { key: 'deploy', label: CITY_PAGE_COPY.statDeploy, value: `${city.deploy.count} / ${city.deploy.limit}`, sub: CITY_PAGE_COPY.statDeploySub },
-      { key: 'def', label: CITY_PAGE_COPY.statDefense, value: `+${city.defenseBonus}%`, sub: CITY_PAGE_COPY.statDefenseSub },
+      { key: 'pop', icon: 'population', label: CITY_PAGE_COPY.statPopulation, value: `${compactNumber(city.population.current)} / ${compactNumber(city.population.cap)}`, sub: `+${city.population.growthPerHour}/h` },
+      { key: 'deploy', icon: 'deploy', label: CITY_PAGE_COPY.statDeploy, value: `${city.deploy.count} / ${city.deploy.limit}`, sub: CITY_PAGE_COPY.statDeploySub },
+      { key: 'def', icon: 'defense', label: CITY_PAGE_COPY.statDefense, value: `+${city.defenseBonus}%`, sub: CITY_PAGE_COPY.statDefenseSub },
     );
     // v76（AISLG-197）：城池称号与账号爵位
     tiles.push({
@@ -144,7 +146,8 @@ export function CityStatsCard({ city }: { city: CityView | null }) {
         renderRow={(row) => (
           <div className="grid grid-cols-4 gap-1.5">
             {row.map((tile) => (
-              <div key={tile.key} className="min-w-0 rounded-[5px] border border-line-soft bg-panel-2 px-2 py-0.5">
+              <div key={tile.key} className="qianli-resource-slot min-w-0 rounded-[5px] border border-line-soft bg-panel-2 px-2 py-0.5">
+                {tile.icon ? <QianliResourceIcon resource={tile.icon} /> : null}
                 <span className="block text-[10.5px] text-faint">{tile.label}</span>
                 <b className="block truncate font-mono text-[12.5px] font-medium tabular-nums" title={tile.value}>
                   {tile.value}

@@ -109,7 +109,27 @@ export async function loadActiveHarvestRowsForCity(
   return (res.rows as HarvestEffectDbRow[]).map(toEffectRow);
 }
 
-/** 批量展示 / 批量结算用：按城市 id 取从各城最早结算时刻起有交集的记录 */
+/** 单城只读快照用：一次查询取齐 [min(settledAt, now), now] 的丰收令记录（含结算区间重叠与当前生效） */
+export async function loadHarvestRowsForCityState(
+  q: Queryable,
+  cityId: string,
+  accountId: string,
+  settledAt: Date,
+  now: Date,
+): Promise<HarvestEffectRow[]> {
+  const from = settledAt.getTime() < now.getTime() ? settledAt : now;
+  const res = await q.query(
+    `SELECT h.target_type, h.city_id, h.x, h.y, h.starts_at, h.ends_at
+     FROM harvest_orders h
+     WHERE h.city_id = $1 AND h.account_id = $2
+       AND h.starts_at <= $4 AND h.ends_at > $3
+     ORDER BY h.starts_at, h.ends_at, h.created_at`,
+    [cityId, accountId, from, now],
+  );
+  return (res.rows as HarvestEffectDbRow[]).map(toEffectRow);
+}
+
+/** 批量展示 / 批量结算用：按城市 id 取从各城最早结算时刻起有交集的记录（含 now 时刻刚生效的记录） */
 export async function loadHarvestRowsForCities(
   q: Queryable,
   cityIds: readonly string[],
@@ -120,13 +140,14 @@ export async function loadHarvestRowsForCities(
   if (cityIds.length === 0) {
     return out;
   }
+  const from = minSettledAt.getTime() < now.getTime() ? minSettledAt : now;
   const res = await q.query(
     `SELECT h.target_type, h.city_id, h.x, h.y, h.starts_at, h.ends_at
      FROM harvest_orders h
      JOIN cities c ON c.id = h.city_id AND c.account_id = h.account_id
-     WHERE h.city_id = ANY($1::uuid[]) AND h.starts_at < $3 AND h.ends_at > $2
+     WHERE h.city_id = ANY($1::uuid[]) AND h.starts_at <= $3 AND h.ends_at > $2
      ORDER BY h.starts_at, h.ends_at`,
-    [cityIds, minSettledAt, now],
+    [cityIds, from, now],
   );
   for (const raw of res.rows as HarvestEffectDbRow[]) {
     const row = toEffectRow(raw);
@@ -159,14 +180,21 @@ interface TileTargetRow {
   city_name: string;
 }
 
-/** GET_ITEMS / GET_STATE / PUSH_ACCOUNT_STATE 的丰收令状态 */
-export async function loadHarvestOrderState(
+export interface HarvestOrderRawExtras {
+  used: number;
+  activeRows: ActiveRow[];
+  tiles: TileTargetRow[];
+}
+
+/** 并发拉取丰收令状态中不依赖城池列表的 3 条查询（GET_STATE 共享） */
+export async function loadHarvestOrderExtras(
   q: Queryable,
   accountId: string,
-  now: Date = new Date(),
-): Promise<HarvestOrderStateView> {
-  const used = await loadHarvestOrderDailyUsed(q, accountId, now);
-  const activeRes = await q.query(
+  now: Date,
+  parallel = false,
+): Promise<HarvestOrderRawExtras> {
+  const runUsed = () => loadHarvestOrderDailyUsed(q, accountId, now);
+  const runActive = () => q.query(
     `SELECT h.target_type, h.city_id, h.x, h.y, h.starts_at, h.ends_at, c.name AS city_name
      FROM harvest_orders h
      JOIN cities c ON c.id = h.city_id AND c.account_id = h.account_id
@@ -178,22 +206,39 @@ export async function loadHarvestOrderState(
      ORDER BY h.ends_at, h.created_at`,
     [accountId, now],
   );
-  const citiesRes = await q.query(
-    `SELECT c.id, c.name,
-            c.id = (SELECT c2.id FROM cities c2 WHERE c2.account_id = $1 ORDER BY c2.created_at, c2.id LIMIT 1) AS is_main
-     FROM cities c WHERE c.account_id = $1 ORDER BY c.created_at, c.id`,
+  const runTiles = () => q.query(
+    `WITH my_cities AS MATERIALIZED (
+       SELECT id, name, created_at FROM cities WHERE account_id = $1
+     ),
+     my_tiles AS MATERIALIZED (
+       SELECT wt.x, wt.y, wt.terrain, wt.level, wt.owner_city_id
+       FROM world_tiles wt
+       WHERE wt.owner_city_id = ANY(ARRAY(SELECT id FROM my_cities))
+         AND wt.kind = 'wilderness'
+     )
+     SELECT t.x, t.y, t.terrain, t.level, c.id AS city_id, c.name AS city_name
+     FROM my_tiles t
+     JOIN my_cities c ON c.id = t.owner_city_id
+     ORDER BY c.created_at, c.id, t.y, t.x`,
     [accountId],
   );
-  const tilesRes = await q.query(
-    `SELECT wt.x, wt.y, wt.terrain, wt.level, c.id AS city_id, c.name AS city_name
-     FROM world_tiles wt
-     JOIN cities c ON c.id = wt.owner_city_id
-     WHERE c.account_id = $1 AND wt.kind = 'wilderness'
-     ORDER BY c.created_at, c.id, wt.y, wt.x`,
-    [accountId],
-  );
-  const activeRows = activeRes.rows as ActiveRow[];
-  const active: HarvestOrderActiveView[] = activeRows.map((row) => ({
+  if (parallel) {
+    const [used, activeRes, tilesRes] = await Promise.all([runUsed(), runActive(), runTiles()]);
+    return { used, activeRows: activeRes.rows as ActiveRow[], tiles: tilesRes.rows as TileTargetRow[] };
+  }
+  const used = await runUsed();
+  const activeRes = await runActive();
+  const tilesRes = await runTiles();
+  return { used, activeRows: activeRes.rows as ActiveRow[], tiles: tilesRes.rows as TileTargetRow[] };
+}
+
+/** 由已查出的城池列表与丰收令原始记录组装状态视图（纯函数） */
+export function buildHarvestOrderState(
+  extras: HarvestOrderRawExtras,
+  cityTargets: readonly CityTargetRow[],
+  now: Date,
+): HarvestOrderStateView {
+  const active: HarvestOrderActiveView[] = extras.activeRows.map((row) => ({
     targetType: row.target_type,
     cityId: row.city_id,
     cityName: row.city_name,
@@ -202,20 +247,20 @@ export async function loadHarvestOrderState(
   }));
   const cityUntil = new Map<string, Date>();
   const tileUntil = new Map<string, Date>();
-  for (const row of activeRows) {
+  for (const row of extras.activeRows) {
     if (row.target_type === 'city') {
       cityUntil.set(row.city_id, row.ends_at);
     } else if (row.x !== null && row.y !== null) {
       tileUntil.set(`${Number(row.x)},${Number(row.y)}`, row.ends_at);
     }
   }
-  const cities = (citiesRes.rows as CityTargetRow[]).map((row) => ({
+  const cities = cityTargets.map((row) => ({
     cityId: row.id,
     cityName: row.name,
     isMain: row.is_main === true,
     until: cityUntil.get(row.id)?.toISOString() ?? null,
   }));
-  const tiles = (tilesRes.rows as TileTargetRow[]).map((row) => ({
+  const tiles = extras.tiles.map((row) => ({
     x: Number(row.x),
     y: Number(row.y),
     terrain: row.terrain,
@@ -225,8 +270,24 @@ export async function loadHarvestOrderState(
     until: tileUntil.get(`${Number(row.x)},${Number(row.y)}`)?.toISOString() ?? null,
   }));
   return {
-    ...harvestDailySummary(used, now),
+    ...harvestDailySummary(extras.used, now),
     active,
     targets: { cities, tiles },
   };
+}
+
+/** GET_ITEMS / GET_STATE / PUSH_ACCOUNT_STATE 的丰收令状态 */
+export async function loadHarvestOrderState(
+  q: Queryable,
+  accountId: string,
+  now: Date = new Date(),
+): Promise<HarvestOrderStateView> {
+  const extras = await loadHarvestOrderExtras(q, accountId, now, false);
+  const citiesRes = await q.query(
+    `SELECT c.id, c.name,
+            c.id = (SELECT c2.id FROM cities c2 WHERE c2.account_id = $1 ORDER BY c2.created_at, c2.id LIMIT 1) AS is_main
+     FROM cities c WHERE c.account_id = $1 ORDER BY c.created_at, c.id`,
+    [accountId],
+  );
+  return buildHarvestOrderState(extras, citiesRes.rows as CityTargetRow[], now);
 }

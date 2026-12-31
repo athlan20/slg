@@ -35,7 +35,8 @@ import type { TileRow } from '../../common/src/world-db';
 import { facilityBuildingView, tileFacilityView } from '../../common/src/facility-db';
 import { factionDefOf } from '../../common/src/faction';
 import { getFactionEnabled } from '../../common/src/faction-config';
-import { TILE_SELECT, DETAIL_SELECT } from './tile-select';
+import { TILE_SELECT, DETAIL_SELECT, OBSERVED_TILE_SELECT, OBSERVED_DETAIL_SELECT } from './tile-select';
+import { observedTile, type TileQueryRow, type ObservedTile } from './tile-query-row';
 import type { Coord } from '../../common/src/fog-db';
 import {
   TERRAIN_INFO,
@@ -43,69 +44,6 @@ import {
   wildernessBonusRate,
   type NpcCitySnapshot,
 } from '../../common/src/world';
-
-/** 地图查询的联表行：占领者信息、驻军总数与请求账号的侦察快照一并取回 */
-interface TileQueryRow extends TileRow {
-  /** 野地储量（v61）与归属方城池的结算时刻（储量推进到当前时刻须从结算时刻起算） */
-  owner_settled_at?: Date | null;
-  owner_account_id: string | null;
-  /** 占领者与请求账号同一联盟（v67，AISLG-182；自己不算盟友） */
-  owner_is_ally?: boolean;
-  /** 本账号能否向城主协防（v95，AISLG-226）：同联盟或友盟（relation = friendly，不含冷却期）；自己为 false */
-  owner_can_assist?: boolean | null;
-  owner_username: string | null;
-  owner_nobility?: number | null;
-  /** 展示称号与冠军标记（v119，AISLG-271）：行军 honorTitleJoinSql 的联表值 */
-  owner_display_title?: string | null;
-  owner_champion?: boolean | null;
-  /** 城池格是否为该账号的主城（v119）：建城时刻 = 账号最早建城时刻 */
-  owner_is_main_city?: boolean | null;
-  owner_relation?: string | null;
-  owner_city_name: string | null;
-  garrison: number | null;
-  /** 请求账号对该地块的侦察快照（scout_intel.detail 拆列）；未侦察均为 null */
-  intel_garrison: Record<TroopKind, number> | null;
-  /** 侦察快照里的城防器械（v73，AISLG-193） */
-  intel_defenses?: DefenseScoutView | null;
-  intel_stock: Partial<Record<'gold' | 'wood' | 'food' | 'stone' | 'iron', number>> | null;
-  intel_at: Date | null;
-  /** 侦察详细度与总兵力范围（v27 AISLG-77；历史情报缺省 = exact） */
-  intel_detail?: 'rough' | 'kinds' | 'exact' | null;
-  /** 老巢格的灭亡时刻（v101，AISLG-241；null = 本季还在） */
-  lair_destroyed_at?: Date | null;
-  intel_total?: { min: number; max: number } | null;
-  /** 进行中的黄巾营地 / 老巢（v29 AISLG-76；row_to_json，日期为字符串） */
-  camp_json?: Record<string, unknown> | null;
-  /** 城主的账号级保护截止（v38 AISLG-122；非城池地块为 null） */
-  owner_newbie_until?: Date | null;
-  owner_shield_until?: Date | null;
-  /** 城主的城级被动免战截止（v38 AISLG-122；非城池地块为 null） */
-  owner_city_truce_until?: Date | null;
-  owner_item_truce_until?: Date | null;
-  /** 野地换主保护截止（v39 AISLG-123；非野地为 null） */
-  owner_changed_until?: Date | null;
-  /** 城防值原始列与结算时刻（v40 AISLG-124；主城 / 非城池为 null） */
-  durability?: number | null;
-  durability_settled_at?: Date | null;
-  /** 城主的最早建城时刻（判定主城：created_at 相等即主城） */
-  owner_created_at?: Date | null;
-  owner_main_created_at?: Date | null;
-  /** 城主的「维修」科技等级（v72，AISLG-192；城防值与展示口径一致地回涨） */
-  owner_repair_level?: number | null;
-  /** 名城任期到期时刻（v111，AISLG-259；被玩家占领的名城才有值） */
-  owner_famous_expires_at?: Date | null;
-  /** 本账号在这座名城上的到期封禁截止（v111，AISLG-259；famous_expiry_bans） */
-  requester_ban_until?: Date | null;
-  /** 望楼（v97，AISLG-232）：地块上的设施类别与已建成等级（还在建第一级时 level 为 0）；没有设施为 null */
-  facility_kind?: string | null;
-  facility_level?: number | null;
-  /** 在野名将落位（v54）：名字 / 属性；wild_claimed = **本账号**已拥有该名将（v104，AISLG-245 起按账号判） */
-  wild_hero?: string | null;
-  wild_lead?: number | null;
-  wild_force?: number | null;
-  wild_wit?: number | null;
-  wild_claimed?: boolean | null;
-}
 
 function ownerRelationOf(value: string | null | undefined, ownerAccountId: string, requesterAccountId?: string): TileOwnerView['relation'] {
   if (value === 'self' || value === 'ally' || value === 'friendly' || value === 'hostile' || value === 'neutral') {
@@ -276,6 +214,8 @@ export function tileView(row: TileQueryRow, requesterAccountId?: string): TileVi
     facility: facilityOf(row),
     // 势力归属（v99，AISLG-239）：势力城 / 老巢地块；开关关闭时恒为 null
     faction: factionView(row),
+    // 最近一次成功掠夺时间（v175，AISLG-392）：实时视野地图摘要与 GET_TILE 同名同口径，零额外 SQL
+    plunderedAt: row.plundered_at ? row.plundered_at.toISOString() : null,
     // 战争迷雾（v92）：视图默认实时可见；开启迷雾时由 fog-view.ts 按探索状态改写
     fog: 'visible',
     seenAt: null,
@@ -336,15 +276,27 @@ export function loadWorldWindow(
   return loadWorldArea(q, accountId, x, y, w, h);
 }
 
-export async function loadWorldArea(
+export function loadWorldArea(
   q: pg.Pool | pg.PoolClient, accountId: string | undefined, ...area: TileArea
 ): Promise<TileView[]> {
+  return queryWorldArea(q, accountId, TILE_SELECT, area, row => tileView(row, accountId));
+}
+
+export function loadObservedWorldArea(
+  q: pg.PoolClient, accountId: string, ...area: TileArea
+): Promise<ObservedTile<TileView>[]> {
+  return queryWorldArea(q, accountId, OBSERVED_TILE_SELECT, area, row => observedTile(row, tileView(row, accountId)));
+}
+
+async function queryWorldArea<T>(
+  q: pg.Pool | pg.PoolClient, accountId: string | undefined, select: string, area: TileArea, project: (row: TileQueryRow) => T,
+): Promise<T[]> {
   const filter = tileFilter(area, 2, 'wt.');
-  const res = await q.query(
-    `${TILE_SELECT} WHERE ${filter.sql} ORDER BY wt.y, wt.x`,
+  const { rows } = await q.query<TileQueryRow>(
+    `${select} WHERE ${filter.sql} ORDER BY wt.y, wt.x`,
     [accountId ?? null, ...filter.values],
   );
-  return (res.rows as TileQueryRow[]).map((row) => tileView(row, accountId ?? undefined));
+  return rows.map(project);
 }
 
 /** 单格详情：野地收益预览 / NPC 城池驻军与库存（需侦察，v13）/ 驻军按兵种展开 */
@@ -371,15 +323,28 @@ interface DetailRow extends TileQueryRow {
   discard_cooldown: boolean;
 }
 
-export async function loadTileDetails(
+export function loadTileDetails(
   q: pg.Pool | pg.PoolClient, points: readonly Coord[], accountId?: string,
 ): Promise<TileDetailView[]> {
+  return queryTileDetails(q, points, accountId, DETAIL_SELECT, (_row, detail) => detail);
+}
+
+export function loadObservedTileDetails(
+  q: pg.PoolClient, points: readonly Coord[], accountId: string,
+): Promise<ObservedTile<TileDetailView>[]> {
+  return queryTileDetails(q, points, accountId, OBSERVED_DETAIL_SELECT, observedTile);
+}
+
+async function queryTileDetails<T>(
+  q: pg.Pool | pg.PoolClient, points: readonly Coord[], accountId: string | undefined, select: string,
+  project: (row: DetailRow, detail: TileDetailView) => T,
+): Promise<T[]> {
   const filter = tileFilter([points], 2, 'wt.');
-  const { rows } = await q.query<DetailRow>(`${DETAIL_SELECT} WHERE ${filter.sql}`, [accountId ?? null, ...filter.values]);
+  const { rows } = await q.query<DetailRow>(`${select} WHERE ${filter.sql}`, [accountId ?? null, ...filter.values]);
   const standing = accountId && rows.some(row => row.kind === 'city' || row.kind === 'npc_city')
     ? await loadBranchStanding(q, accountId) : null;
-  const details: TileDetailView[] = [];
-  for (const row of rows) details.push(await tileDetailOf(q, row, accountId, standing));
+  const details: T[] = [];
+  for (const row of rows) details.push(project(row, await tileDetailOf(q, row, accountId, standing)));
   return details;
 }
 
@@ -449,7 +414,6 @@ async function tileDetailOf(
       accountId !== undefined && row.owner_account_id === accountId && row.kind === 'wilderness'
         ? facilityBuildingView({ kind: row.facility_kind ?? '', building_to: row.building_to, finish_at: row.finish_at })
         : null,
-    plunderedAt: row.plundered_at ? row.plundered_at.toISOString() : null,
     wildFamousIntel: wildFamousDetail(row, scoutedAt !== null),
   };
   return detail;

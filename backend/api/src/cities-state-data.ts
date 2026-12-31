@@ -1,6 +1,6 @@
-// GET_CITIES_STATE（op 161，v149，AISLG-328）的数据读取：一个事务内按确定性顺序锁城，
-// 其余全部关联数据用 city_id = ANY($1) 的集合查询取回（不逐城查询、不开多个事务）。
-// 归属校验在锁城查询中与 account_id 一起过滤；指定城任一缺失 / 不属于本账号即整批拒绝。
+// GET_CITIES_STATE（op 161，v149，AISLG-328；AISLG-378 改为无锁只读）：
+// 在 readPool 上用 city_id = ANY($1) 的集合查询取回账号与所选城池原始快照，不对 cities 加 FOR UPDATE。
+// 归属校验在城池查询中与 account_id 一起过滤；指定城任一缺失 / 不属于本账号即整批拒绝。
 
 import type pg from 'pg';
 import { TROOP_KINDS, type ArmyCounts, type BuildingKind, type TroopKind } from '../../common/src/protocol';
@@ -131,15 +131,16 @@ function addTroops(target: Partial<Record<TroopKind, number>>, troops: Partial<R
 }
 
 /**
- * 在调用方事务内读取账号与所选城池的集合数据；调用方负责 BEGIN / COMMIT / ROLLBACK。
- * 出错（含指定城含非本账号 / 不存在、账号无城池）时返回 invalid / internal，已由调用方回滚。
+ * 无锁只读地读取账号与所选城池的集合数据（AISLG-378）。
+ * 指定城含非本账号 / 不存在、或账号无城池时返回 invalid / internal。
  */
 export async function fetchRawCitiesData(
-  client: pg.PoolClient,
+  client: pg.Pool | pg.PoolClient,
   accountId: string,
   selection: CitiesStateSelection,
 ): Promise<RawCitiesLoadResult> {
-  const accountRes = await client.query(
+  const isPool = !('release' in client);
+  const queryAccount = () => client.query(
     `SELECT a.newbie_until, a.self_truce_until, a.self_truce_used_at, a.nobility, a.item_truce_city_id, a.item_truce_until, a.item_truce_next_at,
             COALESCE(al.luoyang_holder, false) AS luoyang_holder,
             (SELECT c.id FROM cities c WHERE c.account_id = a.id ORDER BY c.created_at, c.id LIMIT 1) AS main_city_id
@@ -149,6 +150,16 @@ export async function fetchRawCitiesData(
      WHERE a.id = $1`,
     [accountId],
   );
+  const queryCities = () => (selection.kind === 'all'
+    ? client.query(`SELECT ${CITY_COLUMNS} FROM cities WHERE account_id = $1 ORDER BY id`, [accountId])
+    : client.query(
+      `SELECT ${CITY_COLUMNS} FROM cities WHERE account_id = $1 AND id = ANY($2::uuid[]) ORDER BY id`,
+      [accountId, selection.ids],
+    ));
+
+  const [accountRes, cityRes] = isPool
+    ? await Promise.all([queryAccount(), queryCities()])
+    : [await queryAccount(), await queryCities()];
   if (!accountRes.rowCount) {
     return { kind: 'internal' };
   }
@@ -157,13 +168,6 @@ export async function fetchRawCitiesData(
     return { kind: 'internal' };
   }
 
-  // 锁序：只锁本次查询的城（全城 / 指定城），按 id 升序一次锁住，避免与其他批量操作交叉死锁。
-  const cityRes = selection.kind === 'all'
-    ? await client.query(`SELECT ${CITY_COLUMNS} FROM cities WHERE account_id = $1 ORDER BY id FOR UPDATE`, [accountId])
-    : await client.query(
-      `SELECT ${CITY_COLUMNS} FROM cities WHERE account_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR UPDATE`,
-      [accountId, selection.ids],
-    );
   const rows = cityRes.rows as BatchCityRow[];
   if (selection.kind === 'ids' && rows.length !== selection.ids.length) {
     return { kind: 'invalid' };
@@ -176,91 +180,170 @@ export async function fetchRawCitiesData(
     ? [...rows].sort((a, b) => a.created_at.getTime() - b.created_at.getTime() || a.id.localeCompare(b.id))
     : selection.ids.map((id) => byId.get(id) as BatchCityRow);
   const ids = orderedRows.map((row) => row.id);
-  const techs = await loadTechLevels(client, accountId);
-  const fixed = await loadAccountFixedCities(client, accountId);
-  const fixedById = new Map(fixed.map((row) => [row.id, row.tier]));
-  const expansionWeight = expansionTotalWeight(fixed.map((row) => row.tier));
-  const fixedIdRes = await client.query(
+  const nowDate = rows[0].db_now;
+  const minSettledAt = new Date(Math.min(...rows.map((row) => new Date(row.settled_at).getTime())));
+
+  const qTechs = () => loadTechLevels(client, accountId);
+  const qFixed = () => loadAccountFixedCities(client, accountId);
+  const qFixedIds = () => client.query(
     `SELECT c.id AS city_id, f.id AS fixed_id
      FROM cities c JOIN fixed_cities f ON f.x = c.x AND f.y = c.y
      WHERE c.id = ANY($1::uuid[])`,
     [ids],
   );
-  const fixedCityIdByCity = new Map<string, number>(
-    (fixedIdRes.rows as Array<{ city_id: string; fixed_id: number }>).map((r) => [r.city_id, Number(r.fixed_id)]),
-  );
-
-  // 同一个事务连接上顺序执行集合查询（不并发共用 client，避免 pg 驱动并发查询告警）
-  const buildingRes = await client.query(
+  const qBuildings = () => client.query(
     `SELECT city_id, kind, level FROM city_buildings WHERE city_id = ANY($1::uuid[])`,
     [ids],
   );
-  const territoryRes = await client.query(
-    `SELECT wt.owner_city_id AS city_id, wt.x, wt.y, wt.terrain, wt.level, wt.reserve, wt.reserve_at,
-            COALESCE(ta.total, 0)::int AS garrison
+  const qTerritory = () => client.query(
+    `SELECT wt.owner_city_id AS city_id, wt.kind, wt.x, wt.y, wt.terrain, wt.level, wt.reserve, wt.reserve_at
      FROM world_tiles wt
-     LEFT JOIN (
-       SELECT ta0.x, ta0.y, sum(ta0.count) AS total
-       FROM tile_army ta0 JOIN world_tiles wt0 ON wt0.x = ta0.x AND wt0.y = ta0.y
-       WHERE wt0.owner_city_id = ANY($1::uuid[])
-       GROUP BY ta0.x, ta0.y
-     ) ta ON ta.x = wt.x AND ta.y = wt.y
-     WHERE wt.owner_city_id = ANY($1::uuid[]) AND wt.kind = 'wilderness'
+     WHERE wt.owner_city_id = ANY($1::uuid[])
      ORDER BY wt.owner_city_id, wt.y, wt.x`,
     [ids],
   );
-  const guardRes = await client.query(
+  const qGuards = () => client.query(
     `SELECT c.id AS city_id, h.id, h.name, h.famous, h.lead, h.force, h.wit, h.level
      FROM cities c JOIN account_heroes h ON h.id = c.guard_hero_id
      WHERE c.id = ANY($1::uuid[])`,
     [ids],
   );
-  const armyRes = await client.query(`SELECT city_id, troop, count FROM city_army WHERE city_id = ANY($1::uuid[])`, [ids]);
-  const tileArmyRes = await client.query(
-    `SELECT wt.owner_city_id AS city_id, ta.troop, ta.count
-     FROM tile_army ta JOIN world_tiles wt ON wt.x = ta.x AND wt.y = ta.y
-     WHERE wt.owner_city_id = ANY($1::uuid[])`,
-    [ids],
-  );
-  const marchRes = await client.query(
+  const qArmy = () => client.query(`SELECT city_id, troop, count FROM city_army WHERE city_id = ANY($1::uuid[])`, [ids]);
+  const qMarches = () => client.query(
     `SELECT * FROM marches
      WHERE from_city_id = ANY($1::uuid[]) AND status = 'marching'
      ORDER BY from_city_id, arrive_at, id`,
     [ids],
   );
-  const assistRes = await client.query(
+  const qAssists = () => client.query(
     `SELECT from_city_id AS city_id, troops FROM city_assist WHERE from_city_id = ANY($1::uuid[])`,
     [ids],
   );
-  const rallyRes = await client.query(
+  const qRallies = () => client.query(
     `SELECT m.from_city_id AS city_id, m.troops
      FROM alliance_rally_members m
      JOIN alliance_rallies r ON r.id = m.rally_id
      WHERE m.from_city_id = ANY($1::uuid[]) AND r.status IN ('gathering', 'marching')`,
     [ids],
   );
-  const buildRes = await client.query(
+  const qBuilds = () => client.query(
     `SELECT * FROM builds
      WHERE city_id = ANY($1::uuid[]) AND status IN ('building', 'queued')
      ORDER BY city_id, CASE WHEN status = 'building' THEN 0 ELSE 1 END, started_at, id`,
     [ids],
   );
-  const recruitRes = await client.query(
+  const qRecruits = () => client.query(
     `SELECT * FROM recruits
      WHERE city_id = ANY($1::uuid[]) AND status IN ('recruiting', 'queued')
      ORDER BY city_id, CASE WHEN status = 'recruiting' THEN 0 ELSE 1 END, started_at, id`,
     [ids],
   );
-  const battleMarchRes = await client.query(
-    `SELECT DISTINCT wt.owner_city_id AS city_id
-     FROM marches m JOIN world_tiles wt ON wt.x = m.x AND wt.y = m.y
-     WHERE wt.owner_city_id = ANY($1::uuid[]) AND m.status = 'marching'`,
-    [ids],
-  );
-  const battleNpcRes = await client.query(
+  const qBattleNpc = () => client.query(
     `SELECT DISTINCT target_city_id AS city_id
      FROM npc_attacks WHERE target_city_id = ANY($1::uuid[]) AND resolved_at IS NULL`,
     [ids],
+  );
+  const qHarvest = () => loadHarvestRowsForCities(client, ids, minSettledAt, nowDate);
+
+  // readPool 上并发执行两批独立集合查询（单 PoolClient 仍顺序执行，避免 pg 并发警告）
+  let techs: TechLevels;
+  let fixed: Awaited<ReturnType<typeof loadAccountFixedCities>>;
+  let fixedIdRes: pg.QueryResult;
+  let buildingRes: pg.QueryResult;
+  let territoryRes: pg.QueryResult;
+  let guardRes: pg.QueryResult;
+  let armyRes: pg.QueryResult;
+  let marchRes: pg.QueryResult;
+  let assistRes: pg.QueryResult;
+  let rallyRes: pg.QueryResult;
+  let buildRes: pg.QueryResult;
+  let recruitRes: pg.QueryResult;
+  let battleNpcRes: pg.QueryResult;
+  let harvestByCity: Map<string, HarvestEffectRow[]>;
+
+  if (isPool) {
+    [techs, fixed, fixedIdRes, buildingRes, territoryRes, guardRes, armyRes] = await Promise.all([
+      qTechs(), qFixed(), qFixedIds(), qBuildings(), qTerritory(), qGuards(), qArmy(),
+    ]);
+  } else {
+    techs = await qTechs();
+    fixed = await qFixed();
+    fixedIdRes = await qFixedIds();
+    buildingRes = await qBuildings();
+    territoryRes = await qTerritory();
+    guardRes = await qGuards();
+    armyRes = await qArmy();
+  }
+
+  // AISLG-395：复用单次 world_tiles 扫描出的坐标，消除重复扫 world_tiles 与 440 次相关子查询。
+  const tileOwnerByCoord = new Map<string, string>();
+  const tileXs: number[] = [];
+  const tileYs: number[] = [];
+  for (const row of territoryRes.rows as Array<{ city_id: string; x: number; y: number }>) {
+    const key = `${row.x},${row.y}`;
+    if (!tileOwnerByCoord.has(key)) {
+      tileOwnerByCoord.set(key, row.city_id);
+      tileXs.push(row.x);
+      tileYs.push(row.y);
+    }
+  }
+  const battleOwnerByCoord = new Map<string, string>(tileOwnerByCoord);
+  const battleXs: number[] = [...tileXs];
+  const battleYs: number[] = [...tileYs];
+  for (const row of orderedRows) {
+    if (row.x !== null && row.y !== null) {
+      const key = `${row.x},${row.y}`;
+      if (!battleOwnerByCoord.has(key)) {
+        battleOwnerByCoord.set(key, row.id);
+        battleXs.push(row.x);
+        battleYs.push(row.y);
+      }
+    }
+  }
+  const emptyRows = { rows: [] } as unknown as pg.QueryResult;
+  const qTileArmy = () => (tileXs.length === 0
+    ? Promise.resolve(emptyRows)
+    : client.query(
+      `SELECT ta.x, ta.y, ta.troop, ta.count
+       FROM unnest($1::int[], $2::int[]) AS t(x, y)
+       JOIN tile_army ta ON ta.x = t.x AND ta.y = t.y`,
+      [tileXs, tileYs],
+    ));
+  const qBattleMarch = () => (battleXs.length === 0
+    ? Promise.resolve(emptyRows)
+    : client.query(
+      `SELECT m.x, m.y
+       FROM unnest($1::int[], $2::int[]) AS t(x, y)
+       CROSS JOIN LATERAL (
+         SELECT m.x, m.y FROM marches m
+         WHERE m.x = t.x AND m.y = t.y AND m.status = 'marching'
+         LIMIT 1
+       ) m`,
+      [battleXs, battleYs],
+    ));
+
+  let tileArmyRes: pg.QueryResult;
+  let battleMarchRes: pg.QueryResult;
+  if (isPool) {
+    [tileArmyRes, marchRes, assistRes, rallyRes, buildRes, recruitRes, battleMarchRes, battleNpcRes, harvestByCity] = await Promise.all([
+      qTileArmy(), qMarches(), qAssists(), qRallies(), qBuilds(), qRecruits(), qBattleMarch(), qBattleNpc(), qHarvest(),
+    ]);
+  } else {
+    tileArmyRes = await qTileArmy();
+    marchRes = await qMarches();
+    assistRes = await qAssists();
+    rallyRes = await qRallies();
+    buildRes = await qBuilds();
+    recruitRes = await qRecruits();
+    battleMarchRes = await qBattleMarch();
+    battleNpcRes = await qBattleNpc();
+    harvestByCity = await qHarvest();
+  }
+
+  const fixedById = new Map(fixed.map((row) => [row.id, row.tier]));
+  const expansionWeight = expansionTotalWeight(fixed.map((row) => row.tier));
+  const fixedCityIdByCity = new Map<string, number>(
+    (fixedIdRes.rows as Array<{ city_id: string; fixed_id: number }>).map((r) => [r.city_id, Number(r.fixed_id)]),
   );
 
   const levelsByCity = new Map<string, BuildingLevels>();
@@ -281,10 +364,28 @@ export async function fetchRawCitiesData(
     }
   }
 
+  const garrisonByCoord = new Map<string, number>();
+  const tileArmyByCity = new Map<string, Partial<Record<TroopKind, number>>>();
+  for (const row of tileArmyRes.rows as Array<{ x: number; y: number; troop: TroopKind; count: number }>) {
+    const key = `${row.x},${row.y}`;
+    const count = Number(row.count);
+    garrisonByCoord.set(key, (garrisonByCoord.get(key) ?? 0) + count);
+    const cityId = tileOwnerByCoord.get(key);
+    if (cityId) {
+      const bucket = tileArmyByCity.get(cityId) ?? {};
+      addTroops(bucket, { [row.troop]: count } as Partial<Record<TroopKind, number>>);
+      tileArmyByCity.set(cityId, bucket);
+    }
+  }
+
   const territoryByCity = new Map<string, TerritoryRow[]>();
-  for (const row of territoryRes.rows as Array<TerritoryRow & { city_id: string }>) {
-    const { city_id: cityId, ...tile } = row;
-    const tileWithFamous: TerritoryRow = { ...tile, famous_name: effectNameByCity.get(cityId) ?? null };
+  for (const row of territoryRes.rows as Array<Omit<TerritoryRow, 'garrison'> & { city_id: string; kind: string }>) {
+    if (row.kind !== 'wilderness') {
+      continue;
+    }
+    const { city_id: cityId, kind: _kind, ...tile } = row;
+    const garrison = garrisonByCoord.get(`${tile.x},${tile.y}`) ?? 0;
+    const tileWithFamous: TerritoryRow = { ...tile, garrison, famous_name: effectNameByCity.get(cityId) ?? null };
     const bucket = territoryByCity.get(cityId);
     if (bucket) bucket.push(tileWithFamous);
     else territoryByCity.set(cityId, [tileWithFamous]);
@@ -304,12 +405,6 @@ export async function fetchRawCitiesData(
       army[row.troop as TroopKind] = Math.max(0, Number(row.count));
     }
   }
-  const tileArmyByCity = new Map<string, Partial<Record<TroopKind, number>>>();
-  for (const row of tileArmyRes.rows as Array<{ city_id: string; troop: TroopKind; count: number }>) {
-    const bucket = tileArmyByCity.get(row.city_id) ?? {};
-    addTroops(bucket, { [row.troop]: Number(row.count) } as Partial<Record<TroopKind, number>>);
-    tileArmyByCity.set(row.city_id, bucket);
-  }
   const marchesByFrom = new Map<string, MarchRow[]>();
   for (const row of marchRes.rows as MarchRow[]) {
     const bucket = marchesByFrom.get(row.from_city_id);
@@ -324,14 +419,16 @@ export async function fetchRawCitiesData(
   );
   const buildsByCity = groupByCity(buildRes.rows as Array<BuildRow & { city_id: string }>);
   const recruitsByCity = groupByCity(recruitRes.rows as Array<RecruitRow & { city_id: string }>);
-  const inBattle = new Set<string>([
-    ...(battleMarchRes.rows as Array<{ city_id: string }>).map((row) => row.city_id),
-    ...(battleNpcRes.rows as Array<{ city_id: string }>).map((row) => row.city_id),
-  ]);
-  // v171（AISLG-364）：批量读取丰收令记录（覆盖任一城自最早 settled_at 到 now 的区间）
-  const nowDate = rows[0].db_now;
-  const minSettledAt = new Date(Math.min(...rows.map((row) => new Date(row.settled_at).getTime())));
-  const harvestByCity = await loadHarvestRowsForCities(client, ids, minSettledAt, nowDate);
+  const inBattle = new Set<string>();
+  for (const row of battleMarchRes.rows as Array<{ x: number; y: number }>) {
+    const cityId = battleOwnerByCoord.get(`${row.x},${row.y}`);
+    if (cityId) {
+      inBattle.add(cityId);
+    }
+  }
+  for (const row of battleNpcRes.rows as Array<{ city_id: string }>) {
+    inBattle.add(row.city_id);
+  }
 
   return {
     kind: 'ok',
@@ -356,7 +453,7 @@ export async function fetchRawCitiesData(
       buildsByCity,
       recruitsByCity,
       inBattle,
-      nowDate: rows[0].db_now,
+      nowDate,
     },
   };
 }

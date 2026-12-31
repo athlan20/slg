@@ -2,7 +2,7 @@
 import type pg from 'pg';
 import { createPool } from '../../common/src/db';
 import { dbErrorReason } from '../../common/src/db-diag';
-import { pruneExpiredReportsAndEvents } from '../../common/src/retention-db';
+import { pruneExpiredReportsAndEvents, readMarchRetainDays } from '../../common/src/retention-db';
 import { isSeasonResetting, trackWorkerJob } from './season-busy';
 
 const FIRST_DELAY_MS = 10 * 60_000;
@@ -21,6 +21,7 @@ export async function runRetention(pool: pg.Pool, stopped: () => boolean) {
     let maxMs = 0;
     const oldest = new Map<string, string>();
     const result = await pruneExpiredReportsAndEvents(client, {
+      marchRetainDays: readMarchRetainDays(),
       shouldStop,
       budgetMs: Math.max(0, 3000 - (performance.now() - start)),
       onBatch(table, _count, ms, date) {
@@ -32,10 +33,11 @@ export async function runRetention(pool: pg.Pool, stopped: () => boolean) {
         console.error(`worker retention failed table=${table} reason=${dbErrorReason(err)}`);
       },
     });
-    console.log(`retention: deleted battle_reports ${result.battleReports}, events ${result.events}` +
+    console.log(`retention: deleted battle_reports ${result.battleReports}, events ${result.events}, marches ${result.marches}` +
       ` batches=${batches} truncated=${result.truncated} elapsed_ms=${Math.round(performance.now() - start)}` +
       ` max_batch_ms=${Math.round(maxMs)} oldest_deleted_events=${oldest.get('events') ?? '-'}` +
-      ` oldest_deleted_reports=${oldest.get('battle_reports') ?? '-'}`);
+      ` oldest_deleted_reports=${oldest.get('battle_reports') ?? '-'}` +
+      ` oldest_deleted_marches=${oldest.get('marches') ?? '-'}`);
     return result;
   } finally {
     client.release();

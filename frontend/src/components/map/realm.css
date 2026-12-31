@@ -1,51 +1,54 @@
 .realm-entry {
   position: absolute; bottom: 12px; right: 14px; pointer-events: auto;
-  border: 1px solid #c89b52; border-radius: 5px; color: #ffe2a1;
-  background: linear-gradient(#413428, #211b18);
-  box-shadow: inset 0 0 0 2px #211a14, 0 2px 6px #0005;
+  border: 1px solid var(--accent-dim); border-radius: 5px; color: var(--accent);
+  background: linear-gradient(var(--panel-2), var(--panel));
+  box-shadow: inset 0 0 0 2px var(--panel), 0 2px 6px #0005;
   font: bold 13px/32px "Songti SC", serif; padding: 0 12px; cursor: pointer;
 }
 .realm-entry b { margin-left: 4px; font-family: Georgia, serif; }
-.realm-entry:hover { border-color: #ffe597; }
+.realm-entry:hover { border-color: var(--accent); }
 .realm-flash { animation: realm-flash 1s ease-out; }
 .realm {
-  --silk: #ffe6ad;
-  --trim: #b38b50;
-  --ink: #172b29;
+  --trim: var(--accent-dim);
+  --realm-surface: linear-gradient(115deg, var(--panel), var(--panel-2), var(--panel));
   position: fixed; inset: 0; margin: 0; padding: 0; border: 0;
   width: 100vw; height: 100dvh; max-width: none; max-height: none;
-  background: var(--ink); color: var(--silk); overflow: hidden;
+  background: var(--bg); color: var(--text); overflow: hidden;
   font: 14px/1.35 "Songti SC", "Noto Serif SC", serif;
   overscroll-behavior: contain;
 }
 .realm[open] { display: flex; flex-direction: column; }
 .realm > header, .realm > footer, .realm > aside {
   display: flex; align-items: center; gap: clamp(8px, 1.6vw, 28px);
-  padding: 9px max(12px, 3vw); background: linear-gradient(115deg,#102322,#263c35,#102322);
+  padding: 9px max(12px, 3vw); background: var(--realm-surface);
   border-block: 1px solid var(--trim); flex: none;
+}
+[data-theme='qianli-jiangshan'] .realm {
+  --trim: var(--qianli-rule);
+  --realm-surface: linear-gradient(115deg, #102f33e6, #255951ba, #102f33e6), var(--qianli-silk, none), var(--panel);
 }
 .realm > header { padding-top: max(9px, env(safe-area-inset-top)); }
 .realm > header h2 {
   font: bold clamp(19px, 2.2vw, 32px)/1.25 "Kaiti SC", KaiTi, serif;
-  letter-spacing: .14em; color: #ffedbe;
+  letter-spacing: .14em; color: var(--accent);
 }
 .realm > header h2::before {
   content: '輿圖'; display: inline-block; letter-spacing: 0; background: #a43523; font: bold 12px/1 serif; color: #ffe2a1;
   writing-mode: vertical-rl; text-orientation: upright; padding: 2px; border: 1px solid #db8253;
   margin-right: 10px; vertical-align: middle;
 }
-.realm nav:not([hidden]) { display: flex; gap: 3px; margin-left: auto; }
+.realm > footer nav { display: flex; gap: 3px; margin-left: auto; }
 .realm :is(nav,aside) > button, .realm > header > button {
-  padding: 7px 14px; border: 1px solid #d9b97066; border-radius: 3px; cursor: pointer;
+  padding: 7px 14px; border: 1px solid var(--trim); border-radius: 3px; cursor: pointer;
   font-weight: bold; min-width: 34px;
 }
-.realm nav button:is(:hover,[aria-pressed=true]), .realm > aside > button:first-of-type {
-  background: var(--silk); color: var(--ink);
+.realm nav button:hover, .realm > header > button:hover, .realm > aside > button:first-of-type {
+  background: var(--accent); color: var(--bg);
 }
 .realm > footer { padding-bottom: max(8px, env(safe-area-inset-bottom)); min-height: 54px; }
-.realm > footer span:first-child { color: #ff8960; }
-.realm > footer span:nth-child(2) { color: #91d6ca; }
-.realm > footer span:nth-child(3) { color: #ded6c6; }
+.realm > footer span:first-child { color: var(--st-error); }
+.realm > footer span:nth-child(2) { color: var(--text); }
+.realm > footer span:nth-child(3) { color: var(--text-dim); }
 .realm-field {
   flex: 1; min-height: 0; overflow: clip; position: relative; isolation: isolate;
   touch-action: none; user-select: none; background: #d9c08c; cursor: grab;
@@ -91,10 +94,28 @@
 }
 .realm .realm-city[data-new=true] .realm-rise { animation: realm-raise .55s .38s both; }
 .realm-fall { animation: realm-raise .38s reverse both; }
+.realm-list-open { margin-left: auto; }
 .realm-list {
-  position: absolute; inset: 14% 0; margin: auto; width: min(94%, 510px);
-  display: flex; color: var(--color-fg); font-family: system-ui,sans-serif;
-  box-shadow: 0 10px 45px #170e07a6;
+  margin: auto; padding: 0; border: none; overflow: visible; background: transparent;
+  width: min(820px, 96vw); height: min(640px, 92dvh); max-width: none; max-height: none;
+  font: 14px/1.4 system-ui, sans-serif; color: var(--text);
+  /* 提高小号数字与城主归属的对比度。 */
+  --text-faint: color-mix(in srgb, var(--text) 65%, var(--panel));
+  --text-dim: color-mix(in srgb, var(--text) 78%, var(--panel));
+  --gold: color-mix(in srgb, var(--champion) 80%, var(--text));
+}
+.realm-roster .overflow-y-auto {
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent-dim) var(--panel);
+}
+.realm-list[open] { display: flex; }
+.realm-list::backdrop { background: #101a1bb3; }
+.realm-roster {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  min-height: 0; flex: 1; gap: 12px;
+}
+@media (max-width: 640px) {
+  .realm-roster { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; }
 }
 .realm > aside {
   position: absolute; bottom: max(68px, calc(60px + env(safe-area-inset-bottom))); left: 50%;
@@ -105,19 +126,17 @@
 .realm > aside :is(strong,button) { flex: none; }
 .realm > output {
   position: absolute; top: 16%; left: 50%; transform: translateX(-50%);
-  border: 1px solid var(--trim); background: #922d1c; color: #fff2b9;
+  border: 1px solid var(--trim); background: var(--panel); color: var(--accent);
   font-weight: bold; padding: 5px 18px; pointer-events: none;
 }
 @media (max-width: 640px) {
   .realm { font-size: 12px; }
   .realm > header { flex-wrap: wrap; }
-  .realm > header nav { order: 3; width: 100%; }
-  .realm > header nav button { flex: 1; }
-  .realm > header > button { margin-left: auto; }
+  .realm > header > button { padding-inline: 8px; }
+  .realm > header h2 { letter-spacing: .04em; }
   .realm :is(nav,aside) > button { padding-inline: 8px; }
   .realm > aside { flex-wrap: wrap; row-gap: 6px; }
   .realm > footer { padding-inline: 7px; gap: 6px; }
-  .realm-list { inset: 120px 0 78px; }
 }
 @keyframes realm-fade { from { opacity: 0; } }
 @keyframes realm-flash { 30% { color: white; text-shadow: 0 0 10px gold; } }
@@ -128,3 +147,12 @@
   .realm *, .realm *::before, .realm-flash { animation: none !important; }
   .realm-fall, .realm-city[data-new=true]::before { display: none; }
 }
+.realm-capital {
+  position: absolute; transform: translate(-50%, -50%); z-index: 3;
+  pointer-events: none; font: 18px/1 system-ui, sans-serif; color: #dc1818;
+  -webkit-text-stroke: 2px #fff3cf; paint-order: stroke fill;
+  filter: drop-shadow(0 1px 1px #5a200a88);
+}
+.realm-capital-key { white-space: nowrap; }
+.realm-capital-key b { color: #ff5145; font: 16px/1 system-ui, sans-serif; }
+.realm > footer { flex-wrap: wrap; }

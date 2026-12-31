@@ -28,6 +28,7 @@ import { loadArmyFoodUsePerHour, productionPerHour } from '../../common/src/prod
 import { territoryDisplayRates } from '../../common/src/wilderness-reserve';
 import { projectStarvation } from '../../common/src/starvation';
 import { respondError, respondOk } from './frames';
+import { readPoolOf } from './pool-config';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
 import { insufficientPopulationDetail, insufficientResourcesDetail } from './handlers-city';
@@ -47,7 +48,7 @@ export async function handleGetTroopPools(
   seq: number | undefined,
 ): Promise<void> {
   const accountId = conn.accountId as string;
-  const client = await ctx.pool.connect();
+  const client = await readPoolOf(ctx).connect();
   try {
     const cities = await loadAccountTroopPoolsView(client, accountId);
     respondOk(ctx.registry, conn, op, seq, { cities } as unknown as Record<string, unknown>);
@@ -204,7 +205,7 @@ export async function handleRestoreTroops(
     }
     await client.query('COMMIT');
 
-    const cityState = await loadCityState(ctx.pool, accountId, snap.cityId);
+    const cityState = await loadCityState(readPoolOf(ctx), accountId, snap.cityId);
     respondOk(ctx.registry, conn, op, seq, {
       restored: troops,
       cost,
@@ -253,7 +254,7 @@ export async function handleReleaseTroops(
     await consumePoolTroops(client, snap.cityId, pool, troops);
     await client.query('COMMIT');
 
-    const cityState = await loadCityState(ctx.pool, accountId, snap.cityId);
+    const cityState = await loadCityState(readPoolOf(ctx), accountId, snap.cityId);
     respondOk(ctx.registry, conn, op, seq, {
       released: troops,
       ...(cityState ? { city: cityState } : {}),

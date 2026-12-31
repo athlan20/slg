@@ -85,6 +85,7 @@ import {
 import { PUSH_RECRUIT_STATE, REQUEST_RECRUIT, REQUEST_CANCEL_RECRUIT, REQUEST_DISBAND_TROOPS } from './protocol-doc-ops-army';
 import { REQUEST_GET_TROOP_POOLS, REQUEST_RELEASE_TROOPS, REQUEST_RESTORE_TROOPS } from './protocol-doc-ops-troop-pools';
 import { REQUEST_GET_CITIES_STATE } from './protocol-doc-ops-cities-state';
+import { REQUEST_BATCH_MARCH } from './protocol-doc-ops-batch-march';
 import { PUSH_DEFENSE_STATE, REQUEST_CANCEL_DEFENSE_CRAFT, REQUEST_CRAFT_DEFENSE } from './protocol-doc-ops-defense';
 import { REQUEST_DISMISS_ASSIST } from './protocol-doc-ops-assist';
 import { PUSH_STRATAGEM, REQUEST_CAST_STRATAGEM, REQUEST_GET_STRATAGEMS } from './protocol-doc-ops-stratagem';
@@ -150,7 +151,7 @@ import { REQUEST_GET_DAILY, REQUEST_CLAIM_DAILY, REQUEST_GET_SIGNIN, REQUEST_SIG
 import { REQUEST_GET_QUESTS, REQUEST_CLAIM_QUEST, REQUEST_GET_ACTIVITIES, REQUEST_CLAIM_ACTIVITY } from './protocol-doc-ops-quests';
 import { GIFT_STATE_FIELDS } from './protocol-doc-gift';
 import { ITEMS_STATE_FIELDS, REQUEST_BUY_ITEM, REQUEST_GET_ITEMS, REQUEST_USE_ITEM } from './protocol-doc-ops-items';
-import { INGOT_STATE_FIELDS, REQUEST_CREATE_TOPUP } from './protocol-doc-ops-topup';
+import { INGOT_STATE_FIELDS, REQUEST_CREATE_TOPUP, REQUEST_THEME_PURCHASE } from './protocol-doc-ops-topup';
 import { REQUEST_REDEEM_CODE } from './protocol-doc-ops-redeem';
 import { MOVE_CITY_STATE_FIELDS, REQUEST_MOVE_CITY } from './protocol-doc-ops-move-city';
 import { REQUEST_RANSOM_HERO } from './protocol-doc-ops-hero-loyalty';
@@ -527,6 +528,7 @@ export const OP_DOC: Record<Op, OpDoc> = {
   [Op.GET_ITEMS]: REQUEST_GET_ITEMS,
   // 充值（v108，AISLG-251）：仅玩家连接，不进 Agent 文档（见 protocol-doc-ops-topup.ts 的 TOPUP_AGENT_HIDDEN_OPS）
   [Op.CREATE_TOPUP]: REQUEST_CREATE_TOPUP,
+  [Op.THEME_PURCHASE]: REQUEST_THEME_PURCHASE,
   [Op.BUY_ITEM]: REQUEST_BUY_ITEM,
   // 使用道具（v126，AISLG-291）：目前只有幕僚令；玩家与 Agent 通用
   [Op.USE_ITEM]: REQUEST_USE_ITEM,
@@ -571,6 +573,7 @@ export const OP_DOC: Record<Op, OpDoc> = {
   [Op.PUSH_FACTION_LAIR]: PUSH_FACTION_LAIR,
   [Op.GET_TILE]: REQUEST_GET_TILE,
   [Op.MARCH]: withCityId(REQUEST_MARCH),
+  [Op.BATCH_MARCH]: withCityId(REQUEST_BATCH_MARCH),
   [Op.EXCHANGE]: withCityId(REQUEST_EXCHANGE),
   [Op.RECALL_GARRISON]: REQUEST_RECALL_GARRISON,
   [Op.SCOUT]: withCityId(REQUEST_SCOUT),

@@ -144,6 +144,9 @@ export interface TileView {
   wildFamous: boolean;
   /** 野地储量（v61，AISLG-165）：仅野地有值；数值与预计时刻只对归属方与侦察过的账号给出 */
   reserve: ReserveView | null;
+  /** 最近一次成功掠夺的时间（v16 详情；v175 AISLG-392 实时视野地图摘要同步透出，ISO 8601）：
+   *  野地 18 小时、NPC 城 24 小时冷却；迷雾下 explored 或未探索黄巾营地恒为 null */
+  plunderedAt?: string | null;
   /** 战争迷雾（v92，AISLG-224）：visible 实时视野；explored 已探索（动态字段为 null / 0）。缺省按 visible */
   fog?: 'explored' | 'visible';
   /** 已探索时为上次看到的时间（ISO）；实时视野为 null */
@@ -522,6 +525,12 @@ export interface HeroSiteView {
   name: string;
   hero: string;
   claimed: boolean;
+}
+
+/** GET_MAP_OVERVIEW（op 95）请求载荷（v174，AISLG-384）：缺省 / true 返回全部点位，false 时仅省略 side=npc 的普通 NPC 城 */
+export interface MapOverviewRequestData {
+  /** 是否返回普通 NPC 城点位（side=npc）；缺省 true 兼容旧客户端与 Agent */
+  includeNpc?: boolean;
 }
 
 /** GET_MAP_OVERVIEW 响应（v58，AISLG-160）：城池点位 [x, y, side]，按 y 行 x 列排序；野地不返回 */

@@ -27,18 +27,14 @@ import { FAMOUS_PRODUCTION_BONUS_PERCENT } from '../../common/src/famous-city';
 import { famousEffectView } from '../../common/src/famous-effects';
 import { TERRAIN_INFO, wildernessBonusRate } from '../../common/src/world';
 import { getFogEnabled } from '../../common/src/fog-config';
-import {
-  ensureFogState,
-  loadSeenWindow,
-  marchVisionSources,
-  type Coord,
-  type SeenRow,
-} from '../../common/src/fog-db';
-import { inAnyVision, isCellExplored, type VisionSource } from '../../common/src/fog';
+import { ensureFogState, loadSeenWindow, marchVisionSources, mergeSources, readFogBits, type Coord, type SeenRow } from '../../common/src/fog-db';
+import { createVisionIndex, inAnyVision, isCellExplored, type VisionIndex, type VisionSource } from '../../common/src/fog';
+import { loadOwnVisionSourcesCached, loadRegisteredFamous } from './fog-vision-cache';
 import { applySiteViews } from './fog-site-view';
 import { liveDetail, type ShownTileDetail } from './fog-tile-visibility';
 import { loadTechLevels } from '../../common/src/tech-db';
-import { loadTileDetail, loadTileDetails, loadWorldArea } from './views-world';
+import { loadTileDetail, loadTileDetails, loadWorldArea, loadObservedTileDetails, loadObservedWorldArea } from './views-world';
+import type { ObservedTile } from './tile-query-row';
 
 /** 一次迷雾请求的上下文：探索位图、实时视野来源（同一事务内取得，互相一致） */
 export interface FogRequest {
@@ -46,39 +42,41 @@ export interface FogRequest {
   accountId: string;
   bits: Uint8Array;
   sources: VisionSource[];
+  vision?: VisionIndex;
   enabled: boolean;
   now: Date;
 }
 
-/**
- * 维护探索状态并取得视野来源。AISLG-286：探索状态的维护（可能写、可能锁 fog_explored 行）放在一个
- * 短事务里先提交，再在同一条连接上开第二个事务跑 fn，锁不带进构建视图的过程，同账号的并发读请求不再串行。
- * 取舍：fn 看到的位图是刚提交的（READ COMMITTED 下 fn 内其他读本来也各看各的快照），
- * 提交与 fn 之间别的请求若又扩了位图，本次响应只是少看到一点新区块，下次请求即补上；整个请求只占一条池连接。
- */
+/** 维护探索状态并取得视野来源（AISLG-286/387）：稳定态只读快速检查、不开事务不加锁；仅缺失或有新区块时开短事务落库。 */
 export async function withFogRequest<T>(
   pool: pg.Pool,
   accountId: string,
   fn: (req: FogRequest) => Promise<T>,
 ): Promise<T> {
   const client = await pool.connect();
+  let inTx = false;
   try {
-    await client.query('BEGIN');
     const now = new Date();
-    const state = await phase('vision_ms', () => ensureFogState(client, accountId, now));
-    await client.query('COMMIT');
-    await client.query('BEGIN');
+    let bits = await phase('vision_ms', () => readFogBits(client, accountId));
+    let ownSources = bits !== null ? await phase('vision_ms', () => loadOwnVisionSourcesCached(client, accountId)) : null;
+    if (bits === null || mergeSources(bits, ownSources!).length > 0) {
+      inTx = true;
+      await client.query('BEGIN');
+      const state = await phase('vision_ms', () => ensureFogState(client, accountId, now));
+      await client.query('COMMIT');
+      inTx = false;
+      bits = state.bits;
+      ownSources = state.sources;
+    }
     const enabled = getFogEnabled();
     let sources: VisionSource[] = [];
     if (enabled) {
       const scouting = (await loadTechLevels(client, accountId)).scouting ?? 0;
-      sources = [...state.sources, ...(await phase('vision_ms', () => marchVisionSources(client, accountId, now, scouting)))];
+      sources = [...ownSources!, ...(await phase('vision_ms', () => marchVisionSources(client, accountId, now, scouting)))];
     }
-    const out = await fn({ client, accountId, bits: state.bits, sources, enabled, now });
-    await client.query('COMMIT');
-    return out;
+    return await fn({ client, accountId, bits, sources, vision: enabled ? createVisionIndex(sources) : undefined, enabled, now });
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => undefined);
+    if (inTx) await client.query('ROLLBACK').catch(() => undefined);
     throw err;
   } finally {
     client.release();
@@ -121,12 +119,6 @@ export async function relationsOf(q: pg.PoolClient | pg.Pool, accountId: string,
     out.set(row.account_id, { relation: row.relation, ally: row.ally === true, canAssist: row.can_assist === true });
   }
   return out;
-}
-
-/** 名城登记（静态）：坐标 → 名称；名城的名称、加成、效果是静态信息，探索后照给 */
-async function registeredFamous(q: pg.PoolClient | pg.Pool): Promise<Map<string, string>> {
-  const res = await q.query(`SELECT name, x, y FROM famous_cities`);
-  return new Map((res.rows as Array<{ name: string; x: number; y: number }>).map((row) => [`${row.x},${row.y}`, row.name]));
 }
 
 /** 名城的静态视图：阶段（outer / keeper）与恢复时间是动态信息，已探索时为 null */
@@ -266,6 +258,8 @@ export function exploredTileView(
     facility: seen && seen.facilityLevel > 0 ? { kind: 'watchtower', level: seen.facilityLevel } : null,
     // 势力归属（v99，AISLG-239）：动态信息，已探索但不在视野内的格不给（与驻军 / 库存档位同口径）
     faction: null,
+    // 掠夺冷却时间（v175，AISLG-392）：动态信息，已探索快照恒为 null，绝不泄露迷雾外实时掠夺动态
+    plunderedAt: null,
     fog: 'explored',
     seenAt: seen ? seen.seenAt.toISOString() : null,
   };
@@ -294,6 +288,7 @@ export function campOnlyTileView(facts: TileFacts): TileView {
     heroSite: null,
     facility: null,
     faction: null,
+    plunderedAt: null,
     fog: 'explored',
     seenAt: null,
   };
@@ -319,7 +314,7 @@ export function isLiveTile(req: FogRequest, tile: { x: number; y: number; kind: 
   if (tile.kind === 'city' && isFriendlyRelation(tile.owner?.relation)) {
     return true;
   }
-  return inAnyVision(req.sources, tile.x, tile.y);
+  return req.vision ? req.vision.has(tile.x, tile.y) : inAnyVision(req.sources, tile.x, tile.y);
 }
 
 /** GET_WORLD_MAP / PUSH_TILE_STATE 的地块窗口：实时视野原样；已探索改写；未探索剔除（黄巾营地除外）；实时部分刷新快照 */
@@ -333,31 +328,33 @@ export async function loadFogWindow(
     return phase('tiles_ms', () => loadWorldArea(pool, accountId, ...area));
   }
   return withFogRequest(pool, accountId, async (req) => {
-    const tiles = await phase('tiles_ms', () => loadWorldArea(req.client, accountId, ...area));
+    const tiles = await phase('tiles_ms', () => loadObservedWorldArea(req.client, accountId, ...area));
     const seen = await phase('seen_ms', () => loadSeenWindow(req.client, accountId, ...area));
-    const intel = await loadIntel(req.client, accountId, ...area);
-    const relations = await relationsOf(
-      req.client,
-      accountId,
-      [...seen.values()].map((row) => row.ownerAccountId).filter((id): id is string => id !== null),
-    );
-    const famousAt = await registeredFamous(req.client);
-    const live: TileView[] = [];
+    const live: ObservedTile<TileView>[] = [];
     const out: TileView[] = [];
-    for (const tile of tiles) {
-      const key = `${tile.x},${tile.y}`;
+    const explored: Array<{ index: number; snapshot: SeenRow | undefined }> = [];
+    for (const observation of tiles) {
+      const { tile } = observation;
       if (isLiveTile(req, tile)) {
-        live.push(tile);
+        live.push(observation);
         out.push(tile);
-        continue;
+      } else if (isCellExplored(req.bits, tile.x, tile.y)) {
+        explored.push({ index: out.length, snapshot: seen.get(`${tile.x},${tile.y}`) });
+        out.push(tile);
+      } else if (tile.camp) {
+        out.push(campOnlyTileView(factsOf(tile)));
       }
-      if (!isCellExplored(req.bits, tile.x, tile.y)) {
-        if (tile.camp) {
-          out.push(campOnlyTileView(factsOf(tile)));
-        }
-        continue;
+    }
+    if (explored.length > 0) {
+      const owners = explored.map(({ snapshot }) => snapshot?.ownerAccountId).filter((id): id is string => !!id);
+      const intel = await loadIntel(req.client, accountId, ...area);
+      const relations = await relationsOf(req.client, accountId, owners);
+      const famousAt = await loadRegisteredFamous(req.client);
+      // 按原位置替换，保持数据库返回的窗口顺序。
+      for (const { index, snapshot } of explored) {
+        const tile = out[index];
+        out[index] = exploredTileView(factsOf(tile), snapshot, relations, famousAt, intel.get(`${tile.x},${tile.y}`));
       }
-      out.push(exploredTileView(factsOf(tile), seen.get(key), relations, famousAt, intel.get(key)));
     }
     await syncLiveChanges(req, live, seen);
     await applySiteViews(req, out, ...area);
@@ -436,14 +433,15 @@ function campDetail(tile: TileDetailView): TileDetailView {
 }
 
 /** 单格和批量共用详情裁剪。只为需要快照的坐标查历史与侦察信息。 */
-async function visibleDetails(req: FogRequest, details: TileDetailView[]): Promise<ShownTileDetail[]> {
+async function visibleDetails(req: FogRequest, details: ObservedTile<TileDetailView>[]): Promise<ShownTileDetail[]> {
   const { client, accountId } = req;
   const out: ShownTileDetail[] = [];
-  const live: TileView[] = [];
+  const live: ObservedTile<TileView>[] = [];
   const explored: TileDetailView[] = [];
-  for (const tile of details) {
+  for (const observation of details) {
+    const { tile } = observation;
     if (isLiveTile(req, tile)) {
-      live.push(tile);
+      live.push(observation);
       out.push(liveDetail(tile));
     } else if (isCellExplored(req.bits, tile.x, tile.y)) {
       explored.push(tile);
@@ -452,13 +450,13 @@ async function visibleDetails(req: FogRequest, details: TileDetailView[]): Promi
     }
   }
   const seen = live.length || explored.length
-    ? await phase('seen_ms', () => loadSeenWindow(client, accountId, [...live, ...explored]))
+    ? await phase('seen_ms', () => loadSeenWindow(client, accountId, [...live.map(({ tile }) => tile), ...explored]))
     : new Map<string, SeenRow>();
   if (explored.length) {
     const intel = await loadIntel(client, accountId, explored);
     const owners = explored.map(t => seen.get(`${t.x},${t.y}`)?.ownerAccountId).filter((id): id is string => !!id);
     const relations = await relationsOf(client, accountId, owners);
-    const famousAt = await registeredFamous(client);
+    const famousAt = await loadRegisteredFamous(client);
     for (const tile of explored) {
       const key = `${tile.x},${tile.y}`;
       const facts = factsOf(tile);
@@ -478,7 +476,7 @@ async function visibleDetails(req: FogRequest, details: TileDetailView[]): Promi
 export async function loadFogTileDetails(pool: pg.Pool, accountId: string, points: Coord[]): Promise<ShownTileDetail[]> {
   if (!getFogEnabled()) return (await phase('tiles_ms', () => loadTileDetails(pool, points, accountId))).map(liveDetail);
   return withFogRequest(pool, accountId, async req =>
-    visibleDetails(req, await phase('tiles_ms', () => loadTileDetails(req.client, points, accountId))));
+    visibleDetails(req, await phase('tiles_ms', () => loadObservedTileDetails(req.client, points, accountId))));
 }
 
 /** GET_TILE：关闭时原样；实时视野原样；已探索用白名单；未探索（无黄巾营地）返回 unexplored */
@@ -488,10 +486,10 @@ export async function loadFogTileDetail(pool: pg.Pool, accountId: string, x: num
     return detail ? { kind: 'ok', detail } : { kind: 'missing' };
   }
   return withFogRequest(pool, accountId, async (req): Promise<FogDetailResult> => {
-    const detail = await loadTileDetail(req.client, x, y, accountId);
+    const [detail] = await phase('tiles_ms', () => loadObservedTileDetails(req.client, [{ x, y }], accountId));
     if (!detail) {
       // 没有地块行：未探索的坐标一律按未探索报（不区分是否真有这一格，免得探出格子存在与否）
-      return isCellExplored(req.bits, x, y) || inAnyVision(req.sources, x, y) ? { kind: 'missing' } : { kind: 'unexplored' };
+      return isCellExplored(req.bits, x, y) || (req.vision ? req.vision.has(x, y) : inAnyVision(req.sources, x, y)) ? { kind: 'missing' } : { kind: 'unexplored' };
     }
     const [shown] = await visibleDetails(req, [detail]);
     return shown ? { kind: 'ok', detail: shown.tile } : { kind: 'unexplored' };

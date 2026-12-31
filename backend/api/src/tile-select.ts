@@ -2,7 +2,7 @@ import { effectiveLevelSql } from '../../common/src/production';
 import { honorTitleJoinSql } from '../../common/src/honor-title';
 
 // $1 恒为请求账号 id（NPC 城池的 garrison 掩蔽按其侦察快照判定，v17；null 匹配不到任何行）
-function tileSelect(detail: boolean) {
+function tileSelect(detail: boolean, observed = false) {
   return `
   SELECT wt.x, wt.y, wt.terrain, wt.kind, wt.level, wt.owner_city_id, wt.npc, wt.plundered_at,
          c.account_id AS owner_account_id, a.username AS owner_username, a.nobility AS owner_nobility, c.name AS owner_city_name,
@@ -23,7 +23,7 @@ function tileSelect(detail: boolean) {
          wt.owner_changed_until, c.durability, c.durability_settled_at,
          at.level AS owner_repair_level,
          c.created_at AS owner_created_at, om.first_created AS owner_main_created_at,
-         COALESCE(ta.total, 0)::int AS garrison,
+         COALESCE((SELECT sum(ta.count) FROM tile_army ta WHERE ta.x = wt.x AND ta.y = wt.y), 0)::int AS garrison,
          si.detail->'garrison' AS intel_garrison, si.detail->'npcStock' AS intel_stock, si.scouted_at AS intel_at,
          si.detail->'defenses' AS intel_defenses,
          si.detail->>'detail' AS intel_detail, si.detail->'garrisonTotal' AS intel_total,
@@ -36,6 +36,7 @@ function tileSelect(detail: boolean) {
              AND b.account_id = $1 AND b.until > now()) AS requester_ban_until,
          wf.kind AS facility_kind, wf.level AS facility_level,
          EXISTS (SELECT 1 FROM famous_heroes fh WHERE fh.name = wt.wild_hero AND fh.owner_account_id = $1) AS wild_claimed
+         ${observed ? ', wt.xmin::text AS world_revision' : ''}
          ${detail ? `, COALESCE((SELECT json_object_agg(t.troop, t.count) FROM tile_army t
                        WHERE t.x = wt.x AND t.y = wt.y), '{}'::json) AS army,
            ng.remaining, ng.updated_at, now() AS now, wf.building_to, wf.finish_at,
@@ -52,10 +53,11 @@ function tileSelect(detail: boolean) {
   LEFT JOIN alliance_members am_o ON am_o.account_id = c.account_id
   LEFT JOIN alliance_relations r ON r.a_id = LEAST(am_me.alliance_id, am_o.alliance_id)
     AND r.b_id = GREATEST(am_me.alliance_id, am_o.alliance_id)
-  LEFT JOIN (SELECT account_id, MIN(created_at) AS first_created FROM cities GROUP BY account_id) om
-    ON om.account_id = c.account_id
-  LEFT JOIN (SELECT x, y, sum(count) AS total FROM tile_army GROUP BY x, y) ta
-    ON ta.x = wt.x AND ta.y = wt.y
+  LEFT JOIN LATERAL (
+    SELECT MIN(c2.created_at) AS first_created
+    FROM cities c2
+    WHERE c2.account_id = c.account_id
+  ) om ON c.account_id IS NOT NULL
   LEFT JOIN scout_intel si ON si.account_id = $1 AND si.x = wt.x AND si.y = wt.y
   LEFT JOIN yt_camps yc ON yc.x = wt.x AND yc.y = wt.y AND yc.status = 'active'
   LEFT JOIN wilderness_facilities wf ON wf.x = wt.x AND wf.y = wt.y
@@ -66,3 +68,6 @@ function tileSelect(detail: boolean) {
 
 export const TILE_SELECT = tileSelect(false);
 export const DETAIL_SELECT = tileSelect(true);
+
+export const OBSERVED_TILE_SELECT = tileSelect(false, true);
+export const OBSERVED_DETAIL_SELECT = tileSelect(true, true);
