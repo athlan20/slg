@@ -326,14 +326,19 @@ export async function computeAlliancePowers(q: Q, allianceIds: readonly string[]
     return result;
   }
   const res = await q.query(
-    `WITH mem AS (
+    `WITH mem AS MATERIALIZED (
        SELECT m.alliance_id, m.account_id FROM alliance_members m
        WHERE $1::uuid[] IS NULL OR m.alliance_id = ANY($1::uuid[])
      ),
+     mem_cities AS MATERIALIZED (
+       SELECT c.id, c.account_id FROM cities c
+       WHERE c.account_id = ANY(ARRAY(SELECT account_id FROM mem))
+     ),
      terr AS (
        SELECT c.account_id, count(*)::int AS n
-       FROM world_tiles wt JOIN cities c ON c.id = wt.owner_city_id
-       WHERE wt.kind = 'wilderness' AND c.account_id IN (SELECT account_id FROM mem)
+       FROM world_tiles wt JOIN mem_cities c ON c.id = wt.owner_city_id
+       WHERE wt.kind = 'wilderness'
+         AND wt.owner_city_id = ANY(ARRAY(SELECT id FROM mem_cities))
        GROUP BY c.account_id
      ),
      famous AS (
@@ -398,8 +403,9 @@ export async function loadDetail(q: Q, allianceId: string, onlineIds: ReadonlySe
               FROM cities c LEFT JOIN city_buildings cb ON cb.city_id = c.id AND cb.kind = 'government'
               WHERE c.account_id = m.account_id ORDER BY c.created_at LIMIT 1
             ), 0)::int AS government_level,
-            (SELECT count(*) FROM world_tiles wt JOIN cities c ON c.id = wt.owner_city_id
-              WHERE c.account_id = m.account_id AND wt.kind = 'wilderness')::int AS territory
+            (SELECT count(*) FROM world_tiles wt
+              WHERE wt.owner_city_id = ANY(ARRAY(SELECT id FROM cities WHERE account_id = m.account_id))
+                AND wt.kind = 'wilderness')::int AS territory
      FROM alliance_members m JOIN accounts a ON a.id = m.account_id
      WHERE m.alliance_id = $1
      ORDER BY CASE m.role WHEN 'leader' THEN 0 WHEN 'vice' THEN 1 ELSE 2 END, m.joined_at, m.account_id`,

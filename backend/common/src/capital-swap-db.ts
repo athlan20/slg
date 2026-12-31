@@ -15,12 +15,18 @@ import type { CapitalSwapBlockCode, CapitalSwapView } from './protocol-city';
  */
 export async function loadIncomingAttack(q: pg.Pool | pg.PoolClient, accountId: string): Promise<boolean> {
   const res = await q.query(
-    `SELECT 1 FROM marches m
-     JOIN world_tiles wt ON wt.x = m.x AND wt.y = m.y
-     WHERE wt.owner_city_id IN (SELECT id FROM cities WHERE account_id = $1)
-       AND m.status = 'marching'
-       AND m.purpose IN ('plunder', 'occupy')
-       AND m.account_id <> $1
+    `WITH my_tiles AS MATERIALIZED (
+       SELECT x, y FROM world_tiles
+       WHERE owner_city_id = ANY(ARRAY(SELECT id FROM cities WHERE account_id = $1))
+     )
+     SELECT 1 FROM my_tiles t
+     JOIN LATERAL (
+       SELECT 1 FROM marches m
+       WHERE m.status = 'marching' AND m.x = t.x AND m.y = t.y
+         AND m.purpose IN ('plunder', 'occupy')
+         AND m.account_id <> $1
+       LIMIT 1
+     ) hit ON true
      LIMIT 1`,
     [accountId],
   );
@@ -44,14 +50,20 @@ export async function loadCapitalSwapFlags(
   accountId: string,
 ): Promise<{ until: Date | null; db_now: Date; underAttack: boolean }> {
   const res = await q.query(
-    `SELECT (SELECT until FROM capital_swaps WHERE account_id = $1) AS until,
+    `WITH my_tiles AS MATERIALIZED (
+       SELECT x, y FROM world_tiles
+       WHERE owner_city_id = ANY(ARRAY(SELECT id FROM cities WHERE account_id = $1))
+     )
+     SELECT (SELECT until FROM capital_swaps WHERE account_id = $1) AS until,
             EXISTS (
-              SELECT 1 FROM marches m
-              JOIN world_tiles wt ON wt.x = m.x AND wt.y = m.y
-              WHERE wt.owner_city_id IN (SELECT id FROM cities WHERE account_id = $1)
-                AND m.status = 'marching'
-                AND m.purpose IN ('plunder', 'occupy')
-                AND m.account_id <> $1
+              SELECT 1 FROM my_tiles t
+              JOIN LATERAL (
+                SELECT 1 FROM marches m
+                WHERE m.status = 'marching' AND m.x = t.x AND m.y = t.y
+                  AND m.purpose IN ('plunder', 'occupy')
+                  AND m.account_id <> $1
+                LIMIT 1
+              ) hit ON true
             ) AS under_attack,
             now() AS db_now`,
     [accountId],

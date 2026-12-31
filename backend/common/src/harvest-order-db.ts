@@ -207,11 +207,19 @@ export async function loadHarvestOrderExtras(
     [accountId, now],
   );
   const runTiles = () => q.query(
-    `SELECT wt.x, wt.y, wt.terrain, wt.level, c.id AS city_id, c.name AS city_name
-     FROM world_tiles wt
-     JOIN cities c ON c.id = wt.owner_city_id
-     WHERE c.account_id = $1 AND wt.kind = 'wilderness'
-     ORDER BY c.created_at, c.id, wt.y, wt.x`,
+    `WITH my_cities AS MATERIALIZED (
+       SELECT id, name, created_at FROM cities WHERE account_id = $1
+     ),
+     my_tiles AS MATERIALIZED (
+       SELECT wt.x, wt.y, wt.terrain, wt.level, wt.owner_city_id
+       FROM world_tiles wt
+       WHERE wt.owner_city_id = ANY(ARRAY(SELECT id FROM my_cities))
+         AND wt.kind = 'wilderness'
+     )
+     SELECT t.x, t.y, t.terrain, t.level, c.id AS city_id, c.name AS city_name
+     FROM my_tiles t
+     JOIN my_cities c ON c.id = t.owner_city_id
+     ORDER BY c.created_at, c.id, t.y, t.x`,
     [accountId],
   );
   if (parallel) {

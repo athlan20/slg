@@ -94,8 +94,8 @@ export async function loadWildernessCount(q: pg.Pool | pg.PoolClient, accountId:
   const res = await q.query<{ n: number }>(
     `SELECT count(*)::int AS n
      FROM world_tiles t
-     JOIN cities c ON c.id = t.owner_city_id
-     WHERE c.account_id = $1 AND t.kind = 'wilderness'`,
+     WHERE t.owner_city_id = ANY(ARRAY(SELECT id FROM cities WHERE account_id = $1))
+       AND t.kind = 'wilderness'`,
     [accountId],
   );
   return Number(res.rows[0]?.n ?? 0);
