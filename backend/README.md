@@ -121,8 +121,8 @@ Google 在国内不可直连，Google 登录涉及两段出站访问，**部署�
 - **GitHub 在国内大多能访问但时快时慢**：API 服务器要调 `github.com`（换令牌）与 `api.github.com`
   （取用户），访问不稳定时与 Google 同一套代理（`NODE_USE_ENV_PROXY=1` + `HTTPS_PROXY`）。
 - **`/auth/linuxdo/callback` 必须在所有站点的 CDN 配为不缓存 / 直接回源**；服务端也返回 `cache-control: no-store`。state 和一次性码存在 API 单进程内存，重启或多实例不共享；state 10 分钟有效、登录码 60 秒有效。
-- **`/auth/github/callback` 不能被又拍云 CDN 缓存**：该路由响应已带 `cache-control: no-store`，但 CDN
-  可能按自身规则缓存 302——需在又拍云控制台对 `/auth/github/callback` 设置**不缓存 / 直接回源**，否则
+- **`/auth/github/callback` 不能被 CDN 缓存**：该路由响应已带 `cache-control: no-store`，但 CDN
+  可能按自身规则缓存 302——需在 CDN（如 Cloudflare）控制台对 `/auth/github/callback` 设置**不缓存 / 直接回源**，否则
   玩家可能拿到别人缓存的一次性码（会因一次性自然失效，但表现为「登录失败」）。
 - 授权 `state` 与一次性登录码存 API 进程内存（与微信 ticket 同前提）：**API 须单进程部署**，重启只会让
   进行中的授权失败，玩家重新点一次即可；多实例需把 state / 码搬进共享存储。

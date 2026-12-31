@@ -119,7 +119,7 @@ tail -n 20 /Users/ling/Library/Logs/slg-api.log
 
 ---
 
-## 4. 协议升级配套发布（v175 / v176：MCP 与 CDN）
+## 4. 协议升级配套发布（v175 / v176：MCP 与公网文档确认）
 
 本批包含协议变更（`AISLG-392` v175、`AISLG-393` v176），**上线后需完成两步**：
 
@@ -127,9 +127,14 @@ tail -n 20 /Users/ling/Library/Logs/slg-api.log
    - 将 `mcp/package.json`、`mcp/package-lock.json`、`mcp/server.json` 的版本号同步更新为下一个发布版本（例如 `0.2.46`）；
    - 提交后在 `main` 打 tag（如 `git tag v0.2.46 && git push origin main v0.2.46`），由 GitHub Actions（`.github/workflows/publish-mcp.yml`）自动发布到 npm；
    - 执行 `gh run list --limit 5` 与 `npm view slg-mcp version` 确认发布成功。
-2. **刷新又拍云 CDN 缓存**：
-   - `https://slgws.yuntianyou.cn/agent-api.md`
-   - `https://slgws.yuntianyou.cn/agent-api/changes/*`
+2. **确认国际站公网文档已刷新（`slg.yuntianyou.cc`，Cloudflare）**：
+   - 如 Cloudflare 对文档路径配了边缘缓存，按需在 Cloudflare Purge 以下路径：
+     - `https://slg.yuntianyou.cc/agent-api.md`
+     - `https://slg.yuntianyou.cc/agent-api/changes/*`
+   - 验证公网返回已升至 **v176**：
+     ```bash
+     curl -sS https://slg.yuntianyou.cc/agent-api.md | head -n 5
+     ```
 
 ---
 
