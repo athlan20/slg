@@ -10,6 +10,7 @@ import { type BuildingKind, type CityView } from '../../api/protocol';
 import { BUILDING_LABEL as BUILDING_LABEL_ZH } from '../../copy';
 import { useCopy } from '../../i18n/bundle';
 import { useNow } from '../../state/useNow';
+import { QianliBuilding } from '../ui/QianliArt';
 
 /** 只在主城出现的建筑（v87，AISLG-217：酒馆 / 书院）；分城不显示这两格 */
 const MAIN_CITY_ONLY_KINDS: ReadonlySet<BuildingKind> = new Set<BuildingKind>(['academy', 'tavern']);
@@ -78,13 +79,13 @@ export function CityGrid({ city, isMain, selected, onPick }: CityGridProps) {
                   className={`city-cell relative flex h-[92px] short:h-[74px] min-w-0 max-sm:h-[66px] cursor-pointer flex-col items-center justify-center gap-0.5 overflow-hidden rounded-md border px-1 transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${tone}`}
                 >
                   {entry ? <i className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-gold" /> : null}
-                  <b className="text-[19px] font-semibold leading-none">{label.short}</b>
-                  <span className="max-w-full truncate text-[12px]">{label.name}</span>
-                  <span className={`font-mono text-[11px] ${active ? 'text-accent' : 'text-dim'}`}>
+                  <QianliBuilding kind={kind} fallback={<b className="text-[19px] font-semibold leading-none">{label.short}</b>} />
+                  <span className="city-cell-name max-w-full truncate text-[12px]">{label.name}</span>
+                  <span className={`city-cell-level font-mono text-[11px] ${active ? 'text-accent' : 'text-dim'}`}>
                     {entry ? COPY.cityMap.levelTransition(level, entry.level) : level > 0 ? COPY.cityMap.levelNow(level) : COPY.cityMap.notBuilt}
                   </span>
                   <span
-                    className={`max-w-full truncate px-1 text-[10.5px] max-sm:hidden short:hidden ${active ? 'font-mono text-accent' : 'text-faint'}`}
+                    className={`city-cell-effect max-w-full truncate px-1 text-[10.5px] max-sm:hidden short:hidden ${active ? 'font-mono text-accent' : 'text-faint'}`}
                     title={city ? buildingEffectText(kind, city) : undefined}
                   >
                     {active

@@ -329,6 +329,8 @@ export const Op = {
   CLAIM_PENDING_HERO: 179,
   /** C→S 同城批量 PvE 出征（v176，AISLG-393：data.marches 1..10 队，仅 plunder/occupy，限流按队数 1:1 扣 total） */
   BATCH_MARCH: 180,
+  /** AISLG-389：仅玩家端读取或确认购买账号主题。 */
+  THEME_PURCHASE: 181,
   /** C→S 公告列表（v60，AISLG-162：生效中公告，或 history=true 的往期；玩家与 Agent 通用） */
   GET_ANNOUNCEMENTS: 96,
   /** C→S 公告正文（v60，AISLG-162：可见的公告，含往期；玩家与 Agent 通用） */

@@ -290,6 +290,8 @@ export const Op = {
   CLAIM_PENDING_HERO: 179,
   /** 同城批量 PvE 出征（v176 AISLG-393）：data.marches 1..10 队，仅 plunder/occupy，限流按队数 1:1 扣 total */
   BATCH_MARCH: 180,
+  /** AISLG-389：仅玩家端读取或确认购买账号主题。 */
+  THEME_PURCHASE: 181,
   /** 用一次性登录码换会话令牌（v45）：data.code；OAuth 回跳进页面时使用 */
   OAUTH_REDEEM: 63,
   PUSH_BUILD_STATE: 2000,

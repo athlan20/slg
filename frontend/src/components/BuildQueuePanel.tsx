@@ -1,3 +1,4 @@
+import { QianliBuilding } from './ui/QianliArt';
 import type { CityView } from '../api/protocol';
 import { BUILD_QUEUE_CAPACITY } from '../api/protocol';
 // role 定位值取静态中文文案源（AISLG-137 约定：role 不随界面语言变）
@@ -54,20 +55,21 @@ export function BuildQueuePanel({ city, buildError, onCancelBuild }: BuildQueueP
             <div
               key={item.id}
               role={`建造队列面板-条目-${BUILDING_LABEL_ZH[item.kind].short}`}
-              className={`flex min-h-[58px] short:min-h-[50px] min-w-0 flex-col justify-between gap-1 rounded-md border px-2.5 py-1.5 ${
+              className={`qianli-queue-slot flex min-h-[58px] short:min-h-[50px] min-w-0 flex-col justify-between gap-1 rounded-md border px-2.5 py-1.5 ${
                 active ? 'border-accent-dim bg-accent-soft' : 'border-line-soft bg-panel-2'
               }`}
             >
+              <QianliBuilding kind={item.kind} queue />
               <div className="flex items-baseline justify-between gap-2">
                 <span className="min-w-0 truncate text-[13px] font-semibold">
-                  <span className={`mr-1.5 font-mono text-[11.5px] font-normal ${active ? 'text-accent' : 'text-faint'}`}>
+                  <span className={`build-queue-phase mr-1.5 font-mono text-[11.5px] font-normal ${active ? 'text-accent' : 'text-faint'}`}>
                     {active ? COPY.buildQueue.active : COPY.buildQueue.queuedAt(index)}
                   </span>
                   {label.name}
                   <span className={`ml-1.5 font-mono text-[11.5px] font-normal ${active ? 'text-accent' : 'text-dim'}`}>{buildActionText(item.level)}</span>
                 </span>
                 <span className="flex shrink-0 items-center gap-1.5">
-                  <span className={`tag ${item.initiator === 'player' ? 'actor-player' : ''}`}>{IDENTITY_LABEL[item.initiator]}</span>
+                  <span className={`build-queue-actor tag ${item.initiator === 'player' ? 'actor-player' : ''}`}>{IDENTITY_LABEL[item.initiator]}</span>
                   <button
                     type="button"
                     role={`建造队列面板-取消-${BUILDING_LABEL_ZH[item.kind].short}`}
@@ -84,7 +86,7 @@ export function BuildQueuePanel({ city, buildError, onCancelBuild }: BuildQueueP
                 <div className="bar h-[4px] flex-1">
                   <i style={{ width: `${progress}%` }} />
                 </div>
-                <span className={`shrink-0 font-mono text-[12px] ${active ? 'text-accent' : 'text-faint'}`}>
+                <span className={`build-queue-time shrink-0 font-mono text-[12px] ${active ? 'text-accent' : 'text-faint'}`}>
                   {active
                     ? item.dueAt
                       ? remaining > 0

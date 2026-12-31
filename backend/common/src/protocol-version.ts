@@ -1289,4 +1289,5 @@
 /** v174（AISLG-384）：GET_MAP_OVERVIEW 新增可选请求字段 includeNpc（缺省 / true 返回全部点位；false 仅省略最终归属为 npc 的普通 NPC 城点位，名城、玩家城、遗迹 / 名将处所、迷雾快照与探索位图 / 进度保持不变）。网页小地图显式传 false；旧客户端与 Agent 缺省仍收到完整结果。 */
 /** v175（AISLG-392，只加不改）：地图摘要 TileView（GET_WORLD_MAP / GET_TILES 默认摘要 / PUSH_TILE_STATE）新增 plunderedAt: string | null（与 GET_TILE 同名同口径，零额外 SQL）。迷雾关闭或实时视野（visible）格返回真实 ISO 时间戳（未掠夺为 null）；迷雾开启下的已探索快照（explored）与未探索黄巾营地严格返回 null，不泄露迷雾外实时掠夺动态。 */
 /** v176（AISLG-393，只加不改）：新增同城批量 PvE 出征协议 BATCH_MARCH（op 180）：单批 1..10 队，首批仅支持无主野地与无主 NPC 城的 plunder/occupy（拒绝 cargo/targetId/非 plunder|occupy 的 task）；复用同城队列与 1 次 lockCityForMarch，坐标去重按 (x, y) 升序批量加锁 world_tiles，辅助数据 O(1) SQL 预加载，内存逐项演算并批量写库；支持部分成功（results[] 与请求一一对应，失败项按需在释放写连接与队列后附带一次只读 city 快照）；限流按请求队数 1:1 扣减 total 总额度（非法参数扣 1 份，限流拒绝零扣费）。 */
-export const PROTOCOL_VERSION = 176;
+/** v177（AISLG-389）：网页查询或购买永久主题（THEME_PURCHASE，op 181，仅玩家连接）。PUSH_ACCOUNT_STATE reason=theme_changed 通知重新查询。 */
+export const PROTOCOL_VERSION = 177;

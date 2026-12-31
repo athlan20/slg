@@ -151,7 +151,7 @@ import { REQUEST_GET_DAILY, REQUEST_CLAIM_DAILY, REQUEST_GET_SIGNIN, REQUEST_SIG
 import { REQUEST_GET_QUESTS, REQUEST_CLAIM_QUEST, REQUEST_GET_ACTIVITIES, REQUEST_CLAIM_ACTIVITY } from './protocol-doc-ops-quests';
 import { GIFT_STATE_FIELDS } from './protocol-doc-gift';
 import { ITEMS_STATE_FIELDS, REQUEST_BUY_ITEM, REQUEST_GET_ITEMS, REQUEST_USE_ITEM } from './protocol-doc-ops-items';
-import { INGOT_STATE_FIELDS, REQUEST_CREATE_TOPUP } from './protocol-doc-ops-topup';
+import { INGOT_STATE_FIELDS, REQUEST_CREATE_TOPUP, REQUEST_THEME_PURCHASE } from './protocol-doc-ops-topup';
 import { REQUEST_REDEEM_CODE } from './protocol-doc-ops-redeem';
 import { MOVE_CITY_STATE_FIELDS, REQUEST_MOVE_CITY } from './protocol-doc-ops-move-city';
 import { REQUEST_RANSOM_HERO } from './protocol-doc-ops-hero-loyalty';
@@ -528,6 +528,7 @@ export const OP_DOC: Record<Op, OpDoc> = {
   [Op.GET_ITEMS]: REQUEST_GET_ITEMS,
   // 充值（v108，AISLG-251）：仅玩家连接，不进 Agent 文档（见 protocol-doc-ops-topup.ts 的 TOPUP_AGENT_HIDDEN_OPS）
   [Op.CREATE_TOPUP]: REQUEST_CREATE_TOPUP,
+  [Op.THEME_PURCHASE]: REQUEST_THEME_PURCHASE,
   [Op.BUY_ITEM]: REQUEST_BUY_ITEM,
   // 使用道具（v126，AISLG-291）：目前只有幕僚令；玩家与 Agent 通用
   [Op.USE_ITEM]: REQUEST_USE_ITEM,

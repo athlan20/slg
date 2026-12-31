@@ -2,14 +2,14 @@
 
 import type { MiniAppTheme } from './types';
 import { appStorage } from '../storage';
-import { applyTheme, THEMES, type ThemeId } from '../theme';
+import { applyTheme, readStoredTheme, THEMES, type ThemeId } from '../theme';
 
 const STORAGE_KEY = 'slg-city-theme';
 
 export function initMappTheme(platformTheme?: MiniAppTheme | null): void {
   const stored = appStorage.getItem(STORAGE_KEY);
-  if (stored && THEMES.some((t) => t.id === stored)) {
-    applyTheme(stored as ThemeId);
+  if (!platformTheme || (stored && THEMES.some((t) => t.id === stored))) {
+    applyTheme(readStoredTheme());
     return;
   }
   // 平台深色用暗夜（night），浅色用宣纸（paper）

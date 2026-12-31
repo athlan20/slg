@@ -29,7 +29,7 @@ export const INGOT_STATE_FIELDS: FieldDoc[] = [
 ];
 
 /** 不写进 Agent 文档的协议号：付款必须真人在浏览器里完成 */
-export const TOPUP_AGENT_HIDDEN_OPS: ReadonlySet<number> = new Set<number>([Op.CREATE_TOPUP]);
+export const TOPUP_AGENT_HIDDEN_OPS: ReadonlySet<number> = new Set<number>([Op.CREATE_TOPUP, Op.THEME_PURCHASE]);
 
 /** 不写进 Agent 文档的错误码：只有玩家端 CREATE_TOPUP 会返回（INSUFFICIENT_INGOT 保留，Agent 的 BUY_ITEM 会遇到） */
 export const TOPUP_AGENT_HIDDEN_ERROR_CODES: ReadonlySet<string> = new Set<string>([
@@ -90,4 +90,15 @@ export const REQUEST_CREATE_TOPUP: RequestOpDoc = {
   ],
   agentNote:
     'Agent 连接无权调用（AGENT_FORBIDDEN）：付款必须玩家本人。需要元宝时提示玩家在道具商店页点「充值」；Agent 可以在 GET_STATE 看到 ingot，并用 BUY_ITEM（currency = "ingot"）花掉已有的元宝。',
+};
+export const REQUEST_THEME_PURCHASE: RequestOpDoc = {
+  kind: 'request',
+  name: 'THEME_PURCHASE',
+  title: '查询千里江山权益或确认购买',
+  summary: '仅玩家连接。无参数查询 owned、ingot 与 price。传 confirm=true 和 expectedPrice 确认消耗 2000 元宝永久解锁，重复购买不扣款。',
+  preAuth: false,
+  requestFields: [],
+  dataFields: [],
+  errors: [],
+  examples: [],
 };

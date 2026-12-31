@@ -27,8 +27,8 @@ export function databaseUrl(): string {
 }
 
 /** 预建测试账号；同名已存在时视为成功（对同一账号可重复调用） */
-export async function seedAccount(username: string, password: string): Promise<void> {
-  const pool = new pg.Pool({ connectionString: databaseUrl() });
+export async function seedAccount(username: string, password: string, connectionString = databaseUrl()): Promise<void> {
+  const pool = new pg.Pool({ connectionString });
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
