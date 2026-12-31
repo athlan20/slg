@@ -17,7 +17,7 @@ export function readSlowReqMs(env: NodeJS.ProcessEnv = process.env): number {
 
 
 type Values = Record<string, number>;
-export type Operation = 'march' | 'scout' | 'tiles_detail' | 'tiles_summary' | 'march_batch' | 'batch_march';
+export type Operation = 'march' | 'scout' | 'tiles_detail' | 'tiles_summary' | 'march_batch' | 'batch_march' | 'process_health';
 export interface Trace {
   op: Operation;
   role: string;
@@ -26,6 +26,7 @@ export interface Trace {
   cities: Set<string>;
   finished?: boolean;
   internalFailure?: boolean;
+  startedAtMs?: number;
 }
 const store = new AsyncLocalStorage<Trace>();
 export function currentTrace() {
@@ -54,6 +55,10 @@ export async function phase<T>(key: string, fn: () => Promise<T>): Promise<T> {
 export function sqlMetric(sql: string, ms: number, error?: unknown): void {
   const trace = currentTrace();
   if (!trace) return;
+  addMetric('sql_elapsed_ms', ms);
+  addMetric('sql_calls', 1);
+  maxMetric('sql_max_ms', ms);
+  if (ms >= 200) addMetric('sql_slow_ms_' + classifySql(sql), ms);
   if (error) {
     const code = (error as { code?: string } | null)?.code;
     if (code === '40P01') addMetric('deadlocks', 1);
@@ -132,7 +137,9 @@ export class PerfBuffer {
     const slow = values.total_ms >= slowMs || values.deadlocks ||
       (op === 'march_batch' && scheduleScore(values) >= slowMs);
     if (slow) {
-      b.slow.push(values);
+      b.slow.push(t.startedAtMs === undefined ? values : {
+        ...values, started_at_ms: t.startedAtMs, finished_at_ms: now,
+      });
       b.slow.sort((x, y) => (y.deadlocks ?? 0) - (x.deadlocks ?? 0) || rank(y) - rank(x));
       b.slow.length = Math.min(5, b.slow.length);
     }
@@ -160,9 +167,13 @@ export class PerfBuffer {
 
 export const buffer = new PerfBuffer();
 
+export function recordProcessHealth(role: 'api' | 'worker', values: Values): void {
+  buffer.record({ op: 'process_health', role, outcome: 'ok', values, cities: new Set() }, Date.now(), Infinity);
+}
+
 export function tracePerf<T>(op: Operation, role: string, fn: () => Promise<T>): Promise<T> {
   if (!diagEnabled()) return fn();
-  const t: Trace = { op, role, outcome: 'ok', values: {}, cities: new Set() };
+  const t: Trace = { op, role, outcome: 'ok', values: {}, cities: new Set(), startedAtMs: Date.now() };
   return store.run(t, async () => {
     const start = performance.now();
     try { return await fn(); }

@@ -1,8 +1,8 @@
 // 数据库锁等待采样（AISLG-327）：独立于连接池的小连接，按固定间隔查询
-// pg_stat_activity 中当前被请求借出、且 wait_event_type='Lock' 的后端 pid。
+// pg_stat_activity 中当前被请求 / 行军批次借出的后端，查询活动、等待锁路径及阻塞方类别。
 // AISLG-367 起同时按 pg_locks / pg_class 归出固定等待路径（表级锁 / 元组 / transactionid），
 // 只输出白名单分类，不保留 SQL 原文、参数或玩家信息。
-// 只在 API 有借出连接时才查询（没借出直接跳过），拿不到结果时回调 null，调用方标明「无法归因」。
+// 只在有跟踪的借出连接时查询（没借出直接跳过），拿不到结果时回调 null，调用方标明「无法归因」。
 // 采样值是按间隔估算的下界（默认 200ms 粒度），只用于把真实行锁等待从「其余耗时」里分出来。
 // DIAG_LOG=0 时不启动、不建连接、不起定时器。
 
@@ -17,17 +17,68 @@ export const LOCK_SAMPLE_INTERVAL_MS = 200;
 const LOCK_SAMPLE_THROTTLE_MS = 10_000;
 const QUERY_TIMEOUT_MS = 1_000;
 
-const WAITING_SQL =
-  `SELECT a.pid, l.locktype, c.relname AS relation ` +
-  `FROM pg_stat_activity a ` +
-  `LEFT JOIN pg_locks l ON l.pid = a.pid AND NOT l.granted ` +
-  `LEFT JOIN pg_class c ON c.oid = l.relation ` +
-  `WHERE a.pid = ANY($1::int[]) AND a.wait_event_type = 'Lock'`;
+const WAITING_SQL = `
+  WITH active AS MATERIALIZED (
+    SELECT a.pid, a.state, a.wait_event_type,
+           CASE WHEN a.wait_event_type = 'Lock' THEN pg_blocking_pids(a.pid) ELSE '{}'::int[] END AS blocker_pids
+    FROM pg_stat_activity a WHERE a.pid = ANY($1::int[])
+  )
+  SELECT a.pid, a.state, a.wait_event_type, l.locktype, c.relname AS relation,
+         CASE WHEN cardinality(a.blocker_pids) > 0
+              THEN ARRAY(SELECT b.application_name FROM pg_stat_activity b WHERE b.pid = ANY(a.blocker_pids))
+              ELSE '{}'::text[] END AS blockers
+  FROM active a
+  LEFT JOIN pg_locks l ON l.pid = a.pid AND NOT l.granted AND a.wait_event_type = 'Lock'
+  LEFT JOIN pg_class c ON c.oid = l.relation`;
 
 export interface WaitingLockRow {
   pid: number | string;
   locktype?: string | null;
   relation?: string | null;
+  state?: string | null;
+  wait_event_type?: string | null;
+  blockers?: string[];
+}
+
+export type DbActivity = 'lock' | 'io' | 'lwlock' | 'ipc' | 'active_no_wait' | 'idle' | 'other' | 'unknown';
+export type BlockerRole = 'api' | 'api_read' | 'worker' | 'maintenance' | 'other' | 'unknown';
+export interface ActivityObservation {
+  activity: DbActivity;
+  blockers: Set<BlockerRole>;
+}
+
+function activityOf(row: WaitingLockRow): DbActivity {
+  switch (row.wait_event_type) {
+    case 'Lock': return 'lock';
+    case 'IO': return 'io';
+    case 'LWLock': return 'lwlock';
+    case 'IPC': return 'ipc';
+  }
+  if (row.state === 'idle' || row.state === 'idle in transaction' || row.state === 'idle in transaction (aborted)') return 'idle';
+  if (row.state === 'active') return row.wait_event_type === null ? 'active_no_wait' : 'other';
+  return row.state && row.state !== 'disabled' ? 'other' : 'unknown';
+}
+
+function blockerRole(name: string): BlockerRole {
+  switch (name) {
+    case 'slg-api': return 'api';
+    case 'slg-api-read': return 'api_read';
+    case 'slg-worker': return 'worker';
+    case 'slg-api-maint':
+    case 'slg-worker-maint':
+    case 'slg-retention': return 'maintenance';
+    default: return 'other';
+  }
+}
+
+export function recordDbActivity(values: Record<string, number>, observation?: ActivityObservation): void {
+  const activity = observation?.activity ?? 'unknown';
+  const key = 'db_observed_' + activity + '_ticks';
+  values[key] = (values[key] ?? 0) + 1;
+  for (const role of observation?.blockers ?? []) {
+    const blocker = 'db_blocked_by_' + role + '_ticks';
+    values[blocker] = (values[blocker] ?? 0) + 1;
+  }
 }
 
 export interface LockWaitSamplerOptions {
@@ -36,7 +87,8 @@ export interface LockWaitSamplerOptions {
   /** 当前仍有请求借出的数据库后端 pid；为空时直接跳过查询 */
   activePids: () => number[];
   /** waiting 为等待 Lock 的 pid 集合；null 表示本轮采样失败 / 无法归因；waitPaths 为本轮等待锁的固定路径分类 */
-  onSample: (waitingPids: Set<number> | null, dtMs: number, waitPaths?: Map<number, string> | null) => void;
+  onSample: (waitingPids: Set<number> | null, dtMs: number, waitPaths?: Map<number, string> | null,
+    activity?: Map<number, ActivityObservation>) => void;
   /** 注入查询实现（测试用）；默认用独立 pg.Client */
   queryWaitingPids?: (pids: number[]) => Promise<number[]>;
   /** 注入等待锁明细（测试用） */
@@ -58,6 +110,7 @@ export interface LockWaitSampler {
 interface WaitingLocksResult {
   pids: number[];
   paths: Map<number, string> | null;
+  activity?: Map<number, ActivityObservation>;
 }
 
 interface SamplerQuery {
@@ -68,17 +121,27 @@ interface SamplerQuery {
 function collectWaitingLocks(rows: WaitingLockRow[]): WaitingLocksResult {
   const pids = new Set<number>();
   const paths = new Map<number, string>();
+  const activity = new Map<number, ActivityObservation>();
   for (const row of rows) {
     const pid = Number(row.pid);
     if (!Number.isInteger(pid) || pid <= 0) {
       continue;
+    }
+    // 注入旧版测试结果只包含锁定行。生产查询始终返回 state 和 wait_event_type。
+    const observed = row.state !== undefined || row.wait_event_type !== undefined;
+    if (observed) {
+      const state = activityOf(row);
+      const blockers = new Set((row.blockers ?? []).map(blockerRole));
+      if (state === 'lock' && !blockers.size) blockers.add('unknown');
+      activity.set(pid, { activity: state, blockers });
+      if (state !== 'lock') continue;
     }
     pids.add(pid);
     if (!paths.has(pid)) {
       paths.set(pid, waitPathOf(row.locktype ?? null, row.relation ?? null));
     }
   }
-  return { pids: [...pids], paths };
+  return { pids: [...pids], paths, activity };
 }
 
 function pgQuery(name: string, connectionString?: string): SamplerQuery {
@@ -174,7 +237,7 @@ export function startLockWaitSampler(options: LockWaitSamplerOptions): LockWaitS
     try {
       const result = await query.query(pids);
       if (!stopped) {
-        options.onSample(new Set(result.pids), dtMs, result.paths);
+        options.onSample(new Set(result.pids), dtMs, result.paths, result.activity);
       }
     } catch (err) {
       query.close();

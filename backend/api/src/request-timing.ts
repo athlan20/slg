@@ -1,4 +1,4 @@
-import { readSlowReqMs, tracePerf, currentTrace, addMetric } from '../../common/src/perf';
+import { readSlowReqMs, tracePerf, currentTrace, addMetric, maxMetric, type Trace } from '../../common/src/perf';
 // 请求耗时诊断（AISLG-293，AISLG-327 扩展）：
 // 按 op × 角色记录请求量、成功 / 失败 / 限流、总耗时 p50/p95/p99、等池连接耗时、真实数据库锁等待，
 // 输出窗口聚合与慢请求日志。
@@ -11,6 +11,7 @@ import { readSlowReqMs, tracePerf, currentTrace, addMetric } from '../../common/
 import { ErrorCode, Op } from '../../common/src/protocol';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type pg from 'pg';
+import { recordDbActivity, startLockWaitSampler, type ActivityObservation, type LockWaitSamplerOptions } from '../../common/src/lock-wait-sampler';
 import { diagEnabled, diagLog } from '../../common/src/diag-log';
 import { metricOp, metricRole, type MetricRole } from './diag-ops';
 import { requestTiming, type LimitReason, type MetricOutcome } from './request-metrics';
@@ -60,6 +61,7 @@ const storage = new AsyncLocalStorage<Scope>();
 
 interface ActiveBinding {
   scope: Scope;
+  trace?: Trace;
 }
 
 /** 当前被请求借出的数据库连接：pid → 所属请求上下文（用于采样归因） */
@@ -72,11 +74,11 @@ export function activeTimingPids(): number[] {
     .map(([pid]) => pid);
 }
 
-function bindActivePid(pid: number, scope: Scope): () => void {
+function bindActivePid(pid: number, scope: Scope, trace?: Trace): () => void {
   if (!Number.isInteger(pid) || pid <= 0) {
     return () => undefined;
   }
-  activeBindings.set(pid, { scope });
+  activeBindings.set(pid, { scope, trace });
   return () => {
     const entry = activeBindings.get(pid);
     if (entry && entry.scope === scope) {
@@ -93,32 +95,43 @@ export function applyLockWaitSample(
   waiting: Set<number> | null,
   dtMs: number,
   waitPaths?: Map<number, string> | null,
+  activity?: Map<number, ActivityObservation>,
+  bindings: ReadonlyMap<number, ActiveBinding> = activeBindings,
 ): void {
   if (!Number.isFinite(dtMs) || dtMs < 0) {
     return;
   }
   const scopes = new Set<Scope>();
-  for (const { scope } of activeBindings.values()) {
-    if (!scope.finished) {
-      scopes.add(scope);
-    }
+  for (const [pid, binding] of bindings) {
+    const { scope, trace } = binding;
+    if (scope.finished || activeBindings.get(pid) !== binding) continue;
+    scopes.add(scope);
+    if (waiting === null) continue;
+    if (trace) recordDbActivity(trace.values, activity?.get(pid));
+    if (!waiting.has(pid)) continue;
+    scope.lockWaitMs += dtMs;
+    const path = waitPaths?.get(pid);
+    if (path) scope.waitPaths.set(path, (scope.waitPaths.get(path) ?? 0) + dtMs);
   }
   for (const scope of scopes) {
-    if (waiting === null) {
-      scope.lockUnknownTicks += 1;
-      continue;
-    }
-    scope.lockTicks += 1;
-    for (const [pid, binding] of activeBindings) {
-      if (binding.scope === scope && waiting.has(pid)) {
-        scope.lockWaitMs += dtMs;
-        const path = waitPaths?.get(pid);
-        if (path) {
-          scope.waitPaths.set(path, (scope.waitPaths.get(path) ?? 0) + dtMs);
-        }
-      }
-    }
+    if (waiting === null) scope.lockUnknownTicks += 1;
+    else scope.lockTicks += 1;
   }
+}
+
+export function startRequestDbSampling(options: Omit<LockWaitSamplerOptions, 'activePids' | 'onSample'>) {
+  let bindings = new Map<number, ActiveBinding>();
+  return startLockWaitSampler({
+    ...options,
+    activePids: () => {
+      bindings = new Map(activeBindings);
+      return [...bindings.keys()];
+    },
+    onSample: (waiting, dt, paths, activity) => {
+      applyLockWaitSample(waiting, dt, paths, activity, bindings);
+      bindings.clear();
+    },
+  });
 }
 
 /** 把池的 connect 包一层，等连接的时间计入当前请求上下文；不在上下文里的调用原样透传。幂等 */
@@ -130,10 +143,10 @@ export function instrumentPool<T extends pg.Pool>(pool: T): T {
   marked.__timed = true;
   const original = pool.connect.bind(pool) as (cb?: unknown) => unknown;
 
-  const wrapClient = (client: pg.PoolClient, scope: Scope, done?: unknown): unknown => {
+  const wrapClient = (client: pg.PoolClient, scope: Scope, trace: Trace | undefined, done?: unknown): unknown => {
     const pid = Number((client as unknown as { processID?: unknown }).processID);
     let unbound = false;
-    const releaseBinding = pid > 0 ? bindActivePid(pid, scope) : () => undefined;
+    const releaseBinding = pid > 0 ? bindActivePid(pid, scope, trace) : () => undefined;
     const unbind = (): void => {
       if (!unbound) {
         unbound = true;
@@ -166,7 +179,15 @@ export function instrumentPool<T extends pg.Pool>(pool: T): T {
     const start = performance.now();
     // 只包装 API 的这两个池。按实际池归属计数，readPoolOf 回退时也只记一次写池。
     // pg 的回调可能由上一个请求释放连接时触发，必须沿用发起借用时的上下文。
-    const stats = pool === scope.writePool ? scope.write : scope.read;
+    const side = pool === scope.writePool ? 'write' : 'read';
+    const stats = scope[side];
+    const trace = currentTrace();
+    if (trace) {
+      maxMetric(`${side}_pool_waiting_at_checkout`, pool.waitingCount);
+      if (pool.idleCount === 0 && pool.totalCount >= pool.options.max) {
+        addMetric(`${side}_pool_full_checkouts`, 1);
+      }
+    }
     const settle = (failed: boolean): void => {
       stats.waitMs += performance.now() - start;
       stats.checkouts += 1;
@@ -179,13 +200,13 @@ export function instrumentPool<T extends pg.Pool>(pool: T): T {
           cb(err, client, done);
           return;
         }
-        cb(err, client, wrapClient(client, scope, done));
+        cb(err, client, wrapClient(client, scope, trace, done));
       });
     }
     return (original() as Promise<pg.PoolClient>).then(
       (client) => {
         settle(false);
-        wrapClient(client, scope);
+        wrapClient(client, scope, trace);
         return client;
       },
       (err: unknown) => {
@@ -318,6 +339,7 @@ function finishScope(scope: Scope, totalMs: number, failed: boolean): void {
     }
     if (lockSource === 'sampled') addMetric('sampled_lock_ms', lockWaitMs);
     else addMetric('unsampled', 1);
+    addMetric('db_sample_errors', scope.lockUnknownTicks);
     // AISLG-367：仅内部失败样本补等待锁路径；采样粒度 200ms，无法归类的部分记 unclassified。
     if ((scope.op === Op.MARCH || scope.op === Op.SCOUT) && trace.internalFailure && scope.lockWaitMs > 0) {
       let classified = 0;
