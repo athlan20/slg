@@ -53,7 +53,8 @@ export const EXTRA_MAP = {
     realm: {
       capital: '我的主城',
       title: '天下大势',
-      map: '势力地图',
+      owners: '城主占城数',
+      count: (n: number) => `${n} 座`,
       list: '城池列表',
       fit: '全图',
       go: '前往',
@@ -81,7 +82,7 @@ export const EXTRA_MAP = {
     flagNpc: 'N',
     flagUnknown: '?',
     legend: '固定城池（旗色与旗上字即城主）',
-    listHint: '点一行定位到该城；旗色与旗上字表示当前城主',
+    listHint: '点城名定位',
     rowHint: (name: string, x: number, y: number) => `${name} (${x},${y})：点击在地图上定位`,
     plunderOnly: '这座特殊 NPC 城只能掠夺',
     occupyHint: (minGovernment: number) =>
