@@ -185,20 +185,31 @@ export function chunkCoords(index: number): Coord[] {
  *  丘陵上的野地再 +2、上限 12，见 fog.ts 的 wildernessVisionRadius） */
 export async function ownVisionSources(q: Queryable, accountId: string): Promise<VisionSource[]> {
   const cities = await q.query(
-    `SELECT x, y FROM cities WHERE account_id = $1 AND x IS NOT NULL AND y IS NOT NULL ORDER BY created_at, id`,
+    `SELECT id, x, y FROM cities WHERE account_id = $1 ORDER BY created_at, id`,
     [accountId],
   );
+  const cityRows = cities.rows as Array<{ id: string; x: number | null; y: number | null }>;
   const sources: VisionSource[] = [];
-  (cities.rows as Array<{ x: number; y: number }>).forEach((row, index) => {
-    sources.push({ x: row.x, y: row.y, radius: index === 0 ? FOG_VISION.mainCity : FOG_VISION.branchCity });
-  });
+  let cityIndex = 0;
+  for (const row of cityRows) {
+    if (row.x !== null && row.y !== null) {
+      sources.push({ x: row.x, y: row.y, radius: cityIndex === 0 ? FOG_VISION.mainCity : FOG_VISION.branchCity });
+      cityIndex += 1;
+    }
+  }
+  const cityIds = cityRows.map((row) => row.id);
+  if (cityIds.length === 0) {
+    return sources;
+  }
   // v97：野地上的望楼联表取等级、地形联表取 wt.terrain（同一张表，不多查一次库）：
   // 半径 = max(野地 3, 望楼 6 / 8 / 10)，丘陵上的野地再 +2（AISLG-233），上限 12
+  // AISLG-397：直接传已查出的 cityIds，走 idx_world_tiles_owner 精确 ANY 匹配，消除 Merge Join
   const territory = await q.query(
-    `SELECT wt.x, wt.y, wt.terrain, wf.level AS facility_level FROM world_tiles wt JOIN cities c ON c.id = wt.owner_city_id
+    `SELECT wt.x, wt.y, wt.terrain, wf.level AS facility_level
+     FROM world_tiles wt
      LEFT JOIN wilderness_facilities wf ON wf.x = wt.x AND wf.y = wt.y
-     WHERE c.account_id = $1 AND wt.kind = 'wilderness'`,
-    [accountId],
+     WHERE wt.owner_city_id = ANY($1::uuid[]) AND wt.kind = 'wilderness'`,
+    [cityIds],
   );
   for (const row of territory.rows as Array<{ x: number; y: number; terrain: string; facility_level: number | null }>) {
     sources.push({ x: row.x, y: row.y, radius: wildernessVisionRadius(row.facility_level, row.terrain) });

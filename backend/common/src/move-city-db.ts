@@ -82,38 +82,46 @@ interface MoveCityBatchRow {
  */
 export async function loadMoveCityView(q: Queryable, accountId: string, items: Record<ItemId, number>): Promise<MoveCityView> {
   const res = await q.query(
-    `WITH acct AS (
+    `WITH acct AS MATERIALIZED (
        SELECT id, famous_name, x, y, move_lock_until, created_at
        FROM cities WHERE account_id = $1
      ),
      marching_out AS (
        SELECT m.from_city_id AS city_id, count(*)::int AS n
-       FROM marches m JOIN acct c ON c.id = m.from_city_id
-       WHERE m.status = 'marching'
+       FROM marches m
+       WHERE m.from_city_id = ANY(ARRAY(SELECT id FROM acct)) AND m.status = 'marching'
        GROUP BY m.from_city_id
      ),
      assists_out AS (
        SELECT a.from_city_id AS city_id, count(*)::int AS n
-       FROM city_assist a JOIN acct c ON c.id = a.from_city_id
+       FROM city_assist a
+       WHERE a.from_city_id = ANY(ARRAY(SELECT id FROM acct))
        GROUP BY a.from_city_id
      ),
      allies AS (
        SELECT a.city_id, count(*)::int AS n
-       FROM city_assist a JOIN acct c ON c.id = a.city_id
-       WHERE a.account_id <> $1
+       FROM city_assist a
+       WHERE a.city_id = ANY(ARRAY(SELECT id FROM acct)) AND a.account_id <> $1
        GROUP BY a.city_id
      ),
+     acct_tiles AS MATERIALIZED (
+       SELECT wt.owner_city_id AS city_id, wt.x, wt.y
+       FROM world_tiles wt
+       WHERE wt.owner_city_id = ANY(ARRAY(SELECT id FROM acct))
+     ),
      battle_marches AS (
-       SELECT DISTINCT wt.owner_city_id AS city_id
-       FROM marches m
-       JOIN world_tiles wt ON wt.x = m.x AND wt.y = m.y
-       JOIN acct c ON c.id = wt.owner_city_id
-       WHERE m.status = 'marching'
+       SELECT DISTINCT t.city_id
+       FROM acct_tiles t
+       JOIN LATERAL (
+         SELECT 1 FROM marches m
+         WHERE m.status = 'marching' AND m.x = t.x AND m.y = t.y
+         LIMIT 1
+       ) hit ON true
      ),
      battle_npc AS (
        SELECT DISTINCT na.target_city_id AS city_id
-       FROM npc_attacks na JOIN acct c ON c.id = na.target_city_id
-       WHERE na.resolved_at IS NULL
+       FROM npc_attacks na
+       WHERE na.target_city_id = ANY(ARRAY(SELECT id FROM acct)) AND na.resolved_at IS NULL
      )
      SELECT c.id, c.famous_name, c.move_lock_until, now() AS db_now,
             EXISTS (SELECT 1 FROM fixed_cities f WHERE f.x = c.x AND f.y = c.y) AS fixed,

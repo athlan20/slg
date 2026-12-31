@@ -110,8 +110,9 @@ const AUX_SQL = `SELECT
     LEFT JOIN fixed_cities f ON f.x = c.x AND f.y = c.y
     WHERE c.account_id = $1
   ) oc), '[]'::json) AS owned_cities,
-  (SELECT count(*)::int FROM world_tiles t JOIN cities c ON c.id = t.owner_city_id
-   WHERE c.account_id = $1 AND t.kind = 'wilderness') AS wilderness_count,
+  (SELECT count(*)::int FROM world_tiles t
+   WHERE t.owner_city_id = ANY(ARRAY(SELECT id FROM cities WHERE account_id = $1))
+     AND t.kind = 'wilderness') AS wilderness_count,
   (SELECT count(*)::int FROM world_tiles
    WHERE owner_city_id = $2 AND kind = 'wilderness') AS city_wild_count,
   COALESCE((SELECT json_agg(cm) FROM (
