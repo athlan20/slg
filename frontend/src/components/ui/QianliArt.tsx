@@ -1,11 +1,7 @@
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { BuildingKind } from '../../api/protocol';
-import { useGame } from '../../state/GameContext';
-import { QIANLI_THEME } from '../../theme';
 import type { PageKey } from '../../state/usePage';
-import buildingArt from '../../assets/qianli/buildings.webp';
-import detailArt from '../../assets/qianli/details.webp';
-import icons from '../../assets/qianli/icons.webp';
+import { useQianliAssets } from '../../theme-assets/QianliAssets';
 
 const buildings: Record<BuildingKind, number> = {
   farm: 0, lumber_mill: 1, quarry: 2, iron_mine: 3,
@@ -24,48 +20,48 @@ const resources = {
 };
 
 interface ArtworkProps {
-  source: string;
+  source?: string;
   index: number;
   type: string;
   fallback?: ReactNode;
-  preview?: boolean;
 }
 
-function Artwork({ source, index, type, fallback, preview }: ArtworkProps) {
-  const [ready, setReady] = useState(false);
-  const active = useGame().session.theme.theme === QIANLI_THEME.id;
-  if (!active && !preview) return fallback ?? null;
+function Artwork({ source, index, type, fallback }: ArtworkProps) {
+  if (!source) return fallback ?? null;
   const positioning = {
     '--art-left': `${-100 * (index % 4)}%`,
     '--art-top': `${-100 * Math.floor(index / 4)}%`,
   } as CSSProperties;
   return (
     <>
-      <span className={`qianli-art qianli-art--${type}`} data-ready={ready ? 'true' : undefined} aria-hidden="true">
-        <img src={source} alt="" style={positioning} decoding="async" onLoad={() => setReady(true)} onError={() => setReady(false)} />
+      <span className={`qianli-art qianli-art--${type}`} data-ready="true" aria-hidden="true">
+        <img src={source} alt="" style={positioning} decoding="async" />
       </span>
       {fallback ? <span className="qianli-art-fallback">{fallback}</span> : null}
     </>
   );
 }
 
-export function QianliBuilding({ kind, fallback, queue, preview }: {
+export function QianliBuilding({ kind, fallback, queue }: {
   kind: BuildingKind;
   fallback?: ReactNode;
   queue?: boolean;
-  preview?: boolean;
 }) {
-  return <Artwork source={buildingArt} index={buildings[kind]} type={queue ? 'queue' : 'building'} fallback={fallback} preview={preview} />;
+  const assets = useQianliAssets();
+  return <Artwork source={assets.buildings} index={buildings[kind]} type={queue ? 'queue' : 'building'} fallback={fallback} />;
 }
 
 export function QianliBuildingDetail({ kind }: { kind: BuildingKind }) {
-  return <Artwork source={detailArt} index={buildings[kind]} type="detail" />;
+  const assets = useQianliAssets();
+  return <Artwork source={assets.details} index={buildings[kind]} type="detail" />;
 }
 
 export function QianliNavIcon({ page, fallback }: { page: PageKey; fallback: ReactNode }) {
+  const { icons } = useQianliAssets();
   return <Artwork source={icons} index={nav[page]} type="nav" fallback={fallback} />;
 }
 
 export function QianliResourceIcon({ resource }: { resource: keyof typeof resources }) {
+  const { icons } = useQianliAssets();
   return <Artwork source={icons} index={resources[resource]} type="resource" />;
 }

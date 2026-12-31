@@ -3,8 +3,8 @@ import { useCopy, useLang } from '../i18n/bundle';
 import type { ThemeSession } from '../state/themeSession';
 import { QIANLI_THEME } from '../theme';
 import { Modal } from './ui/Modal';
-import { QianliBuilding } from './ui/QianliArt';
-import panorama from '../assets/qianli/panorama.webp';
+import type { ThemeAsset } from '../theme-assets/useThemeAsset';
+import { ThemeAssetNotice } from '../theme-assets/ThemeAssetNotice';
 
 const copy = {
   zh: {
@@ -45,7 +45,9 @@ const copy = {
   },
 };
 
-export function ThemePurchaseModal({ theme, onBack }: { theme: ThemeSession; onBack: () => void }) {
+export function ThemePurchaseModal({ theme, onBack, banner, buildings }: {
+  theme: ThemeSession; onBack: () => void; banner: ThemeAsset; buildings: ThemeAsset;
+}) {
   const lang = useLang();
   const { BUILDING_LABEL } = useCopy();
   const t = copy[lang === 'zh' ? 'zh' : 'en'];
@@ -68,16 +70,19 @@ export function ThemePurchaseModal({ theme, onBack }: { theme: ThemeSession; onB
     <Modal role="千里江山-购买弹窗" title={t.name} headExtra={<button type="button" role="千里江山-返回皮肤列表" className="text-xs text-dim hover:text-accent" disabled={theme.submitting} onClick={onBack}>{lang === "zh" ? "← 全部皮肤" : "← All themes"}</button>} onClose={theme.close} accent="gold">
       <div role="千里江山-购买内容" className="min-h-0 space-y-2 overflow-y-auto">
         <div role="千里江山-主题预览" className="qianli-preview relative isolate overflow-hidden rounded border p-2">
-          <img src={panorama} alt="" className="absolute inset-0 -z-10 h-full w-full object-cover" />
+          {banner.url ? <img src={banner.url} alt="" className="absolute inset-0 -z-10 h-full w-full object-cover" /> : null}
           <div className="flex flex-wrap gap-1.5">
-            {(['farm', 'government', 'barracks'] as const).map((kind) => (
+            {(['farm', 'government', 'barracks'] as const).map((kind, index) => (
               <div key={kind} className="qianli-preview-tile flex flex-col items-center rounded border px-1.5 py-1 text-[11px] leading-tight">
-                <QianliBuilding kind={kind} preview />
+                {buildings.url ? (
+                  <img src={buildings.url} alt="" className="size-[43px] object-cover" style={{ objectPosition: `${index * 50}% center` }} />
+                ) : null}
                 {BUILDING_LABEL[kind].name}
               </div>
             ))}
           </div>
         </div>
+        <ThemeAssetNotice preview assets={[banner, buildings]} />
         <p className="text-sm text-dim">{t.benefits}</p>
         <div role="千里江山-购买状态" aria-live="polite" className="text-sm">
           {!theme.status ? (theme.lookupFailed ? t.offline : t.loading) : theme.owned ? t.own : t.balance + ' · ' + theme.status.ingot.toLocaleString('en-US')}

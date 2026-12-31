@@ -11,6 +11,7 @@ import { setTransportFactory } from '../api/client';
 import { initMappTheme, onPlatformThemeChange } from './theme';
 import { MappStatusScreen } from './MappStatusScreen';
 import { getMiniAppSDK } from './sdk';
+import { setThemeAssetReader } from '../theme-assets/read';
 import { KNOWN_STORAGE_KEYS, MAPP_BUNDLE_MARKER } from './constants';
 import type { MiniAppSDK } from './types';
 import '../styles/index.css';
@@ -45,6 +46,7 @@ async function bootstrap(): Promise<void> {
   const storage = new MappStorageProvider(sdk);
   await storage.init(KNOWN_STORAGE_KEYS);
   setStorageProvider(storage);
+  setThemeAssetReader((asset, signal, timeoutMs) => sdk.assets.readBytes(asset.path, { signal, timeoutMs }));
 
   // 访问统计（AISLG-278）：与网页端同一套规则；微应用页面域名不在 PUBLIC_UMAMI_BY_HOST 里就不加载
   initAnalytics();

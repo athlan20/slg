@@ -11,7 +11,8 @@
     "theme.read",
     "network.websocket",
     "storage.read",
-    "storage.write"
+    "storage.write",
+    "assets.remote"
   ],
   "tags": [
     "游戏",
