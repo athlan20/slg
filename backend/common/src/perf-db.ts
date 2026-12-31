@@ -18,7 +18,27 @@ DO $$ BEGIN
   END IF;
 END $$;`;
 
-export function startPerfReporter(pool: pg.Pool) {
+export interface PerfMetric {
+  sum: number;
+  avg: number;
+  max: number;
+  p50: number;
+  p95: number;
+  p99: number;
+}
+
+export interface PerfStatRow {
+  minute: string;
+  op: string;
+  role: string;
+  outcome: string;
+  n: number;
+  metrics: Record<string, Record<string, number>>;
+  slow: unknown[];
+  internal_samples: unknown[];
+}
+
+export function startPerfReporter(pool: pg.Pool, extraDrain?: (before: number) => PerfStatRow[]) {
   if (!diagEnabled()) return async () => {};
   let ready = false;
   let pending: Promise<void> | undefined;
@@ -28,7 +48,11 @@ export function startPerfReporter(pool: pg.Pool) {
         await pool.query(PERF_SCHEMA);
         ready = true;
       }
-      const rows = buffer.drain(final ? Infinity : Math.floor(Date.now() / 60000) * 60000);
+      const before = final ? Infinity : Math.floor(Date.now() / 60000) * 60000;
+      const rows: PerfStatRow[] = buffer.drain(before);
+      if (extraDrain) {
+        rows.push(...extraDrain(before));
+      }
       if (rows.length) {
         await pool.query(`INSERT INTO public.api_performance_stats (minute,op,role,outcome,n,metrics,slow,internal_samples)
           SELECT minute,op,role,outcome,n,metrics,slow,internal_samples FROM jsonb_to_recordset($1::jsonb)

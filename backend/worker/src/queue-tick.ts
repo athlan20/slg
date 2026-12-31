@@ -9,6 +9,7 @@ import { EventType, type InitiatorRole } from '../../common/src/protocol';
 import { insertEvent } from '../../common/src/events';
 import { completeBuild, upgradeSeconds } from '../../common/src/rules';
 import { loadTerritory } from '../../common/src/world-db';
+import { loadTechLevels } from '../../common/src/tech-db';
 import { activateQueuedBuilds, activateQueuedDefenseCrafts, activateQueuedRecruits } from '../../common/src/queue-activate';
 import { NEWBIE_GOVERNMENT_LEVEL } from '../../common/src/protection';
 import { defenseCap } from '../../common/src/city-defense';
@@ -86,12 +87,13 @@ export async function processDueBuilds(pool: pg.Pool): Promise<number> {
         const levels = await loadBuildingLevels(client, row.city_id);
         // 野地加成随占领状态变化；完工结算与读取路径一致计入（v12）
         const territory = await loadTerritory(client, row.city_id);
-        // v14：耗粮同样在切分点现查（编成可能自上次结算后已变化）
-        const armyFoodUsePerHour = await loadArmyFoodUsePerHour(client, row.city_id);
+        const techs = await loadTechLevels(client, row.account_id);
+        // v14：耗粮同样在切分点现查（编成可能自上次结算后已变化）；复用 techs 与野地有无
+        const armyFoodUsePerHour = await loadArmyFoodUsePerHour(client, row.city_id, techs, { hasTerritory: territory.length > 0 });
         // 锚点不倒退：到期到被处理之间的空档里，读取路径可能已按旧速率把
         // settled_at 推过 due_at；该空档不再回头重结（时长 ≤ tick 周期，量级可忽略）
         const target = row.due_at > cityRow.settled_at ? row.due_at : cityRow.settled_at;
-        await settleCityProduction(client, cityRow, levels, target, territory, armyFoodUsePerHour);
+        await settleCityProduction(client, cityRow, levels, target, territory, armyFoodUsePerHour, { techs });
       }
       // v22（AISLG-43）连续升级：整链占一个在建位，到一级推进一级（row.level 为
       // 当前推进中的目标等级）；链未走完时保持 building、按新等级重算下一级 due_at，
@@ -223,10 +225,11 @@ export async function processDueRecruits(pool: pg.Pool): Promise<number> {
       if (cityRow && row.due_at) {
         const levels = await loadBuildingLevels(client, row.city_id);
         const territory = await loadTerritory(client, row.city_id);
+        const techs = await loadTechLevels(client, row.account_id);
         // v14：新兵入城前的耗粮按旧编成结算（入城在下方 guarded upsert，随后读取自然重算）
-        const armyFoodUsePerHour = await loadArmyFoodUsePerHour(client, row.city_id);
+        const armyFoodUsePerHour = await loadArmyFoodUsePerHour(client, row.city_id, techs, { hasTerritory: territory.length > 0 });
         const target = row.due_at > cityRow.settled_at ? row.due_at : cityRow.settled_at;
-        await settleCityProduction(client, cityRow, levels, target, territory, armyFoodUsePerHour);
+        await settleCityProduction(client, cityRow, levels, target, territory, armyFoodUsePerHour, { techs });
       }
       const upd = await client.query(
         `UPDATE recruits SET status = 'completed', completed_at = clock_timestamp()
@@ -324,9 +327,10 @@ export async function processDueDefenseCrafts(pool: pg.Pool): Promise<number> {
       if (cityRow && row.due_at) {
         const levels = await loadBuildingLevels(client, row.city_id);
         const territory = await loadTerritory(client, row.city_id);
-        const armyFoodUsePerHour = await loadArmyFoodUsePerHour(client, row.city_id);
+        const techs = await loadTechLevels(client, row.account_id);
+        const armyFoodUsePerHour = await loadArmyFoodUsePerHour(client, row.city_id, techs, { hasTerritory: territory.length > 0 });
         const target = row.due_at > cityRow.settled_at ? row.due_at : cityRow.settled_at;
-        await settleCityProduction(client, cityRow, levels, target, territory, armyFoodUsePerHour);
+        await settleCityProduction(client, cityRow, levels, target, territory, armyFoodUsePerHour, { techs });
       }
       const upd = await client.query(
         `UPDATE defense_crafts SET status = 'completed', completed_at = clock_timestamp()

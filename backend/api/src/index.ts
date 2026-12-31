@@ -16,6 +16,7 @@ import { factionConfigStale, refreshFactionEnabled } from '../../common/src/fact
 import { registerCors } from './cors';
 import { readApiPoolMax, readApiReadPoolMax } from './pool-config';
 import { startLoopMonitor } from './loop-monitor';
+import { drainRateLimitPerfRows } from './rate-limit-perf';
 import { startRequestStatsReporter } from './request-stats';
 import { activeTimingPids, applyLockWaitSample, instrumentPool } from './request-timing';
 import { startLockWaitSampler } from './lock-wait-sampler';
@@ -102,7 +103,7 @@ async function main(): Promise<void> {
   await refreshFactionEnabled(pool).catch(() => undefined);
   // v12：首次启动生成世界并回填存量城池坐标（幂等；与 Worker 并发由咨询锁串行化）
   await ensureWorld(maintenancePool);
-  const stopPerf = startPerfReporter(maintenancePool);
+  const stopPerf = startPerfReporter(maintenancePool, drainRateLimitPerfRows);
   console.log('slg-api world ready');
   // v51（AISLG-138）：聊天屏蔽词表在启动时读入（配置了 CHAT_BANNED_WORDS_FILE 却读不到则启动失败）
   initBannedWordFilter();

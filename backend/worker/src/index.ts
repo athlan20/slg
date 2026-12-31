@@ -16,6 +16,7 @@ import { MarchSchedule, runWorkerTask } from './march-schedule';
 import { diagEnabled } from '../../common/src/diag-log';
 import { startPerfReporter } from '../../common/src/perf-db';
 import { createPool, ensureSchema, readDbConfig } from '../../common/src/db';
+import { readWorkerPoolMax } from './pool-config';
 import { ensureWorld } from '../../common/src/world-db';
 import { getTimeScale, refreshTimeScale, timeScaleStale } from '../../common/src/time-scale';
 import { processDueBuilds, processDueDefenseCrafts, processDueRecruits } from './queue-tick';
@@ -68,7 +69,8 @@ let lastStratagemPurge = 0;
 async function main(): Promise<void> {
   const { host, port, database } = readDbConfig();
   console.log(`slg-worker connecting to PostgreSQL ${host}:${port}/${database} ...`);
-  const pool = createPool('slg-worker', 2);
+  const workerPoolMax = readWorkerPoolMax();
+  const pool = createPool('slg-worker', workerPoolMax);
   // 启动迁移、世界生成与换季（整图重灌）跑长语句，走维护池（超时放宽）；其余 tick 仍用 pool
   const maintenancePool = createPool('slg-worker-maint', 2, { maintenance: true });
   await ensureSchema(maintenancePool);
@@ -82,7 +84,7 @@ async function main(): Promise<void> {
   await refreshLuoyangHolder(maintenancePool).catch(() => undefined);
   // v20：全局时间缩放从 settings 预热（AISLG-38），此后定期刷新（切换无需重启）
   await refreshTimeScale(pool).catch(() => undefined);
-  console.log(`slg-worker started, tick=${TICK_MS}ms, time_scale=${getTimeScale()}`);
+  console.log(`slg-worker started, tick=${TICK_MS}ms, time_scale=${getTimeScale()}, pool_max=${workerPoolMax}`);
   // 诊断（AISLG-173）：数据库链路探针（独立连接，不占池位）与事件循环卡顿监测；DIAG_LOG=0 时整体关闭
   const stopProbe = startDbProbe('slg-worker');
   const stopLoopLag = startLoopLagMonitor('slg-worker');

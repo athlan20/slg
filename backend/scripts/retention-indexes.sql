@@ -1,8 +1,13 @@
--- AISLG-372。用 psql 单独执行，不在事务或启动迁移内运行。
+-- AISLG-372 / AISLG-394。用 psql 单独执行，不在事务或启动迁移内运行。
 \set ON_ERROR_STOP on
 SET lock_timeout = '5s';
 CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_events_retention ON public.events (created_at, id);
 CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_battle_reports_retention ON public.battle_reports (created_at, id);
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_marches_retention
+  ON public.marches (resolved_at, id)
+  WHERE status IN ('arrived', 'returned', 'completed')
+    AND resolved_at IS NOT NULL
+    AND fog_recorded_at IS NOT NULL;
 RESET lock_timeout;
 DO $$
 BEGIN
@@ -17,5 +22,14 @@ BEGIN
         AND pg_get_indexdef(i.indexrelid, 2, true) = 'id'
     )
   ) THEN RAISE EXCEPTION 'retention index missing, invalid or unexpected';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_index i
+    WHERE i.indexrelid = to_regclass('public.idx_marches_retention')
+      AND i.indrelid = to_regclass('public.marches')
+      AND i.indisvalid AND i.indpred IS NOT NULL AND i.indnkeyatts = 2
+      AND pg_get_indexdef(i.indexrelid, 1, true) = 'resolved_at'
+      AND pg_get_indexdef(i.indexrelid, 2, true) = 'id'
+  ) THEN RAISE EXCEPTION 'marches retention index missing, invalid or unexpected';
   END IF;
 END $$;
