@@ -18,7 +18,7 @@ export async function handleGetQuests(
   seq: number | undefined,
 ): Promise<void> {
   const accountId = conn.accountId as string;
-  const quests = await loadQuestsView(ctx.pool, accountId);
+  const quests = await loadQuestsView(readPoolOf(ctx), accountId);
   respondOk(ctx.registry, conn, op, seq, { ...quests });
 }
 
@@ -65,7 +65,7 @@ export async function handleGetActivities(
   seq: number | undefined,
 ): Promise<void> {
   const accountId = conn.accountId as string;
-  const activities = await loadActivitiesView(ctx.pool, accountId);
+  const activities = await loadActivitiesView(readPoolOf(ctx), accountId);
   respondOk(ctx.registry, conn, op, seq, { activities });
 }
 
