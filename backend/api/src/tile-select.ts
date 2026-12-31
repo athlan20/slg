@@ -2,7 +2,7 @@ import { effectiveLevelSql } from '../../common/src/production';
 import { honorTitleJoinSql } from '../../common/src/honor-title';
 
 // $1 恒为请求账号 id（NPC 城池的 garrison 掩蔽按其侦察快照判定，v17；null 匹配不到任何行）
-function tileSelect(detail: boolean) {
+function tileSelect(detail: boolean, observed = false) {
   return `
   SELECT wt.x, wt.y, wt.terrain, wt.kind, wt.level, wt.owner_city_id, wt.npc, wt.plundered_at,
          c.account_id AS owner_account_id, a.username AS owner_username, a.nobility AS owner_nobility, c.name AS owner_city_name,
@@ -36,6 +36,7 @@ function tileSelect(detail: boolean) {
              AND b.account_id = $1 AND b.until > now()) AS requester_ban_until,
          wf.kind AS facility_kind, wf.level AS facility_level,
          EXISTS (SELECT 1 FROM famous_heroes fh WHERE fh.name = wt.wild_hero AND fh.owner_account_id = $1) AS wild_claimed
+         ${observed ? ', wt.xmin::text AS world_revision' : ''}
          ${detail ? `, COALESCE((SELECT json_object_agg(t.troop, t.count) FROM tile_army t
                        WHERE t.x = wt.x AND t.y = wt.y), '{}'::json) AS army,
            ng.remaining, ng.updated_at, now() AS now, wf.building_to, wf.finish_at,
@@ -67,3 +68,6 @@ function tileSelect(detail: boolean) {
 
 export const TILE_SELECT = tileSelect(false);
 export const DETAIL_SELECT = tileSelect(true);
+
+export const OBSERVED_TILE_SELECT = tileSelect(false, true);
+export const OBSERVED_DETAIL_SELECT = tileSelect(true, true);
