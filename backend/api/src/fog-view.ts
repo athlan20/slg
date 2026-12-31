@@ -329,29 +329,30 @@ export async function loadFogWindow(
   return withFogRequest(pool, accountId, async (req) => {
     const tiles = await phase('tiles_ms', () => loadWorldArea(req.client, accountId, ...area));
     const seen = await phase('seen_ms', () => loadSeenWindow(req.client, accountId, ...area));
-    const intel = await loadIntel(req.client, accountId, ...area);
-    const relations = await relationsOf(
-      req.client,
-      accountId,
-      [...seen.values()].map((row) => row.ownerAccountId).filter((id): id is string => id !== null),
-    );
-    const famousAt = await loadRegisteredFamous(req.client);
     const live: TileView[] = [];
     const out: TileView[] = [];
+    const explored: Array<{ index: number; snapshot: SeenRow | undefined }> = [];
     for (const tile of tiles) {
-      const key = `${tile.x},${tile.y}`;
       if (isLiveTile(req, tile)) {
         live.push(tile);
         out.push(tile);
-        continue;
+      } else if (isCellExplored(req.bits, tile.x, tile.y)) {
+        explored.push({ index: out.length, snapshot: seen.get(`${tile.x},${tile.y}`) });
+        out.push(tile);
+      } else if (tile.camp) {
+        out.push(campOnlyTileView(factsOf(tile)));
       }
-      if (!isCellExplored(req.bits, tile.x, tile.y)) {
-        if (tile.camp) {
-          out.push(campOnlyTileView(factsOf(tile)));
-        }
-        continue;
+    }
+    if (explored.length > 0) {
+      const owners = explored.map(({ snapshot }) => snapshot?.ownerAccountId).filter((id): id is string => !!id);
+      const intel = await loadIntel(req.client, accountId, ...area);
+      const relations = await relationsOf(req.client, accountId, owners);
+      const famousAt = await loadRegisteredFamous(req.client);
+      // 按原位置替换，保持数据库返回的窗口顺序。
+      for (const { index, snapshot } of explored) {
+        const tile = out[index];
+        out[index] = exploredTileView(factsOf(tile), snapshot, relations, famousAt, intel.get(`${tile.x},${tile.y}`));
       }
-      out.push(exploredTileView(factsOf(tile), seen.get(key), relations, famousAt, intel.get(key)));
     }
     await syncLiveChanges(req, live, seen);
     await applySiteViews(req, out, ...area);
