@@ -125,11 +125,9 @@ export function evaluateBatchTarget(
     }
     const npc = tile.npc as NpcCitySnapshot;
     const isFixed = aux.fixedKeys.has(key);
-    const famous = isFixed ? undefined : npc.famous;
-    const occupyKind = npcCityOccupyKind(isFixed, npc);
-    const occupiable = occupyKind === 'fixed' || occupyKind === 'ordinary';
-    const outerStage = famous !== undefined && famousStage(famous, dbNow) === 'outer';
     if (item.task === 'occupy') {
+      const occupyKind = npcCityOccupyKind(isFixed, npc);
+      const occupiable = occupyKind === 'fixed' || occupyKind === 'ordinary';
       if (!occupiable) {
         return { ok: false, error: 'NPC_CITY_NOT_OCCUPIABLE' };
       }
@@ -148,6 +146,8 @@ export function evaluateBatchTarget(
       }
       return { ok: true, purpose: 'occupy', targetKind: 'npc_city' };
     }
+    const famous = isFixed ? undefined : npc.famous;
+    const outerStage = famous !== undefined && famousStage(famous, dbNow) === 'outer';
     if (!outerStage && inPlunderCooldown(tile.plundered_at, dbNow, tile.kind)) {
       const retryAfterSeconds = Math.max(
         1,
