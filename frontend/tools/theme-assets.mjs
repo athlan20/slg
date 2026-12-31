@@ -1,6 +1,7 @@
+import { mkdir, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const source = fileURLToPath(new URL('../theme-assets/', import.meta.url));
@@ -49,4 +50,12 @@ export function collectThemeAssets({ local = false } = {}) {
     themes[theme] = { version, ...groups };
   }
   return { themes, files, remoteAssets };
+}
+
+export async function writeThemeAssets(output, files) {
+  for (const [path, bytes] of Object.entries(files)) {
+    const target = resolve(output, '.' + path);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, bytes);
+  }
 }

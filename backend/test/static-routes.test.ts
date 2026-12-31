@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { after, before, test } from 'node:test';
 import fastify from 'fastify';
+import { registerCors } from '../api/src/cors';
 import {
   registerStaticRoutes,
   resolveFrontendDistDir,
@@ -87,6 +88,36 @@ test('静态托管路由正确返回首页、哈希资源与根级文件，且�
 
     const traversalRoot = await app.inject({ method: 'GET', url: '/static/%2e%2e/%2e%2e/package.json' });
     assert.ok(traversalRoot.statusCode === 403 || traversalRoot.statusCode === 404);
+  } finally {
+    await app.close();
+  }
+});
+
+test('版本化皮肤图支持 Linux.do 跨域，缺失素材不长缓存，其他多级目录仍不可读', async () => {
+  const app = fastify();
+  await registerCors(app);
+  registerStaticRoutes(app, dir);
+  const base = '/theme-assets/qianli-jiangshan/593af2cdb89f651f';
+  const headers = { origin: 'https://linux.do' };
+  try {
+    for (const group of ['active', 'preview']) {
+      const url = `${base}/${group}/buildings.webp`;
+      const bytes = Buffer.from([0, 128, 255]);
+      mkdirSync(join(dir, base, group), { recursive: true });
+      writeFileSync(join(dir, url), bytes);
+      const image = await app.inject({ url, headers });
+      assert.equal(image.statusCode, 200);
+      assert.deepEqual(image.rawPayload, bytes);
+      assert.equal(image.headers['content-type'], 'image/webp');
+      assert.equal(image.headers['access-control-allow-origin'], '*');
+      assert.equal(image.headers['cache-control'], 'public, max-age=31536000, immutable, no-transform');
+    }
+    writeFileSync(join(dir, base, 'active', 'other.txt'), 'private');
+    for (const url of [base + '/active/missing.webp', base + '/active/other.txt', '/theme-assets/remote-assets.json', '/nested/path.txt']) {
+      const miss = await app.inject({ url, headers });
+      assert.equal(miss.statusCode, 404);
+      assert.equal(miss.headers['cache-control'], undefined);
+    }
   } finally {
     await app.close();
   }
