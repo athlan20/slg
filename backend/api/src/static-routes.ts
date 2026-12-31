@@ -73,7 +73,7 @@ export function resolveSafeStaticPath(distDir: string, urlPath: string): string 
   return abs;
 }
 
-async function sendFile(reply: FastifyReply, abs: string): Promise<FastifyReply> {
+async function sendFile(reply: FastifyReply, abs: string, themeAsset = false): Promise<FastifyReply> {
   const ext = path.extname(abs).toLowerCase();
   const type = CONTENT_TYPES[ext];
   if (!type) {
@@ -86,7 +86,11 @@ async function sendFile(reply: FastifyReply, abs: string): Promise<FastifyReply>
     return reply.code(404).send({ message: 'Not Found' });
   }
   // 哈希文件名可长缓存；index.html 不缓存以便发布后立即生效
-  if (path.basename(abs) === 'index.html') {
+  if (themeAsset) {
+    // 只对公开图片允许无凭据跨域，避免 CDN 缓存不同 Origin 的响应头。
+    reply.header('access-control-allow-origin', '*');
+    reply.header('cache-control', 'public, max-age=31536000, immutable, no-transform');
+  } else if (path.basename(abs) === 'index.html') {
     reply.header('cache-control', 'no-cache');
   } else {
     reply.header('cache-control', 'public, max-age=604800');
@@ -109,6 +113,17 @@ export function registerStaticRoutes(
       return reply.code(403).send({ message: 'Forbidden' });
     }
     return sendFile(reply, abs);
+  });
+
+  // 仅公开构建器生成的版本化 WebP，其他目录仍走原有规则。
+  app.get('/theme-assets/*', async (req, reply) => {
+    const raw = req.url.split('?')[0];
+    if (!/^\/theme-assets\/[a-z0-9-]+\/[a-f0-9]{16}\/(preview|active)\/[a-z0-9-]+\.webp$/.test(raw)) {
+      return reply.code(404).send({ message: 'Not Found' });
+    }
+    const abs = resolveSafeStaticPath(root, raw);
+    if (!abs) return reply.code(403).send({ message: 'Forbidden' });
+    return sendFile(reply, abs, true);
   });
 
   // dist 根级散文件（如站点所有权验证 *.txt）；只放行单段文件名，不递归目录
