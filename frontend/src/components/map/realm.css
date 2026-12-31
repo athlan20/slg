@@ -34,12 +34,12 @@
   writing-mode: vertical-rl; text-orientation: upright; padding: 2px; border: 1px solid #db8253;
   margin-right: 10px; vertical-align: middle;
 }
-.realm nav:not([hidden]) { display: flex; gap: 3px; margin-left: auto; }
+.realm > footer nav { display: flex; gap: 3px; margin-left: auto; }
 .realm :is(nav,aside) > button, .realm > header > button {
   padding: 7px 14px; border: 1px solid #d9b97066; border-radius: 3px; cursor: pointer;
   font-weight: bold; min-width: 34px;
 }
-.realm nav button:is(:hover,[aria-pressed=true]), .realm > aside > button:first-of-type {
+.realm nav button:hover, .realm > header > button:hover, .realm > aside > button:first-of-type {
   background: var(--silk); color: var(--ink);
 }
 .realm > footer { padding-bottom: max(8px, env(safe-area-inset-bottom)); min-height: 54px; }
@@ -91,10 +91,20 @@
 }
 .realm .realm-city[data-new=true] .realm-rise { animation: realm-raise .55s .38s both; }
 .realm-fall { animation: realm-raise .38s reverse both; }
+.realm-list-open { margin-left: auto; }
 .realm-list {
-  position: absolute; inset: 14% 0; margin: auto; width: min(94%, 510px);
-  display: flex; color: var(--color-fg); font-family: system-ui,sans-serif;
-  box-shadow: 0 10px 45px #170e07a6;
+  margin: auto; padding: 0; border: none; overflow: visible; background: transparent;
+  width: min(820px, 96vw); height: min(640px, 92dvh); max-width: none; max-height: none;
+  font: 14px/1.4 system-ui, sans-serif; color: var(--text);
+}
+.realm-list[open] { display: flex; }
+.realm-list::backdrop { background: #101a1bb3; }
+.realm-roster {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  min-height: 0; flex: 1; gap: 12px;
+}
+@media (max-width: 640px) {
+  .realm-roster { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; }
 }
 .realm > aside {
   position: absolute; bottom: max(68px, calc(60px + env(safe-area-inset-bottom))); left: 50%;
@@ -111,13 +121,12 @@
 @media (max-width: 640px) {
   .realm { font-size: 12px; }
   .realm > header { flex-wrap: wrap; }
-  .realm > header nav { order: 3; width: 100%; }
-  .realm > header nav button { flex: 1; }
-  .realm > header > button { margin-left: auto; }
+  .realm > header > button { padding-inline: 8px; }
+  .realm > header h2 { letter-spacing: .04em; }
   .realm :is(nav,aside) > button { padding-inline: 8px; }
   .realm > aside { flex-wrap: wrap; row-gap: 6px; }
   .realm > footer { padding-inline: 7px; gap: 6px; }
-  .realm-list { inset: 120px 0 78px; }
+
 }
 @keyframes realm-fade { from { opacity: 0; } }
 @keyframes realm-flash { 30% { color: white; text-shadow: 0 0 10px gold; } }

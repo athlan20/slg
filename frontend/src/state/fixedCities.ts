@@ -199,3 +199,16 @@ export function ownerHue(ownerId: string | null): number | null {
   }
   return (hash >>> 0) % 360;
 }
+
+/** 按账号而非昵称汇总本季固定城，NPC 驻守单独置底。 */
+export function fixedCityHoldings(cities: readonly FixedCityView[]) {
+  const byOwner = new Map<string | null, { city: FixedCityView; count: number }>();
+  for (const city of cities) {
+    const entry = byOwner.get(city.ownerId);
+    if (entry) entry.count += 1;
+    else byOwner.set(city.ownerId, { city, count: 1 });
+  }
+  const ranking = [...byOwner.values()].sort((a, b) =>
+    Number(a.city.ownerId === null) - Number(b.city.ownerId === null) || b.count - a.count);
+  return { byOwner, ranking };
+}
