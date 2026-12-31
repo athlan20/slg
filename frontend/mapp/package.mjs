@@ -38,6 +38,7 @@ async function main() {
   // 1. 准备 manifest
   const manifestPath = resolve(process.cwd(), 'mapp/manifest.template.json');
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+  manifest.remote_assets = JSON.parse(await readFile(join(webDist, 'remote-assets.json'), 'utf8'));
   if (process.env.MAPP_APP_ID) {
     manifest.id = process.env.MAPP_APP_ID;
   }

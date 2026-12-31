@@ -30,14 +30,13 @@
   --qianli-rule: #b69760;
   --qianli-title: 'Songti SC', 'Noto Serif CJK SC', 'Noto Serif SC', Georgia, serif;
   --qianli-progress-track: #112c30;
-  --qianli-silk: url('../assets/qianli/silk.webp');
 }
 
 .qianli-art {
   display: none;
 }
 
-:is([data-theme='qianli-jiangshan'], .qianli-preview) .qianli-art[data-ready] {
+[data-theme='qianli-jiangshan'] .qianli-art[data-ready] {
   position: relative;
   display: block;
   flex: none;
@@ -70,7 +69,6 @@
   background: #123539ed;
   font-family: var(--qianli-title);
 }
-.qianli-preview .qianli-art--building { width: 43px; }
 .qianli-art--nav { width: 21px; }
 .qianli-art--resource { width: min(3vw, 33px); }
 .qianli-art--queue { width: 34px; }
@@ -82,8 +80,13 @@
   border-radius: 4px;
 }
 
+[data-theme='qianli-jiangshan'] .nav-top {
+  background-image: linear-gradient(90deg, #103035f5 10%, #1030358c), var(--qianli-banner, none);
+  background-position: center, center 65%;
+  background-size: cover;
+}
 [data-theme='qianli-jiangshan'] :is(.game-card, .game-dialog, [role='导航-侧栏'], [role='账号菜单'], .nav-foot) {
-  background-image: linear-gradient(130deg, #153a3c50, #081e22a6), var(--qianli-silk);
+  background-image: linear-gradient(130deg, #153a3c50, #081e22a6), var(--qianli-silk, none);
   box-shadow: inset 0 0 0 2px #122c30, inset 0 0 0 3px #bc9d5b31;
 }
 [data-theme='qianli-jiangshan'] :is(.game-card, .game-dialog, [role='导航-侧栏']) {
@@ -170,7 +173,7 @@
 }
 [data-theme='qianli-jiangshan'] .city-cell {
   height: 99px;
-  background-image: linear-gradient(155deg, #24484955, #0e292e77), var(--qianli-silk);
+  background-image: linear-gradient(155deg, #24484955, #0e292e77), var(--qianli-silk, none);
 }
 [data-theme='qianli-jiangshan'] .city-cell[aria-pressed='true'] {
   border-color: #e9d19b;
@@ -234,7 +237,7 @@
 }
 @media (min-width: 1024px) {
   [data-theme='qianli-jiangshan'] [role='导航-侧栏'] {
-    background-image: url('../assets/qianli/sidebar.webp'), var(--qianli-silk);
+    background-image: var(--qianli-sidebar, none), var(--qianli-silk, none);
     background-repeat: no-repeat, repeat;
     background-size: 100% auto, auto;
     background-position: bottom, top;
@@ -254,13 +257,13 @@
   [data-theme='qianli-jiangshan'] .city-grid { row-gap: 8px; }
   [data-theme='qianli-jiangshan'] [role='城池页-概况-爵位'] { margin-bottom: 0; }
   [data-theme='qianli-jiangshan'] [role='城池页-概况'] {
-    background-image: url('../assets/qianli/footland.webp'), var(--qianli-silk);
+    background-image: var(--qianli-footland, none), var(--qianli-silk, none);
     background-repeat: no-repeat, repeat;
     background-size: 100% 82px, auto;
     background-position: bottom, top;
   }
   [data-theme='qianli-jiangshan'] [role='城池页-建筑详情卡'] {
-    background-image: url('../assets/qianli/detail-land.webp'), var(--qianli-silk);
+    background-image: var(--qianli-detail-land, none), var(--qianli-silk, none);
     background-size: 100% 139px, auto;
     background-repeat: no-repeat, repeat;
     background-position: bottom right, top;

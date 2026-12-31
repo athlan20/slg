@@ -46,6 +46,9 @@ export interface MiniAppSDK {
   readonly lifecycle: {
     ready(): Promise<void>;
   };
+  readonly assets: {
+    readBytes(path: string, options?: { signal?: AbortSignal; timeoutMs?: number }): Promise<Uint8Array<ArrayBuffer>>;
+  };
   readonly user: {
     getCurrent(): Promise<MiniAppUser | null>;
     getById(userId: number): Promise<MiniAppUser>;

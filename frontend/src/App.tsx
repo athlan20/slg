@@ -14,6 +14,7 @@ import { useIncomingAttacks } from './state/useIncomingAttacks';
 import { reportShareLabel } from './components/chat/chatText';
 import { useCopy } from './i18n/bundle';
 import { MappStatusScreen } from './mapp/MappStatusScreen';
+import { QianliAssets } from './theme-assets/QianliAssets';
 
 export default function App() {
   const session = useGameSession();
@@ -76,7 +77,7 @@ export default function App() {
               onShareReport={(report) => session.chat.shareDraft({ card: { kind: 'report', reportId: report.id }, label: reportShareLabel(report) })}
             >
               {loggedIn ? (
-                <>
+                <QianliAssets>
                   <AppShell />
                   {session.theme.open ? <ThemePickerModal key={session.account?.accountId} theme={session.theme} /> : null}
                   <ModalHost
@@ -94,7 +95,7 @@ export default function App() {
                     guideOpen={guideOpen}
                     onCloseGuide={() => setGuideOpen(false)}
                   />
-                </>
+                </QianliAssets>
               ) : typeof __MAPP__ !== 'undefined' && __MAPP__ ? (
                 <MappStatusScreen
                   mode={session.loginError ? (session.loginErrorCode === 'MAPP_TRUST_LEVEL_LOW' ? 'trust-level-low' : 'error') : 'loading'}
