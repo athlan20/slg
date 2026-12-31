@@ -1,5 +1,5 @@
 /** 侧栏（docs/frontend-nav-layout.md 第 3 节）：顶部城池切换（下拉，列出全部城池）、七个导航项（图标 + 名字 + 角标）、
- *  底部账号按钮（带本人连接状态灯；菜单：城池改名 / 切换账号 / 重置账号 / 皮肤四选一）。
+ *  底部账号按钮（带本人连接状态灯；菜单：城池改名 / 切换账号 / 重置账号 / 主题皮肤）。
  *  1024–1239 收成 60px 图标栏；< 1024 变底部图标栏（集市 / 榜收进账号菜单；城池切换在手机顶栏胶囊，AISLG-191）。
  */
 
@@ -342,7 +342,7 @@ export function Sidebar(props: SidebarProps) {
               <LanguageSwitcher />
             </div>
             <div className="mt-1 border-t border-line-soft">
-              <ThemeSwitcher />
+              <ThemeSwitcher onOpen={() => setAccountOpen(false)} />
             </div>
           </div>
         ) : null}

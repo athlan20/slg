@@ -45,7 +45,7 @@ const copy = {
   },
 };
 
-export function ThemePurchaseModal({ theme }: { theme: ThemeSession }) {
+export function ThemePurchaseModal({ theme, onBack }: { theme: ThemeSession; onBack: () => void }) {
   const lang = useLang();
   const { BUILDING_LABEL } = useCopy();
   const t = copy[lang === 'zh' ? 'zh' : 'en'];
@@ -65,7 +65,7 @@ export function ThemePurchaseModal({ theme }: { theme: ThemeSession }) {
   };
 
   return (
-    <Modal role="千里江山-购买弹窗" title={t.name} onClose={theme.close} accent="gold">
+    <Modal role="千里江山-购买弹窗" title={t.name} headExtra={<button type="button" role="千里江山-返回皮肤列表" className="text-xs text-dim hover:text-accent" disabled={theme.submitting} onClick={onBack}>{lang === "zh" ? "← 全部皮肤" : "← All themes"}</button>} onClose={theme.close} accent="gold">
       <div role="千里江山-购买内容" className="min-h-0 space-y-2 overflow-y-auto">
         <div role="千里江山-主题预览" className="qianli-preview relative isolate overflow-hidden rounded border p-2">
           <img src={panorama} alt="" className="absolute inset-0 -z-10 h-full w-full object-cover" />
