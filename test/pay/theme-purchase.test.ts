@@ -4,6 +4,8 @@ import { createRequire } from 'node:module';
 import { seedAccount } from '../account-seed';
 import { Client, Op, startHarness, type Harness } from './harness';
 import { createTempDatabase } from '../../backend/test/season-test-db';
+import { purchaseTheme } from '../../backend/common/src/theme-purchase';
+import { setTimeout as delay } from 'node:timers/promises';
 import { runSeasonReset } from '../../backend/worker/src/season-reset';
 
 const pg = createRequire(require.resolve('../../backend/package.json'))('pg') as typeof import('pg');
@@ -56,6 +58,42 @@ test('paid theme purchase and rollover with isolated API, ingots and PostgreSQL'
     assert.deepEqual(await status(client), owned);
     assert.deepEqual(await status(other), { ...empty, ingot: 4100 });
     assert.equal((await pool.query('SELECT count(*) FROM theme_purchases')).rows[0].count, '1');
+
+    // 同账号登录互踢，直接调用真实购买事务。先锁住账号，确认两个后端连接同时在等锁。
+    await seedAccount('theme-race', password, database.url);
+    const raceId = (await pool.query("UPDATE accounts SET ingot = 4000 WHERE username = 'theme-race' RETURNING id")).rows[0].id;
+    const blocker = await pool.connect();
+    let locked = false;
+    try {
+      await blocker.query('BEGIN');
+      locked = true;
+      await blocker.query('SELECT id FROM accounts WHERE id = $1 FOR UPDATE', [raceId]);
+      const attempts = Promise.allSettled([purchaseTheme(pool, raceId), purchaseTheme(pool, raceId)]);
+      let waiting = 0;
+      for (let i = 0; i < 100 && waiting < 2; i++) {
+        await delay(20);
+        waiting = (await pool.query(
+          `SELECT pid FROM pg_stat_activity WHERE datname = current_database()
+           AND wait_event_type = 'Lock' AND query LIKE 'SELECT id FROM accounts%FOR UPDATE%'`,
+        )).rows.length;
+      }
+      await blocker.query('ROLLBACK');
+      locked = false;
+      const outcomes = await attempts;
+      assert.equal(waiting, 2);
+      assert.deepEqual(outcomes.map(r => {
+        assert.equal(r.status, 'fulfilled');
+        assert.ok(r.value.ok);
+        assert.deepEqual(r.value.state, { ...owned, ingot: 2000 });
+        return r.value.purchased;
+      }).sort(), [false, true]);
+      assert.equal((await pool.query('SELECT * FROM theme_purchases WHERE account_id = $1', [raceId])).rowCount, 1);
+      assert.equal((await pool.query("SELECT id FROM events WHERE account_id = $1 AND type = 'ingot_spent'", [raceId])).rowCount, 1);
+      assert.equal(Number((await pool.query('SELECT ingot FROM accounts WHERE id = $1', [raceId])).rows[0].ingot), 2000);
+    } finally {
+      if (locked) await blocker.query('ROLLBACK');
+      blocker.release();
+    }
 
     // A second device authenticates using the account and sees the same entitlement.
     client.close();

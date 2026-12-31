@@ -46,7 +46,7 @@ export function ResourceStrip({ city }: { city: CityView }) {
               <span role={`顶栏-资源-${RESOURCE_LABEL_ZH[key]}-产量`} className={net < 0 ? 'text-st-error' : 'text-ok'}>
                 {TOP_COPY.net(net)}
               </span>
-              <span className={`ml-auto max-xl:hidden ${warn ? 'text-warn' : 'text-faint'}`}>{percent}%</span>
+              <span className={`resource-percent ml-auto max-xl:hidden ${warn ? 'text-warn' : 'text-faint'}`}>{percent}%</span>
             </div>
             <div className="mt-0.5 h-0.5 overflow-hidden rounded bg-line short:hidden">
               <i className={`block h-full ${warn ? 'bg-warn' : 'bg-accent-dim'}`} style={{ width: `${percent}%` }} />

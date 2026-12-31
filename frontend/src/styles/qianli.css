@@ -223,6 +223,15 @@
   padding-left: 36px;
 }
 
+/* 避免窄桌面中较长的英文统计标签换行，导致概况分页按首行高度计算时裁掉下一行。 */
+@media (min-width: 1024px) and (max-width: 1350px) {
+  [data-theme='qianli-jiangshan'] [role='城池页-概况'] .qianli-resource-slot .qianli-art[data-ready] {
+    width: 18px;
+  }
+  [data-theme='qianli-jiangshan'] [role='城池页-概况'] .qianli-resource-slot:has(.qianli-art[data-ready]) {
+    padding-inline: 25px 4px;
+  }
+}
 @media (min-width: 1024px) {
   [data-theme='qianli-jiangshan'] [role='导航-侧栏'] {
     background-image: url('../assets/qianli/sidebar.webp'), var(--qianli-silk);
