@@ -4,10 +4,10 @@
 import { appStorage } from './storage';
 
 export const THEMES = [
-  { id: 'night', label: '暗夜', labelEn: 'Night', swatch: '#2dd4bf' },
-  { id: 'crimson', label: '赤霄', labelEn: 'Crimson', swatch: '#e8564a' },
-  { id: 'gilded', label: '鎏金', labelEn: 'Gilded', swatch: '#d9a441' },
   { id: 'paper', label: '宣纸', labelEn: 'Paper', swatch: '#b03a2e' },
+  { id: 'night', label: '暗夜', labelEn: 'Night', swatch: '#2dd4bf' },
+  { id: 'gilded', label: '鎏金', labelEn: 'Gilded', swatch: '#d9a441' },
+  { id: 'crimson', label: '赤霄', labelEn: 'Crimson', swatch: '#e8564a' },
 ] as const;
 
 export const QIANLI_THEME = { id: 'qianli-jiangshan', label: '千里江山', labelEn: 'A Thousand Li', swatch: '#378d7a' } as const;
