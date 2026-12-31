@@ -288,6 +288,8 @@ export const Op = {
   ALLIANCE_HELP_DONATE: 178,
   /** 领取当季待领取名将（v172 AISLG-365）：data.heroName；满员返回 FAMOUS_HERO_CAP_REACHED 并保留资格 */
   CLAIM_PENDING_HERO: 179,
+  /** 同城批量 PvE 出征（v176 AISLG-393）：data.marches 1..10 队，仅 plunder/occupy，限流按队数 1:1 扣 total */
+  BATCH_MARCH: 180,
   /** 用一次性登录码换会话令牌（v45）：data.code；OAuth 回跳进页面时使用 */
   OAUTH_REDEEM: 63,
   PUSH_BUILD_STATE: 2000,

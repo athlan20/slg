@@ -411,6 +411,7 @@ export function traceRequest<T>(
   }
   const run = () => runScope(newScope(op, role, accountId, pool), fn);
   if (op === Op.MARCH) return tracePerf('march', role, run);
+  if (op === Op.BATCH_MARCH) return tracePerf('batch_march', role, run);
   if (op === Op.SCOUT) return tracePerf('scout', role, run);
   if (op === Op.GET_TILES) return tracePerf('tiles_summary', role, run);
   return run();

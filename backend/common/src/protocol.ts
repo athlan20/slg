@@ -327,6 +327,8 @@ export const Op = {
   ALLIANCE_HELP_DONATE: 178,
   /** C→S 领取当季待领取名将（v172，AISLG-365：data.heroName；满员保留资格返回 FAMOUS_HERO_CAP_REACHED） */
   CLAIM_PENDING_HERO: 179,
+  /** C→S 同城批量 PvE 出征（v176，AISLG-393：data.marches 1..10 队，仅 plunder/occupy，限流按队数 1:1 扣 total） */
+  BATCH_MARCH: 180,
   /** C→S 公告列表（v60，AISLG-162：生效中公告，或 history=true 的往期；玩家与 Agent 通用） */
   GET_ANNOUNCEMENTS: 96,
   /** C→S 公告正文（v60，AISLG-162：可见的公告，含往期；玩家与 Agent 通用） */
@@ -1663,6 +1665,15 @@ export type {
   CityOperatingStateView,
   GetCitiesStateResponseData,
 } from './protocol-cities-state';
+// 同城批量出征（v176，AISLG-393）：BATCH_MARCH（op 180）
+export { MAX_BATCH_MARCH_ITEMS } from './batch-march';
+export type {
+  BatchMarchTask,
+  BatchMarchItemRequest,
+  BatchMarchRequestData,
+  BatchMarchItemResult,
+  BatchMarchResponseData,
+} from './batch-march';
 // 五方势力（v99，AISLG-239）：势力标识、地块上的势力归属与 GET_FACTIONS 响应
 export { FACTION_KEYS, isFactionKey } from './protocol-faction';
 export type {

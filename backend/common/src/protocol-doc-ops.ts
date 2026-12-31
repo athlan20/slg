@@ -85,6 +85,7 @@ import {
 import { PUSH_RECRUIT_STATE, REQUEST_RECRUIT, REQUEST_CANCEL_RECRUIT, REQUEST_DISBAND_TROOPS } from './protocol-doc-ops-army';
 import { REQUEST_GET_TROOP_POOLS, REQUEST_RELEASE_TROOPS, REQUEST_RESTORE_TROOPS } from './protocol-doc-ops-troop-pools';
 import { REQUEST_GET_CITIES_STATE } from './protocol-doc-ops-cities-state';
+import { REQUEST_BATCH_MARCH } from './protocol-doc-ops-batch-march';
 import { PUSH_DEFENSE_STATE, REQUEST_CANCEL_DEFENSE_CRAFT, REQUEST_CRAFT_DEFENSE } from './protocol-doc-ops-defense';
 import { REQUEST_DISMISS_ASSIST } from './protocol-doc-ops-assist';
 import { PUSH_STRATAGEM, REQUEST_CAST_STRATAGEM, REQUEST_GET_STRATAGEMS } from './protocol-doc-ops-stratagem';
@@ -571,6 +572,7 @@ export const OP_DOC: Record<Op, OpDoc> = {
   [Op.PUSH_FACTION_LAIR]: PUSH_FACTION_LAIR,
   [Op.GET_TILE]: REQUEST_GET_TILE,
   [Op.MARCH]: withCityId(REQUEST_MARCH),
+  [Op.BATCH_MARCH]: withCityId(REQUEST_BATCH_MARCH),
   [Op.EXCHANGE]: withCityId(REQUEST_EXCHANGE),
   [Op.RECALL_GARRISON]: REQUEST_RECALL_GARRISON,
   [Op.SCOUT]: withCityId(REQUEST_SCOUT),

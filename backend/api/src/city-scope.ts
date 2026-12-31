@@ -32,6 +32,7 @@ export const CITY_SCOPED_OPS: ReadonlySet<number> = new Set([
   Op.RELEASE_TROOPS,
   Op.CRAFT_DEFENSE,
   Op.MARCH,
+  Op.BATCH_MARCH,
   Op.SCOUT,
   Op.EXCHANGE,
   Op.CREATE_MARKET_ORDER,

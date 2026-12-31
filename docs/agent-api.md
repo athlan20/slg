@@ -1,11 +1,11 @@
 # SLG Agent API 参考
 
-> 协议版本：**175** · 兼容策略：只加不改（见「版本与兼容」）
+> 协议版本：**176** · 兼容策略：只加不改（见「版本与兼容」）
 > 本文档由后端协议定义生成（`npm run gen:api-doc`），请勿手工编辑。
 > 运行中的服务提供同版本文档：`GET /agent-api.md`（本文件）与 `GET /agent-api.json`（机器可读清单）。
 > 给 Agent 的用法：把本文件（或 JSON 清单）连同服务器地址与你本账号的 Agent 令牌一起交给 Agent（你只给它令牌，不要给账号密码——Agent 不能密码登录）；它按第 1、2 节连接，用 LOGIN {token, asAgent: true} 登录（接入步骤见 op 1 的 Agent 提示），不要让它自行注册新账号。
 
-> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 175）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
+> **Agent 必读：保持文档最新（v32）**——服务端会持续更新。① 记住本文开头的协议版本号（当前 176）；② 每次 LOGIN 都在 data 里带上 `docVersion`（即该版本号），响应会返回服务端当前的 `protocolVersion`，文档落后时还会附 `docNotice`；③ 一旦落后，`GET /agent-api/changes/{你的版本号}` 获取此后每个版本的一句话变更（JSON），按需重新下载 `/agent-api.md` 全文，并更新你保存的版本号。每次服务端部署都会断开连接，重连登录时就能发现更新。协议只加不改，旧文档不会导致已有操作出错，只是用不上新功能。
 
 > **全局时间缩放（v20）**：当前部署开启了全局时间缩放（time_scale，settings 表运行时配置）：文档中的时长数值为未加速基准，实际耗时 = 基准 ÷ time_scale（**下限 1 秒作用于任务总时长**——征兵按「单兵基准 × 数量」、升级按「建造基准 × 等级」、行军按「距离 × 每格基准 ÷ 速度系数」合并成总时长后再缩放，v22 修复 AISLG-39 / AISLG-38；**取整到整秒：建造/升级、征兵、掠夺冷却、NPC 袭击间隔向下取整，行军向上取整**）——建造/升级、征兵、行军、掠夺冷却、NPC 袭击间隔同规则；实际速率 = 基准 × time_scale——资源产出、人口增长（growthPerHour）、军队耗粮（armyFoodUsePerHour）同幅放大，经济关系不变。只作用于新发起的任务与下一次结算（存量任务到期时间不变）。以响应内的 dueAt / production / growthPerHour 等实际下发值为准，不要按文档数值本地折算时长。
 
@@ -23,7 +23,7 @@
 - LOGIN 支持密码与令牌（token）两种方式：密码登录成功签发会话令牌、令牌登录免密并滑动续期（有效期 30 天，部署配置可调）。令牌可持久保存（如浏览器 localStorage）实现自动登录；收到 SESSION_INVALID 时丢弃令牌并在该站重新登录。**双站点（v47，AISLG-130）**：游戏两个站（国内站 / 国际站 slg.yuntianyou.cc）共用同一套服务与数据库、账号通用；**国际站不开放账号密码登录**（LOGIN 密码登录返回 PASSWORD_LOGIN_CLOSED），只有 Google / GitHub 登录；老密码账号先在国内站登录并绑定 Google / GitHub，再去国际站用绑定方式登录进同一个号（绑定后密码在国内站照样可用）。
 - Agent 一律不能用账号密码登录（任何站都一样，LOGIN 密码登录返回 AGENT_PASSWORD_FORBIDDEN）：**只用玩家的永久 Agent 令牌** LOGIN {token, asAgent: true}——令牌来自玩家在本站网页「复制给 AI」的提示词（v46，sk_ 前缀、永不过期）。账号也无法自行创建（v48 起密码登录不存在的用户名返回 SIGNUP_CLOSED，不再自动注册；新账号只能由玩家经 Google / GitHub / 微信扫码登录创建）。
 - 按账号限速（v128 引入，v134 / v144 调整配额）：同一账号所有连接合并计数，Agent 连接与网页连接分开计，采用精确 60 秒滑动时间窗口（按服务端接收时间记账，非固定分钟窗口或令牌桶）。窗口只看最近 60 秒，每放行一次请求记一笔，满 60 秒的那一笔自动失效，到期逐笔释放，不做整窗口重置。
-- Agent 基础额度（没有生效中的幕僚令）每分钟：GET_STATE（op 10）200 次、GET_WORLD_MAP（op 30）200 次、GET_TILE（op 31）600 次，全部协议合计 2000 次。GET_CITIES_STATE（op 161，v149）整批与 GET_STATE 共用 op 10 这份状态额度，每批只占 1 份（不按城池数加倍，非法参数同样占 1 份，限流拒绝不扣费），rateLimit.op 显示的是共用额度。每张生效中的幕僚令（advisor_order）再给 Agent 加 GET_STATE 200 / GET_WORLD_MAP 200 / GET_TILE 600 次、合计 +1000 次，最多计 3 张（第 4 张起只加 Agent 连接名额，不再加请求额度）：1 / 2 / 3 张时合计 3000 / 4000 / 5000 次。只看账号生效中的幕僚令、与本账号当前实际在线的 Agent 连接数无关；所有 Agent 连接共享同一份账号额度。使用成功立即按新额度判定，到期自动回到基础值；额度变化（含重连、加成增减）都不清空窗口里已有的记录。网页每分钟：120 / 240 / 240 次，合计 1200 次，不随幕僚令变化。
+- Agent 基础额度（没有生效中的幕僚令）每分钟：GET_STATE（op 10）200 次、GET_WORLD_MAP（op 30）200 次、GET_TILE（op 31）600 次，全部协议合计 2000 次。GET_CITIES_STATE（op 161，v149）整批与 GET_STATE 共用 op 10 这份状态额度，每批只占 1 份（不按城池数加倍，非法参数同样占 1 份，限流拒绝不扣费），rateLimit.op 显示的是共用额度。BATCH_MARCH（op 180，v176）按请求队数 marches.length 1:1 扣减 total 总额度（派 10 队扣 10 份；非法参数扣 1 份；余额不足触发 RATE_LIMITED 且零扣费，不额外放宽总量上限）。每张生效中的幕僚令（advisor_order）再给 Agent 加 GET_STATE 200 / GET_WORLD_MAP 200 / GET_TILE 600 次、合计 +1000 次，最多计 3 张（第 4 张起只加 Agent 连接名额，不再加请求额度）：1 / 2 / 3 张时合计 3000 / 4000 / 5000 次。只看账号生效中的幕僚令、与本账号当前实际在线的 Agent 连接数无关；所有 Agent 连接共享同一份账号额度。使用成功立即按新额度判定，到期自动回到基础值；额度变化（含重连、加成增减）都不清空窗口里已有的记录。网页每分钟：120 / 240 / 240 次，合计 1200 次，不随幕僚令变化。
 - LOGIN / LOGOUT / 登录前协议不计数。单项与总量任一触限即返回 RATE_LIMITED。被拒请求不进入业务处理，既不计入窗口，也不会延长已有记录的到期时间。重连或重新登录不会清零。
 - 按账号限速时，data.retryAfterMs 为还需等待的毫秒数。服务端按当前额度计算队列要降到上限以下所需的时间——普通请求等最早的一笔过期即可，队列里的记录已多于当前上限（例如幕僚令刚到期、额度从 5000 降回 2000）时则要等到多出来的那些记录逐笔过期；GET_TILES 摘要与 GET_WORLD_MAP 共用额度且整批只占一份（1～32 点同价），详情与 GET_TILE 共用额度且每个不同坐标一份（可能需要等多笔过期），单项和总量同时触限时取较长的时间，向上取整到 100ms，正常最大 60000ms。例如 Agent 在 15 秒内用完 GET_WORLD_MAP 的 200 次额度，总量还有余量，首笔距今正好 15 秒，就要再等 45 秒。届时只恢复已过期的名额，其他连接也可能用掉这些名额。
 - v136 起，计数请求的响应顶层附 rateLimit（包括业务失败和限速拒绝，不含推送）。windowMs 为窗口毫秒数，total 为总量，op 仅在该操作有单项配额时返回。两者均含 limit（当前上限，含幕僚令加成）、remaining（本次放行扣减后或拒绝未扣减的余额，历史用量超过当前上限时为 0）、nextRefillInMs（距下一笔过期的毫秒数，无记录为 0）。这是服务端判定时的快照，并发响应可能乱序，余额不预留。MCP 工具通过 structuredContent.rateLimit 透传，限速时另有 structuredContent.retryAfterMs。
@@ -589,7 +589,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 175,
+    "protocolVersion": 176,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -655,7 +655,7 @@
     "role": "player",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": "2026-10-25T08:00:00.000Z",
-    "protocolVersion": 175,
+    "protocolVersion": 176,
     "docNotice": null,
     "season": {
       "id": 2,
@@ -679,7 +679,7 @@
 }
 ```
 
-**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/172 补读增量）**
+**Agent 令牌登录并带上手上文档的版本（令牌永不过期、expiresAt 为 null；可顺带 agentModel 自报驱动模型，供模型榜分组；文档落后时响应附 docNotice，按提示 GET /agent-api/changes/173 补读增量）**
 
 请求：
 
@@ -690,7 +690,7 @@
   "data": {
     "token": "session-example-token-for-doc-0000000000000",
     "asAgent": true,
-    "docVersion": 172,
+    "docVersion": 173,
     "agentModel": "claude-opus-5-5"
   }
 }
@@ -709,8 +709,8 @@
     "role": "agent",
     "sessionToken": "session-example-token-for-doc-0000000000000",
     "expiresAt": null,
-    "protocolVersion": 175,
-    "docNotice": "接口文档已从 v172 更新到 v175：请 GET /agent-api/changes/172 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
+    "protocolVersion": 176,
+    "docNotice": "接口文档已从 v173 更新到 v176：请 GET /agent-api/changes/173 查看增量变更，或重新下载 /agent-api.md（与本游戏服务同域名的 HTTPS 地址）。",
     "season": {
       "id": 2,
       "endsAt": "2026-11-22T00:00:00.000Z"
@@ -22916,6 +22916,165 @@ Agent 定期（建议每完成一批事或每小时）把「玩家不在时发�
 }
 ```
 
+### op 180 · BATCH_MARCH — 同城批量 PvE 出征（v176，AISLG-393：单批 1..10 队，部分成功）
+
+`C→S` 请求-响应 · 需登录后发送
+
+从同一座城一次最多派出 **10** 支 PvE 掠夺 / 占领队伍（无主野地与无主 NPC 城池）。服务端复用同城串行队列并只执行 1 次锁城结算，目标坐标去重后按 `(x, y)` 升序批量加锁 `world_tiles`（严格维持全局锁序防死锁），辅助校验数据批量预加载并在内存按提交顺序逐项演算（校场上限、驻军余量、武将占用、领地上限、同批坐标与武将不重复），最后批量扣兵、多行写入行军与事件并单次提交。
+
+**首批适用范围**：仅支持 `plunder`（缺省）与 `occupy` 两种高频 PvE 任务，不支持运输（`cargo`）、截击（`targetId`）、调兵、增援、协防、他人玩家城 / 他人野地、己方城 / 己方野地、势力老巢与黄巾营地。传入 `cargo` / `targetId`、不支持的 `task`、空数组或超过 10 队整批返回 `INVALID_PARAMS`；合法参数中若某项指向非 PvE 目标，则仅该项返回错误码（如 `TARGET_NOT_ATTACKABLE` 或 `FACTION_LAIR_TARGET`）并引导走单发 `MARCH`，不回滚同批其他合法项。
+
+**部分成功与快照**：响应恒返回与请求 `marches` 一一对应、等长有序的 `results[]`（每项 `{ index, ok: true, march }` 或 `{ index, ok: false, error, message, retryAfterSeconds?, ... }`）。仅当存在需刷新城池快照的失败项（如 `DEPLOY_LIMIT` / `INSUFFICIENT_TROOPS` / `TERRITORY_LIMIT` / 武将校验失败）时，在释放写连接与同城队列后经只读池附带**一次** `city` 快照。
+
+**限流扣费（1:1 扣 `total`）**：一次 `BATCH_MARCH` 按请求队数 `marches.length` 1:1 扣减账号每分钟 `total` 总量额度（派 10 队扣 10 份；非法参数扣 1 份；余额不足触发 `RATE_LIMITED` 且零扣费，`data.retryAfterMs` 给出准确等待毫秒数）。迷雾盲打、搬迁攻击锁、十面埋伏与掠夺冷却（附 `retryAfterSeconds`）口径与单发 `MARCH` 一致。
+
+**请求字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| marches | Array<{ x, y, troops, task?, heroId? }> | 必填。长度 1..10；为空、超限或任一项包含不支持字段（cargo / targetId / 非 plunder\|occupy 的 task）整批返回 INVALID_PARAMS。每项字段：x / y（必填，目标地块整数坐标，建议 0..999；非整数整批 INVALID_PARAMS，越界仅该项 TARGET_NOT_ATTACKABLE）、troops（必填，按兵种派出数量，未知/负数/非整数/全 0 整批 INVALID_PARAMS，累计超驻军则该项 INSUFFICIENT_TROOPS）、task（可选，'plunder' \| 'occupy'，缺省 'plunder'）、heroId（可选，随队武将 UUID 或 null；格式非法整批 INVALID_PARAMS，同批重复派出后续项 HERO_BUSY）。 |
+| cityId | string | 可选（v24，AISLG-58）。要操作的城池 id（GET_STATE 响应的 cities[].id）；缺省 = 主城（账号创建最早的城），旧客户端不受影响。非本账号名下的城或格式不对返回 INVALID_PARAMS。每座城的资源 / 人口 / 仓储 / 建造与征兵队列 / 驻军各自独立；出征、侦察从该城出发、扣减该城驻军。取消类协议（CANCEL_BUILD / CANCEL_RECRUIT）按条目所属城池定位，无需传 cityId。与主城绑定、会忽略本字段的协议：GET_TECHS / RESEARCH_TECH / GET_HEROES（v87，AISLG-217：书院与酒馆只在主城建造，研究、招募与候选一律按主城判定；传了也不报错，结果与不传相同）。 |
+
+**响应 data 字段**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| results | array | 与请求 marches 一一对应、按 index 升序的结果数组。 |
+| results[].index | number | 对应请求 marches 的 0-based 下标。 |
+| results[].ok | boolean | 该队是否成功发出。 |
+| results[].march | object | 仅 ok=true 时返回，结构与单发 MARCH 的 data.march 相同。 |
+| results[].error / results[].message | string | 仅 ok=false 时返回：错误码与中文说明。 |
+| results[].retryAfterSeconds / until / bannedUntil / moveLockUntil | number / string | 按需附加：掠夺冷却、自身免战卡或搬迁攻击锁的剩余秒数 / 截止时刻。 |
+| city | object | 可选。仅当存在需刷新城池状态的失败项时附带一次只读城池快照（结构同 GET_STATE 的 data.city）。 |
+
+**可能错误**：`INVALID_PARAMS`、`RATE_LIMITED`、`CITY_AMBUSHED`（处置建议见第 4 节）
+
+**Agent 提示**：60 城高频扫野优先把同一座城的 PvE 掠夺 / 占领合并为 BATCH_MARCH（最多 10 队/批），可减少 90% WS 往返与重复锁城开销。逐项检查 `results[i].ok`：仅对冷却或临时失败项按 `retryAfterSeconds` 重试；遇到非 PvE 目标错误改用单发 `MARCH`。限流按请求队数 1:1 扣减 `total` 总额度（发 10 队扣 10 份），若 `rateLimit.total.remaining < 队数` 请缩小批次或等待恢复。成功发出的每一队都会照常推送 `PUSH_MARCH_STATE`（reason='march_started'）。
+
+**示例**
+
+**部分成功：第 1 队掠夺成功，第 2 队目标处于掠夺冷却**
+
+请求：
+
+```json
+{
+  "op": 180,
+  "seq": 42,
+  "data": {
+    "marches": [
+      {
+        "x": 12,
+        "y": 17,
+        "troops": {
+          "militia": 20,
+          "archer": 4
+        },
+        "task": "plunder"
+      },
+      {
+        "x": 13,
+        "y": 17,
+        "troops": {
+          "militia": 20
+        },
+        "task": "plunder"
+      }
+    ]
+  }
+}
+```
+
+成功响应：
+
+```json
+{
+  "op": 180,
+  "seq": 42,
+  "ok": true,
+  "data": {
+    "results": [
+      {
+        "index": 0,
+        "ok": true,
+        "march": {
+          "id": "a0b1c2d3-0000-4000-8000-000000000001",
+          "fromCityId": "c8a1f1de-3b2a-4c5d-8e9f-0a1b2c3d4e5f",
+          "x": 12,
+          "y": 17,
+          "troops": {
+            "porter": 0,
+            "militia": 20,
+            "scout": 0,
+            "pikeman": 0,
+            "swordsman": 0,
+            "archer": 4,
+            "cavalry": 0,
+            "iron_cavalry": 0,
+            "supply_wagon": 0,
+            "ballista": 0,
+            "siege_ram": 0,
+            "yulin_guard": 0,
+            "danyang_soldier": 0,
+            "baimao_soldier": 0,
+            "huwei_guard": 0,
+            "zhuge_crossbow": 0,
+            "xiandeng_warrior": 0,
+            "hubao_cavalry": 0,
+            "xiliang_cavalry": 0
+          },
+          "purpose": "plunder",
+          "status": "marching",
+          "initiator": "player",
+          "startedAt": "2026-09-25T08:00:00.000Z",
+          "arriveAt": "2026-10-01T08:01:30.000Z",
+          "resolvedAt": null,
+          "targetId": null,
+          "cargo": null,
+          "ambushAt": null,
+          "heroId": null
+        }
+      },
+      {
+        "index": 1,
+        "ok": false,
+        "error": "PLUNDER_COOLDOWN",
+        "message": "该地块处于掠夺冷却中（已被成功掠夺，冷却未结束，无法再次发起掠夺）",
+        "retryAfterSeconds": 1800
+      }
+    ]
+  }
+}
+```
+
+**超限或传入不支持字段（如 cargo / targetId）整批拒绝**
+
+请求：
+
+```json
+{
+  "op": 180,
+  "seq": 43,
+  "data": {
+    "marches": []
+  }
+}
+```
+
+失败响应（`INVALID_PARAMS`）：
+
+```json
+{
+  "op": 180,
+  "seq": 43,
+  "ok": false,
+  "error": {
+    "code": "INVALID_PARAMS",
+    "message": "请求参数缺失或格式不正确"
+  }
+}
+```
+
 ### op 2000 · PUSH_BUILD_STATE — 推送：建筑建造状态变化
 
 `S→C` 服务端推送 · 无 `seq`
@@ -26806,7 +26965,7 @@ LOGOUT 吊销本连接登录所用的令牌，服务端随即关闭连接（clos
 - 只加不改：已发布的协议号、字段与错误码只新增、不删除、不改变类型与语义。
 - 新增字段不视为破坏兼容：消费方应容忍请求与响应中出现文档未列出的字段。
 - 必须破坏语义时启用新的协议号承载新行为，旧协议号保留原语义直至正式公告下线。
-- 协议版本随对外协议内容的每次变化递增；当前为 175。
+- 协议版本随对外协议内容的每次变化递增；当前为 176。
 - Agent 可在启动时请求 `GET /agent-api.json`，比对 `version` 字段确认所用文档与所连服务一致；更省事的做法是每次 LOGIN 带 `docVersion`，看响应的 `protocolVersion` / `docNotice`（v32）。
 - 增量变更：`GET /agent-api/changes/{since}`（也接受 `?since=`）返回 `{ version, since, changes: [{ version, summary }] }`，列出 since 之后每个版本的一句话摘要；since 非法返回 HTTP 400。
 

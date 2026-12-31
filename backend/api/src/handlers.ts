@@ -71,6 +71,8 @@ import {
   handleGetWorldMap,
 } from './handlers-world';
 import { handleMarch } from './handlers-march';
+import { parseBatchMarchItems } from '../../common/src/batch-march';
+import { handleBatchMarch } from './handlers-batch-march';
 import { handleRecallGarrison, readRecallTroops } from './handlers-recall';
 import { handleFacilityBuild } from './handlers-facility';
 import { handleGetFactions } from './handlers-faction';
@@ -196,6 +198,7 @@ export async function handleMessage(ctx: HandlerContext, conn: ConnInfo, raw: st
 
     // AISLG-295：按账号限速（登录、登出与登录前协议不计数）；被拒不进入业务处理
     const points = op === Op.GET_TILES ? tilePositions(data?.positions, data?.detail) : null;
+    const batchMarches = op === Op.BATCH_MARCH ? parseBatchMarchItems(data) : null;
     let decision: RateLimitDecision | undefined;
     if (conn.accountId && op !== Op.LOGOUT && !PRE_AUTH_OPS.has(op)) {
       ensureRateLimitSweeper();
@@ -204,7 +207,8 @@ export async function handleMessage(ctx: HandlerContext, conn: ConnInfo, raw: st
       // AISLG-318：幕僚令（最多计 3 张）提升 Agent 额度；缓存读取，不在这里查库
       const bonusOrders = role === 'agent' ? agentQuotaOrders(readPoolOf(ctx), conn.accountId) : 0;
       const quota = bonusOrders > 0 ? agentRateLimitQuota(bonusOrders) : undefined;
-      decision = rateLimiter.check(conn.accountId, role, op, points?.length, detail, quota);
+      const unitCount = op === Op.BATCH_MARCH ? batchMarches?.length : points?.length;
+      decision = rateLimiter.check(conn.accountId, role, op, unitCount, detail, quota);
       recordQuotaDecision(role, op, detail, decision);
     }
     return requestRateLimit.run(decision?.rateLimit, async () => {
@@ -213,7 +217,7 @@ export async function handleMessage(ctx: HandlerContext, conn: ConnInfo, raw: st
         return;
       }
       try {
-        await routeOp(ctx, conn, op, seq, data, points);
+        await routeOp(ctx, conn, op, seq, data, points, batchMarches);
       } catch (err) {
         reportRouteException(op, err);
         respondError(ctx.registry, conn, op, seq, 'INTERNAL');
@@ -230,6 +234,7 @@ async function routeOp(
   seq: number | undefined,
   data: Record<string, unknown> | undefined,
   points: ReturnType<typeof tilePositions>,
+  batchMarches: ReturnType<typeof parseBatchMarchItems>,
 ): Promise<void> {
   // v65（AISLG-134）：换季维护态下拒绝游戏类协议（维护态缓存约 2 秒，见 maintenance-gate.ts）
   if (!MAINTENANCE_EXEMPT_OPS.has(op) && (await maintenanceActive(readPoolOf(ctx)))) {
@@ -256,7 +261,7 @@ async function routeOp(
     }
     cityId = owned;
   }
-  await runWithCity(cityId, () => dispatchOp(ctx, conn, op, seq, data));
+  await runWithCity(cityId, () => dispatchOp(ctx, conn, op, seq, data, batchMarches));
 }
 
 /** 校验 cityId 属于该账号（格式非法或非本账号的城返回 null） */
@@ -274,6 +279,7 @@ async function dispatchOp(
   op: number,
   seq: number | undefined,
   data: Record<string, unknown> | undefined,
+  batchMarches?: ReturnType<typeof parseBatchMarchItems>,
 ): Promise<void> {
   switch (op) {
     case Op.LOGIN:
@@ -367,6 +373,14 @@ async function dispatchOp(
         break;
       }
       await handleMarch(ctx, conn, op, seq, params.x, params.y, params.troops, params.task, params.cargo, params.targetId, params.heroId);
+      break;
+    }
+    case Op.BATCH_MARCH: {
+      if (!batchMarches) {
+        respondError(ctx.registry, conn, op, seq, 'INVALID_PARAMS');
+        break;
+      }
+      await handleBatchMarch(ctx, conn, op, seq, batchMarches);
       break;
     }
     case Op.RECALL_GARRISON: {
