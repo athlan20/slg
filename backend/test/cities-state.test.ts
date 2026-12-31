@@ -9,9 +9,9 @@ import { ensureSchema } from '../common/src/db';
 import { Op, type ResponseFrame } from '../common/src/protocol';
 import { MAX_CITIES_STATE_IDS, parseCitiesStateSelection } from '../common/src/batch-cities';
 import { RATE_LIMIT_QUOTAS, RATE_LIMIT_WINDOW_MS } from '../common/src/rate-limit-config';
-import { RateLimiter } from '../api/src/rate-limit';
+import { RateLimiter, rateLimiter } from '../api/src/rate-limit';
 import { clearAgentQuotaCache, rememberAgentSlot } from '../api/src/agent-quota';
-import { clearCityCountCache, getAccountCityCount } from '../api/src/city-count-cache';
+import { clearCityCountCache, getAccountCityCount, getAccountOwnedCityIds } from '../api/src/city-count-cache';
 import { setMaintenanceCacheForTest } from '../api/src/maintenance-gate';
 import { setTimeScaleCache } from '../common/src/time-scale';
 import { handleMessage, type HandlerContext } from '../api/src/handlers';
@@ -76,27 +76,67 @@ test('限流：GET_CITIES_STATE 与 GET_STATE 严格 1:1 扣减 op 10 与 total�
   }
 });
 
-test('cityCountCache：2s 短 TTL + 并发 singleflight 走只读池', async () => {
+function fakeCityIds(prefix: string, count: number): string[] {
+  return Array.from({ length: count }, (_, i) => `${prefix}0000-0000-4000-8000-${String(i).padStart(12, '0')}`);
+}
+
+test('cityCountCache：2s 短 TTL + singleflight + forceRefresh 与大小写归一化', async () => {
   clearCityCountCache();
   let calls = 0;
-  let release!: (val: { rows: Array<{ count: number }> }) => void;
-  const pending = new Promise<{ rows: Array<{ count: number }> }>((res) => { release = res; });
+  let release!: (val: { rows: Array<{ id: string }> }) => void;
+  const pending = new Promise<{ rows: Array<{ id: string }> }>((res) => { release = res; });
+  const ids = [UUID.toUpperCase(), OTHER_UUID];
+  const newCity = 'aaaaaaaa-0000-4000-8000-000000000099';
   const fakePool = {
     query: () => {
       calls += 1;
-      return pending;
+      return calls === 1 ? pending : Promise.resolve({ rows: [...ids, newCity].map((id) => ({ id })) });
     },
   } as unknown as pg.Pool;
 
-  const p1 = getAccountCityCount(fakePool, 'cache-acc', 1_000);
+  const p1 = getAccountOwnedCityIds(fakePool, 'cache-acc', { now: 1_000 });
   const p2 = getAccountCityCount(fakePool, 'cache-acc', 1_000);
-  assert.equal(calls, 1, '同账号并发查城数应合并为 1 次 SQL');
-  release({ rows: [{ count: 42 }] });
-  assert.deepEqual(await Promise.all([p1, p2]), [42, 42]);
+  assert.equal(calls, 1, '同账号并发查城池集合应合并为 1 次 SQL');
+  release({ rows: ids.map((id) => ({ id })) });
+  const [set1, count1] = await Promise.all([p1, p2]);
+  assert.equal(set1.has(UUID), true, '入 Set 应统一转小写');
+  assert.equal(set1.has(OTHER_UUID), true);
+  assert.equal(count1, 2);
 
   // 2s 内命中缓存不重复查库
-  assert.equal(await getAccountCityCount(fakePool, 'cache-acc', Date.now()), 42);
+  assert.equal(await getAccountCityCount(fakePool, 'cache-acc', Date.now()), 2);
   assert.equal(calls, 1);
+
+  // forceRefresh 绕过缓存取到新增城池
+  const refreshed = await getAccountOwnedCityIds(fakePool, 'cache-acc', { forceRefresh: true });
+  assert.equal(calls, 2);
+  assert.equal(refreshed.has(newCity), true);
+  assert.equal(refreshed.size, 3);
+  clearCityCountCache();
+});
+
+test('cityCountCache：旧在途查询不会覆盖后发起的 forceRefresh 缓存', async () => {
+  clearCityCountCache();
+  const newCity = 'bbbbbbbb-0000-4000-8000-000000000001';
+  let releaseOld!: (val: { rows: Array<{ id: string }> }) => void;
+  const oldPending = new Promise<{ rows: Array<{ id: string }> }>((res) => { releaseOld = res; });
+  let calls = 0;
+  const fakePool = {
+    query: () => {
+      calls += 1;
+      return calls === 1 ? oldPending : Promise.resolve({ rows: [{ id: UUID }, { id: newCity }] });
+    },
+  } as unknown as pg.Pool;
+
+  const oldP = getAccountOwnedCityIds(fakePool, 'race-acc');
+  const freshP = getAccountOwnedCityIds(fakePool, 'race-acc', { forceRefresh: true });
+  const fresh = await freshP;
+  assert.equal(fresh.size, 2);
+  releaseOld({ rows: [{ id: UUID }] });
+  await oldP;
+  const cached = await getAccountOwnedCityIds(fakePool, 'race-acc');
+  assert.equal(cached.size, 2, '旧查询晚返回不应覆盖新刷新结果');
+  assert.equal(cached.has(newCity), true);
   clearCityCountCache();
 });
 
@@ -105,19 +145,20 @@ test('handleMessage 集成：GET_CITIES_STATE 显式 cityIds 去重 1:1、全城
   clearAgentQuotaCache();
   setMaintenanceCacheForTest(true);
   const frames: ResponseFrame[] = [];
-  const cityCounts = new Map<string, number>([
-    ['cs-normal', 12],
-    ['cs-zero', 0],
-    ['cs-over', 201],
-    ['cs-bonus', 201],
-    ['cs-player-over', 121],
+  const cityLists = new Map<string, string[]>([
+    ['cs-explicit', [UUID, OTHER_UUID]],
+    ['cs-normal', fakeCityIds('1111', 12)],
+    ['cs-zero', []],
+    ['cs-over', fakeCityIds('2222', 201)],
+    ['cs-bonus', fakeCityIds('3333', 201)],
+    ['cs-player-over', fakeCityIds('4444', 121)],
   ]);
   let queries = 0;
   const readPool = {
     async query(_sql: string, params?: unknown[]) {
       queries += 1;
       const accountId = String(params?.[0] ?? '');
-      return { rows: [{ count: cityCounts.get(accountId) ?? 0 }] };
+      return { rows: (cityLists.get(accountId) ?? []).map((id) => ({ id })) };
     },
   } as unknown as pg.Pool;
   const ctx = {
@@ -132,30 +173,34 @@ test('handleMessage 集成：GET_CITIES_STATE 显式 cityIds 去重 1:1、全城
   };
 
   try {
-    // 1. 显式 cityIds（含重复）→ 去重后 2 份，不查全城数
+    // 1. 显式 cityIds（含重复，均属于本账号）→ 首次查库加载集合并缓存，去重后扣 2 份；再查命中缓存不打库
     const explicit = await send('cs-explicit', 'agent', { cityIds: [UUID, OTHER_UUID, UUID.toUpperCase()] });
     assert.equal(explicit.error?.code, 'MAINTENANCE');
     assert.equal(explicit.rateLimit?.op?.remaining, RATE_LIMIT_QUOTAS.agent.perOp[10] - 2);
     assert.equal(explicit.rateLimit?.total.remaining, RATE_LIMIT_QUOTAS.agent.total - 2);
-    assert.equal(queries, 0);
+    assert.equal(queries, 1);
+    const explicitCached = await send('cs-explicit', 'agent', { cityIds: [UUID, OTHER_UUID] });
+    assert.equal(explicitCached.rateLimit?.op?.remaining, RATE_LIMIT_QUOTAS.agent.perOp[10] - 4);
+    assert.equal(explicitCached.rateLimit?.total.remaining, RATE_LIMIT_QUOTAS.agent.total - 4);
+    assert.equal(queries, 1, '命中自有城池集合缓存，零额外查库');
 
     // 2. 非法参数 → op 与 total 各扣 1 份，返回 INVALID_PARAMS
     setMaintenanceCacheForTest(false);
     const bad = await send('cs-explicit', 'agent', { cityIds: [] });
     assert.equal(bad.error?.code, 'INVALID_PARAMS');
-    assert.equal(bad.rateLimit?.op?.remaining, RATE_LIMIT_QUOTAS.agent.perOp[10] - 3);
-    assert.equal(bad.rateLimit?.total.remaining, RATE_LIMIT_QUOTAS.agent.total - 3);
+    assert.equal(bad.rateLimit?.op?.remaining, RATE_LIMIT_QUOTAS.agent.perOp[10] - 5);
+    assert.equal(bad.rateLimit?.total.remaining, RATE_LIMIT_QUOTAS.agent.total - 5);
 
     // 3. 查全城（12 城）→ 按 12 城扣减，且短缓存命中不重复查库
     setMaintenanceCacheForTest(true);
     const all12First = await send('cs-normal', 'agent', {});
     assert.equal(all12First.rateLimit?.op?.remaining, RATE_LIMIT_QUOTAS.agent.perOp[10] - 12);
     assert.equal(all12First.rateLimit?.total.remaining, RATE_LIMIT_QUOTAS.agent.total - 12);
-    assert.equal(queries, 1);
+    assert.equal(queries, 2);
     const all12Second = await send('cs-normal', 'agent', { cityIds: null });
     assert.equal(all12Second.rateLimit?.op?.remaining, RATE_LIMIT_QUOTAS.agent.perOp[10] - 24);
     assert.equal(all12Second.rateLimit?.total.remaining, RATE_LIMIT_QUOTAS.agent.total - 24);
-    assert.equal(queries, 1, '2s 内复用缓存，不重复查库');
+    assert.equal(queries, 2, '2s 内复用缓存，不重复查库');
 
     // 4. 0 城兜底为 1
     const zero = await send('cs-zero', 'agent', {});
@@ -199,6 +244,82 @@ test('handleMessage 集成：GET_CITIES_STATE 显式 cityIds 去重 1:1、全城
     clearCityCountCache();
     clearAgentQuotaCache();
     setMaintenanceCacheForTest(false);
+  }
+});
+
+test('回归：GET_CITIES_STATE 混入非法归属仅扣 1 份，新增城池强制刷新不误判，零余额不打库（agent & player）', async () => {
+  const foreignUuid = '99999999-0000-4000-8000-000000000001';
+  const missingUuid = '99999999-0000-4000-8000-000000000002';
+  const newlyAddedUuid = '99999999-0000-4000-8000-000000000003';
+
+  for (const role of ['agent', 'player'] as const) {
+    clearCityCountCache();
+    clearAgentQuotaCache();
+    const accountId = `cs-owner-reg-${role}`;
+    const quota = RATE_LIMIT_QUOTAS[role];
+    const frames: ResponseFrame[] = [];
+    const owned = [UUID];
+    let queries = 0;
+    const readPool = {
+      async query() {
+        queries += 1;
+        return { rows: owned.map((id) => ({ id })) };
+      },
+    } as unknown as pg.Pool;
+    const ctx = {
+      pool: {},
+      readPool,
+      registry: { send(_: ConnInfo, frame: ResponseFrame) { frames.push(frame); } },
+    } as unknown as HandlerContext;
+    rememberAgentSlot(accountId, 0, null);
+    const send = async (data: Record<string, unknown>) => {
+      await handleMessage(ctx, { accountId, role } as ConnInfo, JSON.stringify({ op: Op.GET_CITIES_STATE, seq: 1, data }));
+      return frames.at(-1)!;
+    };
+
+    try {
+      // 1. 混入他人城池 UUID：INVALID_PARAMS，op 与 total 各精确只扣 1 份
+      setMaintenanceCacheForTest(false);
+      const mixedForeign = await send({ cityIds: [UUID, foreignUuid] });
+      assert.equal(mixedForeign.ok, false);
+      assert.equal(mixedForeign.error?.code, 'INVALID_PARAMS');
+      assert.equal(mixedForeign.rateLimit?.op?.remaining, quota.perOp[10] - 1, `${role} 混入他人城池 op 只扣 1 份`);
+      assert.equal(mixedForeign.rateLimit?.total.remaining, quota.total - 1, `${role} 混入他人城池 total 只扣 1 份`);
+      assert.equal(queries, 2, '首次加载未命中 + 强制刷新一次');
+
+      // 2. 混入不存在 UUID（此时缓存已有 [UUID]）：再次强刷确认非法，仍只扣 1 份
+      const mixedMissing = await send({ cityIds: [UUID, missingUuid] });
+      assert.equal(mixedMissing.error?.code, 'INVALID_PARAMS');
+      assert.equal(mixedMissing.rateLimit?.op?.remaining, quota.perOp[10] - 2);
+      assert.equal(mixedMissing.rateLimit?.total.remaining, quota.total - 2);
+      assert.equal(queries, 3, '缓存命中但缺 ID，强制刷新 1 次');
+
+      // 3. 刚新增城池（尚未进入旧缓存）：强制刷新后识别为本账号城池，按 2 份 1:1 扣费
+      owned.push(newlyAddedUuid);
+      setMaintenanceCacheForTest(true);
+      const withNew = await send({ cityIds: [UUID, newlyAddedUuid] });
+      assert.equal(withNew.error?.code, 'MAINTENANCE', '强制刷新应识别刚新增城池，不误判 INVALID_PARAMS');
+      assert.equal(withNew.rateLimit?.op?.remaining, quota.perOp[10] - 4);
+      assert.equal(withNew.rateLimit?.total.remaining, quota.total - 4);
+      assert.equal(queries, 4);
+
+      // 4. 余额耗尽至 0：再传混入非法城池 ID → RATE_LIMITED 零扣费且不打库
+      const left = withNew.rateLimit?.op?.remaining ?? 0;
+      for (let i = 0; i < left; i += 1) {
+        rateLimiter.check(accountId, role, Op.GET_STATE);
+      }
+      const queriesBeforeDenied = queries;
+      const denied = await send({ cityIds: [UUID, foreignUuid] });
+      assert.equal(denied.error?.code, 'RATE_LIMITED');
+      assert.equal(denied.rateLimit?.limitedBy, 'op');
+      assert.equal(denied.rateLimit?.op?.remaining, 0);
+      assert.equal(denied.rateLimit?.total.remaining, quota.total - quota.perOp[10]);
+      assert.equal(queries, queriesBeforeDenied, `${role} 零余额时不应打库`);
+    } finally {
+      clearCityCountCache();
+      clearAgentQuotaCache();
+      setMaintenanceCacheForTest(false);
+    }
   }
 });
 

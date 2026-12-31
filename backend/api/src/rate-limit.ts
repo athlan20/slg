@@ -78,10 +78,51 @@ function snapshot(
   return info;
 }
 
+function calcCost(op: number, pointCount: number, detail: boolean): { keyOp: number; cost: number; totalCost: number } {
+  // v178（AISLG-401）：全部批量协议限流统一收口为严格 1:1 扣费（同时作用于 op 与 total，拒绝零扣费）：
+  // - GET_TILES 摘要共用 GET_WORLD_MAP 队列，详情共用 GET_TILE 队列，两者 op 与 total 均按去重坐标数 1:1 扣减（非法参数扣 1 份）；
+  // - GET_CITIES_STATE 共用 GET_STATE 队列，op 与 total 均按查询城池数 1:1 扣减（非法参数与超上限防死锁扣 1 份）；
+  // - BATCH_MARCH 按请求队数 1:1 扣减 total 总额度（非法参数扣 1 份）。
+  const isBatchOp = op === Op.GET_TILES || op === Op.GET_CITIES_STATE || op === Op.BATCH_MARCH;
+  const units = isBatchOp ? Math.max(1, pointCount) : 1;
+  const keyOp = op === Op.GET_TILES
+    ? (detail ? Op.GET_TILE : Op.GET_WORLD_MAP)
+    : op === Op.GET_CITIES_STATE
+      ? Op.GET_STATE
+      : op;
+  const cost = op === Op.GET_TILES || op === Op.GET_CITIES_STATE ? units : 1;
+  return { keyOp, cost, totalCost: units };
+}
+
 export class RateLimiter {
   private buckets = new Map<string, Bucket>();
 
   constructor(private readonly now: () => number = Date.now) {}
+
+  /** 只读预判当前是否至少能放行指定份数（不扣费、不建新桶）；用于在查库校验归属前短路零余额请求。 */
+  canAfford(
+    accountId: string,
+    role: RateLimitRole,
+    op: number,
+    pointCount = 1,
+    detail = false,
+    quota: RateLimitQuota = RATE_LIMIT_QUOTAS[role],
+  ): boolean {
+    const { keyOp, cost, totalCost } = calcCost(op, pointCount, detail);
+    const opLimit = quota.perOp[keyOp];
+    const bucket = this.buckets.get(`${accountId}:${role}`);
+    if (!bucket) {
+      return (opLimit === undefined || cost <= opLimit) && totalCost <= quota.total;
+    }
+    const cutoff = this.now() - RATE_LIMIT_WINDOW_MS;
+    prune(bucket.total, cutoff);
+    const opList = opLimit !== undefined ? bucket.ops.get(keyOp) : undefined;
+    if (opList) {
+      prune(opList, cutoff);
+    }
+    const opOk = opLimit === undefined || (opList?.length ?? 0) + cost <= opLimit;
+    return opOk && bucket.total.length + totalCost <= quota.total;
+  }
 
   /** 判断并（放行时）计数一次请求。被拒的请求不计入窗口。quota 缺省取该角色的基础配额 */
   check(
@@ -102,19 +143,7 @@ export class RateLimiter {
     }
     bucket.lastSeen = now;
     prune(bucket.total, cutoff);
-    // v178（AISLG-401）：全部批量协议限流统一收口为严格 1:1 扣费（同时作用于 op 与 total，拒绝零扣费）：
-    // - GET_TILES 摘要共用 GET_WORLD_MAP 队列，详情共用 GET_TILE 队列，两者 op 与 total 均按去重坐标数 1:1 扣减（非法参数扣 1 份）；
-    // - GET_CITIES_STATE 共用 GET_STATE 队列，op 与 total 均按查询城池数 1:1 扣减（非法参数与超上限防死锁扣 1 份）；
-    // - BATCH_MARCH 按请求队数 1:1 扣减 total 总额度（非法参数扣 1 份）。
-    const isBatchOp = op === Op.GET_TILES || op === Op.GET_CITIES_STATE || op === Op.BATCH_MARCH;
-    const units = isBatchOp ? Math.max(1, pointCount) : 1;
-    const keyOp = op === Op.GET_TILES
-      ? (detail ? Op.GET_TILE : Op.GET_WORLD_MAP)
-      : op === Op.GET_CITIES_STATE
-        ? Op.GET_STATE
-        : op;
-    const totalCost = units;
-    const cost = op === Op.GET_TILES || op === Op.GET_CITIES_STATE ? units : 1;
+    const { keyOp, cost, totalCost } = calcCost(op, pointCount, detail);
     const opLimit = quota.perOp[keyOp];
     let opList: number[] | undefined;
     if (opLimit !== undefined) {

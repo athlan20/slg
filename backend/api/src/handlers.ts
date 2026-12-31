@@ -15,7 +15,7 @@ import { traceRequest } from './request-timing';
 import { metricRole } from './diag-ops';
 import { ensureRateLimitSweeper, rateLimiter, type RateLimitDecision } from './rate-limit';
 import { agentQuotaOrders } from './agent-quota';
-import { getAccountCityCount } from './city-count-cache';
+import { getAccountOwnedCityIds } from './city-count-cache';
 import { agentRateLimitQuota, RATE_LIMIT_QUOTAS } from '../../common/src/rate-limit-config';
 import pg from 'pg';
 import {
@@ -204,6 +204,7 @@ export async function handleMessage(ctx: HandlerContext, conn: ConnInfo, raw: st
     const citiesSelection = op === Op.GET_CITIES_STATE ? parseCitiesStateSelection(data) : null;
     const batchMarches = op === Op.BATCH_MARCH ? parseBatchMarchItems(data) : null;
     let citiesOverLimit: { cityCount: number; limit: number } | undefined;
+    let citiesInvalidOwner = false;
     let decision: RateLimitDecision | undefined;
     if (conn.accountId && op !== Op.LOGOUT && !PRE_AUTH_OPS.has(op)) {
       ensureRateLimitSweeper();
@@ -222,17 +223,47 @@ export async function handleMessage(ctx: HandlerContext, conn: ConnInfo, raw: st
         if (!citiesSelection) {
           unitCount = 1;
         } else if (citiesSelection.kind === 'ids') {
-          unitCount = citiesSelection.ids.length;
+          if (!rateLimiter.canAfford(conn.accountId, role, op, 1, detail, quota)) {
+            // 余额不足以支付 1 份时直接短路限流，避免无谓查库
+            unitCount = 1;
+          } else {
+            let ownedIds: ReadonlySet<string>;
+            try {
+              ownedIds = await getAccountOwnedCityIds(readPoolOf(ctx), conn.accountId);
+            } catch (err) {
+              reportRouteException(op, err);
+              respondError(ctx.registry, conn, op, seq, 'INTERNAL');
+              return;
+            }
+            let allOwned = citiesSelection.ids.every((id) => ownedIds.has(id));
+            if (!allOwned) {
+              // 缓存未命中可能是刚新建 / 新占的城池：强制刷新一次，防止误判
+              try {
+                ownedIds = await getAccountOwnedCityIds(readPoolOf(ctx), conn.accountId, { forceRefresh: true });
+              } catch (err) {
+                reportRouteException(op, err);
+                respondError(ctx.registry, conn, op, seq, 'INTERNAL');
+                return;
+              }
+              allOwned = citiesSelection.ids.every((id) => ownedIds.has(id));
+            }
+            if (!allOwned) {
+              citiesInvalidOwner = true;
+              unitCount = 1;
+            } else {
+              unitCount = citiesSelection.ids.length;
+            }
+          }
         } else {
-          let rawCount: number;
+          let ownedIds: ReadonlySet<string>;
           try {
-            rawCount = await getAccountCityCount(readPoolOf(ctx), conn.accountId);
+            ownedIds = await getAccountOwnedCityIds(readPoolOf(ctx), conn.accountId);
           } catch (err) {
             reportRouteException(op, err);
             respondError(ctx.registry, conn, op, seq, 'INTERNAL');
             return;
           }
-          const cityCount = Math.max(1, rawCount);
+          const cityCount = Math.max(1, ownedIds.size);
           const stateLimit = effectiveQuota.perOp[Op.GET_STATE] ?? effectiveQuota.total;
           const maxAllowed = Math.min(stateLimit, effectiveQuota.total);
           if (cityCount > maxAllowed) {
@@ -253,7 +284,7 @@ export async function handleMessage(ctx: HandlerContext, conn: ConnInfo, raw: st
         return;
       }
       try {
-        await routeOp(ctx, conn, op, seq, data, points, citiesSelection, citiesOverLimit, batchMarches);
+        await routeOp(ctx, conn, op, seq, data, points, citiesSelection, citiesOverLimit, citiesInvalidOwner, batchMarches);
       } catch (err) {
         reportRouteException(op, err);
         respondError(ctx.registry, conn, op, seq, 'INTERNAL');
@@ -272,6 +303,7 @@ async function routeOp(
   points: ReturnType<typeof tilePositions>,
   citiesSelection: ReturnType<typeof parseCitiesStateSelection>,
   citiesOverLimit: { cityCount: number; limit: number } | undefined,
+  citiesInvalidOwner: boolean,
   batchMarches: ReturnType<typeof parseBatchMarchItems>,
 ): Promise<void> {
   // v65（AISLG-134）：换季维护态下拒绝游戏类协议（维护态缓存约 2 秒，见 maintenance-gate.ts）
@@ -282,7 +314,7 @@ async function routeOp(
   if (op === Op.GET_TILES) return handleGetTiles(ctx, conn, seq, points, data?.detail === true);
   // v149（AISLG-328）/ v178（AISLG-401）：多城经营状态批量查询；复用限流前已解析的 selection
   if (op === Op.GET_CITIES_STATE) {
-    if (!citiesSelection) {
+    if (!citiesSelection || citiesInvalidOwner) {
       respondError(ctx.registry, conn, op, seq, 'INVALID_PARAMS');
       return;
     }
