@@ -127,6 +127,7 @@ export async function loadArmyFoodUsePerHour(
   client: pg.Pool | pg.PoolClient,
   cityId: string,
   techs?: Partial<TechLevels>,
+  opts?: { hasTerritory?: boolean },
 ): Promise<number> {
-  return (await loadArmyFoodSnapshot(client, cityId, techs)).foodUsePerHour;
+  return (await loadArmyFoodSnapshot(client, cityId, techs, opts)).foodUsePerHour;
 }

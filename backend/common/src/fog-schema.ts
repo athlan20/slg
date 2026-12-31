@@ -34,6 +34,8 @@ ALTER TABLE marches ADD COLUMN IF NOT EXISTS fog_turn_x double precision;
 ALTER TABLE marches ADD COLUMN IF NOT EXISTS fog_turn_y double precision;
 ALTER TABLE marches ADD COLUMN IF NOT EXISTS fog_turn_at timestamptz;
 CREATE INDEX IF NOT EXISTS idx_marches_fog_pending ON marches (resolved_at) WHERE resolved_at IS NOT NULL AND fog_recorded_at IS NULL;
+-- AISLG-394：支持历史终态行军按完成时间分批清理（仅覆盖已结算且迷雾已记录的终态行；生产环境建议先通过 retention-indexes.sql CONCURRENTLY 创建）
+CREATE INDEX IF NOT EXISTS idx_marches_retention ON marches (resolved_at, id) WHERE status IN ('arrived', 'returned', 'completed') AND resolved_at IS NOT NULL AND fog_recorded_at IS NOT NULL;
 -- 遗迹与首探（AISLG-227，v93）：新表，全部 IF NOT EXISTS，向后兼容。fog_relics 每季由世界种子生成，领取即写 claimed_by；
 -- fog_first_explores 以 target_key（名城 famous:<名> / 名将处所 site:<名将>）为主键，INSERT ... ON CONFLICT DO NOTHING 保证只发一次奖。
 CREATE TABLE IF NOT EXISTS fog_relics (

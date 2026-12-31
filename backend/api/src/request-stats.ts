@@ -9,6 +9,7 @@ import type { RateLimitRole } from '../../common/src/rate-limit-config';
 import { flushLoopStats } from './loop-monitor';
 import { metricOp } from './diag-ops';
 import { requestTiming } from './request-timing';
+import { rateLimitPerfBuffer } from './rate-limit-perf';
 import type { RateLimitDecision } from './rate-limit';
 
 export const REQUEST_STATS_INTERVAL_MS = 5 * 60_000;
@@ -109,7 +110,11 @@ export function recordRequest(op: number, accountId: string | null): void {
 }
 
 export function recordQuotaDecision(role: RateLimitRole, op: number, detail: boolean, decision: RateLimitDecision): void {
-  if (diagEnabled()) stats.recordQuota(role, op, detail, decision);
+  if (!diagEnabled()) return;
+  stats.recordQuota(role, op, detail, decision);
+  if (!decision.allowed) {
+    rateLimitPerfBuffer.record(role, op, detail, decision);
+  }
 }
 
 /** 输出一轮统计；返回是否输出过，便于测试 */
