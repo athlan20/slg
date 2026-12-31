@@ -5,16 +5,15 @@ import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
 import { Op } from '../common/src/protocol';
+import { buffer } from '../common/src/perf';
 import { createTempDatabase } from './season-test-db';
 import {
-  activeTimingPids,
-  applyLockWaitSample,
+  startRequestDbSampling,
   instrumentPool,
   noteResponse,
   requestTiming,
   runTimed,
 } from '../api/src/request-timing';
-import { startLockWaitSampler } from '../api/src/lock-wait-sampler';
 import { captureConsole, withEnv } from './diag-capture';
 
 const baseUrl = process.env.TEST_DATABASE_URL;
@@ -38,17 +37,15 @@ describe('真实数据库锁等待（需 TEST_DATABASE_URL）', { skip: baseUrl 
     await setup.query('INSERT INTO lock_items (id, v) VALUES (1, 0)');
     await setup.end();
 
-    const blocker = new pg.Client({ connectionString: db.url });
+    const blocker = new pg.Client({ connectionString: db.url, application_name: 'slg-worker' });
     await blocker.connect();
     await blocker.query('BEGIN');
     await blocker.query('SELECT * FROM lock_items WHERE id = 1 FOR UPDATE');
 
     const pool = new pg.Pool({ connectionString: db.url, max: 2, application_name: 'test-lock-wait' });
     instrumentPool(pool);
-    const sampler = startLockWaitSampler({
+    const sampler = startRequestDbSampling({
       name: 'test-lock-wait',
-      activePids: activeTimingPids,
-      onSample: applyLockWaitSample,
       intervalMs: 30,
       connectionString: db.url,
       startTimer: false,
@@ -60,7 +57,7 @@ describe('真实数据库锁等待（需 TEST_DATABASE_URL）', { skip: baseUrl 
       await withEnv({ SLOW_REQ_MS: '50' }, async () => {
         lines = await captureConsole(async () => {
           const req = runTimed(
-            Op.GET_STATE,
+            Op.MARCH,
             'acc-real-lock',
             pool,
             async () => {
@@ -83,7 +80,7 @@ describe('真实数据库锁等待（需 TEST_DATABASE_URL）', { skip: baseUrl 
         });
       });
       const line = lines.find((l) => l.includes('[slow-req]')) ?? '';
-      assert.match(line, /op=10 account=acc-real-lock role=agent /);
+      assert.match(line, /op=32 account=acc-real-lock role=agent /);
       assert.match(line, /lock_wait_src=sampled /);
       assert.match(line, /attribution=lock/);
       const lockMs = Number(/lock_wait_ms=(\d+)/.exec(line)?.[1] ?? '0');
@@ -93,6 +90,13 @@ describe('真实数据库锁等待（需 TEST_DATABASE_URL）', { skip: baseUrl 
       assert.equal(row.ok, '1');
       assert.ok(Number(row.lock_p95) >= 50, `lock_p95=${row.lock_p95}`);
       assert.equal(row.unattributed, '0');
+      const stats = buffer.drain().find(entry => entry.op === 'march');
+      assert.ok(stats && stats.metrics.db_observed_lock_ticks.sum > 0);
+      assert.equal(stats.metrics.db_observed_lock_ticks.sum, stats.metrics.db_blocked_by_worker_ticks.sum);
+      const [sample] = stats.slow;
+      assert.ok(sample.started_at_ms <= sample.finished_at_ms);
+      assert.ok(!('started_at_ms' in stats.metrics));
+      assert.ok(!JSON.stringify(stats).includes('acc-real-lock'));
     } finally {
       if (ticker) clearInterval(ticker);
       sampler.stop();

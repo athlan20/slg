@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { checkLoopLag, startDbProbe, startLoopLagMonitor, type DbProbe, type ProbeClient } from '../common/src/diag-probe';
+import { buffer } from '../common/src/perf';
 import { captureConsole, withEnv } from './diag-capture';
 
 /** 假链路：所有探针连接共享。costMs 为每次查询推进的耗时；failWith 为查询失败原因；hang 令查询挂起 */
@@ -42,7 +43,7 @@ class FakeProbeClient implements ProbeClient {
   }
 }
 
-function makeProbe(options: { timeoutMs?: number; heartbeatMs?: number } = {}) {
+function makeProbe(options: { timeoutMs?: number; heartbeatMs?: number; perfRole?: 'api' | 'worker' } = {}) {
   const created: FakeProbeClient[] = [];
   const link: FakeLink = { now: 1_000_000, costMs: 0, failWith: null, hang: false };
   const probe: DbProbe = startDbProbe('t-probe', {
@@ -56,6 +57,7 @@ function makeProbe(options: { timeoutMs?: number; heartbeatMs?: number } = {}) {
     slowMs: 500,
     heartbeatMs: options.heartbeatMs ?? 5 * 60_000,
     clock: () => link.now,
+    perfRole: options.perfRole,
   });
   return { probe, created, link };
 }
@@ -188,6 +190,26 @@ test('DIAG_LOG=0：探针不启动，不建任何连接', async () => {
     probe.stop();
     assert.equal(created, 0);
   });
+});
+
+test('链路探针将成功及失败以独立计数落入进程诊断分钟桶', async () => {
+  const { probe, link } = makeProbe({ perfRole: 'worker' });
+  try {
+    link.costMs = 10;
+    await probe.runOnce();
+    link.costMs = 30;
+    link.failWith = new Error('simulated failure');
+    await captureConsole(() => probe.runOnce());
+    const [row] = buffer.drain().filter(entry => entry.op === 'process_health');
+    assert.equal(row.role, 'worker');
+    assert.equal(row.metrics.db_probe_count.sum, 1);
+    assert.equal(row.metrics.db_probe_ms.max, 10);
+    assert.equal(row.metrics.db_probe_failures.sum, 1);
+    assert.equal(row.metrics.db_probe_failed_ms.max, 30);
+    assert.ok(!JSON.stringify(row).includes('simulated failure'));
+  } finally {
+    probe.stop();
+  }
 });
 
 test('事件循环卡顿：超过 500ms 记一行，未超过不记', async () => {

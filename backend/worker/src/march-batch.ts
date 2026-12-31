@@ -34,6 +34,8 @@ export function runMarchBatch(pool: pg.Pool, resolveArrival: Arrival, schedule?:
 
 async function processBatch(pool: pg.Pool, resolveArrival: Arrival): Promise<number> {
   const batchStart = Date.now();
+  maxMetric('pool_waiting_at_checkout', pool.waitingCount);
+  if (pool.idleCount === 0 && pool.totalCount >= pool.options.max) addMetric('pool_full_checkouts', 1);
   const client = await phase('pool_ms', () => pool.connect());
   const batch = trackBatch(client);
   const start = performance.now();

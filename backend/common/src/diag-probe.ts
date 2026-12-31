@@ -8,6 +8,7 @@ import { monitorEventLoopDelay } from 'node:perf_hooks';
 import pg from 'pg';
 import { readDbConfig } from './db';
 import { diagEnabled, diagLog, diagLogThrottled, quoteText } from './diag-log';
+import { recordProcessHealth } from './perf';
 import { dbErrorReason, errorCodeOf } from './db-diag';
 
 export const PROBE_INTERVAL_MS = 15_000;
@@ -34,6 +35,7 @@ export interface DbProbeOptions {
   slowMs?: number;
   heartbeatMs?: number;
   clock?: () => number;
+  perfRole?: 'api' | 'worker';
 }
 
 export interface DbProbe {
@@ -178,9 +180,17 @@ export function startDbProbe(name: string, options: DbProbeOptions = {}): DbProb
         })(),
         timeoutMs,
       );
-      onOk(clock() - startedAt);
+      const ms = clock() - startedAt;
+      if (options.perfRole && !stopped) {
+        recordProcessHealth(options.perfRole, { db_probe_ms: ms, db_probe_count: 1 });
+      }
+      onOk(ms);
     } catch (err) {
-      onFail(err, clock() - startedAt);
+      const ms = clock() - startedAt;
+      if (options.perfRole && !stopped) {
+        recordProcessHealth(options.perfRole, { db_probe_failed_ms: ms, db_probe_failures: 1 });
+      }
+      onFail(err, ms);
       // 失败的连接不再复用：下一轮重建
       drop();
     } finally {
@@ -223,7 +233,7 @@ export function checkLoopLag(name: string, maxMs: number): void {
 }
 
 /** 启动事件循环卡顿监测（API 与 Worker 都启用）；返回停止函数 */
-export function startLoopLagMonitor(name: string): () => void {
+export function startLoopLagMonitor(name: string, perfRole?: 'api' | 'worker'): () => void {
   if (!diagEnabled()) {
     return () => undefined;
   }
@@ -231,7 +241,11 @@ export function startLoopLagMonitor(name: string): () => void {
   histogram.enable();
   const timer = setInterval(() => {
     // histogram 以纳秒计
-    checkLoopLag(name, histogram.max / 1e6);
+    const maxMs = histogram.max / 1e6;
+    checkLoopLag(name, maxMs);
+    if (perfRole && histogram.count) {
+      recordProcessHealth(perfRole, { event_loop_window_max_ms: maxMs, event_loop_window_count: 1 });
+    }
     histogram.reset();
   }, LOOP_LAG_CHECK_MS);
   timer.unref();

@@ -86,8 +86,8 @@ async function main(): Promise<void> {
   await refreshTimeScale(pool).catch(() => undefined);
   console.log(`slg-worker started, tick=${TICK_MS}ms, time_scale=${getTimeScale()}, pool_max=${workerPoolMax}`);
   // 诊断（AISLG-173）：数据库链路探针（独立连接，不占池位）与事件循环卡顿监测；DIAG_LOG=0 时整体关闭
-  const stopProbe = startDbProbe('slg-worker');
-  const stopLoopLag = startLoopLagMonitor('slg-worker');
+  const stopProbe = startDbProbe('slg-worker', { perfRole: 'worker' });
+  const stopLoopLag = startLoopLagMonitor('slg-worker', 'worker');
 
   const tick = async (): Promise<void> => {
     // 全局时间缩放缓存过期则后台刷新（失败保旧值，下个 tick 再试）

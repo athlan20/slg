@@ -18,8 +18,7 @@ import { readApiPoolMax, readApiReadPoolMax } from './pool-config';
 import { startLoopMonitor } from './loop-monitor';
 import { drainRateLimitPerfRows } from './rate-limit-perf';
 import { startRequestStatsReporter } from './request-stats';
-import { activeTimingPids, applyLockWaitSample, instrumentPool } from './request-timing';
-import { startLockWaitSampler } from './lock-wait-sampler';
+import { startRequestDbSampling, instrumentPool } from './request-timing';
 import { handleMessage, handleConnectionClosed, type HandlerContext } from './handlers';
 import { createWxService, sweepWxTickets } from './handlers-wechat';
 import { createWechatClient, readWechatConfig } from './wechat';
@@ -348,14 +347,10 @@ async function main(): Promise<void> {
   await app.listen({ port: PORT, host: HOST });
   app.log.info(`slg-api listening on ${HOST}:${PORT}`);
   // 诊断（AISLG-173）：数据库链路探针（独立连接，不占池位）与事件循环卡顿监测；DIAG_LOG=0 时整体关闭
-  const stopProbe = startDbProbe('slg-api');
-  const stopLoopLag = startLoopLagMonitor('slg-api');
+  const stopProbe = startDbProbe('slg-api', { perfRole: 'api' });
+  const stopLoopLag = startLoopLagMonitor('slg-api', 'api');
   // AISLG-327：锁等待采样（只查当前借出连接的后端 pid；DIAG_LOG=0 时不建连接不起定时器）
-  const lockSampler = startLockWaitSampler({
-    name: 'slg-api',
-    activePids: activeTimingPids,
-    onSample: applyLockWaitSample,
-  });
+  const lockSampler = startRequestDbSampling({ name: 'slg-api' });
 
   const shutdown = async (signal: string): Promise<void> => {
     app.log.info(`received ${signal}, shutting down`);
