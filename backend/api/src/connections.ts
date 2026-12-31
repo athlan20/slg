@@ -3,7 +3,7 @@
 
 import type { WebSocket } from 'ws';
 import { AgentKickGuard } from './agent-conn-limit';
-import type { InitiatorRole, PushFrame, ResponseFrame } from '../../common/src/protocol';
+import { Op, type InitiatorRole, type PushFrame, type ResponseFrame } from '../../common/src/protocol';
 
 export interface ConnInfo {
   socket: WebSocket;
@@ -17,6 +17,8 @@ export interface ConnInfo {
   accountId: string | null;
   username: string | null;
   role: InitiatorRole | null;
+  /** 本次 LOGIN 是否接收业务推送；未声明时开启。 */
+  subscribePushes?: boolean;
   /** 本次登录使用的会话 id（LOGOUT 吊销用；密码与令牌登录都会设置） */
   sessionId: string | null;
   connectedAt: Date;
@@ -112,15 +114,26 @@ export class ConnectionRegistry {
     return this.connectionsOf(accountId).filter((c) => c.role === 'agent');
   }
 
-  send(conn: ConnInfo, frame: ResponseFrame | PushFrame): void {
+  send(conn: ConnInfo, frame: ResponseFrame | PushFrame): boolean {
+    // 请求响应、换季会话控制和登录二维码状态照常下发。WebSocket 心跳与关闭帧经 socket 单独发送。
+    if (
+      conn.subscribePushes === false &&
+      'push' in frame &&
+      frame.op !== Op.PUSH_SEASON &&
+      frame.op !== Op.PUSH_WX_QR_STATUS
+    ) {
+      return false;
+    }
     if (conn.socket.readyState !== conn.socket.OPEN) {
-      return;
+      return false;
     }
     try {
       conn.socket.send(JSON.stringify(frame));
+      return true;
     } catch (err) {
       // 发送失败按连接即将断开处理，不中断 API
       console.warn('send failed:', err instanceof Error ? err.message : err);
+      return false;
     }
   }
 
@@ -133,8 +146,7 @@ export class ConnectionRegistry {
       if (conn === except) {
         continue;
       }
-      this.send(conn, frame);
-      sent += 1;
+      if (this.send(conn, frame)) sent += 1;
     }
     return sent;
   }
@@ -147,8 +159,7 @@ export class ConnectionRegistry {
       if (conn === except || conn.role !== 'player') {
         continue;
       }
-      this.send(conn, frame);
-      sent += 1;
+      if (this.send(conn, frame)) sent += 1;
     }
     return sent;
   }
@@ -170,16 +181,13 @@ export class ConnectionRegistry {
 
   /**
    * 按连接过滤的全服推送（v60，AISLG-162：公告按站点定向，只推给 match 为真的连接）。
-   * eventId 与 broadcastAll 一样置 0（站点级推送不占账号事件序号）。
+   * eventId 置 0（站点级推送不占账号事件序号）。
    */
   broadcastAllWhere(frame: PushFrame, match: (conn: ConnInfo) => boolean): number {
     let sent = 0;
     for (const set of this.byAccount.values()) {
       for (const conn of set) {
-        if (match(conn)) {
-          this.send(conn, { ...frame, eventId: 0 });
-          sent += 1;
-        }
+        if (match(conn) && this.send(conn, { ...frame, eventId: 0 })) sent += 1;
       }
     }
     return sent;

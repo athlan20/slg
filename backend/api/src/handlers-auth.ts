@@ -34,6 +34,11 @@ export async function handleLogin(
   op: number,
   seq: number | undefined,
 ): Promise<void> {
+  const subscribePushes = data?.subscribePushes;
+  if (subscribePushes !== undefined && typeof subscribePushes !== 'boolean') {
+    respondError(ctx.registry, conn, op, seq, 'INVALID_PARAMS');
+    return;
+  }
   const docVersion = readDocVersion(data);
   // v50（AISLG-133）：Agent 可自报驱动模型；玩家登录忽略该字段（密码分支 asAgent 恒为 false）
   const agentModel = data?.asAgent === true ? sanitizeAgentModelInput(data?.agentModel) : null;
@@ -68,6 +73,7 @@ export async function handleLogin(
         role: data.asAgent ? 'agent' : 'player',
         docVersion,
         agentModel,
+        subscribePushes,
       });
       return;
     }
@@ -79,6 +85,7 @@ export async function handleLogin(
       role: data.asAgent ? 'agent' : 'player',
       docVersion,
       agentModel,
+      subscribePushes,
     });
     return;
   }
@@ -122,6 +129,7 @@ export async function handleLogin(
     role: 'player',
     docVersion,
     agentModel: null,
+    subscribePushes,
   });
 }
 
@@ -141,6 +149,7 @@ export interface LoginSuccess {
   docVersion: number | null;
   /** v50（AISLG-133）：Agent 本次自报的模型名（清洗后）；null = 未声明（保留上次声明） */
   agentModel: string | null;
+  subscribePushes?: boolean;
 }
 
 /** 两种登录方式的共同收尾：绑定连接、Agent 上线事件与推送、带令牌的成功响应 */
@@ -163,7 +172,13 @@ async function completeLogin(
   }
   // v65（AISLG-134）：新赛季第一次登录惰性加入（建主城、授新手保护）。在绑定连接之前做：失败则整次登录报错、连接保持未登录
   const seasonJoin = await enterCurrentSeason(ctx.pool, success.account.id);
+  // 鉴权和入季期间，同一连接可能已有另一个 LOGIN 成功。绑定与设置订阅之间不让出执行权。
+  if (conn.accountId) {
+    respondError(ctx.registry, conn, op, seq, 'ALREADY_LOGGED_IN');
+    return;
+  }
   const wasAgentOnline = success.role === 'agent' && ctx.registry.agentConnections(success.account.id).length > 0;
+  conn.subscribePushes = success.subscribePushes ?? true;
   ctx.registry.bind(conn, success.account.id);
   conn.username = success.account.username;
   conn.role = success.role;

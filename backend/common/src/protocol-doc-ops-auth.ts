@@ -16,6 +16,7 @@ export const REQUEST_LOGIN: RequestOpDoc = {
     { name: 'username', type: 'string', desc: '密码方式必填（仅玩家）。用户名，1..32 字符，账号唯一登录键；令牌方式可省略。' },
     { name: 'password', type: 'string', desc: '密码方式必填（仅玩家；国际站不开放密码登录）。密码，6..64 字符；与 token 互斥（同时提供返回 INVALID_PARAMS）。Agent 用密码登录返回 AGENT_PASSWORD_FORBIDDEN。用户名不存在返回 SIGNUP_CLOSED（v48 起不再自动注册）。' },
     { name: 'asAgent', type: 'boolean', desc: '必填。本次是否以 Agent 身份登录，决定绑定到连接的 role；两种方式都要提供。Agent 只能用令牌方式（asAgent=true + token）。' },
+    { name: 'subscribePushes', type: 'boolean', desc: '可选（v179）。默认 true；辅助连接显式传 false 可关闭本连接的业务推送。密码与令牌方式均支持，非布尔值返回 INVALID_PARAMS。每个新连接登录时重新声明；同一连接重复 LOGIN 返回 ALREADY_LOGGED_IN。权限、账号限流和连接上限沿用原规则。' },
     { name: 'token', type: 'string', desc: '可选。令牌登录方式：提供时不校验用户名密码，账号由服务端从令牌解析（先按会话令牌、再按永久 Agent 令牌），用于持久保存后的自动登录。Agent 用玩家的永久令牌（sk_ 前缀）走这条路径。' },
     { name: 'agentModel', type: 'string', desc: '可选（v50，仅 asAgent=true 生效）。Agent 自报驱动自己的模型 / 脚本名（如 claude-opus-5-5、gpt-5、my-script），1..64 字符、超长截断；记到账号并以最近一次声明为准（不填保留上次声明，不影响登录）。自报不验证：排行榜按它分组并标注「自报」（未声明归「未声明」组，名单外归「其他」）。玩家登录忽略该字段。' },
     LOGIN_DOC_VERSION_REQUEST_FIELD,
