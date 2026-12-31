@@ -276,6 +276,8 @@ export function tileView(row: TileQueryRow, requesterAccountId?: string): TileVi
     facility: facilityOf(row),
     // 势力归属（v99，AISLG-239）：势力城 / 老巢地块；开关关闭时恒为 null
     faction: factionView(row),
+    // 最近一次成功掠夺时间（v175，AISLG-392）：实时视野地图摘要与 GET_TILE 同名同口径，零额外 SQL
+    plunderedAt: row.plundered_at ? row.plundered_at.toISOString() : null,
     // 战争迷雾（v92）：视图默认实时可见；开启迷雾时由 fog-view.ts 按探索状态改写
     fog: 'visible',
     seenAt: null,
@@ -449,7 +451,6 @@ async function tileDetailOf(
       accountId !== undefined && row.owner_account_id === accountId && row.kind === 'wilderness'
         ? facilityBuildingView({ kind: row.facility_kind ?? '', building_to: row.building_to, finish_at: row.finish_at })
         : null,
-    plunderedAt: row.plundered_at ? row.plundered_at.toISOString() : null,
     wildFamousIntel: wildFamousDetail(row, scoutedAt !== null),
   };
   return detail;
