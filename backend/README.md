@@ -592,7 +592,9 @@ LIMIT 30;
   production_ms（含 reserve_ms 和 reserve_rows）、target_ms、visibility_ms、hero_ms、army_ms、event_ms、commit_ms。
   error_state_ms 记录失败补查城池。outcome 取 ok / error / limited，常见错误有 error_deploy_limit 等计数。
 - tiles_summary / tiles_detail 记录 points、tiles_ms、vision_ms、seen_ms 和 seen_inserted / seen_updated / seen_deleted。
-  变更量按语句返回计数，冲突跳过不计。新增与更新通过 PostgreSQL RETURNING 的 xmax 区分，仅供诊断。
+  AISLG-405 将 seen_ms 划分为历史快照读取 seen_read_ms、权威事实回查 seen_facts_ms 和写入 seen_write_ms，
+  分别用 seen_read_rows、seen_fact_rows 记录历史和回查行数。变更量按语句返回计数，冲突跳过不计。
+  新增与更新通过 PostgreSQL RETURNING 的 xmax 区分，仅供诊断。
 - march_batch 每个非空批次或异常一条观测。marches 为领取数，cities 为出发、指定目的和结算城池去重数。
   overdue_ms 为处理开始相对预计到达的最大延迟，slowest_ms 为最慢单条耗时，transaction_ms 含提交或回滚，
   total_ms 还包括连接与提交后通知。deadlocks 为本端收到 40P01 次数，rollbacks 为回滚语句数，业务拒绝也可回滚。
@@ -600,6 +602,28 @@ LIMIT 30;
   未观测的阶段缺键，同桶中未执行该阶段的样本按零计。阶段有嵌套，不可相加。
   sum / avg / max 用整桶，p50 / p95 / p99 每桶至多抽 1024 条。跨桶均值按 n 加权，不能平均分位数。
   slow 每桶最多保存 5 条，优先保留死锁，其次按耗时降序保留达到 SLOW_REQ_MS（默认 3000）的样本。
+
+### AISLG-405 迷雾快照对照
+
+临时 PostgreSQL 18.6，基线 `0dd522c`。100 万地块、单并发，四种入口各预热 30 次、采样 150 次。
+窗口与批量入口每次请求 100 格，其中 10 格更新。单格详情每 10 次更新一次。时间为服务端请求阶段，
+包含查询、裁剪与同步快照写入，单位毫秒。下表读行数指历史快照，写行数指确实变动的快照，
+重复联查列以“SQL 次数 / 返回行数”表示。
+
+| 入口 | 总 SQL 基线 → 优化 | 重复联查 基线 → 优化 | 快照读行 / 写行，两版相同 | P95 基线 → 优化 |
+| --- | ---: | ---: | ---: | ---: |
+| 窗口 | 1800 → 1650 | 150 / 1500 → 0 / 0 | 15000 / 1500 | 20.27 → 18.21 |
+| 批量摘要 | 1802 → 1652 | 150 / 1500 → 0 / 0 | 15000 / 1500 | 26.01 → 24.98 |
+| 单格详情 | 1230 → 1215 | 15 / 15 → 0 / 0 | 150 / 15 | 9.37 → 10.72 |
+| 批量详情 | 1500 → 1350 | 150 / 1500 → 0 / 0 | 15000 / 1500 | 24.52 → 26.63 |
+
+该次基准中窗口与批量摘要改善，详情 P95 有小幅上升。基线 worktree 需已有后端依赖。
+在 `backend/` 下使用本机临时集群复测，脚本会为夹具创建并清理独立数据库。
+
+```bash
+BENCH_DATABASE_URL=postgresql://slg@127.0.0.1:17405/slg \
+  npx tsx test/bench-fog-seen.ts /path/to/baseline-worktree
+```
 
 ### 千里江山（AISLG-389）
 

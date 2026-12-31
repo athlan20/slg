@@ -40,6 +40,11 @@ export interface TileFact {
   facilityLevel: number;
 }
 
+export interface ObservedTileFact extends TileFact {
+  /** world_tiles 的 MVCC 行版本，用于防止已过时的观察写回快照。 */
+  worldRevision: string;
+}
+
 export interface SeenRow {
   x: number;
   y: number;
@@ -111,20 +116,52 @@ export async function syncSeenTiles(client: pg.PoolClient, accountId: string, co
   if (coords.length === 0) {
     return [];
   }
-  return phase('seen_ms', () => writeSeen(client, accountId, coords, now));
+  return phase('seen_ms', async () => {
+    const facts = await phase('seen_facts_ms', () => loadTileFacts(client, coords, accountId));
+    addMetric('seen_fact_rows', facts.length);
+    await phase('seen_write_ms', () => writeSeen(client, accountId, coords, facts, now));
+    return facts;
+  });
 }
 
-async function writeSeen(client: pg.PoolClient, accountId: string, coords: readonly Coord[], now: Date) {
-  const facts = await loadTileFacts(client, coords, accountId);
+/** 写入同一账号、同一次实时视野查询返回的完整地块事实。 */
+export async function syncSeenFacts(
+  client: pg.PoolClient, accountId: string, facts: readonly ObservedTileFact[], now: Date,
+): Promise<void> {
+  if (!facts.length) return;
+  await phase('seen_ms', () => phase('seen_write_ms', () => writeSeen(client, accountId, facts, facts, now, true)));
+}
+
+// 新请求若已删除快照，ON CONFLICT 的 seen_at 条件不会命中。检查地块行版本，
+// 防止旧请求重新插入已删除的快照，或把已恢复为有趣的格误删。名将认领可以独立于地块行变化。
+const SAME_OBSERVATION = `EXISTS (
+  SELECT 1 FROM world_tiles wt WHERE wt.x = r.x AND wt.y = r.y AND wt.xmin::text = r.world_revision
+    AND (wt.wild_hero IS NOT NULL AND NOT EXISTS (
+      SELECT 1 FROM famous_heroes fh WHERE fh.name = wt.wild_hero AND fh.owner_account_id = $1
+    )) = r.wild_famous
+)`;
+
+async function writeSeen(
+  client: pg.PoolClient, accountId: string, coords: readonly Coord[],
+  facts: readonly (TileFact & { worldRevision?: string })[], now: Date, observed = false,
+) {
   const interesting = facts.filter(isInterestingFact);
   const interestingKeys = new Set(interesting.map((fact) => `${fact.x},${fact.y}`));
-  const dropped = coords.filter((coord) => !interestingKeys.has(`${coord.x},${coord.y}`));
+  const dropped = (observed ? facts : coords).filter((coord) => !interestingKeys.has(`${coord.x},${coord.y}`));
   if (dropped.length > 0) {
-    const deleted = await client.query(
-      `DELETE FROM fog_seen fs USING unnest($2::int[], $3::int[]) AS t(x, y)
-       WHERE fs.account_id = $1 AND fs.x = t.x AND fs.y = t.y AND fs.seen_at <= $4`,
-      [accountId, dropped.map((coord) => coord.x), dropped.map((coord) => coord.y), now],
-    );
+    const deleted = observed
+      ? await client.query(
+        `DELETE FROM fog_seen fs USING unnest($2::int[], $3::int[], $5::text[], $6::bool[]) AS r(x, y, world_revision, wild_famous)
+         WHERE fs.account_id = $1 AND fs.x = r.x AND fs.y = r.y AND fs.seen_at <= $4 AND ${SAME_OBSERVATION}`,
+        [accountId, dropped.map(coord => coord.x), dropped.map(coord => coord.y), now,
+          dropped.map(coord => 'worldRevision' in coord ? coord.worldRevision : null),
+          dropped.map(coord => 'wildFamous' in coord ? coord.wildFamous : null)],
+      )
+      : await client.query(
+        `DELETE FROM fog_seen fs USING unnest($2::int[], $3::int[]) AS t(x, y)
+         WHERE fs.account_id = $1 AND fs.x = t.x AND fs.y = t.y AND fs.seen_at <= $4`,
+        [accountId, dropped.map(coord => coord.x), dropped.map(coord => coord.y), now],
+      );
     addMetric('seen_deleted', deleted.rowCount ?? 0);
   }
   if (interesting.length > 0) {
@@ -139,12 +176,15 @@ async function writeSeen(client: pg.PoolClient, accountId: string, coords: reado
       owner_city_name: fact.ownerCityName,
       wild_famous: fact.wildFamous,
       facility_level: fact.facilityLevel,
+      world_revision: fact.worldRevision,
     }));
     const changed = await client.query(
       `INSERT INTO fog_seen (account_id, x, y, kind, level, owner_account_id, owner_username, owner_city_id, owner_city_name, wild_famous, facility_level, seen_at)
        SELECT $1, r.x, r.y, r.kind, r.level, r.owner_account_id, r.owner_username, r.owner_city_id, r.owner_city_name, r.wild_famous, r.facility_level, $3
        FROM jsonb_to_recordset($2::jsonb) AS r(x int, y int, kind text, level int, owner_account_id uuid, owner_username text,
-                                               owner_city_id uuid, owner_city_name text, wild_famous boolean, facility_level int)
+                                               owner_city_id uuid, owner_city_name text, wild_famous boolean, facility_level int,
+                                               world_revision text)
+       ${observed ? `WHERE ${SAME_OBSERVATION}` : ''}
        ORDER BY r.x, r.y
        ON CONFLICT (account_id, x, y) DO UPDATE SET
          kind = EXCLUDED.kind, level = EXCLUDED.level, owner_account_id = EXCLUDED.owner_account_id,
@@ -165,7 +205,6 @@ async function writeSeen(client: pg.PoolClient, accountId: string, coords: reado
       addMetric('seen_updated', changed.rows.length - inserted);
     }
   }
-  return facts;
 }
 
 /** 区块内的 100 个坐标 */
@@ -412,11 +451,12 @@ export async function loadSeenWindow(
   ...area: TileArea
 ): Promise<Map<string, SeenRow>> {
   const filter = tileFilter(area, 2);
-  const res = await q.query(
+  const res = await phase('seen_read_ms', () => q.query(
     `SELECT x, y, kind, level, owner_account_id, owner_username, owner_city_id, owner_city_name, wild_famous, facility_level, seen_at
      FROM fog_seen WHERE account_id = $1 AND ${filter.sql}`,
     [accountId, ...filter.values],
-  );
+  ));
+  addMetric('seen_read_rows', res.rowCount ?? 0);
   return mapSeenRows(res.rows as Array<Record<string, unknown>>);
 }
 

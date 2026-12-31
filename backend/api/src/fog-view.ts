@@ -33,7 +33,8 @@ import { loadOwnVisionSourcesCached, loadRegisteredFamous } from './fog-vision-c
 import { applySiteViews } from './fog-site-view';
 import { liveDetail, type ShownTileDetail } from './fog-tile-visibility';
 import { loadTechLevels } from '../../common/src/tech-db';
-import { loadTileDetail, loadTileDetails, loadWorldArea } from './views-world';
+import { loadTileDetail, loadTileDetails, loadWorldArea, loadObservedTileDetails, loadObservedWorldArea } from './views-world';
+import type { ObservedTile } from './tile-query-row';
 
 /** 一次迷雾请求的上下文：探索位图、实时视野来源（同一事务内取得，互相一致） */
 export interface FogRequest {
@@ -327,14 +328,15 @@ export async function loadFogWindow(
     return phase('tiles_ms', () => loadWorldArea(pool, accountId, ...area));
   }
   return withFogRequest(pool, accountId, async (req) => {
-    const tiles = await phase('tiles_ms', () => loadWorldArea(req.client, accountId, ...area));
+    const tiles = await phase('tiles_ms', () => loadObservedWorldArea(req.client, accountId, ...area));
     const seen = await phase('seen_ms', () => loadSeenWindow(req.client, accountId, ...area));
-    const live: TileView[] = [];
+    const live: ObservedTile<TileView>[] = [];
     const out: TileView[] = [];
     const explored: Array<{ index: number; snapshot: SeenRow | undefined }> = [];
-    for (const tile of tiles) {
+    for (const observation of tiles) {
+      const { tile } = observation;
       if (isLiveTile(req, tile)) {
-        live.push(tile);
+        live.push(observation);
         out.push(tile);
       } else if (isCellExplored(req.bits, tile.x, tile.y)) {
         explored.push({ index: out.length, snapshot: seen.get(`${tile.x},${tile.y}`) });
@@ -431,14 +433,15 @@ function campDetail(tile: TileDetailView): TileDetailView {
 }
 
 /** 单格和批量共用详情裁剪。只为需要快照的坐标查历史与侦察信息。 */
-async function visibleDetails(req: FogRequest, details: TileDetailView[]): Promise<ShownTileDetail[]> {
+async function visibleDetails(req: FogRequest, details: ObservedTile<TileDetailView>[]): Promise<ShownTileDetail[]> {
   const { client, accountId } = req;
   const out: ShownTileDetail[] = [];
-  const live: TileView[] = [];
+  const live: ObservedTile<TileView>[] = [];
   const explored: TileDetailView[] = [];
-  for (const tile of details) {
+  for (const observation of details) {
+    const { tile } = observation;
     if (isLiveTile(req, tile)) {
-      live.push(tile);
+      live.push(observation);
       out.push(liveDetail(tile));
     } else if (isCellExplored(req.bits, tile.x, tile.y)) {
       explored.push(tile);
@@ -447,7 +450,7 @@ async function visibleDetails(req: FogRequest, details: TileDetailView[]): Promi
     }
   }
   const seen = live.length || explored.length
-    ? await phase('seen_ms', () => loadSeenWindow(client, accountId, [...live, ...explored]))
+    ? await phase('seen_ms', () => loadSeenWindow(client, accountId, [...live.map(({ tile }) => tile), ...explored]))
     : new Map<string, SeenRow>();
   if (explored.length) {
     const intel = await loadIntel(client, accountId, explored);
@@ -473,7 +476,7 @@ async function visibleDetails(req: FogRequest, details: TileDetailView[]): Promi
 export async function loadFogTileDetails(pool: pg.Pool, accountId: string, points: Coord[]): Promise<ShownTileDetail[]> {
   if (!getFogEnabled()) return (await phase('tiles_ms', () => loadTileDetails(pool, points, accountId))).map(liveDetail);
   return withFogRequest(pool, accountId, async req =>
-    visibleDetails(req, await phase('tiles_ms', () => loadTileDetails(req.client, points, accountId))));
+    visibleDetails(req, await phase('tiles_ms', () => loadObservedTileDetails(req.client, points, accountId))));
 }
 
 /** GET_TILE：关闭时原样；实时视野原样；已探索用白名单；未探索（无黄巾营地）返回 unexplored */
@@ -483,7 +486,7 @@ export async function loadFogTileDetail(pool: pg.Pool, accountId: string, x: num
     return detail ? { kind: 'ok', detail } : { kind: 'missing' };
   }
   return withFogRequest(pool, accountId, async (req): Promise<FogDetailResult> => {
-    const detail = await loadTileDetail(req.client, x, y, accountId);
+    const [detail] = await phase('tiles_ms', () => loadObservedTileDetails(req.client, [{ x, y }], accountId));
     if (!detail) {
       // 没有地块行：未探索的坐标一律按未探索报（不区分是否真有这一格，免得探出格子存在与否）
       return isCellExplored(req.bits, x, y) || (req.vision ? req.vision.has(x, y) : inAnyVision(req.sources, x, y)) ? { kind: 'missing' } : { kind: 'unexplored' };
