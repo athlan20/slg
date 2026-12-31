@@ -11,7 +11,11 @@
     "theme.read",
     "network.websocket",
     "storage.read",
-    "storage.write"
+    "storage.write",
+    "links.open"
+  ],
+  "links": [
+    "https://slg.yuntianyou.cc/"
   ],
   "tags": [
     "游戏",
