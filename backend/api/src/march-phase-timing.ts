@@ -33,9 +33,8 @@
 // 未覆盖 = total_ms − Σ(不重叠阶段)。求和只允许用 MARCH_DISJOINT_PHASES：
 // 父阶段 city_ms 不与子阶段（city_lock_ms / snapshot_ms / production_ms）相加；
 // pool_ms 只在等连接期间累计，与持连接执行的各阶段互不重叠。
-// 注意：拒绝路径调用 loadMarchErrorCity 时，其内部新事务的 BEGIN/lockCitySnapshot/COMMIT
-// 均被 error_state_ms 包裹，其中的 cities FOR UPDATE（city_lock_ms）与 COMMIT（commit_ms）
-// 在 outcome='error' 行的 commit_ms 与 error_state_ms 间可能存在少量重叠；outcome='ok' 无重叠。
+// 注意：拒绝路径释放写连接后调用 loadMarchErrorCity（走只读池无锁快照），
+// 与写事务的 city_lock_ms / commit_ms 不再重叠。
 // 聚合行（metrics 内 avg 同为 sum/n，样本同集合）按 avg 之差计算，负值按 0 处理。
 //
 // ── 结果口径（沿用既有统计，不改动）──
