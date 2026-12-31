@@ -145,6 +145,8 @@ export function effectiveLevelSql(levelExpr: string, kindExpr: string, famousExp
 export interface SettlePreloaded {
   techs?: TechLevels;
   guard?: AccountHeroRow | null;
+  /** 已计算的城守产量加成（百分数）；传入后跳过 loadCityGuard 查询 */
+  guardPercent?: number;
   bonusPercent?: number;
   expansion?: CityExpansion;
   harvestRows?: HarvestEffectRow[];
@@ -275,9 +277,14 @@ export async function settleCityProduction(
   // v27：账号科技（农耕 / 储存）影响速率与上限；Worker 完成研究时先用旧等级结算再翻转等级
   // v36（AISLG-115）：城守产量加成（四资源非金）——结算与视图同口径（loadCityGuard 单点）
   const techs = preloaded?.techs ?? (await loadTechLevelsByCity(client, city.id));
-  const guard = preloaded && 'guard' in preloaded ? (preloaded.guard ?? null) : (await loadCityGuard(client, city.id));
+  let guardPercent: number;
+  if (preloaded?.guardPercent !== undefined) {
+    guardPercent = preloaded.guardPercent;
+  } else {
+    const guard = preloaded && 'guard' in preloaded ? (preloaded.guard ?? null) : (await loadCityGuard(client, city.id));
+    guardPercent = guard ? guardProductionPercent(guard.wit) : 0;
+  }
   const bonusPercent = preloaded?.bonusPercent ?? (await loadProductionBonusPercent(client, city.id));
-  const guardPercent = guard ? guardProductionPercent(guard.wit) : 0;
   // AISLG-317：固定分城的非粮 / 人口扩张折扣（主城与存量普通分城的乘数恒为 1）
   const expansion = preloaded?.expansion ?? (await loadCityExpansion(client, city.id));
   const harvestRows = preloaded?.harvestRows ?? (

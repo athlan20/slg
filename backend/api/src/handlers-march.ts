@@ -16,6 +16,7 @@ import {
   EventType,
   RESOURCE_KEYS,
   TROOP_KINDS,
+  type ErrorCode,
   type InitiatorRole,
   type MarchTask,
   type Resources,
@@ -29,6 +30,7 @@ import { respondError, respondOk } from './frames';
 import type { HandlerContext } from './handlers';
 import type { ConnInfo } from './connections';
 import { loadMarchErrorCity } from './march-error-city';
+import { readPoolOf } from './pool-config';
 import { marchView, type MarchRow } from './views';
 import { lockCityForMarch } from './march-city-lock';
 import { currentCityId } from './city-scope';
@@ -38,14 +40,12 @@ import { famousMarchPercent } from '../../common/src/famous-effects';
 import { checkHeroMarchable } from './handlers-hero';
 import type { AccountHeroRow } from '../../common/src/hero-db';
 import { cargoOverCapacity } from '../../common/src/transport';
-import { loadActiveDecree } from '../../common/src/luoyang-db';
 import { decreeMarchSpeedPercent } from '../../common/src/luoyang';
 import { carryingPercent, marchingPercent } from '../../common/src/tech';
 import { resolveIntercept, resolveMarchTarget } from './march-target';
 import { breakNewbieProtection, insertAttackWarning, pushAttackWarning } from './pvp';
 import { blindEligibleTask, cellVisibility } from './fog-march';
 import { moveAttackAllowed } from './move-city-march';
-import { cityDispatchBlockedSeconds } from './stratagem-target';
 import { marchStage, marchInternal } from './march-diagnostics';
 import { phase } from '../../common/src/perf';
 import { marchPhase } from './march-phase-timing';
@@ -80,6 +80,7 @@ export async function handleMarch(
 ): Promise<void> {
   const accountId = conn.accountId as string;
   const role = conn.role as InitiatorRole;
+  let pendingError: { code: ErrorCode; data?: Record<string, unknown>; cityId?: string } | null = null;
   await runInCityMarchQueue(cityMarchQueueKey(accountId, currentCityId()), async () => {
   marchStage('connect');
   const client = await ctx.pool.connect();
@@ -106,13 +107,12 @@ export async function handleMarch(
     }
     marchStage('check');
     const dbNow = snap.dbNow;
-    const card = await marchPhase('check_ms', () => client.query(
-      `SELECT item_truce_until FROM accounts WHERE id = $1 AND item_truce_city_id = $2 AND item_truce_until > clock_timestamp()`,
-      [accountId, snap.cityId],
-    ));
-    const cardUntil: Date | undefined = card.rows[0]?.item_truce_until;
+    // AISLG-391：免战卡与十面埋伏已随 lockCityForMarch 联表取回，保留 check_ms 指标口径
+    const { cardUntil, ambushLeft } = await marchPhase('check_ms', async () => ({
+      cardUntil: snap.itemTruceUntil,
+      ambushLeft: snap.ambushLeftSeconds,
+    }));
     // v86（AISLG-211）：中了十面埋伏的城不能派出任何部队（出征 / 调兵 / 运输 / 侦察 / 协防；召回不受影响）
-    const ambushLeft = await marchPhase('check_ms', () => cityDispatchBlockedSeconds(client, snap.cityId, dbNow));
     if (ambushLeft !== null) {
       await client.query('ROLLBACK');
       respondError(ctx.registry, conn, op, seq, 'CITY_AMBUSHED', { retryAfterSeconds: ambushLeft });
@@ -122,8 +122,7 @@ export async function handleMarch(
     // v117（AISLG-269）：上限 = max(1, min(校场等级, 官府等级))，v130（AISLG-297）：扩大 5 倍（保底 5 支）
     if (!canDeployMore(snap.deployCount, snap.levels.parade_ground, snap.levels.government)) {
       await client.query('ROLLBACK');
-      const cityState = await loadMarchErrorCity(client, accountId);
-      respondError(ctx.registry, conn, op, seq, 'DEPLOY_LIMIT', cityState ? { city: cityState } : undefined);
+      pendingError = { code: 'DEPLOY_LIMIT', cityId: snap.cityId };
       return;
     }
     // 截击的坐标只用于校验移动路线，不读取该格的归属。
@@ -161,9 +160,6 @@ export async function handleMarch(
     }
     if (!target.purpose) {
       await client.query('ROLLBACK');
-      const cityState = marchTargetRejectNeedsCityState(target.reason)
-        ? await loadMarchErrorCity(client, accountId)
-        : null;
       // v22（AISLG-43）：掠夺冷却附 retryAfterSeconds（冷却截止 − 当前时刻，客户端睡满即重发）
       const cooldownLeft =
         target.reason === 'PLUNDER_COOLDOWN' && tile?.plundered_at
@@ -192,7 +188,11 @@ export async function handleMarch(
               retryAfterSeconds: Math.max(1, Math.ceil((target.bannedUntil.getTime() - dbNow.getTime()) / 1000)),
             }
           : undefined;
-      const data = { ...(cityState ? { city: cityState } : {}), ...cooldownLeft, ...protectionLeft, ...(target.nobility ? { nobility: target.nobility } : {}), ...(target.luoyangNextOpenAt ? { nextOpenAt: target.luoyangNextOpenAt.toISOString(), retryAfterSeconds: Math.max(1, Math.ceil((target.luoyangNextOpenAt.getTime() - dbNow.getTime()) / 1000)) } : {}), ...(famousBan ?? {}) };
+      const data = { ...cooldownLeft, ...protectionLeft, ...(target.nobility ? { nobility: target.nobility } : {}), ...(target.luoyangNextOpenAt ? { nextOpenAt: target.luoyangNextOpenAt.toISOString(), retryAfterSeconds: Math.max(1, Math.ceil((target.luoyangNextOpenAt.getTime() - dbNow.getTime()) / 1000)) } : {}), ...(famousBan ?? {}) };
+      if (marchTargetRejectNeedsCityState(target.reason)) {
+        pendingError = { code: target.reason ?? 'TARGET_NOT_ATTACKABLE', data, cityId: snap.cityId };
+        return;
+      }
       respondError(ctx.registry, conn, op, seq, target.reason ?? 'TARGET_NOT_ATTACKABLE', Object.keys(data).length ? data : undefined);
       return;
     }
@@ -203,8 +203,7 @@ export async function handleMarch(
       const verdict = await phase('hero_ms', () => checkHeroMarchable(client, accountId, heroId));
       if (!verdict.ok) {
         await client.query('ROLLBACK');
-        const cityState = await loadMarchErrorCity(client, accountId);
-        respondError(ctx.registry, conn, op, seq, verdict.code, cityState ? { city: cityState } : undefined);
+        pendingError = { code: verdict.code, cityId: snap.cityId };
         return;
       }
       marchHero = verdict.hero;
@@ -215,8 +214,7 @@ export async function handleMarch(
       const want = troops[kind] ?? 0;
       if (want > (snap.army[kind] ?? 0)) {
         await client.query('ROLLBACK');
-        const cityState = await loadMarchErrorCity(client, accountId);
-        respondError(ctx.registry, conn, op, seq, 'INSUFFICIENT_TROOPS', cityState ? { city: cityState } : undefined);
+        pendingError = { code: 'INSUFFICIENT_TROOPS', cityId: snap.cityId };
         return;
       }
     }
@@ -229,8 +227,7 @@ export async function handleMarch(
           : null;
       if (verdict) {
         await client.query('ROLLBACK');
-        const cityState = await loadMarchErrorCity(client, accountId);
-        respondError(ctx.registry, conn, op, seq, verdict, cityState ? { city: cityState } : undefined);
+        pendingError = { code: verdict, cityId: snap.cityId };
         return;
       }
       await marchPhase('cargo_ms', () => client.query(
@@ -241,22 +238,25 @@ export async function handleMarch(
     }
     const deductEntries = Object.entries(troops).filter(([, count]) => (count ?? 0) > 0) as Array<[string, number]>;
     if (deductEntries.length > 0) {
-      await client.query(
+      const upd = await client.query(
         `UPDATE city_army ca
          SET count = ca.count - v.cnt, updated_at = now()
          FROM unnest($2::text[], $3::int[]) AS v(troop, cnt)
-         WHERE ca.city_id = $1 AND ca.troop = v.troop`,
+         WHERE ca.city_id = $1 AND ca.troop = v.troop
+         RETURNING ca.count`,
         [snap.cityId, deductEntries.map(([kind]) => kind), deductEntries.map(([, count]) => count)],
       );
-      await client.query(`DELETE FROM city_army WHERE city_id = $1 AND count <= 0`, [snap.cityId]);
+      if (upd.rows.some((r) => Number(r.count) <= 0)) {
+        await client.query(`DELETE FROM city_army WHERE city_id = $1 AND count <= 0`, [snap.cityId]);
+      }
     }
     // 行军时长按编队最慢兵种折算（v13：斥候 ×2、轻骑兵 ×1.5，其余基准）
     // v30（AISLG-83）：驿站只加速自己城池之间的调兵 / 运输（出发城驿站等级，每级 +10%）
     // v62（AISLG-166）：出发城为许昌时，自己城池之间的调兵 / 运输行军速度另 +20%（与驿站加算）
     const selfCityMarch = target.purpose === 'transfer' || target.purpose === 'transport';
     const selfCityBonus = selfCityMarch ? stationPercent(snap.levels.post_station) + famousMarchPercent(snap.effectName) : 0;
-    const decree = await marchPhase('decree_ms', () => loadActiveDecree(client, accountId));
-    const decreeSpeed = decreeMarchSpeedPercent(decree?.kind ?? null, decree?.until ?? null, new Date());
+    const decree = await marchPhase('decree_ms', async () => snap.activeDecree);
+    const decreeSpeed = decreeMarchSpeedPercent(decree?.kind ?? null, decree?.until ?? null, dbNow);
     const travel = marchTravelSeconds(snap.x, snap.y, x, y, troops, marchingPercent(snap.techs) + selfCityBonus + decreeSpeed);
     const arriveMs = dbNow.getTime() + travel * 1000;
     // v35（AISLG-112）：截击「到了先埋伏」——目标路线与时刻表固定，出发即可算出接战时刻 =
@@ -381,4 +381,11 @@ export async function handleMarch(
     client.release();
   }
   });
+  // AISLG-391：写连接与同城队列均已释放后再走只读池无锁回查城池快照
+  if (pendingError) {
+    const err = pendingError as { code: ErrorCode; data?: Record<string, unknown>; cityId?: string };
+    const cityState = await loadMarchErrorCity(readPoolOf(ctx), accountId, err.cityId);
+    const data = { ...(err.data ?? {}), ...(cityState ? { city: cityState } : {}) };
+    respondError(ctx.registry, conn, op, seq, err.code, Object.keys(data).length ? data : undefined);
+  }
 }

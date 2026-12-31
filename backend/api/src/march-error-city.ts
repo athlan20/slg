@@ -1,16 +1,15 @@
-import { marchStage } from './march-diagnostics';
 import type pg from 'pg';
 import { phase } from '../../common/src/perf';
-import { lockCitySnapshot, toCityView } from './views';
+import { loadCityState } from './city-state-read';
+import { marchStage } from './march-diagnostics';
 
-/** 拒绝出征/侦察、原事务回滚后，在同一连接的新事务中读取完整快照。
- * 调用方仍负责异常回滚及释放连接，避免持有写池连接时再借一条。 */
-export function loadMarchErrorCity(client: pg.PoolClient, accountId: string) {
+/** 拒绝出征/侦察后，调用方须先 ROLLBACK 并释放写连接，再通过 readPoolOf(ctx) 调用本函数，
+ *  走无锁只读快照回查城池状态（不再占用写池开启二次 FOR UPDATE 事务）。 */
+export function loadMarchErrorCity(
+  pool: pg.Pool,
+  accountId: string,
+  cityId?: string,
+) {
   marchStage('error_state');
-  return phase('error_state_ms', async () => {
-    await client.query('BEGIN');
-    const snap = await lockCitySnapshot(client, accountId);
-    await client.query('COMMIT');
-    return snap ? toCityView(snap) : null;
-  });
+  return phase('error_state_ms', () => loadCityState(pool, accountId, cityId));
 }

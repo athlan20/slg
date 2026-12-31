@@ -26,13 +26,20 @@ test('pool-config: readPoolOf 优先返回独立只读池，未配置时回退�
   assert.equal(readPoolOf({ pool: mainPool, readPool }), readPool);
 });
 
-test('lockCityForMarch: 仅查询出征必需表，跳过 builds / recruits / city_troop_pools 等无关表', async () => {
+test('lockCityForMarch: AISLG-391 合并锁城与快照为 2 条命名查询并跳过无关表', async () => {
   const executedSql: string[] = [];
+  const executedNames: Array<string | undefined> = [];
   const now = new Date('2026-12-15T02:00:00.000Z');
+  const truceUntil = new Date(now.getTime() + 60_000);
+  const decreeUntil = new Date(now.getTime() + 3_600_000);
+  const ambushUntil = new Date(now.getTime() + 15_000);
+
   const fakeClient = {
-    async query(sql: string) {
+    async query(arg: string | { name?: string; text: string }) {
+      const sql = typeof arg === 'string' ? arg : arg.text;
       executedSql.push(sql);
-      if (sql.includes('FROM cities WHERE account_id')) {
+      executedNames.push(typeof arg === 'string' ? undefined : arg.name);
+      if (sql.includes('FROM cities c') && sql.includes('FOR UPDATE OF c')) {
         return {
           rowCount: 1,
           rows: [{
@@ -54,36 +61,40 @@ test('lockCityForMarch: 仅查询出征必需表，跳过 builds / recruits / ci
             population_rem: 0,
             famous_name: null,
             fixed_id: 12,
+            main_city_id: 'city-main',
             move_lock_until: new Date(now.getTime() + 1200),
             db_now: now,
+            item_truce_city_id: 'city-1',
+            item_truce_until: truceUntil,
+            guard_wit: 80,
+            luoyang_holder: true,
+            decree_kind: 'march',
+            decree_until: decreeUntil,
+            ambush_until: ambushUntil,
           }],
         };
       }
-      if (sql.includes('FROM city_buildings')) {
-        return { rowCount: 2, rows: [{ kind: 'government', level: 10 }, { kind: 'parade_ground', level: 10 }] };
-      }
-      if (sql.includes('FROM account_techs')) {
-        return { rowCount: 1, rows: [{ tech: 'marching', level: 5 }] };
-      }
-      if (sql.includes('FROM world_tiles')) {
-        return { rowCount: 0, rows: [] };
-      }
-      if (sql.includes('FROM city_army')) {
-        return { rowCount: 1, rows: [{ troop: 'swordsman', count: 500 }] };
-      }
-      if (sql.includes('FROM marches')) {
+      if (sql.includes('json_agg(b)') && sql.includes('AS buildings')) {
         return {
-          rowCount: 4,
-          rows: [
-            { purpose: 'plunder', troops: { swordsman: 10 } },
-            { purpose: 'occupy', troops: { swordsman: 10 } },
-            { purpose: 'scout', troops: { scout: 5 } },
-            { purpose: 'caravan', troops: { swordsman: 1 } },
-          ],
+          rowCount: 1,
+          rows: [{
+            buildings: [{ kind: 'government', level: 10 }, { kind: 'parade_ground', level: 10 }],
+            techs: [{ tech: 'marching', level: 5 }],
+            territory: [],
+            tile_army: [],
+            city_army: [{ troop: 'swordsman', count: 500 }],
+            marches: [
+              { purpose: 'plunder', troops: { swordsman: 10 } },
+              { purpose: 'occupy', troops: { swordsman: 10 } },
+              { purpose: 'scout', troops: { scout: 5 } },
+              { purpose: 'caravan', troops: { swordsman: 1 } },
+            ],
+            assists: [{ troops: { swordsman: 20 } }],
+            rallies: [{ troops: { archer: 5 } }],
+            harvest_orders: [],
+            fixed_cities: [{ id: 'city-1', tier: 'S' }],
+          }],
         };
-      }
-      if (sql.includes('FROM city_assist')) {
-        return { rowCount: 1, rows: [{ troops: { swordsman: 20 } }] };
       }
       return { rowCount: 0, rows: [] };
     },
@@ -95,19 +106,21 @@ test('lockCityForMarch: 仅查询出征必需表，跳过 builds / recruits / ci
   assert.equal(snap.x, 100);
   assert.equal(snap.y, 200);
   assert.equal(snap.army.swordsman, 500);
-  assert.equal(snap.deployCount, 4); // 3 条非商队行军 + 1 条协防（caravan 不计入）
-  assert.equal(snap.dbNow, now);
+  assert.equal(snap.deployCount, 5); // 3 条非商队行军 + 1 条协防 + 1 条集结（caravan 不计入）
+  assert.equal(snap.dbNow.getTime(), now.getTime());
   assert.equal(snap.effectName, '许昌');
   assert.equal(snap.moveLock?.retryAfterSeconds, 2);
-  assert.ok(executedSql[0].includes('move_lock_until') && executedSql[0].includes('FROM fixed_cities'));
-  assert.ok(!executedSql.slice(1).some(sql => sql.includes('SELECT f.id, f.name, f.tier')));
+  assert.equal(snap.itemTruceUntil?.getTime(), truceUntil.getTime());
+  assert.deepEqual(snap.activeDecree, { kind: 'march', until: decreeUntil });
+  assert.equal(snap.ambushLeftSeconds, 15);
+  assert.equal(snap.techs.marching, 5);
 
-  const countSql = (needle: string): number => executedSql.filter((sql) => sql.includes(needle)).length;
-  assert.equal(countSql('account_techs'), 1, 'account_techs 应仅查询 1 次并透传复用');
-  assert.equal(countSql('FROM city_army'), 1, 'city_army 应仅查询 1 次并复用');
-  assert.equal(countSql('FROM marches'), 1, 'marches 应仅查询 1 次并复用');
-  assert.equal(countSql('FROM city_assist'), 1, 'city_assist 应仅查询 1 次并复用');
-  assert.equal(countSql('FROM tile_army'), 1, '无占领野地时应跳过耗粮侧的 tile_army 查询（仅 loadTerritory 一次）');
+  // 仅 3 条 SQL：1 锁城联表 + 1 合并快照 + 1 结算 UPDATE cities
+  assert.equal(executedSql.length, 3, `应仅执行 3 条 SQL，实际 ${executedSql.length}`);
+  assert.equal(executedNames[0], 'slg_march_lock_v1');
+  assert.equal(executedNames[1], 'slg_march_snapshot_v1');
+  assert.ok(executedSql[0].includes('FOR UPDATE OF c'), '应仅锁定 cities 行，不锁联表副表');
+  assert.ok(executedSql[2].startsWith('UPDATE cities'), 'settlement 应透传全部字段，仅执行 UPDATE cities');
 
   const joined = executedSql.join('\n');
   for (const forbidden of [
@@ -116,9 +129,9 @@ test('lockCityForMarch: 仅查询出征必需表，跳过 builds / recruits / ci
     'city_defenses',
     'defense_crafts',
     'city_troop_pools',
-    'city_stratagem_effects',
     'wilderness_facilities',
     'npc_attacks',
+    'SELECT h.* FROM cities',
   ]) {
     assert.equal(joined.includes(forbidden), false, `lockCityForMarch 不应查询 ${forbidden}`);
   }
