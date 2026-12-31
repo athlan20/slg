@@ -192,3 +192,54 @@ ORDER BY reqs DESC;
 ## 6. 回滚说明
 - **代码回滚**：`git checkout <上一版本提交>` → `cd backend && npm run build` → 重启 `cc.slg.api` / `cc.slg.worker`。
 - **索引与参数**：`idx_marches_retention`、`idx_marches_marching_xy` 及 `max_wal_size` / `marches` autovacuum 参数均完全向后兼容，回滚代码时**无需删除索引或回退参数**。
+
+## AISLG-396 补充部署说明（千里江山图片 404）
+
+默认域名为 `https://slg.yuntianyou.cc`。网页和 Linux.do 微应用 1.0.34 共用
+`/theme-assets/qianli-jiangshan/593af2cdb89f651f/{preview,active}/*.webp`，共 10 张。
+可直接使用游戏 API 托管，无需另开域名或改写 URL。仅复制文件到旧 API 仍会 404。
+
+1. 更新到含静态路由修复的代码。先在发布目录构建，不要直接清空正在服务的 dist。
+   从仓库根目录运行以下命令，构建并比对网页目录与独立清单。
+
+   ```bash
+   (cd frontend && npm run build && npm run stage:theme-assets)
+   (cd backend && npm run build)
+   diff -qr frontend/dist/theme-assets/qianli-jiangshan/593af2cdb89f651f frontend/dist-theme-assets/theme-assets/qianli-jiangshan/593af2cdb89f651f
+   ```
+
+2. 网页构建自动生成 `frontend/dist/theme-assets/`。部署整个网页 dist 到 API 的静态根目录
+   （默认 `frontend/dist`，如设置了 `FRONTEND_DIST_DIR` 则用其值）。
+   保留旧微应用仍引用的历史版本目录，避免清理或覆盖旧文件。单独发布时将
+   `frontend/dist-theme-assets/theme-assets/` 的内容合入静态根的 `theme-assets/`，避免多套一层。
+   确认静态托管已开启，先发布素材和新版 API，再切换网页入口。
+   按第 3 节重启 API 即可，本修复无需重启 Worker 或迁移数据库。
+3. Cloudflare 对该目录关闭图片转码和自动优化，清理对应 URL 已缓存的 404。
+   在仓库根目录执行以下核验，先测源站，再测公网。10 个地址均须返回 200、
+   image/webp、允许 Linux.do 读取，字节数和 SHA-256 与清单一致。
+
+   ```bash
+   node --input-type=module <<'JS'
+   import { readFileSync } from 'node:fs';
+   import { createHash } from 'node:crypto';
+   import assert from 'node:assert/strict';
+   const assets = JSON.parse(readFileSync('frontend/dist-theme-assets/remote-assets.json', 'utf8'));
+   assert.ok(Object.keys(assets).length);
+   for (const local of [true, false]) {
+     for (const [path, item] of Object.entries(assets)) {
+       const url = local ? 'http://127.0.0.1:18080/' + path : item.url;
+       console.log(url);
+       const r = await fetch(url, { headers: { Origin: 'https://linux.do' }, redirect: 'error' });
+       assert.equal(r.status, 200);
+       assert.equal(r.headers.get('content-type')?.split(';')[0], item.mime);
+       assert.ok(['*', 'https://linux.do'].includes(r.headers.get('access-control-allow-origin')));
+       const bytes = Buffer.from(await r.arrayBuffer());
+       assert.equal(bytes.length, item.size);
+       assert.equal(createHash('sha256').update(bytes).digest('hex'), item.sha256);
+     }
+   }
+   JS
+   ```
+
+4. 网页刷新查看「主题皮肤」预览、启用后的城池与建筑详情。再在 Linux.do 官方沙箱复测。
+   本次 URL 和文件内容均未变，微应用 1.0.34 无需因静态托管修复重新打包。

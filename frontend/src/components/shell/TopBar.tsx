@@ -18,6 +18,8 @@ import { CityMenu } from './CityMenu';
 import { ExchangePopover } from './ExchangePopover';
 import { ResourceStrip } from './ResourceStrip';
 import { SeasonPill } from './SeasonPill';
+import { useQianliAssets } from '../../theme-assets/QianliAssets';
+import { ThemeAssetNotice } from '../../theme-assets/ThemeAssetNotice';
 
 interface TopBarProps {
   page: PageKey;
@@ -72,6 +74,7 @@ export function TopBar({
   const copy = useCopy();
   const { COPY, NAV_COPY, TOP_COPY, BATTLEFIELD_COPY, MARKET_COPY } = copy;
   const { exchangeAsk } = useNav();
+  const { assets } = useQianliAssets();
   const [exchangeOpen, setExchangeOpen] = useState(false);
   const [lastAskId, setLastAskId] = useState(exchangeAsk.id);
   const [neededGold, setNeededGold] = useState<number | undefined>();
@@ -103,6 +106,7 @@ export function TopBar({
         )}
       </div>
       <SeasonPill info={season} />
+      <ThemeAssetNotice assets={assets} />
       {battlefield ? (
         <button
           type="button"

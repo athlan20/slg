@@ -12,6 +12,7 @@ import {
   FIXED_CITY_TOTAL,
   canOccupyNpc,
   fixedCityAt,
+  fixedCityHoldings,
   fixedCityTierPercent,
   fixedCityTierRatioToA,
   indexFixedCities,
@@ -180,4 +181,15 @@ test('normalizeFixedCities（AISLG-338）：保留合法 famousEffect 与 themeB
   assert.equal(list.find((c) => c.id === 28)?.themeBuilding, 'iron_mine');
   assert.equal(list.find((c) => c.id === 1)?.famousEffect, null);
   assert.equal(list.find((c) => c.id === 1)?.themeBuilding, null);
+});
+
+test('城主占城数按账号汇总，同名分开，NPC 单列，易主后刷新', () => {
+  const a = { ownerId: 'a', ownerName: '同名' };
+  const b = { ownerId: 'b', ownerName: '同名' };
+  const cities = [row(a), row(b), row(b), row(), row(), row()].map((c, id) => ({ ...c, id }));
+  const summary = () => fixedCityHoldings(cities).ranking.map(({ city, count }) => [city.ownerId, count]);
+  assert.deepEqual(summary(), [['b', 2], ['a', 1], [null, 3]]);
+  Object.assign(cities[1], a);
+  assert.deepEqual(summary(), [['a', 2], ['b', 1], [null, 3]]);
+  assert.deepEqual(fixedCityHoldings([]).ranking, []);
 });

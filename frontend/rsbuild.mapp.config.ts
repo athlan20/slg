@@ -3,9 +3,11 @@
 
 import { resolve } from 'node:path';
 import { existsSync } from 'node:fs';
+import { writeFile } from 'node:fs/promises';
 import { defineConfig } from '@rsbuild/core';
 import { pluginReact } from '@rsbuild/plugin-react';
 import { pluginTailwindcss } from '@rsbuild/plugin-tailwindcss';
+import { collectThemeAssets } from './tools/theme-assets.mjs';
 
 const sdkDir = process.env.MAPP_SDK_DIR;
 if (!sdkDir) {
@@ -26,15 +28,25 @@ function todayStamp(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 const mappBuild = process.env.MAPP_BUILD?.trim() || todayStamp();
+const themeAssets = collectThemeAssets();
 
 export default defineConfig({
-  plugins: [pluginReact(), pluginTailwindcss()],
+  plugins: [pluginReact(), pluginTailwindcss(), {
+    name: 'mapp-theme-assets',
+    setup(api) {
+      // Pack 使用本次构建的清单，避免两步之间环境变量或素材变更造成不一致。
+      api.onAfterBuild(async () => {
+        await writeFile(resolve(api.context.distPath, 'remote-assets.json'), JSON.stringify(themeAssets.remoteAssets, null, 2));
+      });
+    },
+  }],
   source: {
     entry: { app: './src/mapp/index.tsx' },
     define: {
       __MAPP__: JSON.stringify(true),
       __MAPP_BUILD__: JSON.stringify(mappBuild),
       __SLG_API_PORT__: JSON.stringify(8080),
+      __THEME_ASSETS__: JSON.stringify(themeAssets.themes),
       // 微应用页面域名是 linux.do，不能按页面域名推导网关（AISLG-279）；与 mapp/package.mjs 写入清单的地址同源
       __MAPP_WSS_URL__: JSON.stringify(process.env.MAPP_WSS_URL || 'wss://slg.yuntianyou.cc/ws'),
     },

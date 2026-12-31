@@ -5,7 +5,8 @@ import { useGame } from '../state/GameContext';
 import type { ThemeSession } from '../state/themeSession';
 import { Modal } from './ui/Modal';
 import { ThemePurchaseModal } from './ThemePurchaseModal';
-import panorama from '../assets/qianli/panorama.webp';
+import { useThemeAsset } from '../theme-assets/useThemeAsset';
+import { ThemeAssetNotice } from '../theme-assets/ThemeAssetNotice';
 
 const labels = {
   zh: { title: '主题皮肤', current: '使用中', apply: '启用', details: '查看详情', permanent: '永久解锁', free: '免费皮肤' },
@@ -55,7 +56,9 @@ export function ThemePickerModal({ theme }: { theme: ThemeSession }) {
   const zh = useLang() === 'zh';
   const t = zh ? labels.zh : labels.en;
   const [details, setDetails] = useState(false);
-  if (details) return <ThemePurchaseModal theme={theme} onBack={() => setDetails(false)} />;
+  const banner = useThemeAsset(QIANLI_THEME.id, 'preview', 'banner');
+  const buildings = useThemeAsset(details ? QIANLI_THEME.id : null, 'preview', 'buildings');
+  if (details) return <ThemePurchaseModal theme={theme} onBack={() => setDetails(false)} banner={banner} buildings={buildings} />;
 
   const apply = (id: ThemeSession['theme']) => {
     theme.choose(id);
@@ -69,7 +72,7 @@ export function ThemePickerModal({ theme }: { theme: ThemeSession }) {
         <button type="button" role="账号菜单-皮肤-千里江山" aria-pressed={paidActive}
           onClick={() => theme.owned ? apply(QIANLI_THEME.id) : setDetails(true)}
           className="qianli-preview group relative isolate w-full justify-between gap-2 overflow-hidden rounded-lg border p-3 text-left">
-          <img src={panorama} alt="" className="absolute inset-0 -z-20 h-full w-full object-cover object-bottom" />
+          {banner.url ? <img src={banner.url} alt="" className="absolute inset-0 -z-20 h-full w-full object-cover object-bottom" /> : null}
           <span className="absolute inset-0 -z-10 bg-gradient-to-t from-[#062322] via-[#062322]/25 to-transparent" />
           <span className="text-[#fff2c9]">
             <span className="block font-serif text-xl font-semibold">{zh ? QIANLI_THEME.label : QIANLI_THEME.labelEn}</span>
@@ -79,6 +82,7 @@ export function ThemePickerModal({ theme }: { theme: ThemeSession }) {
             {paidActive ? '✓ ' + t.current : theme.owned ? t.apply : price + ' ›'}
           </span>
         </button>
+        <ThemeAssetNotice preview assets={[banner]} />
         <h4 className="text-xs text-dim">{t.free}</h4>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {THEMES.map(item => {

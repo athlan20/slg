@@ -91,14 +91,12 @@ function RealmDialog({ cities, accountId, close }: Props & { close: () => void }
     <header role="天下大势-题签">
       <h2>{R.title}</h2>
       <span>{F.panelMeta(mineFixedCityCount(cities, accountId), cities.length)}</span>
-      <nav role="天下大势-视图">
-        <button aria-pressed={!list} onClick={() => setList(false)}>{R.map}</button>
-        <button aria-pressed={list} onClick={() => setList(true)}>{R.list}</button>
-      </nav>
+      <button type="button" role="天下大势-城池列表按钮" className="realm-list-open"
+        aria-haspopup="dialog" disabled={!cities.length} onClick={() => setList(true)}>{R.list}</button>
       <button aria-label={R.close} onClick={close}>×</button>
     </header>
     <div role="天下大势-山河" className="realm-field" ref={ref} {...handlers}
-      inert={list} onClick={e => { if (!dragged.current && e.target === e.currentTarget) select(undefined); }}>
+      onClick={e => { if (!dragged.current && e.target === e.currentTarget) select(undefined); }}>
       <div role="天下大势-图纸" className="realm-paper" style={{
         width, height, left: '50%', top: '50%', transform: `translate(${camera.x-width/2}px,${camera.y-height/2}px)`,
       }}>
@@ -124,10 +122,8 @@ function RealmDialog({ cities, accountId, close }: Props & { close: () => void }
         })}
       </div>
     </div>
-    {list && <div role="天下大势-列表" className="realm-list">
-      <FixedCityPanel cities={cities} accountId={accountId} onPick={close}/>
-    </div>}
-    {!list && chosen && <aside role="天下大势-城池详情">
+    {list && <FixedCityPanel cities={cities} accountId={accountId} onClose={() => setList(false)} onPick={close}/>}
+    {chosen && <aside role="天下大势-城池详情">
       <div role="天下大势-城池等级" className="flex flex-none items-center gap-1">
         <strong>{tName(chosen.name)} · {chosen.tier}</strong>
         <FixedCityTierTip
@@ -144,8 +140,8 @@ function RealmDialog({ cities, accountId, close }: Props & { close: () => void }
     {!list && gained.length > 0 && <output>{R.gained} · {gained.map(c => tName(c.name)).join('、')}</output>}
     <footer role="天下大势-图例">
       <span>⚑ {F.ownerYou}</span><span>⚑ {R.other}</span><span>⚑ {F.ownerNpc}</span>
-      {!list && capital && <span className="realm-capital-key"><b aria-hidden="true">★</b> {R.capital}</span>}
-      <nav role="天下大势-缩放" hidden={list}>
+      {capital && <span className="realm-capital-key"><b aria-hidden="true">★</b> {R.capital}</span>}
+      <nav role="天下大势-缩放">
         <button aria-label={R.smaller} onClick={() => change(0.75)}>−</button>
         <button onClick={reset}>{R.fit}</button>
         <button aria-label={R.larger} onClick={() => change(4/3)}>＋</button>
