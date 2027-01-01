@@ -7,7 +7,7 @@ import { EventType } from './protocol';
 import { insertEvent } from './events';
 import { NOTIFY_CHANNEL } from './db';
 import { FOG_REPORT_CELL_LIMIT, FOG_VISION, markRoute, routeBandKeys, scoutVisionRadius, walkedRoute } from './fog';
-import { chunkCoords, ensureFogState, syncSeenTiles, type Coord, type TileFact } from './fog-db';
+import { chunkCoords, ensureFogState, readFogBits, syncSeenTiles, type Coord, type TileFact } from './fog-db';
 import { chunkIndexOf } from './fog';
 import { loadTechLevels } from './tech-db';
 import { getFogEnabled } from './fog-config';
@@ -110,11 +110,40 @@ export function buildBriefing(
   return briefing;
 }
 
+/** 计算行军视野半径：仅含斥候时才查科技，普通行军固定 FOG_VISION.march（AISLG-409） */
+export async function resolveExplorationRadius(
+  q: pg.Pool | pg.PoolClient,
+  accountId: string,
+  troops: Record<string, number>,
+): Promise<number> {
+  if ((troops.scout ?? 0) <= 0) {
+    return FOG_VISION.march;
+  }
+  const scoutingLevel = (await loadTechLevels(q, accountId)).scouting ?? 0;
+  return scoutVisionRadius(scoutingLevel);
+}
+
+/** 路线视野带内的全部坐标（去重）；供无新区块快路径与合批复用 */
+export function collectRouteBandCoords(
+  route: readonly Coord[],
+  radius: number,
+  out: Map<string, Coord> = new Map(),
+): Map<string, Coord> {
+  for (const key of routeBandKeys(route, radius)) {
+    if (!out.has(key)) {
+      const [x, y] = key.split(',').map(Number);
+      out.set(key, { x, y });
+    }
+  }
+  return out;
+}
+
 /**
  * 写入一趟去程的探索（fraction ∈ [0,1]：到达为 1，撤回为撤回时已走的比例）：
- * 并入城池 / 领地视野 → 沿走过的路线写视野带 → 新区块刷新全部地块快照、旧区块只刷新带内地块 →
- * 新区块不为空则写探索简报事件并 pg_notify。迷雾开启时另做名城 / 名将处所的首探（fog-first.ts）。
- * 调用方须在事务内，且已锁出发城。返回新探索的区块数与写入的事件 id（没有简报为 null）。
+ * - AISLG-409 快路径：若账号已有 fog_explored 位图且本趟路线全部落在已探索区块内，
+ *   无需锁主城、无需锁 fog_explored、无需重算 ownVisionSources，仅刷新路线视野带快照。
+ * - 慢路径（未初始化或有新区块）：按锁序锁主城 → ensureFogState(holdLock) → 沿路线写视野带 →
+ *   新区块刷新全部地块快照 → 更新 fog_explored、首探与探索简报。
  */
 export async function recordMarchExploration(
   client: pg.PoolClient,
@@ -122,6 +151,18 @@ export async function recordMarchExploration(
   fraction: number,
   now: Date,
 ): Promise<{ freshChunks: number; eventId: number | null }> {
+  const radius = await resolveExplorationRadius(client, trip.accountId, trip.troops);
+  const route = walkedRoute(trip.homeX, trip.homeY, trip.targetX, trip.targetY, fraction);
+
+  // 无锁预检：fog_explored 位图在单赛季内单调递增，若当前已覆盖全部路线区块，
+  // 则本趟不可能产生新区块、首探或探索简报，直接跳过主城与位图行锁。
+  const existingBits = await readFogBits(client, trip.accountId);
+  if (existingBits !== null && markRoute(new Uint8Array(existingBits), route, radius).length === 0) {
+    const coordSet = collectRouteBandCoords(route, radius);
+    await syncSeenTiles(client, trip.accountId, [...coordSet.values()], now);
+    return { freshChunks: 0, eventId: null };
+  }
+
   const fogOn = getFogEnabled();
   if (fogOn) {
     // 锁序（v93）：主城（首探奖励发到主城）→ fog_explored，与 API 的城 → 探索顺序一致，不成环
@@ -129,9 +170,6 @@ export async function recordMarchExploration(
   }
   // 先并入城池与领地视野：它们带来的新区块不算“部队走出来的”，不进简报
   const state = await ensureFogState(client, trip.accountId, now, { holdLock: true });
-  const scoutingLevel = (await loadTechLevels(client, trip.accountId)).scouting ?? 0;
-  const radius = (trip.troops.scout ?? 0) > 0 ? scoutVisionRadius(scoutingLevel) : FOG_VISION.march;
-  const route = walkedRoute(trip.homeX, trip.homeY, trip.targetX, trip.targetY, fraction);
   const fresh = [...new Set(markRoute(state.bits, route, radius))];
   // 需要刷新快照的坐标：新区块全部格 + 路线视野带内的格（带内格所在区块都已探索）
   const coordSet = new Map<string, Coord>();
@@ -140,10 +178,7 @@ export async function recordMarchExploration(
       coordSet.set(`${coord.x},${coord.y}`, coord);
     }
   }
-  for (const key of routeBandKeys(route, radius)) {
-    const [x, y] = key.split(',').map(Number);
-    coordSet.set(key, { x, y });
-  }
+  collectRouteBandCoords(route, radius, coordSet);
   const facts = await syncSeenTiles(client, trip.accountId, [...coordSet.values()], now);
   if (fresh.length === 0) {
     // AISLG-325：没有新探索区块时不再写 fog_explored（不改写 reached_at，也避免 100% 玩家每次行军写库）
