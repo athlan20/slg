@@ -5,8 +5,14 @@
 // - 低开销记录耗时、进度、慢单笔 vs 整批超时、失败分类和最老待处理时长。
 import pg from 'pg';
 import { diagLogThrottled } from '../../common/src/diag-log';
-import { recordMarchExploration, type ExplorationTrip } from '../../common/src/fog-record';
-import { walkedFractionOf } from '../../common/src/fog';
+import {
+  collectRouteBandCoords,
+  recordMarchExploration,
+  resolveExplorationRadius,
+  type ExplorationTrip,
+} from '../../common/src/fog-record';
+import { markRoute, walkedFractionOf, walkedRoute } from '../../common/src/fog';
+import { readFogBits, syncSeenTiles, type Coord } from '../../common/src/fog-db';
 import {
   DEFAULT_FOG_OPTIONS,
   FogBackoffMap,
@@ -88,19 +94,19 @@ export async function processFogExplorationSlice(pool: pg.Pool, options?: FogTic
   } else if (outboundLimit > 0) {
     const pendingRows = await fetchPendingOutbound(pool, outboundLimit, deferred);
     outboundSelected = pendingRows.length;
-    for (const row of pendingRows) {
-      if (elapsed() >= budgetMs) {
-        budgetExceeded = true;
-        stopReason = 'budget';
-        break;
-      }
+    const bitsCache = new Map<string, Uint8Array | null>();
+    const radiusCache = new Map<string, number>();
+
+    const runSingleItem = async (marchId: string, accountId: string): Promise<void> => {
       outboundAttempted += 1;
       const itemStart = perfNow();
       try {
-        const recorded = await recordOne(pool, row.id, lockTimeoutMs);
-        backoff.recordSuccess(row.id);
+        const recorded = await recordOne(pool, marchId, lockTimeoutMs);
+        backoff.recordSuccess(marchId);
         if (recorded) {
           outboundRecorded += 1;
+          // 慢路径可能已初始化或扩展 fog_explored，清掉切片缓存让后续同账号行军复用最新位图
+          bitsCache.delete(accountId);
         } else {
           outboundSkipped += 1;
         }
@@ -108,16 +114,99 @@ export async function processFogExplorationSlice(pool: pg.Pool, options?: FogTic
         outboundFailed += 1;
         const kind = classifyFogError(err);
         errorCounts[kind] = (errorCounts[kind] ?? 0) + 1;
-        const delayMs = backoff.recordFailure(row.id, nowMs(), retryBaseMs, retryMaxMs);
+        const delayMs = backoff.recordFailure(marchId, nowMs(), retryBaseMs, retryMaxMs);
         diagLogThrottled('fog-item-err', DIAG_LOG_WINDOW_MS, 'fog',
-          `phase=record_one kind=${kind} march=${row.id} retry_ms=${delayMs}`, 'error');
+          `phase=record_one kind=${kind} march=${marchId} retry_ms=${delayMs}`, 'error');
       } finally {
         const itemMs = Math.max(0, perfNow() - itemStart);
         if (itemMs > maxItemMs) maxItemMs = itemMs;
         if (itemMs >= slowItemMs) {
           slowItems += 1;
           diagLogThrottled('fog-slow-item', DIAG_LOG_WINDOW_MS, 'fog',
-            `kind=slow_single march=${row.id} item_ms=${Math.round(itemMs)} budget_ms=${budgetMs}`, 'warn');
+            `kind=slow_single march=${marchId} item_ms=${Math.round(itemMs)} budget_ms=${budgetMs}`, 'warn');
+        }
+      }
+    };
+
+    const getBits = async (accountId: string): Promise<Uint8Array | null> => {
+      if (!bitsCache.has(accountId)) {
+        bitsCache.set(accountId, await readFogBits(pool, accountId));
+      }
+      return bitsCache.get(accountId) ?? null;
+    };
+
+    const getRadius = async (row: PendingOutboundRow): Promise<number> => {
+      const hasScout = ((row.troops ?? {}).scout ?? 0) > 0;
+      if (!hasScout) {
+        return resolveExplorationRadius(pool, row.account_id, {});
+      }
+      if (!radiusCache.has(row.account_id)) {
+        radiusCache.set(row.account_id, await resolveExplorationRadius(pool, row.account_id, row.troops ?? {}));
+      }
+      return radiusCache.get(row.account_id)!;
+    };
+
+    const tryBuildFastItem = async (row: PendingOutboundRow): Promise<FastOutboundItem | null> => {
+      if (row.hx === null || row.hy === null) return null;
+      const bits = await getBits(row.account_id);
+      if (bits === null) return null;
+      const radius = await getRadius(row);
+      const fraction = walkedFractionOf(row.started_at.getTime(), row.arrive_at.getTime(), row.resolved_at.getTime());
+      const route = walkedRoute(row.hx, row.hy, row.x, row.y, fraction);
+      if (markRoute(new Uint8Array(bits), route, radius).length > 0) {
+        return null;
+      }
+      return { row, route, radius };
+    };
+
+    let idx = 0;
+    while (idx < pendingRows.length) {
+      if (elapsed() >= budgetMs) {
+        budgetExceeded = true;
+        stopReason = 'budget';
+        break;
+      }
+      const firstRow = pendingRows[idx];
+      const firstFast = await tryBuildFastItem(firstRow);
+      if (!firstFast) {
+        idx += 1;
+        await runSingleItem(firstRow.id, firstRow.account_id);
+        continue;
+      }
+      // 合并同账号连续的无新区块行军为单次事务（AISLG-409）：跳过主城与位图行锁、合并快照刷新与 COMMIT
+      const group: FastOutboundItem[] = [firstFast];
+      idx += 1;
+      while (idx < pendingRows.length && pendingRows[idx].account_id === firstRow.account_id) {
+        const nextFast = await tryBuildFastItem(pendingRows[idx]);
+        if (!nextFast) break;
+        group.push(nextFast);
+        idx += 1;
+      }
+      const batchStart = perfNow();
+      try {
+        const recordedCount = await recordFastBatch(pool, firstRow.account_id, group, lockTimeoutMs);
+        outboundAttempted += group.length;
+        outboundRecorded += recordedCount;
+        outboundSkipped += group.length - recordedCount;
+        for (const item of group) {
+          backoff.recordSuccess(item.row.id);
+        }
+        const batchMs = Math.max(0, perfNow() - batchStart);
+        if (batchMs > maxItemMs) maxItemMs = batchMs;
+        if (batchMs >= slowItemMs) {
+          slowItems += 1;
+          diagLogThrottled('fog-slow-item', DIAG_LOG_WINDOW_MS, 'fog',
+            `kind=slow_fast_batch account=${firstRow.account_id} count=${group.length} item_ms=${Math.round(batchMs)} budget_ms=${budgetMs}`, 'warn');
+        }
+      } catch {
+        // 批量快路径遇锁争用等异常时回退逐条处理，保证单笔故障隔离与退避计数准确
+        for (const item of group) {
+          if (elapsed() >= budgetMs) {
+            budgetExceeded = true;
+            stopReason = 'budget';
+            break;
+          }
+          await runSingleItem(item.row.id, item.row.account_id);
         }
       }
     }
@@ -209,28 +298,97 @@ async function backfillReturns(pool: pg.Pool, limit: number, lockTimeoutMs: numb
   }
 }
 
+interface PendingOutboundRow {
+  id: string;
+  account_id: string;
+  from_city_id: string;
+  x: number;
+  y: number;
+  troops: Record<string, number> | null;
+  started_at: Date;
+  arrive_at: Date;
+  resolved_at: Date;
+  hx: number | null;
+  hy: number | null;
+}
+
+interface FastOutboundItem {
+  row: PendingOutboundRow;
+  route: Coord[];
+  radius: number;
+}
+
 async function fetchPendingOutbound(
   pool: pg.Pool,
   limit: number,
   deferredIds: string[],
-): Promise<Array<{ id: string }>> {
+): Promise<PendingOutboundRow[]> {
   if (deferredIds.length === 0) {
     const res = await pool.query(
-      `SELECT id FROM marches
-       WHERE resolved_at IS NOT NULL AND fog_recorded_at IS NULL AND purpose <> 'return'
-       ORDER BY resolved_at, id LIMIT $1`,
+      `SELECT m.id, m.account_id, m.from_city_id, m.x, m.y, m.troops,
+              m.started_at, m.arrive_at, m.resolved_at, c.x AS hx, c.y AS hy
+       FROM marches m LEFT JOIN cities c ON c.id = m.from_city_id
+       WHERE m.resolved_at IS NOT NULL AND m.fog_recorded_at IS NULL AND m.purpose <> 'return'
+       ORDER BY m.resolved_at, m.id LIMIT $1`,
       [limit],
     );
-    return res.rows as Array<{ id: string }>;
+    return res.rows as PendingOutboundRow[];
   }
   const res = await pool.query(
-    `SELECT id FROM marches
-     WHERE resolved_at IS NOT NULL AND fog_recorded_at IS NULL AND purpose <> 'return'
-       AND NOT (id = ANY($2::uuid[]))
-     ORDER BY resolved_at, id LIMIT $1`,
+    `SELECT m.id, m.account_id, m.from_city_id, m.x, m.y, m.troops,
+            m.started_at, m.arrive_at, m.resolved_at, c.x AS hx, c.y AS hy
+     FROM marches m LEFT JOIN cities c ON c.id = m.from_city_id
+     WHERE m.resolved_at IS NOT NULL AND m.fog_recorded_at IS NULL AND m.purpose <> 'return'
+       AND NOT (m.id = ANY($2::uuid[]))
+     ORDER BY m.resolved_at, m.id LIMIT $1`,
     [limit, deferredIds],
   );
-  return res.rows as Array<{ id: string }>;
+  return res.rows as PendingOutboundRow[];
+}
+
+/**
+ * 同一账号多条已探索去程行军的无锁主城合批事务（AISLG-409）：
+ * 只锁 marches 行（按 id 升序防死锁），去重合并视野带坐标一次刷新 fog_seen，一次 UPDATE + COMMIT。
+ */
+async function recordFastBatch(
+  pool: pg.Pool,
+  accountId: string,
+  items: readonly FastOutboundItem[],
+  lockTimeoutMs: number,
+): Promise<number> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(`SET LOCAL lock_timeout = '${Math.max(1, Math.trunc(lockTimeoutMs))}ms'`);
+    const ids = items.map((item) => item.row.id);
+    const lockedRes = await client.query(
+      `SELECT id FROM marches
+       WHERE id = ANY($1::uuid[]) AND fog_recorded_at IS NULL AND resolved_at IS NOT NULL AND purpose <> 'return'
+       ORDER BY id FOR UPDATE`,
+      [ids],
+    );
+    const lockedSet = new Set((lockedRes.rows as Array<{ id: string }>).map((r) => r.id));
+    if (lockedSet.size === 0) {
+      await client.query('COMMIT');
+      return 0;
+    }
+    const coordSet = new Map<string, Coord>();
+    for (const item of items) {
+      if (lockedSet.has(item.row.id)) {
+        collectRouteBandCoords(item.route, item.radius, coordSet);
+      }
+    }
+    await syncSeenTiles(client, accountId, [...coordSet.values()], new Date());
+    const lockedIds = [...lockedSet];
+    await client.query(`UPDATE marches SET fog_recorded_at = now() WHERE id = ANY($1::uuid[])`, [lockedIds]);
+    await client.query('COMMIT');
+    return lockedIds.length;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 async function probeFogBacklog(pool: pg.Pool, nowMs: number): Promise<FogBacklogSnapshot> {
