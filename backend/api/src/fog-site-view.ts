@@ -7,6 +7,7 @@ import type { HeroSiteView, RelicTileView, TileView } from '../../common/src/pro
 import { isCellExplored } from '../../common/src/fog';
 import { HERO_SITES } from '../../common/src/relic';
 import { famousFirstExplorers, heroSitesInWindow, unclaimedRelicsInWindow } from '../../common/src/fog-relic-db';
+import { loadHeroSiteCoordsCached, loadRelicCoordsCached } from './fog-vision-cache';
 import type { FogRequest } from './fog-view';
 
 /** 窗口内的地块补上 relic / heroSite / 名城首探者；未探索且不在视野内的格保持 null */
@@ -14,25 +15,59 @@ export async function applySiteViews(req: FogRequest, tiles: TileView[], ...area
   if (tiles.length === 0) {
     return;
   }
-  const relics = new Map<string, RelicTileView>();
-  for (const row of await unclaimedRelicsInWindow(req.client, ...area)) {
-    relics.set(`${row.x},${row.y}`, { tier: row.tier, kind: row.kind });
-  }
-  const sites = new Map<string, HeroSiteView>();
-  for (const row of await heroSitesInWindow(req.client, req.accountId, ...area)) {
-    const site = HERO_SITES.find((entry) => entry.hero === row.hero);
-    if (site) {
-      sites.set(`${row.x},${row.y}`, { name: site.name, hero: row.hero, claimed: row.claimed });
+  const knownFlags: boolean[] = new Array(tiles.length);
+  const knownKeys: string[] = [];
+  let hasFamous = false;
+  for (let i = 0; i < tiles.length; i += 1) {
+    const tile = tiles[i];
+    const known = tile.fog === 'visible' || isCellExplored(req.bits, tile.x, tile.y);
+    knownFlags[i] = known;
+    if (known) {
+      knownKeys.push(`${tile.x},${tile.y}`);
+      if (tile.famous) {
+        hasFamous = true;
+      }
     }
   }
-  const firsts = await famousFirstExplorers(req.client);
-  for (const tile of tiles) {
-    const known = tile.fog === 'visible' || isCellExplored(req.bits, tile.x, tile.y);
+  if (knownKeys.length === 0) {
+    for (const tile of tiles) {
+      tile.relic = null;
+      tile.heroSite = null;
+    }
+    return;
+  }
+
+  const relicCoords = await loadRelicCoordsCached(req.client);
+  const relics = new Map<string, RelicTileView>();
+  if (knownKeys.some((key) => relicCoords.has(key))) {
+    for (const row of await unclaimedRelicsInWindow(req.client, ...area)) {
+      relics.set(`${row.x},${row.y}`, { tier: row.tier, kind: row.kind });
+    }
+  }
+
+  const heroSiteCoords = await loadHeroSiteCoordsCached(req.client);
+  const sites = new Map<string, HeroSiteView>();
+  if (knownKeys.some((key) => heroSiteCoords.has(key))) {
+    for (const row of await heroSitesInWindow(req.client, req.accountId, ...area)) {
+      const site = HERO_SITES.find((entry) => entry.hero === row.hero);
+      if (site) {
+        sites.set(`${row.x},${row.y}`, { name: site.name, hero: row.hero, claimed: row.claimed });
+      }
+    }
+  }
+
+  const firsts = hasFamous ? await famousFirstExplorers(req.client) : null;
+  for (let i = 0; i < tiles.length; i += 1) {
+    const tile = tiles[i];
+    const known = knownFlags[i];
     const key = `${tile.x},${tile.y}`;
     tile.relic = known ? (relics.get(key) ?? null) : null;
     tile.heroSite = known ? (sites.get(key) ?? null) : null;
     if (tile.famous) {
-      tile.famous = { ...tile.famous, firstExplorer: known ? (firsts.get(tile.famous.name) ?? null) : null };
+      tile.famous = {
+        ...tile.famous,
+        firstExplorer: known && firsts ? (firsts.get(tile.famous.name) ?? null) : null,
+      };
     }
   }
 }
