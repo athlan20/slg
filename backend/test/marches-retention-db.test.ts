@@ -65,7 +65,7 @@ describe('marches 终态历史清理与部分索引（需 TEST_DATABASE_URL）',
     const keepRecent = await seedMarch({ status: 'arrived', resolvedDaysAgo: 6, fogRecorded: true });
 
     const r = await pruneExpiredReportsAndEvents(pool, { pauseMs: 0, tables: ['marches'] });
-    assert.deepEqual(r, { battleReports: 0, events: 0, marches: 3, truncated: false });
+    assert.deepEqual(r, { battleReports: 0, events: 0, highFreqEvents: 0, marches: 3, truncated: false });
 
     const remaining = new Set((await pool.query<{ id: string }>('SELECT id FROM marches')).rows.map((row) => row.id));
     assert.ok(!remaining.has(delArrived));
