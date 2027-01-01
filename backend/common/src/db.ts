@@ -308,6 +308,9 @@ CREATE INDEX IF NOT EXISTS idx_events_account_initiator ON events (account_id, i
 -- 含 type 的覆盖索引让 "按 type 聚合" 可只扫索引。普通 CREATE INDEX（ensureSchema 在隐式事务里，不能 CONCURRENTLY）
 CREATE INDEX IF NOT EXISTS idx_events_account_created ON events (account_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_events_account_type_created ON events (account_id, type, created_at);
+-- AISLG-411：高频行军事件（march_started / march_completed）1 天留存部分索引；
+-- 生产大表上线前先通过 backend/scripts/retention-indexes.sql 并发创建，确保启动迁移此处为空操作。
+CREATE INDEX IF NOT EXISTS idx_events_high_freq_retention ON events (created_at, id) WHERE type IN ('march_started', 'march_completed');
 
 -- v11：城内驻军（按兵种统计；征兵完成时由 Worker 累加，RESET_ACCOUNT 清空）
 CREATE TABLE IF NOT EXISTS city_army (

@@ -6,7 +6,12 @@ import {
   MIN_WORKER_POOL_MAX,
   readWorkerPoolMax,
 } from '../worker/src/pool-config';
-import { MARCH_RETAIN_DAYS, readMarchRetainDays } from '../common/src/retention-db';
+import {
+  HIGH_FREQ_EVENT_RETAIN_DAYS,
+  MARCH_RETAIN_DAYS,
+  readHighFreqEventRetainDays,
+  readMarchRetainDays,
+} from '../common/src/retention-db';
 
 test('readWorkerPoolMax 默认 4，合法范围 1..10，非法值回退默认', () => {
   assert.equal(DEFAULT_WORKER_POOL_MAX, 4);
@@ -31,5 +36,21 @@ test('readMarchRetainDays 默认 7，合法范围 1..365，非法值回退默认
 
   for (const invalid of ['0', '-5', '366', '7.5', 'week', '']) {
     assert.equal(readMarchRetainDays({ MARCH_RETAIN_DAYS: invalid }), 7, `expected fallback for ${invalid}`);
+  }
+});
+
+test('readHighFreqEventRetainDays 默认 1，合法范围 1..365，非法值回退默认', () => {
+  assert.equal(HIGH_FREQ_EVENT_RETAIN_DAYS, 1);
+  assert.equal(readHighFreqEventRetainDays({}), 1);
+  assert.equal(readHighFreqEventRetainDays({ EVENTS_HIGH_FREQ_RETAIN_DAYS: '1' }), 1);
+  assert.equal(readHighFreqEventRetainDays({ EVENTS_HIGH_FREQ_RETAIN_DAYS: ' 3 ' }), 3);
+  assert.equal(readHighFreqEventRetainDays({ EVENTS_HIGH_FREQ_RETAIN_DAYS: '365' }), 365);
+
+  for (const invalid of ['0', '-1', '366', '1.5', 'day', '']) {
+    assert.equal(
+      readHighFreqEventRetainDays({ EVENTS_HIGH_FREQ_RETAIN_DAYS: invalid }),
+      1,
+      `expected fallback for ${invalid}`,
+    );
   }
 });
