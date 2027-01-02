@@ -338,8 +338,8 @@ const RECRUIT_PANEL = {
   populationCost: (amount: number) => `人口 ${amount}`,
   insufficient: '（缺）',
   durationLine: (seconds: number) => `耗时 ${seconds}s`,
-  /** 本批入伍后的持续耗粮（v14）：单兵 foodUse × 数量，每小时持续扣减 */
-  foodUseLine: (perHour: number) => `此后耗粮 ${perHour}/h`,
+  /** 本批入伍后的持续耗粮（v14；v180 AISLG-412 统一减半）：入参为单兵基准 foodUse × 数量（出征/野外 1 倍），城内按 0.5 倍计 */
+  foodUseLine: (perHour: number) => `此后耗粮 城内 ${perHour * 0.5}/h（出征 ${perHour}/h）`,
   hintNeedBarracks: (level: number) => `需军营 Lv ${level}`,
   /** 名城专属兵（v64）：行内标签，仅占领对应名城的分城可征 */
   eliteOnly: (city: string) => `仅${city}分城`,
@@ -451,7 +451,7 @@ const WORLD_MAP = {
   taskTitle: '出征任务',
   taskPlunder: '掠夺',
   taskPlunderHint: '胜利按负重携回资源（地形资源 × 1500 × 等级，v19 校准；无金币），不改归属、部队返程；目标有掠夺冷却（时长随全局加速缩短）',
-  taskAssistHint: '协防：部队到达后驻扎在盟友城里，守城时与城主驻军一起参战（伤亡按开战数量比例分摊）；占本城校场出征名额，耗粮按野外 2 倍由出发城承担，随时可召回。每座城最多 5 支协防、同一账号对同一座城最多 1 支',
+  taskAssistHint: '协防：部队到达后驻扎在盟友城里，守城时与城主驻军一起参战（伤亡按开战数量比例分摊）；占本城校场出征名额，耗粮按野外口径（1 倍，城内的 2 倍）由出发城承担，随时可召回。每座城最多 5 支协防、同一账号对同一座城最多 1 支',
   confirmAssist: '确认协防',
   taskOccupy: '占领',
   taskOccupyHint: (limit: number, owned: number) => `胜利后幸存部队驻守并获得加成（占领上限 = 官府等级 ${limit}，当前 ${owned}）`,

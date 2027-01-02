@@ -9,7 +9,7 @@ import { TROOP_INFO } from '../common/src/troops';
 import { TROOP_STATS, nativeGarrison, npcRaidArmy, resolveNpcRaid, wallDefensePercent, type BattleResult } from '../common/src/battle';
 import { simulateBattle } from '../common/src/battle-engine';
 import { NPC_CITY_PROFILE, wildernessGatherRate, wildernessBonusRate, TERRAIN_INFO } from '../common/src/world';
-import { FIELD_TROOP_FOOD_MULTIPLIER, BASE_PRODUCTION_PER_HOUR, RATE_PER_LEVEL, productionPerHour } from '../common/src/production';
+import { CITY_TROOP_FOOD_MULTIPLIER, FIELD_TROOP_FOOD_MULTIPLIER, BASE_PRODUCTION_PER_HOUR, RATE_PER_LEVEL, productionPerHour } from '../common/src/production';
 
 // ---- 确定性随机源（与 world.ts 的 mulberry32 同实现；按场景名 + 局号播种） ----
 
@@ -314,10 +314,10 @@ for (const scenario of scenarios) {
 // ---- 耗粮与供养经济（确定性计算，非随机模拟） ----
 
 function foodSection(): void {
-  console.log('| 场景 | 城内耗粮 | 野外耗粮(×2) | 采集收入 | 占领加成 | 野外净耗 |');
+  console.log(`| 场景 | 城内耗粮(×${CITY_TROOP_FOOD_MULTIPLIER}) | 野外耗粮(×${FIELD_TROOP_FOOD_MULTIPLIER}) | 采集收入 | 占领加成 | 野外净耗 |`);
   console.log('| --- | --- | --- | --- | --- | --- |');
   const farmRates = [1, 2, 3];
-  console.log(`\n基础产粮 ${BASE_PRODUCTION_PER_HOUR.food}/h，农田每级 +${RATE_PER_LEVEL.food}/h；野外耗粮 ×${FIELD_TROOP_FOOD_MULTIPLIER}。\n`);
+  console.log(`\n基础产粮 ${BASE_PRODUCTION_PER_HOUR.food}/h，农田每级 +${RATE_PER_LEVEL.food}/h；城内耗粮 ×${CITY_TROOP_FOOD_MULTIPLIER}，野外耗粮 ×${FIELD_TROOP_FOOD_MULTIPLIER}。\n`);
   const terrains: TerrainKind[] = ['plain', 'grass', 'lake'];
   for (const level of [1, 2, 3]) {
     const garrison: Army = { militia: 50 };
@@ -326,16 +326,16 @@ function foodSection(): void {
       const gather = wildernessGatherRate(terrain, level, armySize(garrison));
       const bonus = wildernessBonusRate(terrain, level);
       console.log(
-        `| 50 义兵驻 Lv${level} ${TERRAIN_INFO[terrain].label} | ${upkeep}/h | ${upkeep * FIELD_TROOP_FOOD_MULTIPLIER}/h | ${gather}/h | ${bonus}/h | ${upkeep * FIELD_TROOP_FOOD_MULTIPLIER - gather - bonus}/h |`,
+        `| 50 义兵驻 Lv${level} ${TERRAIN_INFO[terrain].label} | ${upkeep * CITY_TROOP_FOOD_MULTIPLIER}/h | ${upkeep * FIELD_TROOP_FOOD_MULTIPLIER}/h | ${gather}/h | ${bonus}/h | ${upkeep * FIELD_TROOP_FOOD_MULTIPLIER - gather - bonus}/h |`,
       );
     }
   }
-  console.log('\n| 农田配置 | 总产粮/h | 城 50 义兵净产 | 城养上限(1×) | 野养上限(2×, 无采集) |');
+  console.log(`\n| 农田配置 | 总产粮/h | 城 50 义兵净产 | 城养上限(${CITY_TROOP_FOOD_MULTIPLIER}×) | 野养上限(${FIELD_TROOP_FOOD_MULTIPLIER}×, 无采集) |`);
   console.log('| --- | --- | --- | --- | --- |');
   const militiaUpkeep = TROOP_INFO.militia.foodUse;
   for (const farmLevel of farmRates) {
     const total = productionPerHour({ farm: farmLevel }).food;
-    console.log(`| 农田 Lv${farmLevel} | ${total}/h | ${total - 50 * militiaUpkeep}/h | ${Math.floor(total / militiaUpkeep)} 兵 | ${Math.floor(total / (militiaUpkeep * FIELD_TROOP_FOOD_MULTIPLIER))} 兵 |`);
+    console.log(`| 农田 Lv${farmLevel} | ${total}/h | ${total - 50 * militiaUpkeep * CITY_TROOP_FOOD_MULTIPLIER}/h | ${Math.floor(total / (militiaUpkeep * CITY_TROOP_FOOD_MULTIPLIER))} 兵 | ${Math.floor(total / (militiaUpkeep * FIELD_TROOP_FOOD_MULTIPLIER))} 兵 |`);
   }
 }
 

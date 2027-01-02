@@ -141,7 +141,7 @@ export const DEFENSE_COPY_EN = {
     swordsman: 'High-HP, high-defense melee mainstay. Resistance: takes −20% damage from Archer / Ballista attacks.',
     archer: 'Ranged damage dealer with range 70; fragile. Deals −20% damage to Swordsmen.',
     cavalry: 'Fastest in battle — crosses Archer range in one round, the dedicated anti-ranged unit; countered by Spearmen (takes −20% damage).',
-    iron_cavalry: 'Late-game heavy mainstay: 2400 HP, 620 attack, 420 defense; expensive with heavy Food upkeep (30/h); countered by Spearmen.',
+    iron_cavalry: 'Late-game heavy mainstay: 2400 HP, 620 attack, 420 defense; expensive with heavy Food upkeep (30/h base, 15/h in city); countered by Spearmen.',
     supply_wagon: 'Pure logistics with load 5000 (10× a Porter): almost no combat power and must be escorted by combat troops; march speed 1 (same as Porter), ideal for cross-city grain transport and hauling loot back.',
     ballista: 'Ranged engine with range 95 that can fire from outside Archer range, countering Archer formations; fragile and slow (march 0.6) and needs melee cover; cannot hit Arrow Towers. Deals −20% damage to Swordsmen.',
     siege_ram: "Slowest march (0.6), 0 load, and 5 population; only works in siege battles: for every 1% of the attacker's surviving total population formed by Battering Rams, the defender's wall damage reduction drops by a further 8% (up to 80%, capped at ≥10% ram population); in wilderness and other battles it is just a tough, low-attack unit.",

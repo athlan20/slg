@@ -61,7 +61,7 @@ export interface CitySnapshot {
   population: number;
   /** 城内驻军，按兵种统计 */
   army: Record<TroopKind, number>;
-  /** 全军小时耗粮（v14）：城内 1 倍 + 行军/野地驻军 ×2；结算与视图取同一值 */
+  /** 全军小时耗粮（v14 新增，v180 AISLG-412 统一减半）：城内 0.5 倍 + 行军/野地驻军/协防/集结 1 倍；结算与视图取同一值 */
   armyFoodUsePerHour: number;
   /** 在建在前，排队按入队顺序 */
   queue: BuildRow[];

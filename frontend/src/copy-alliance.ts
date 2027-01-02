@@ -350,7 +350,7 @@ export const ALLIANCE_COPY = {
     slowestTravel: (time: string) => `最慢行军 ${time}`,
     gatherCountdown: (left: string) => `待命剩余 ${left}`,
     arriveCountdown: (at: string, left: string) => `预计 ${at} 到达（${left}）`,
-    joinOrigin: (cityName: string) => `出发城：${cityName}（出兵后将先赶往集合点，占 1 校场位，野外 2 倍耗粮）`,
+    joinOrigin: (cityName: string) => `出发城：${cityName}（出兵后将先赶往集合点，占 1 校场位，野外 1 倍耗粮，城内 0.5 倍）`,
     noHeroForMember: '普通成员参战不带将',
     noTroops: '当前城池没有可用驻军',
     confirmJoin: (n: number) => `确认参战（${n}）`,

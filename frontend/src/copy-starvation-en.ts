@@ -4,7 +4,7 @@
 import { STARVE_COPY } from './copy-starvation';
 
 export const STARVE_COPY_EN = {
-  hint: 'When food runs out and net production is negative, each troop type in the city garrison shrinks by 10% per hour (troops away are not recalled, but their upkeep ×2 still counts); resupply food or bring troops home to cut upkeep and the losses stop',
+  hint: 'When food runs out and net production is negative, each troop type in the city garrison shrinks by 10% per hour (troops away are not recalled, but their field upkeep at 1× — double the 0.5× city rate — still counts); resupply food or bring troops home to cut upkeep and the losses stop',
   starving: (left: string) => `Starved · mutiny in ${left}`,
   soon: (left: string) => `Food runs out in ${left}`,
   event: {

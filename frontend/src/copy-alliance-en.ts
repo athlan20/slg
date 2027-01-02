@@ -345,7 +345,7 @@ export const ALLIANCE_COPY_EN = {
     slowestTravel: (time: string) => `Slowest march ${time}`,
     gatherCountdown: (left: string) => `Gather ${left}`,
     arriveCountdown: (at: string, left: string) => `ETA ${at} (${left})`,
-    joinOrigin: (cityName: string) => `Origin: ${cityName} (marches to staging city, 1 deploy slot, 2× food)`,
+    joinOrigin: (cityName: string) => `Origin: ${cityName} (marches to staging city, 1 deploy slot, 1× field food vs 0.5× in city)`,
     noHeroForMember: 'Members cannot assign a hero',
     noTroops: 'No available garrison in current city',
     confirmJoin: (n: number) => `Join (${n})`,

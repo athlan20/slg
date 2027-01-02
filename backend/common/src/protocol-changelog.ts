@@ -190,6 +190,7 @@ export const PROTOCOL_CHANGELOG: readonly ProtocolChange[] = [
   { version: 177, summary: '千里江山网页主题（AISLG-389）：新增永久外观权益与仅网页可用的查询及购买。游戏玩法与 Agent 操作保持原样。' },
   { version: 178, summary: '批量查询协议限流统一收口为严格 1:1 扣费（AISLG-401，玩家与 Agent 统一口径，拒绝零扣费）：GET_TILES（op 160）摘要（detail=false，共用 GET_WORLD_MAP）与详情（detail=true，共用 GET_TILE）均按去重后坐标数 1:1 同时扣减 op 与 total（非法参数各扣 1 份）；GET_CITIES_STATE（op 161，共用 GET_STATE）显式 cityIds 按去重后城数、省略 / null 查全城按账号实际城数（至少 1，2s 短缓存）1:1 同时扣减 op 与 total（城数超单分钟上限时防死锁扣 1 份并返回 INVALID_PARAMS 提示分批传 cityIds）；BATCH_MARCH（op 180）保持按队数 1:1 扣减 total。' },
   { version: 179, summary: 'LOGIN（AISLG-407）新增可选布尔字段 subscribePushes（默认 true）。显式 false 仅关闭本连接的业务推送；成功及错误响应、WebSocket 心跳和关闭帧、换季 PUSH_SEASON 与扫码登录 PUSH_WX_QR_STATUS 照常。重连时重新声明；可用 GET_STATE 或 GET_EVENTS 的事件 id 补读。角色权限、连接上限和账号限流沿用原规则。' },
+  { version: 180, summary: '全军耗粮统一减半（AISLG-412，仅调整数值与说明，不增删协议号、字段与错误码）：城内驻军由 1 倍降为 0.5 倍（CITY_TROOP_FOOD_MULTIPLIER = 0.5），野外部队（行军、返程、野地驻军、协防、联盟集结待命与行军）由 2 倍降为 1 倍（FIELD_TROOP_FOOD_MULTIPLIER = 1），维持「野外是城内 2 倍」的攻防耗粮比例；单兵基准 foodUse、补给科技（每级 -3%）、固定城粮食免折扣与剧本战场独立耗粮机制均不变。' },
 ];
 
 /** 增量变更的 HTTP 路径（与 /agent-api.md 同域名；since 为调用方手上文档的版本号） */

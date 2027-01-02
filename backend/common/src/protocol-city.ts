@@ -435,7 +435,7 @@ export interface CityView {
   captives: TroopPoolView;
   /** 逃兵营（v85，AISLG-212）：断粮兵变每小时减少的 10% 驻军进池，断粮结束后花 50% 劝回（pool=deserter）；24 小时后消失；断粮中不能劝回（CITY_STARVING） */
   deserters: TroopPoolView;
-  /** 全军小时耗粮（v14 新增）：城内驻军 1 倍 + 行军/野地驻军 2 倍；production.food 为毛产量，净粮 = production.food − 本值；粮食扣到 0 为止（断粮仅停止增长） */
+  /** 全军小时耗粮（v14 新增，v180 AISLG-412 统一减半）：城内驻军 0.5 倍 + 行军/野地驻军/协防/集结 1 倍（仍是城内的 2 倍）；production.food 为毛产量，净粮 = production.food − 本值；粮食扣到 0 为止（v34 起断粮每小时城内驻军各兵种减 10%） */
   armyFoodUsePerHour: number;
   /** 是否有敌情（v84，AISLG-209）：本城或其名下野地正有行军在途指向，或有未结的 NPC 来袭。
    *  为 true 时 DISBAND_TROOPS 返回 CITY_IN_BATTLE（界面据此置灰遣散按钮） */

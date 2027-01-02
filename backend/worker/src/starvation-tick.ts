@@ -7,7 +7,7 @@
 //    - 已断粮（粮食 0 且净产量为负）→ 起算下一次哗变时刻（断粮起算 + 1 小时）；到点城内驻军每个兵种减 10%，
 //      写 mutiny 事件并推送，之后每小时重复（Worker 停机后补发，单次最多补 24 次）；
 //    - 恢复（粮食 > 0 或净产量转正）→ 清空计时与预警标记，停止哗变。
-// 在外部队不强制召回；它们的耗粮已在 loadArmyFoodUsePerHour 里按 ×2 计入。
+// 在外部队不强制召回；它们的耗粮已在 loadArmyFoodUsePerHour 里按野外口径（1 倍，城内的 2 倍）计入。
 
 import pg from 'pg';
 import { diagLogThrottled } from '../../common/src/diag-log';

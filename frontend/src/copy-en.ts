@@ -328,8 +328,8 @@ export const RECRUIT_PANEL_EN = {
   populationCost: (amount: number) => `Population ${amount}`,
   insufficient: '(missing)',
   durationLine: (seconds: number) => `Takes ${seconds}s`,
-  // 本批入伍后的持续耗粮：单兵 foodUse × 数量，每小时持续扣减
-  foodUseLine: (perHour: number) => `Upkeep ${perHour}/h afterwards`,
+  // 本批入伍后的持续耗粮（v180 AISLG-412 统一减半）：入参为单兵基准 foodUse × 数量（出征/野外 1 倍），城内按 0.5 倍计
+  foodUseLine: (perHour: number) => `Upkeep ${perHour * 0.5}/h in city (${perHour}/h afield)`,
   hintNeedBarracks: (level: number) => `Requires Barracks Lv ${level}`,
   /** Famous City exclusive troop (v64): row tag, recruitable only in a branch city of that Famous City */
   eliteOnly: (city: string) => `${city} only`,

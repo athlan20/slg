@@ -74,7 +74,7 @@ async function loadAccountNaming(client: pg.PoolClient): Promise<Map<string, { u
   return naming;
 }
 
-/** 综合战力榜：城内驻军 + 占领野地的驻军 + 行军中部队（×2 倍耗粮的同一批兵力） */
+/** 综合战力榜：城内驻军 + 占领野地的驻军 + 行军中部队（与耗粮统计同范围的同一批兵力） */
 async function computePowerRows(client: pg.PoolClient): Promise<LeaderboardRow[]> {
   const naming = await loadAccountNaming(client);
   const values = new Map<string, number>();

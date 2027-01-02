@@ -94,7 +94,7 @@ export const REQUEST_GET_ALLIANCE_RALLIES: RequestOpDoc = {
     },
   ],
   agentNote:
-    'Agent 协同流程：① 监听 PUSH_ALLIANCE_RALLY 或定期调用 GET_ALLIANCE_RALLIES；② 看到 status=gathering 的集结时检查 targetKind / task / summary.ramCountRatio / expiresAt；③ 未满 5 支且己方未参战时，评估自身驻军与冲车需求后调用 ALLIANCE_RALLY_JOIN（原地锁兵、占 1 个校场位、按野外 2 倍耗粮，普通成员不可带将）；④ 盟主/副盟主确认兵力与冲车足够后调用 ALLIANCE_RALLY_LAUNCH 统一对齐 arriveAt 发车；⑤ 发车瞬间才会向守方推送带 rally 标记的 PUSH_ATTACK_WARNING。',
+    'Agent 协同流程：① 监听 PUSH_ALLIANCE_RALLY 或定期调用 GET_ALLIANCE_RALLIES；② 看到 status=gathering 的集结时检查 targetKind / task / summary.ramCountRatio / expiresAt；③ 未满 5 支且己方未参战时，评估自身驻军与冲车需求后调用 ALLIANCE_RALLY_JOIN（原地锁兵、占 1 个校场位、按野外口径 1 倍耗粮，城内的 2 倍，普通成员不可带将）；④ 盟主/副盟主确认兵力与冲车足够后调用 ALLIANCE_RALLY_LAUNCH 统一对齐 arriveAt 发车；⑤ 发车瞬间才会向守方推送带 rally 标记的 PUSH_ATTACK_WARNING。',
 };
 
 export const REQUEST_ALLIANCE_RALLY_CREATE: RequestOpDoc = {
@@ -135,7 +135,7 @@ export const REQUEST_ALLIANCE_RALLY_JOIN: RequestOpDoc = {
   title: '加入集结并原地锁兵（v167，AISLG-348）',
   preAuth: false,
   summary:
-    `联盟成员在集结待命期（status=gathering）从任意己方城池出兵加入。每场最多 ${RALLY_MAX_MEMBERS} 支、每人限出 1 支。入队即扣出发城驻军、占 1 个校场名额并按野外 2 倍耗粮；若出发城即集合点本城则立即 arrived，否则真实行军赶往集合点（status=marching_to_rally，在途暂不可被截击）。仅集结发起人可带随队武将。`,
+    `联盟成员在集结待命期（status=gathering）从任意己方城池出兵加入。每场最多 ${RALLY_MAX_MEMBERS} 支、每人限出 1 支。入队即扣出发城驻军、占 1 个校场名额并按野外口径 1 倍耗粮（城内的 2 倍，v180 AISLG-412）；若出发城即集合点本城则立即 arrived，否则真实行军赶往集合点（status=marching_to_rally，在途暂不可被截击）。仅集结发起人可带随队武将。`,
   requestFields: [
     { name: 'rallyId', type: 'string', desc: '必填。集结 UUID。' },
     { name: 'cityId', type: 'string', desc: '可选。出发城 UUID（缺省主城）。' },
