@@ -186,8 +186,8 @@ describe('DISBAND_TROOPS 的事务行为（需 TEST_DATABASE_URL）', { skip: db
     assert.deepEqual(res.data?.refunded, { gold: 3000, wood: 1600, food: 2000, stone: 0, iron: 1000 });
     const city = res.data?.city as { army: Record<string, number>; armyFoodUsePerHour: number };
     assert.equal(city.army.pikeman, 60);
-    // 城内 60 长枪兵 → 耗粮 60 × 5/h
-    assert.equal(city.armyFoodUsePerHour, 300);
+    // 城内 60 长枪兵 → 耗粮 60 × 5 × 0.5/h（v180 AISLG-412 统一减半）
+    assert.equal(city.armyFoodUsePerHour, 150);
     assert.deepEqual(await armyOf(mainId), { pikeman: 60 });
     const afterRow = await cityRow(mainId);
     assert.equal(afterRow.gold - before.gold, 3000);
@@ -329,7 +329,7 @@ describe('DISBAND_TROOPS 的事务行为（需 TEST_DATABASE_URL）', { skip: db
 
   test('断粮状态下遣散：耗粮下降；不再断粮时清空 mutinyNextAt / starveWarnedAt', async () => {
     await reset();
-    // 100 长枪兵耗粮 500/h > 基础粮产 100/h → 净 -400/h；粮食归零即断粮
+    // 100 长枪兵城内耗粮 250/h（v180 减半） > 基础粮产 100/h → 净 -150/h；粮食归零即断粮
     await pool.query(
       `UPDATE cities SET food = 1, mutiny_next_at = now() + interval '1 hour', starve_warned_at = now() WHERE id = $1`,
       [mainId],
@@ -337,10 +337,10 @@ describe('DISBAND_TROOPS 的事务行为（需 TEST_DATABASE_URL）', { skip: db
     const starving = await getState(accountId);
     assert.equal(starving?.mutinyNextAt !== null, true);
 
-    // 遣散 90 个 → 剩 10 个耗粮 50/h < 100/h，净产量转正，断粮计时应清空
+    // 遣散 90 个 → 剩 10 个城内耗粮 25/h < 100/h，净产量转正，断粮计时应清空
     const { res } = await disband(accountId, { troops: { pikeman: 90 } });
     assert.equal(res.ok, true, JSON.stringify(res.error));
-    assert.equal((res.data?.city as { armyFoodUsePerHour: number }).armyFoodUsePerHour, 50);
+    assert.equal((res.data?.city as { armyFoodUsePerHour: number }).armyFoodUsePerHour, 25);
     const row = await cityRow(mainId);
     assert.equal(row.mutiny_next_at, null);
     assert.equal(row.starve_warned_at, null);

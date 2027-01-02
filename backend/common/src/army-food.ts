@@ -1,8 +1,9 @@
 // 全军小时耗粮（v14，AISLG-58 起并入结算；v74 协防；v72 补给科技）：从 production.ts 拆出以
 // 控制单文件行数（AISLG-317），行为与历史口径完全一致，production.ts 再导出保持原有引用路径。
 //
-// 城内驻军 1 倍 + 行军中（含返程）与野地驻军 ×FIELD_TROOP_FOOD_MULTIPLIER（旧源码
-// refreshFoodArmyUse 同规则）；读取时现查现算，不做事件驱动缓存，编成变化自然生效。
+// 城内驻军 ×CITY_TROOP_FOOD_MULTIPLIER（0.5） + 行军中（含返程）、野地驻军、协防与联盟集结
+// ×FIELD_TROOP_FOOD_MULTIPLIER（1.0，仍是城内的 2 倍；v180 AISLG-412 起全军耗粮统一减半）。
+// 读取时现查现算，不做事件驱动缓存，编成变化自然生效。
 // 未知兵种按 0 计。v72（AISLG-192）：补给科技按每级 −3% 缩短耗粮（城内 / 行军 / 驻守同口径）；
 // techs 未传时按城池所属账号现查，保证所有结算路径口径一致。
 // 须在城池行已锁定的同一事务内调用，与结算取同一时刻的编成。
@@ -15,8 +16,11 @@ import { supplyReductionPercent, type TechLevels } from './tech';
 import { scaledRate } from './time-scale';
 import { TROOP_KINDS, type TroopKind } from './protocol';
 
-/** 野外部队（行军中 / 野地驻军）的耗粮倍数（占位决策，参照旧源码 refreshFoodArmyUse 的 2 倍） */
-export const FIELD_TROOP_FOOD_MULTIPLIER = 2;
+/** 城内驻军的耗粮倍数（v180 AISLG-412 起由 1 减半为 0.5，与野外部队保持 1:2 比例） */
+export const CITY_TROOP_FOOD_MULTIPLIER = 0.5;
+
+/** 野外部队（行军中 / 野地驻军 / 协防 / 集结）的耗粮倍数（v180 AISLG-412 起由 2 减半为 1，仍是城内的 2 倍） */
+export const FIELD_TROOP_FOOD_MULTIPLIER = 1;
 
 /** 全军耗粮与同批读取的城内驻军 / 在外部队计数（供 lockCityForMarch 复用，避免重复查表，AISLG-352） */
 export interface ArmyFoodSnapshot {
@@ -30,14 +34,16 @@ export interface ArmyFoodSnapshot {
   deployRallies: number;
 }
 
-/** 纯计算全军小时耗粮（城内 1 倍 + 野外部队 ×FIELD_TROOP_FOOD_MULTIPLIER，含补给科技与时间缩放） */
+/** 纯计算全军小时耗粮（城内 ×CITY_TROOP_FOOD_MULTIPLIER + 野外部队 ×FIELD_TROOP_FOOD_MULTIPLIER，含补给科技与时间缩放） */
 export function computeArmyFoodUsePerHour(
   cityArmy: Partial<Record<TroopKind, number>>,
   fieldCounts: Partial<Record<TroopKind, number>>,
   techs?: Partial<TechLevels>,
 ): number {
   const supply = supplyReductionPercent(techs);
-  const gross = armyFoodUsePerHour(cityArmy) + FIELD_TROOP_FOOD_MULTIPLIER * armyFoodUsePerHour(fieldCounts);
+  const gross =
+    CITY_TROOP_FOOD_MULTIPLIER * armyFoodUsePerHour(cityArmy) +
+    FIELD_TROOP_FOOD_MULTIPLIER * armyFoodUsePerHour(fieldCounts);
   return scaledRate(gross * (1 - supply / 100));
 }
 
@@ -60,9 +66,9 @@ export async function loadArmyFoodSnapshot(
     `SELECT purpose, troops FROM marches WHERE from_city_id = $1 AND status = 'marching'`,
     [cityId],
   );
-  // v74（AISLG-194）：协防部队的粮食由派出方出发城承担，按野外部队 2 倍计
+  // v74（AISLG-194）：协防部队的粮食由派出方出发城承担，按野外部队口径（1 倍，城内的 2 倍）计
   const assisting = await client.query(`SELECT troops FROM city_assist WHERE from_city_id = $1`, [cityId]);
-  // v167（AISLG-348）：待命或行军中的联盟集结部队，按野外部队 2 倍耗粮由出发城承担
+  // v167（AISLG-348）：待命或行军中的联盟集结部队，按野外部队口径（1 倍，城内的 2 倍）由出发城承担
   const rallying = await client.query(
     `SELECT m.troops FROM alliance_rally_members m
      JOIN alliance_rallies r ON r.id = m.rally_id
@@ -113,7 +119,9 @@ export async function loadArmyFoodSnapshot(
     );
     supply = supplyReductionPercent({ supply: techRes.rowCount ? Number(techRes.rows[0].level) : 0 });
   }
-  const gross = armyFoodUsePerHour(cityArmy) + FIELD_TROOP_FOOD_MULTIPLIER * armyFoodUsePerHour(fieldCounts);
+  const gross =
+    CITY_TROOP_FOOD_MULTIPLIER * armyFoodUsePerHour(cityArmy) +
+    FIELD_TROOP_FOOD_MULTIPLIER * armyFoodUsePerHour(fieldCounts);
   return {
     foodUsePerHour: scaledRate(gross * (1 - supply / 100)),
     cityArmy,

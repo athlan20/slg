@@ -211,7 +211,7 @@ export async function settleOwnerCity(
   const territory = await loadTerritory(client, cityId);
   // AISLG-394：同一城结算内复用 techs 与野地有无，避免重复查 account_techs 与空野地查 tile_army
   const techs = await loadTechLevels(client, row.account_id);
-  // v14：结算前现查全军耗粮（含行军/野地驻军的 2 倍计），编成变化自然生效
+  // v14（v180 AISLG-412 统一减半）：结算前现查全军耗粮（城内 0.5 倍 + 行军/野地/协防/集结 1 倍），编成变化自然生效
   const armyFoodUsePerHour = await loadArmyFoodUsePerHour(client, cityId, techs, { hasTerritory: territory.length > 0 });
   let settleTo = target ?? null;
   if (!settleTo) {

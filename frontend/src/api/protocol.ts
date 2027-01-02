@@ -1031,7 +1031,7 @@ import type { FamousEffectView, MarchView, TerritoryView } from './protocol-worl
 /**
  * 单兵征募数值（v11，占位）：镜像 backend/common/src/troops.ts 的 TROOP_INFO，
  * 仅用于界面预填成本与禁用不可征兵种；权威判定在服务端（TROOP_NOT_AVAILABLE 等）。
- * foodUse（v14）为单兵小时耗粮，仅用于征兵面板提示；净产量结算在服务端。
+ * foodUse（v14；v180 AISLG-412 统一减半）为单兵基准小时耗粮（城内 ×0.5、野外/出征 ×1），仅用于征兵面板提示；净产量结算在服务端。
  * carry（v16）为单兵负重，用于出征表单的编队负重预览；掠夺装填在服务端。
  */
 export const TROOP_INFO: Record<
@@ -1195,7 +1195,7 @@ export interface CityView {
   captives: TroopPoolView;
   /** 逃兵营（v85）：断粮兵变每小时减少的 10% 驻军进池，断粮结束后花 50% 劝回（pool=deserter）；24 小时后消失；断粮中不能劝回 */
   deserters: TroopPoolView;
-  /** 全军小时耗粮（v14）：城内 1 倍 + 行军/野地驻军 2 倍；production.food 为毛产量，净粮 = 两者之差 */
+  /** 全军小时耗粮（v14；v180 AISLG-412 统一减半）：城内 0.5 倍 + 行军/野地驻军/协防/集结 1 倍（仍是城内的 2 倍）；production.food 为毛产量，净粮 = 两者之差 */
   armyFoodUsePerHour: number;
   /** 是否有敌情（v84，AISLG-209）：本城或其名下野地正有行军在途指向，或有未结的 NPC 来袭；为 true 时遣散会被 CITY_IN_BATTLE 拒绝 */
   inBattle: boolean;

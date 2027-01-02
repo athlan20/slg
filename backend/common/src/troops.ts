@@ -2,8 +2,8 @@
 // API（发起征兵/取消的校验）与 Worker（到期完成）共用，两侧不得各自再实现一套数值。
 // 所有数值均为占位决策（未经数值评审）；战斗属性（攻防/速度/射程）随战斗玩法设计。
 // 单兵小时耗粮 foodUse（v14）参照旧源码量级（UtilsExtend.php cfg_soldier.food_use：
-// 基础 2–6、骑兵 9–18）：城内部队按 1 倍计入净产量结算，行军/野地驻军按 2 倍
-// （refreshFoodArmyUse 同规则），消费方见 production.ts 的 loadArmyFoodUsePerHour。
+// 基础 2–6、骑兵 9–18）：v180（AISLG-412）起全军耗粮统一减半——城内部队按 0.5 倍计入净产量结算，
+// 行军/野地驻军/协防/集结按 1 倍计（仍是城内的 2 倍），消费方见 army-food.ts。
 
 import { RESOURCE_KEYS, TROOP_KINDS, type Resources, type TroopKind } from './protocol';
 import { scaledSeconds } from './time-scale';

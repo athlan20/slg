@@ -28,5 +28,5 @@ export const REQUEST_DISMISS_ASSIST: RequestOpDoc = {
       responses: [{ op: Op.DISMISS_ASSIST, seq: 31, ok: true, data: { assistId: ASSIST_ID, marchId: '2f1e3d4c-5b6a-4978-8c9d-0a1b2c3d4e5f' } }],
     },
   ],
-  agentNote: '协防部队占派出城的校场出征名额、耗粮由派出城按野外部队 2 倍承担；守城战时与城主驻军合并参战，伤亡按开战时各兵种数量比例分摊（余数归城主）。战斗后派出方会收到一份带 assistLosses 的战报。',
+  agentNote: '协防部队占派出城的校场出征名额、耗粮由派出城按野外部队口径（1 倍，城内的 2 倍；v180 AISLG-412 统一减半）承担；守城战时与城主驻军合并参战，伤亡按开战时各兵种数量比例分摊（余数归城主）。战斗后派出方会收到一份带 assistLosses 的战报。',
 };

@@ -38,7 +38,7 @@ import {
 export * from './production-formulas';
 
 // v14 全军耗粮搬到 army-food.ts，控制本文件行数；再导出保持既有 import 路径不变。
-export { FIELD_TROOP_FOOD_MULTIPLIER, computeArmyFoodUsePerHour, loadArmyFoodSnapshot, loadArmyFoodUsePerHour, type ArmyFoodSnapshot } from './army-food';
+export { CITY_TROOP_FOOD_MULTIPLIER, FIELD_TROOP_FOOD_MULTIPLIER, computeArmyFoodUsePerHour, loadArmyFoodSnapshot, loadArmyFoodUsePerHour, type ArmyFoodSnapshot } from './army-food';
 
 /** 丰收令分段结算用的 production 计算钩子（避免模块循环依赖；API 批量结算也复用同一份） */
 export const harvestEconomyHooks: HarvestSettlementHooks = {

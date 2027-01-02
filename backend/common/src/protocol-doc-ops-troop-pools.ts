@@ -13,6 +13,7 @@ import {
   restorePopulationCost,
 } from './battle-casualties';
 import { TROOP_INFO } from './troops';
+import { CITY_TROOP_FOOD_MULTIPLIER } from './army-food';
 import type { RequestOpDoc } from './protocol-doc';
 import { CITY_ID, exampleCity } from './protocol-doc-shared';
 import { EMPTY_ARMY } from './protocol-doc-army-consts';
@@ -31,7 +32,7 @@ const HEAL_COST = restoreCost(HEAL_TROOPS, HEAL_COST_PERCENT);
 /** 示例：野地战斗损失 100 长枪兵 → 20 进伤兵营（验收例 1） */
 const HEAL_EXAMPLE_CITY = exampleCity({
   army: { ...EMPTY_ARMY, pikeman: 20 } as ArmyCounts,
-  armyFoodUsePerHour: TROOP_INFO.pikeman.foodUse * 20,
+  armyFoodUsePerHour: TROOP_INFO.pikeman.foodUse * 20 * CITY_TROOP_FOOD_MULTIPLIER,
   wounded: poolView({ pikeman: 0 }, null),
   resources: applyCost(INITIAL_RESOURCES, HEAL_COST),
 });
@@ -43,7 +44,7 @@ const RECRUIT_POPULATION = restorePopulationCost(RECRUIT_TROOPS);
 /** 示例：攻城战胜后从守军损失抓到 10 剑兵（验收例 2） */
 const RECRUIT_EXAMPLE_CITY = exampleCity({
   army: { ...EMPTY_ARMY, swordsman: 10 } as ArmyCounts,
-  armyFoodUsePerHour: TROOP_INFO.swordsman.foodUse * 10,
+  armyFoodUsePerHour: TROOP_INFO.swordsman.foodUse * 10 * CITY_TROOP_FOOD_MULTIPLIER,
   captives: poolView({ swordsman: 0 }, null),
   resources: applyCost(INITIAL_RESOURCES, RECRUIT_COST),
 });

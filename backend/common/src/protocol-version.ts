@@ -1292,4 +1292,5 @@
 /** v177（AISLG-389）：网页查询或购买永久主题（THEME_PURCHASE，op 181，仅玩家连接）。PUSH_ACCOUNT_STATE reason=theme_changed 通知重新查询。 */
 /** v178（AISLG-401）：所有批量查询协议限流统一收口为严格 1:1 扣费（同时作用于 op 单项额度与 total 总额度，玩家与 Agent 统一口径，拒绝零扣费）：GET_TILES（op 160）摘要（detail=false，共用 GET_WORLD_MAP op 30）与详情（detail=true，共用 GET_TILE op 31）均按去重后坐标数 Math.max(1, pointCount) 1:1 同时扣减 op 与 total（非法参数各扣 1 份）；GET_CITIES_STATE（op 161，共用 GET_STATE op 10）显式 cityIds 按去重后城数、省略 / null 查全城按账号实际城数（至少 1，2s 短缓存）1:1 同时扣减 op 与 total（若城数超当前窗口 GET_STATE 或 total 上限，防死锁扣 1 份并返回 INVALID_PARAMS 引导分批传 cityIds）；BATCH_MARCH（op 180）保持按队数 1:1 扣减 total。 */
 /** v179（AISLG-407）：LOGIN 新增连接级 subscribePushes，默认 true。显式 false 关闭业务推送，响应、心跳、换季及扫码登录控制照常。 */
-export const PROTOCOL_VERSION = 179;
+/** v180（AISLG-412）：全军耗粮统一减半（仅调整数值与说明，不增删协议号、字段与错误码）：城内待机驻军由 1 倍调为 0.5 倍（CITY_TROOP_FOOD_MULTIPLIER = 0.5），野外部队（行军/返程/野地驻军/协防/联盟集结待命与行军）由 2 倍调为 1 倍（FIELD_TROOP_FOOD_MULTIPLIER = 1），维持野外为城内 2 倍的耗粮比例；单兵基准 foodUse、补给科技、固定城粮食免折扣与剧本战场独立耗粮机制不变。 */
+export const PROTOCOL_VERSION = 180;

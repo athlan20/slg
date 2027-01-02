@@ -18,7 +18,7 @@ import {
 } from '../../common/src/protocol';
 import { emptyPoolRecord, loadCitiesTroopPools } from '../../common/src/troop-pools-db';
 import {
-  FIELD_TROOP_FOOD_MULTIPLIER,
+  computeArmyFoodUsePerHour,
   accrueProduction,
   emptyBuildingLevels,
   productionPerHour,
@@ -29,10 +29,7 @@ import { effectiveBuildingLevel } from '../../common/src/rules';
 import { effectiveFamousEffectName } from '../../common/src/fixed-cities';
 import { FAMOUS_PRODUCTION_BONUS_PERCENT } from '../../common/src/famous-city';
 import { guardProductionPercent } from '../../common/src/hero';
-import { supplyReductionPercent } from '../../common/src/tech';
 import { loadTechLevels } from '../../common/src/tech-db';
-import { scaledRate } from '../../common/src/time-scale';
-import { armyFoodUsePerHour } from '../../common/src/troops';
 import { projectStarvation } from '../../common/src/starvation';
 import type { TerritoryRow } from '../../common/src/world';
 import { territoryDisplayRates } from '../../common/src/wilderness-reserve';
@@ -127,7 +124,6 @@ export async function loadAccountTroopPoolsView(
   // 2–10. 同一只读连接上顺序执行集合查询（不并发共用 client）
   const poolsByCity = await loadCitiesTroopPools(client, cityIds);
   const techs = await loadTechLevels(client, accountId);
-  const supplyPercent = supplyReductionPercent(techs);
 
   const buildingRes = await client.query(
     `SELECT city_id, kind, level FROM city_buildings WHERE city_id = ANY($1::uuid[])`,
@@ -200,7 +196,7 @@ export async function loadAccountTroopPoolsView(
     }
   }
 
-  // 内存归并野地驻军总数与野外部队（野地驻军 + 在途行军 + 协防 + 集结，2 倍耗粮）
+  // 内存归并野地驻军总数与野外部队（野地驻军 + 在途行军 + 协防 + 集结，1 倍耗粮，为城内的 2 倍）
   const garrisonByCoord = new Map<string, number>();
   const fieldArmyByCity = new Map<string, Partial<Record<TroopKind, number>>>();
   for (const row of tileArmyRows) {
@@ -227,7 +223,7 @@ export async function loadAccountTroopPoolsView(
     else territoryByCity.set(cityId, [item]);
   }
 
-  // 内存归并城内驻军（1 倍耗粮）
+  // 内存归并城内驻军（0.5 倍耗粮）
   const emptyArmy = () => Object.fromEntries(TROOP_KINDS.map((kind) => [kind, 0])) as Record<TroopKind, number>;
   const cityArmyByCity = new Map<string, Record<TroopKind, number>>();
   for (const row of cityArmyRes.rows as Array<{ city_id: string; troop: TroopKind; count: number }>) {
@@ -261,10 +257,7 @@ export async function loadAccountTroopPoolsView(
     const rates = productionPerHour(levels, territoryDisplayRates(territory), bonusPercent, techs, guardPercent);
     const cityArmy = cityArmyByCity.get(row.id);
     const fieldArmy = fieldArmyByCity.get(row.id);
-    const grossFoodUse =
-      (cityArmy ? armyFoodUsePerHour(cityArmy) : 0) +
-      (fieldArmy ? FIELD_TROOP_FOOD_MULTIPLIER * armyFoodUsePerHour(fieldArmy) : 0);
-    const armyUsePerHour = scaledRate(grossFoodUse * (1 - supplyPercent / 100));
+    const armyUsePerHour = computeArmyFoodUsePerHour(cityArmy ?? {}, fieldArmy ?? {}, techs);
     const { gains } = accrueProduction(
       rates,
       { gold: 0, food: row.food_rem, wood: 0, stone: 0, iron: 0 },
